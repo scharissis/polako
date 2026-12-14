@@ -76,7 +76,7 @@ queue.
 | B. A label per person (today) | when labels overlap | nothing | split the backlog | relabel | GitHub |
 | C. Claim by assignee | never; a same-second race backs off | their login in Assignees | none | reassign | GitHub |
 | D. Claim by pushing `issue-N` | never (atomic) | nothing | none | none | GitHub, anonymous |
-| E. Lease label + heartbeat | never, while clocks agree | renewals on every issue | none | wait out the lease | GitHub + clocks |
+| E. Lease + heartbeat | never, while clocks agree | heartbeat writes all shift | none | automatic, on a timer | GitHub + clocks |
 | F. A coordinator | never | a service | run a service | its UI | a database |
 
 **A. One shared shift.** One `polako work` on a shared box, one account:
@@ -105,20 +105,31 @@ owner, and a remote `issue-N` with no PR already means "a run died, build
 on it". Telling a live claim from a dead one needs an owner and liveness,
 which is E. No human can see or hand it over from the issue.
 
-**E. A lease label and a heartbeat.** An `in-progress` label and a comment
-naming the shift, renewed every few minutes, expiring when renewals stop.
-Liveness is what `docs/designs/done/status.md` turned down. Renewals are
-writes and thread noise all shift, and an expiry steals work from a slow
-but healthy run.
+**E. A lease and a heartbeat.** Each shift writes "still alive" to GitHub
+every few minutes, and a claim whose heartbeat stops can be taken over.
+`docs/designs/done/status.md` turned down a local lock file, not this, so
+it's a fair option. But a lease still needs an owner, a race rule and a
+step-back, so it's C plus a clock, and the clock adds little: a hand-over
+under C is safe whether or not the old shift is alive, and polako never
+merges, so a dead shift's PR waits on a human either way. It costs a lot.
+No home in GitHub is clean: an edited comment keeps an edit history any
+reader can see (who, when, the last 100 edits), a fresh comment emails
+everyone following the issue, a branch push starts CI, and commit statuses
+cap at 1,000 per commit and context. Laptops sleep every night, so a
+takeover would fire nightly and strand work. "Assigned, no heartbeat"
+can't tell a dead shift from a person working by hand. And with one
+account per person, it's a log of when each developer's machine is on.
 
 **F. A coordinator.** A service, an Action or a Projects board handing out
 issues. A database by another name, a thing to run, and Projects v2 needs
 GraphQL and a `project` token scope. It breaks the single stdlib binary.
 
 **Why C.** It's the only one with all six. A and B are free to build but
-push coordination onto people. D and E need the liveness signal polako has
-refused before. F breaks the architecture. C's one weakness, the
-same-second race, costs seconds, not a run.
+push coordination onto people. D is only safe with an owner and liveness,
+which is E, and E is C plus a heartbeat with no clean home. F breaks the
+architecture. C's one weakness, the same-second race, costs seconds, not a
+run. What E's takeover was for, a PR rotting while its shift is down,
+ticket 8 covers from state GitHub already has.
 
 ## The answer in one paragraph
 
@@ -130,8 +141,10 @@ a question, a park and a merge; only a human moves it. Reassign an issue
 and its old shift steps back at its next check, between runs and then
 mid-run, pushing committed work for the new holder to build on. A shift
 works its own claims before unclaimed issues, which also lets a lead route
-work by assigning it. `unpark`, `status` and `plan` trust a teammate's
-park comments and item markers. `-claim=false` restores today exactly.
+work by assigning it. `status` flags a PR that's been broken for an hour
+with nothing pushed, and prints the command to take it over. `unpark`,
+`status` and `plan` trust a teammate's park comments and item markers.
+`-claim=false` restores today exactly.
 
 ## The solo operator
 
@@ -146,7 +159,8 @@ The constraint: nothing gets worse for one person on one repo.
   every queue decision comes out the same.
 - **What gets better.** An issue a colleague or GitHub's coding agent is
   assigned is left alone. A restarted shift finishes its own open PR
-  before starting a new issue (ticket 5).
+  before starting a new issue (ticket 5). `status` says when a PR has
+  sat broken with no shift fixing it (ticket 8).
 - **Why on by default.** A safety rule that's off by default protects
   nobody: the teammate who forgot the flag is the collision. `-claim=false`
   (or `POLAKO_CLAIM=false`) gives back today's gh calls byte for byte. A
@@ -186,9 +200,11 @@ The constraint: nothing gets worse for one person on one repo.
 - **A question.** Alice's run asks on #12. Bob's idle shift leaves it
   alone. Anyone answers; Alice's shift folds it in, with the PLAN.md her
   worktree holds.
-- **A hand-over.** Alice is away and #12's PR is red. A lead reassigns it
-  to Bob; Bob's shift finds the PR, waits on it and fixes it. Had Alice's
-  shift been up, it would have stepped back and pushed what it had.
+- **A hand-over.** Alice is away and #12's PR goes red. An hour on, Bob's
+  `status` says nobody's fixing it and prints the reassign command. He
+  runs it; his shift finds the PR, waits on it and fixes it. Had Alice's
+  shift been up after all, it would have stepped back and pushed what it
+  had.
 - **Routing.** A lead assigns #30 to Carol; her shift takes it next.
 - **Work by hand.** Assigned to a person or GitHub's coding agent: every
   shift leaves it alone. Your own assignment means "my shift's", so keep
@@ -370,14 +386,56 @@ Depends on 2.
 
 Estimate: S
 
+### 8. `status` flags a PR nobody is fixing
+
+**Problem.** With several shifts merging, a PR breaks more often: a
+conflict after someone else's merge, red checks, a review asking for
+changes. If its owner's shift is down, nobody fixes it, and nothing says
+so. `statusrender.go:needsYouParts` leaves every broken PR out of `needs
+you` on purpose ("a drain would dispatch a run at this, so it is not yours
+yet"), which is only true while a shift is up.
+
+**Shape.**
+- What `status` reads already: each open `issue-N` PR's merge state,
+  checks, reviews and newest commit time (`status.go:readStatusPRs` via
+  `pr.go:prStatus`), and `prView.remediable()` says whether a shift would
+  act.
+- What's new is when it broke. Checks: when the failing check finished
+  (`checkNode` gains `completedAt`, same payload). A review: when it was
+  submitted (`reviewedAt`, already parsed). A conflict: when the default
+  branch last moved, one `gh api repos/{owner}/{repo}/commits?per_page=1`
+  read, made only when some PR conflicts.
+- Unattended: remediable, broken over an hour ago, no commit since, no
+  `needs-human`. A live shift fixes or parks within that: `-max-issue-time`
+  bounds its runs on one issue, remediations included (`budget.go`).
+- `needs you` gains a clause per unattended PR, naming how long. Held by
+  someone else: "PR #61 (alice's #12) has failed checks for 3h with
+  nothing pushed — `gh issue edit 12 --remove-assignee alice
+  --add-assignee @me` to let your shift fix it". Otherwise: "`polako work`
+  would fix it". `-json` gains `unattended`. No writes.
+- A live shift mid-retry can trip it under `-max-issue-time 0`. That costs
+  a needless hint, and reassigning a live shift's issue is safe anyway.
+- `docs/teams.md`: what the clause means.
+
+**Done when.** `statusrender` tests: a PR red for 2h with no commit since
+and a holder `alice` prints the reassign clause; red for 20m, or with a
+commit after it broke, or parked, prints nothing new; no holder prints the
+`polako work` clause. With no conflicting PR, `status` makes no extra call.
+
+Depends on 1.
+
+Estimate: M
+
 ## Considered and not proposed
 
 **Releasing the claim on a question or park.** Any shift could take it,
 but the asker's worktree holds PLAN.md and any unpushed work, so a new
 holder starts cold. Reassigning is one click when that's wanted.
 
-**Expiring a stale claim.** A clock deciding someone's gone is a lease
-(E). `status` shows how long a taken issue has been quiet; reassign it.
+**A heartbeat, for automatic takeover or to show whose shift is up.**
+See E. Revisit if teams often reassign by hand because an owner's shift is
+down; the `handed_off` records will show how often. Then show presence
+first, and take over automatically only after that.
 
 **Two assignees meaning "pair on it".** "Sole assignee or nobody" is what
 makes both sides of a race resolve it the same way.
@@ -417,3 +475,6 @@ Facts to check against GitHub before the ticket that needs them:
    not, the watch reads assignees itself, less often.
 4. Ticket 6: does the default `collaborators` listing include org members
    whose access comes only from the org's base permission?
+5. Ticket 8: does `gh pr view --json statusCheckRollup` carry a finish
+   time for each check, and something like it for a commit status? If not,
+   count "broken" from the newest commit, which only flags some PRs early.
