@@ -134,11 +134,27 @@ func readPlanDocs(ctx context.Context, cfg config) (planDocsSnapshot, error) {
 	// planDocsLimit issues, nothing missed" from "more than planDocsLimit,
 	// truncated" — both would otherwise come back as exactly planDocsLimit
 	// rows and be indistinguishable.
+	//
+	// A gh too old for the sub-issue rollup refuses the field the way it
+	// refuses the queue listing's, and the same per-shift memo skips it: the
+	// section then shows each doc's state with no container rows, and the
+	// queue listing that runs first has already said why.
 	raw, err := retryRead(ctx, cfg, "listing plan-stamped issues", func() ([]byte, error) {
-		return gh(ctx, cfg, "issue", "list", "--state", "all",
-			"--search", `"`+planFooterSearchPhrase+`" in:body`,
-			"--json", "number,state,labels,body,subIssuesSummary",
-			"--limit", strconv.Itoa(planDocsLimit+1))
+		list := func(fields string) ([]byte, error) {
+			return gh(ctx, cfg, "issue", "list", "--state", "all",
+				"--search", `"`+planFooterSearchPhrase+`" in:body`,
+				"--json", fields,
+				"--limit", strconv.Itoa(planDocsLimit+1))
+		}
+		if !cfg.seesExtendedFields() {
+			return list("number,state,labels,body")
+		}
+		out, err := list("number,state,labels,body," + subIssuesField)
+		if unknownJSONField(err) {
+			cfg.dropExtendedFields()
+			return list("number,state,labels,body")
+		}
+		return out, err
 	})
 	if err != nil {
 		return planDocsSnapshot{}, err

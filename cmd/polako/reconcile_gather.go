@@ -19,8 +19,9 @@ import (
 )
 
 // reconIssueFields and reconPRFields are what the two listings ask gh for.
+// The issue listing adds subIssuesField where gh has it (listReconIssues).
 const (
-	reconIssueFields = "number,title,body,state,stateReason,labels,milestone,author,closedByPullRequestsReferences,subIssuesSummary"
+	reconIssueFields = "number,title,body,state,stateReason,labels,milestone,author,closedByPullRequestsReferences"
 	reconPRFields    = "number,state,headRefName,closingIssuesReferences"
 )
 
@@ -55,11 +56,12 @@ func gatherRecon(ctx context.Context, cfg config, docPath string) (reconInput, e
 		in.sha = strings.TrimSpace(string(out))
 	}
 
+	rollup := true
 	raw, err := retryRead(ctx, cfg, "listing every issue", func() ([]byte, error) {
-		return gh(ctx, cfg, "issue", "list", "--state", "all", "--limit", strconv.Itoa(reconListLimit+1), "--json", reconIssueFields)
+		return listReconIssues(ctx, cfg, &rollup)
 	})
 	if err != nil {
-		return in, fmt.Errorf("could not list the repository's issues (is gh authenticated for %s?): %w", cfg.repo, err)
+		return in, reconListError("issues", err)
 	}
 	if err := json.Unmarshal(raw, &in.issues); err != nil {
 		return in, fmt.Errorf("unreadable issue list (is gh current?): %w", err)
@@ -68,7 +70,7 @@ func gatherRecon(ctx context.Context, cfg config, docPath string) (reconInput, e
 		return gh(ctx, cfg, "pr", "list", "--state", "all", "--limit", strconv.Itoa(reconListLimit+1), "--json", reconPRFields)
 	})
 	if err != nil {
-		return in, fmt.Errorf("could not list the repository's pull requests: %w", err)
+		return in, reconListError("pull requests", err)
 	}
 	if err := json.Unmarshal(raw, &in.prs); err != nil {
 		return in, fmt.Errorf("unreadable pull request list (is gh current?): %w", err)
@@ -91,6 +93,42 @@ func gatherRecon(ctx context.Context, cfg config, docPath string) (reconInput, e
 	in.oldTexts = docTextsAt(ctx, cfg, doc, in.issues)
 	in.stubs = findStubs(ctx, cfg)
 	return in, nil
+}
+
+// listReconIssues is the issue listing, rollup included while *rollup says
+// this gh has it. A gh older than ghSubIssuesVersion refuses the whole --json
+// set before it asks GitHub anything, so the fallback asks again without the
+// field, inside the same retryRead attempt, as listOpenIssues does. *rollup
+// remembers the refusal across attempts, so a flaky network after it doesn't
+// pay for it, or warn, twice. Without the rollup an epic reads as an ordinary
+// issue, so it can be offered as a guess; every guess still waits for the
+// operator, and -yes leaves guesses alone.
+func listReconIssues(ctx context.Context, cfg config, rollup *bool) ([]byte, error) {
+	list := func(fields string) ([]byte, error) {
+		return gh(ctx, cfg, "issue", "list", "--state", "all", "--limit", strconv.Itoa(reconListLimit+1), "--json", fields)
+	}
+	if !*rollup {
+		return list(reconIssueFields)
+	}
+	out, err := list(reconIssueFields + "," + subIssuesField)
+	if !unknownJSONField(err) {
+		return out, err
+	}
+	*rollup = false
+	cfg.narrate(sevWarning, "gh too old to see sub-issues (gh %s has them); an epic may show up as a guess for an item — upgrade gh",
+		ghSubIssuesVersion)
+	return list(reconIssueFields)
+}
+
+// reconListError says why a listing failed. It doesn't guess at auth:
+// preflight has already had gh read this repository, and gh's own error
+// follows either way.
+func reconListError(what string, err error) error {
+	if unknownJSONField(err) {
+		return fmt.Errorf("this gh is too old to list the repository's %s — upgrade gh to %s or later: %w",
+			what, ghSubIssuesVersion, err)
+	}
+	return fmt.Errorf("could not list the repository's %s: %w", what, err)
 }
 
 var (

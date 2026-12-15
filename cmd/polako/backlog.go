@@ -56,6 +56,12 @@ const (
 	blockedByField = "blockedBy"
 )
 
+// ghSubIssuesVersion is the first gh to serve subIssuesSummary, parent and
+// blockedBy on --json, and --parent on `issue create`: all four arrived
+// together, in 2.94.0. Read off gh's own source; the warnings name it so an
+// operator knows what to upgrade to.
+const ghSubIssuesVersion = "2.94.0"
+
 // openQueues reads the open backlog off GitHub and sorts it. Every reader of
 // the queue comes through here — the drain and `-dry-run` by way of openIssues,
 // `status` by way of statusQueues — so an exclusion added to sortIssueQueues
@@ -638,8 +644,9 @@ func (c config) dropExtendedFields() {
 	if c.queue != nil && c.queue.extendedFieldsOff.Swap(true) {
 		return
 	}
-	c.narrate(sevWarning, "gh too old to see sub-issues or blockedBy dependencies; "+
-		"container issues will be treated as workable and blocked issues will be treated as ready — upgrade gh")
+	c.narrate(sevWarning, "gh too old to see sub-issues or blockedBy dependencies (gh %s has them); "+
+		"container issues will be treated as workable and blocked issues will be treated as ready — upgrade gh",
+		ghSubIssuesVersion)
 }
 
 // sayProposals names what the curation gate is holding back, once a shift, so a

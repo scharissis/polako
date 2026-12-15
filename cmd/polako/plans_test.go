@@ -97,6 +97,44 @@ func TestPlanDocsDerivesState(t *testing.T) {
 	}
 }
 
+// A gh older than 2.94.0 can't serve the rollup. The section still derives
+// each doc's state from labels and footers; it just has no container rows.
+// The refusal is paid for once a shift, through the same memo and warning
+// the queue listing uses, which in status has already run by now.
+func TestPlanDocsOnAGhFromBeforeSubIssues(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, _ := statusConfigFor(t, &ghState{
+		OldGh: true,
+		Issues: map[string]*fakeIssue{
+			"6": {Open: true, Body: planFooterFor("docs/designs/epic.md", "9999999"), SubIssues: 5, SubIssuesCompleted: 2},
+		},
+	})
+	writeDesignDoc(t, cfg.dir, "epic.md")
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+
+	for range 2 {
+		snap, err := readPlanDocs(context.Background(), cfg)
+		if err != nil {
+			t.Fatalf("an old gh must still produce the section: %v", err)
+		}
+		if len(snap.docs) != 1 || snap.docs[0].state != planActive || len(snap.docs[0].containers) != 0 {
+			t.Errorf("docs = %+v, want epic.md active, with no container rows this gh can't see", snap.docs)
+		}
+	}
+	argv, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(argv), subIssuesField); n != 1 {
+		t.Errorf("asked for the rollup %d times, want once a shift:\n%s", n, argv)
+	}
+	if n := strings.Count(buf.String(), "gh too old to see sub-issues"); n != 1 {
+		t.Errorf("warned %d times, want once a shift:\n%s", n, buf)
+	}
+}
+
 // A footer naming a document that no longer exists prints under gone, with
 // the issue that names it — a deleted plan's leftovers, kept visible.
 func TestPlanDocsGoneWhenFileMissing(t *testing.T) {
