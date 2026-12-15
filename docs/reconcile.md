@@ -28,7 +28,9 @@ An issue serves an item when its body carries the item's marker,
 slash is the doc's file name, so two docs' `M1` never meet. An older issue
 with no marker is guessed instead, and shows a `?`: its plan footer names
 the doc and its body says "milestone N" or "ticket N", or its title shares
-most of the item's name. A marker whose text now belongs to a later item —
+most of the item's name. An epic is never guessed — except on a `gh` older
+than 2.94.0, which can't see sub-issues: there it can be, after a warning, so
+read the guesses' titles. A marker whose text now belongs to a later item —
 the doc was renumbered — follows the text. On a public repo, a marker only
 counts on your own issue or one with the gate label; anyone else's is a
 guess.

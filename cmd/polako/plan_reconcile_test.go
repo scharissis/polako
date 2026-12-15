@@ -604,3 +604,106 @@ func TestPlanReconcileYesLeavesGuessesAlone(t *testing.T) {
 		t.Error("-yes should still make the settled changes: #10's renumbered marker and #5's doc update")
 	}
 }
+
+// A gh older than 2.94.0 has no subIssuesSummary or parent, and turns down
+// any --json set naming one before it asks GitHub anything. Plan reconciles
+// all the same: it lists again without the rollup, says once what that
+// costs, and still marks and places what its run filed. The refusal isn't
+// flakiness, so nothing waits to retry it.
+func TestPlanReconcileOnAGhFromBeforeSubIssues(t *testing.T) {
+	t.Parallel()
+	logged := captureLog(t)
+	r := newReconPlanRig(t)
+	st := r.state(t)
+	st.OldGh = true
+	if err := writeGhState(r.statePath, st); err != nil {
+		t.Fatal(err)
+	}
+
+	// That gh can't see #2 is an epic, so #2 is offered for M2; the
+	// operator points M2 back at #4 and confirms the rest.
+	out, err := r.run(t, planOptions{}, "M2=#4\ny\n", true)
+	if err != nil {
+		t.Fatalf("plan on an old gh: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "M2    #2     epic(feat): read the first boards end to end") {
+		t.Errorf("the epic should be offered as a guess, the cost the warning names:\n%s", out)
+	}
+	if n := strings.Count(logged.String(), "gh too old to see sub-issues (gh "+ghSubIssuesVersion+" has them)"); n != 1 {
+		t.Errorf("the warning should come once, came %d times:\n%s", n, logged)
+	}
+	if strings.Contains(logged.String(), "transient") {
+		t.Errorf("a refused field was retried as though it were flaky:\n%s", logged)
+	}
+
+	st = r.state(t)
+	if body := st.Issues["4"].Body; !strings.Contains(body, "<!-- polako:item=VISION/M2 at="+r.headSHA+" -->") {
+		t.Errorf("#4 isn't marked M2:\n%s", body)
+	}
+	if body := st.Issues["2"].Body; strings.Contains(body, "polako:item=") {
+		t.Errorf("the epic was marked though the operator pointed M2 elsewhere:\n%s", body)
+	}
+	var filed []*fakeIssue
+	for _, is := range st.Issues {
+		if is.Mine {
+			filed = append(filed, is)
+		}
+	}
+	if len(filed) != 1 || !strings.Contains(filed[0].Body, "<!-- polako:item=VISION/M9 -->") ||
+		filed[0].Milestone != "[VISION] M9: explain command" {
+		t.Errorf("filed %d issues, want one for M9, marked and in its milestone: %+v", len(filed), filed)
+	}
+
+	calls, err := os.ReadFile(r.logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listings := 0
+	for _, l := range strings.Split(string(calls), "\n") {
+		if strings.HasPrefix(l, "issue list --state all") && strings.Contains(l, subIssuesField) {
+			listings++
+		}
+	}
+	if listings != 1 {
+		t.Errorf("asked for the rollup %d times, want once, then never again:\n%s", listings, calls)
+	}
+}
+
+// placeNewIssues on that same old gh, over several issues: parent is turned
+// down once and not asked again, and every issue the run filed is still
+// read, marked and put in its item's milestone.
+func TestPlanReconcilePlacesSeveralIssuesOnAnOldGh(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	r := newReconPlanRigOf(t, []string{"# gadget\n\n## Milestones\n\n1. Importer one.\n2. Importer two.\n3. Importer three.\n"}, "[]")
+	st := r.state(t)
+	st.OldGh = true
+	if err := writeGhState(r.statePath, st); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := r.run(t, planOptions{}, "y\n", true)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	filed := 0
+	for _, is := range r.state(t).Issues {
+		if !is.Mine {
+			continue
+		}
+		filed++
+		if !strings.Contains(is.Body, "<!-- polako:item=VISION/M") || !strings.HasPrefix(is.Milestone, "[VISION] M") {
+			t.Errorf("a filed issue isn't marked and placed: milestone %q, body:\n%s", is.Milestone, is.Body)
+		}
+	}
+	if filed != 3 {
+		t.Errorf("filed %d issues, want 3", filed)
+	}
+	calls, err := os.ReadFile(r.logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(calls), "--json title,body,parent"); n != 1 {
+		t.Errorf("asked for parent %d times over 3 issues, want once:\n%s", n, calls)
+	}
+}

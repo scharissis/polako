@@ -422,8 +422,16 @@ func placeNewIssues(ctx context.Context, cfg config, numbers []int, res reconRes
 	}
 	var children []int
 	parentOf := map[int]int{}
+	fields := "title,body,parent"
 	for _, n := range numbers {
-		raw, err := gh(ctx, cfg, "issue", "view", strconv.Itoa(n), "--json", "title,body,parent")
+		raw, err := gh(ctx, cfg, "issue", "view", strconv.Itoa(n), "--json", fields)
+		if unknownJSONField(err) && fields != "title,body" {
+			// A gh older than ghSubIssuesVersion has no parent field. Nothing
+			// is lost by not asking: that gh, normally the one the run filed
+			// with, had no --parent either, so the run made no children.
+			fields = "title,body"
+			raw, err = gh(ctx, cfg, "issue", "view", strconv.Itoa(n), "--json", fields)
+		}
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("could not read new issue #%d to check its item marker: %v", n, err))
 			continue

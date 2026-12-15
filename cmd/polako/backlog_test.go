@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,6 +69,27 @@ func TestOldGhListsWithoutTheSubIssueRollup(t *testing.T) {
 	if got := strings.Count(string(argv), "issue list"); got != 3 {
 		t.Errorf("issue list calls = %d, want 3: the rejected one, its fallback, "+
 			"and one listing that no longer asks\n%s", got, argv)
+	}
+}
+
+// A gh that lacks a --json field refuses before it asks GitHub anything, and
+// will refuse the same way in three seconds: retryRead hands the refusal
+// back at once rather than warn "transient" and wait to repeat it.
+func TestRetryReadDoesNotRetryAnUnknownField(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	calls := 0
+	refused := fmt.Errorf(`gh issue list --json subIssuesSummary: exit status 1: Unknown JSON field: "subIssuesSummary"`)
+	_, err := retryRead(context.Background(), config{ui: testUI(t), ghRetryWait: 1}, "listing every issue",
+		fakeFetch(&calls, refused, refused, refused))
+	if !unknownJSONField(err) {
+		t.Fatalf("err = %v, want the refusal handed back", err)
+	}
+	if calls != 1 {
+		t.Errorf("asked %d times, want once", calls)
+	}
+	if strings.Contains(buf.String(), "transient:") {
+		t.Errorf("a refused field was warned about as flakiness:\n%s", buf)
 	}
 }
 

@@ -163,11 +163,13 @@ func retryRead[T any](ctx context.Context, cfg config, what string, read func() 
 			return v, nil
 		}
 		// Ctrl+C is not flakiness, and neither is a lookup that has now failed
-		// as often as it is allowed to.
+		// as often as it is allowed to. Nor is a gh that lacks a --json
+		// field: it refuses before it asks GitHub anything, and it will lack
+		// the field in three seconds too.
 		if ctx.Err() != nil {
 			return zero, ctx.Err()
 		}
-		if attempt >= ghReads {
+		if attempt >= ghReads || unknownJSONField(err) {
 			return zero, err
 		}
 		cfg.narrate(sevWarning, "transient: %s failed (%v) — will retry in %s (%d of %d)",

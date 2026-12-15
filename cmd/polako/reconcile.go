@@ -22,7 +22,8 @@ import (
 )
 
 // reconIssue is one issue as reconciliation reads it, from `gh issue list
-// --state all` (reconIssueFields).
+// --state all` (reconIssueFields, plus the sub-issue rollup where gh has it:
+// listReconIssues).
 type reconIssue struct {
 	Number      int       `json:"number"`
 	Title       string    `json:"title"`

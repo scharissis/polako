@@ -94,7 +94,8 @@ else needs you — see [The rules it follows](#the-rules-it-follows) and
 ## Requirements
 
 - [`claude`](https://claude.com/claude-code), authenticated
-- [`gh`](https://cli.github.com), authenticated (`gh auth login`)
+- [`gh`](https://cli.github.com) 2.94.0 or later, authenticated (`gh auth login`) —
+  an older one still works, minus sub-issues, and says so
 - `git`
 - Go 1.26+, only if you build from source
 

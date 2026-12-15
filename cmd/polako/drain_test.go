@@ -112,10 +112,11 @@ type ghState struct {
 	// pin to a query when several run at once.
 	DropQueriesNaming []int `json:"drop_queries_naming"`
 
-	// OldGh is a gh from before sub-issues, which rejects the whole --json set
-	// rather than the one field it does not know — and does so before it asks
-	// GitHub anything, so the listing that follows the rejection is the first
-	// one the repository sees.
+	// OldGh is a gh from before sub-issues (older than 2.94.0), which rejects
+	// the whole --json set rather than the one field it does not know — and
+	// does so before it asks GitHub anything, so the listing that follows the
+	// rejection is the first one the repository sees. It refuses
+	// subIssuesSummary, parent and blockedBy on every call, canned ones too.
 	OldGh bool `json:"old_gh"`
 
 	// NoParentField is a gh that knows sub-issues on the listing but does not
@@ -429,6 +430,48 @@ func fakeGh(path string, args []string) int {
 	return code
 }
 
+// oldGhRefuses is the field an OldGh turns a --json set down for, if any.
+// gh 2.94.0 brought subIssuesSummary, parent and blockedBy together, so an
+// older one refuses all three, on every command.
+func oldGhRefuses(st *ghState, fields string) (string, bool) {
+	if !st.OldGh {
+		return "", false
+	}
+	for _, f := range strings.Split(fields, ",") {
+		if f == "subIssuesSummary" || f == "parent" || f == "blockedBy" {
+			return f, true
+		}
+	}
+	return "", false
+}
+
+// onlyFields cuts a canned listing down to the --json fields asked for, as
+// real gh answers: a fixture captured with the sub-issue rollup must not
+// hand it to the fallback that stopped asking. Anything that isn't a list
+// of objects, or a call with no --json, passes through verbatim.
+func onlyFields(raw []byte, fields string) []byte {
+	if fields == "" {
+		return raw
+	}
+	var rows []map[string]json.RawMessage
+	if json.Unmarshal(raw, &rows) != nil {
+		return raw
+	}
+	want := strings.Split(fields, ",")
+	for _, row := range rows {
+		for k := range row {
+			if !slices.Contains(want, k) {
+				delete(row, k)
+			}
+		}
+	}
+	out, err := json.Marshal(rows)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 // cannedFor is the fixture file a call is canned to answer with, if any:
 // the longest Canned key the call's words start with.
 func cannedFor(st *ghState, args []string) (string, bool) {
@@ -464,13 +507,21 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 	}
 	issue := func() *fakeIssue { return st.Issues[at(2)] }
 
+	if field, ok := oldGhRefuses(st, flagVal("--json")); ok {
+		// Checked against gh's own field table, before the repository is
+		// asked anything, so no countdown ticks and no canned answer is
+		// read: the listing that follows the refusal is the first one the
+		// repository sees.
+		fmt.Fprintf(os.Stderr, "Unknown JSON field: %q\nAvailable fields:\n  labels\n  number\n", field)
+		return "", false, 1
+	}
 	if path, ok := cannedFor(st, args); ok {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "fake gh: canned answer: %v\n", err)
 			return "", false, 1
 		}
-		return string(b), false, 0
+		return string(onlyFields(b, flagVal("--json"))), false, 0
 	}
 	if at(0) == "api" && slices.Contains(args, "-i") {
 		// The free check between full polls (peek.go), the only api call that
@@ -1300,23 +1351,15 @@ func commitsJSON(committedAt string) string {
 // the countdowns that stand in for a human acting on the repository between one
 // listing and the next, so it reports whether it changed anything.
 //
-// fields is what the caller asked for, because three things turn on it: an old
-// gh refuses the call outright rather than the field, a payload only carries
-// the sub-issue rollup when the rollup was asked for, and the same for the
-// blockedBy connection and the milestone. author is `--author @me` when the
-// plan label pass wants only what this account filed, "" otherwise.
+// fields is what the caller asked for, because a payload only carries the
+// sub-issue rollup when the rollup was asked for, and the same for the
+// blockedBy connection and the milestone. An OldGh's refusal comes earlier,
+// in answerGh (oldGhRefuses). author is `--author @me` when the plan label
+// pass wants only what this account filed, "" otherwise.
 func listIssues(st *ghState, label, author, fields string) (out string, changed bool, code int) {
 	subIssues := strings.Contains(fields, "subIssuesSummary")
 	blockedBy := strings.Contains(fields, "blockedBy")
 	milestone := strings.Contains(fields, "milestone")
-	if (subIssues || blockedBy) && st.OldGh {
-		// Refused before any listing happens, so no countdown ticks: what gh
-		// checks here is its own field table, not the repository. Both
-		// extended fields are asked for together, so either one being on the
-		// request is what an old gh would reject.
-		fmt.Fprintf(os.Stderr, "unknown JSON field: %q\nAvailable fields:\n  labels\n  number\n", "subIssuesSummary")
-		return "", false, 1
-	}
 	numbers := make([]int, 0, len(st.Issues))
 	for k := range st.Issues {
 		n, err := strconv.Atoi(k)
