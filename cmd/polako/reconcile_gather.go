@@ -215,11 +215,15 @@ func docPathsFor(doc planDoc, footerPath string) []string {
 	return paths
 }
 
-// stubPattern is code saying, in so many words, that it isn't done.
-const stubPattern = `not implemented|unimplemented`
+// stubPattern is code saying, in so many words, that it isn't done. It's
+// factored so neither phrase sits whole on this line: plan scans polako
+// too, and the pattern spelled out in full reported itself as a stub. The
+// scanner's comments avoid the whole phrases for the same reason;
+// TestFindStubsSkipsItsOwnSource holds them to it.
+const stubPattern = `(not |un)implemented`
 
 // stubExcludes keeps tests, fixtures, docs and vendored code out of the
-// scan: a test asserting "not implemented" is testing a stub, not one.
+// scan: a test asserting a stub's error is testing a stub, not one.
 var stubExcludes = []string{
 	":(exclude)*.md", ":(exclude)*_test.*", ":(exclude)*.test.*", ":(exclude)*.spec.*",
 	":(exclude)*testdata/*", ":(exclude)test/*", ":(exclude)*/test/*", ":(exclude)tests/*",

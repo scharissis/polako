@@ -311,6 +311,54 @@ func TestStatusDesignReadsGitHubAndTheCheckout(t *testing.T) {
 	}
 }
 
+// plan scans polako too, so the scanner's own files — the pattern, the
+// comments around it — must read as stub-free to it, while real stubs in
+// other files are still found in either spelling and any case. Real git
+// over a temp repo holding copies of those files, as above.
+func TestFindStubsSkipsItsOwnSource(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	gitAt(t, repo, "init", "-q")
+	write := func(rel string, content []byte) {
+		t.Helper()
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	own, err := filepath.Glob("*reconcile*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := false
+	for _, name := range own {
+		src, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared = declared || strings.Contains(string(src), "const stubPattern =")
+		write("cmd/polako/"+name, src)
+	}
+	if !declared {
+		t.Fatalf("no file in %v declares stubPattern — widen this test's glob to wherever it moved", own)
+	}
+	write("cmd/app/main.go", []byte("package main\n\nfunc explain() error { return errors.New(\"explain: Not Implemented\") }\n"))
+	write("lib/sync.rs", []byte("fn sync() {\n    unimplemented!()\n}\n"))
+	write("web/app.js", []byte("// TODO: NOT IMPLEMENTED\n"))
+	gitAt(t, repo, "add", "-A")
+
+	var got []string
+	for _, s := range findStubs(context.Background(), config{dir: repo}) {
+		got = append(got, s.String())
+	}
+	if want := []string{"cmd/app/main.go:3", "lib/sync.rs:2", "web/app.js:1"}; !slices.Equal(got, want) {
+		t.Errorf("stubs = %v, want %v — the three planted stubs and nothing from the scanner's own files", got, want)
+	}
+}
+
 func TestStatusDesignRefusesARepoWithoutACheckout(t *testing.T) {
 	t.Parallel()
 	err := runStatus(context.Background(), []string{"-design", "docs/VISION.md", "-repo", "o/r"}, &strings.Builder{}, statusNow, report{})
