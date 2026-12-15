@@ -1,17 +1,29 @@
 # Shared backlog: each developer's polako claims the issue it works on
 
-Scope: `work`, `design`, `status`, `unpark`, `plan`, a new `docs/teams.md`
-· Behavior change: polako assigns you to each issue it picks up, and skips
-issues assigned to someone else; `-claim=false` turns this off
+Scope: `setup`, `work`, `design`, `status`, `unpark`, a new `docs/teams.md`
+· Behavior change: none until a repo turns claims on with `polako setup`;
+then polako assigns you to each issue it picks up and skips issues claimed
+by someone else. Separately, `status` flags PRs nothing is fixing, and
+polako updates a PR that's behind main when the repo requires it.
 
 polako was built for one person. On a shared repo, each developer runs
 their own polako, on their own machine, with their own GitHub account.
 Today nothing stops two of them picking the same issue. Both pay for a run,
 and both push to the same branch.
 
-The fix is simple. When polako picks up an issue, it assigns the issue to
-you. Every polako skips issues assigned to someone else. To hand an issue
-over, reassign it on GitHub.
+The fix: a repo turns on claims, once, with `polako setup`. From then on,
+polako assigns you to each issue it picks up, and every polako skips issues
+claimed by someone else. To hand an issue over, reassign it on GitHub. A
+repo that doesn't turn claims on works exactly as today.
+
+This bends one of polako's core rules. polako works one issue at a time, so
+each PR starts from the last merge and can't conflict with another. With
+claims, it's one issue per person. Three people means three PRs open at
+once, and they can conflict. Each conflict costs a fix run. That's what a
+team pays for speed. The README and `docs/VISION.md` would say "one issue
+at a time per person". Nobody outside this repo has asked for this yet, and
+this repo has one developer. So the first two tickets help everyone, and
+the rest stays behind the switch.
 
 ## What exists today
 
@@ -32,19 +44,23 @@ Measured on `main` at `23af1ff`, 2026-12-14.
 - **A teammate's park looks like a manual one.**
   `unpark.go:readParkListItem` only reads park comments from your own
   account. `status` uses the same code.
-- **On a public repo, `plan` doesn't trust a teammate's issues.**
-  `reconcile.go` only trusts item markers on your own issues, or on ones
-  with the gate label. Under `-yes` it skips the rest
-  (`docs/reconcile.md`).
 - **polako never reads assignees.** `backlog.go:issueFields` doesn't ask
   for them, though the same `gh issue list` call can return them. None of
-  this repo's 318 issues was ever assigned.
-- **Only Triage access or above can assign issues.** That's GitHub's role
-  table, and it's the same rule as for adding labels.
-- **`status` already reads each PR's state.** It knows when a PR has
-  conflicts, failing checks or requested changes
-  (`status.go:readStatusPRs`). It leaves those out of "needs you",
-  assuming a running shift will fix them (`statusrender.go:needsYouParts`).
+  this repo's 318 issues was ever assigned. On GitHub, only Triage access
+  or above can assign, the same as for labels.
+- **`setup` already stores a setting in GitHub.** It stamps a marker on the
+  gate label's description, and `status` reads it back
+  (`labels.go:gateLabelDescription`). A per-repo switch can work the same
+  way.
+- **`status` reads each PR's state.** It knows when a PR has conflicts,
+  failing checks or requested changes (`status.go:readStatusPRs`). It
+  leaves those out of "needs you", assuming a running shift will fix them
+  (`statusrender.go:needsYouParts`). It reads only the first 8 PRs
+  (`status.go:statusPRs`), sized for one PR in flight.
+- **polako ignores a PR that's behind main.** A repo can require PRs to be
+  up to date before merging. GitHub then reports the PR as `BEHIND`.
+  `pr.go` handles conflicts but has no case for this, so the PR waits for
+  someone to click "Update branch".
 
 ## Six options
 
@@ -52,7 +68,7 @@ Measured on `main` at `23af1ff`, 2026-12-14.
 | --- | --- | --- | --- |
 | A. One shared polako for the team | No | None | Not needed |
 | B. A label per person (today) | Yes, if labels overlap | None | Change labels |
-| C. Assign the issue (chosen) | No | Your name in Assignees | Reassign |
+| C. Claim by assigning (chosen) | No | None: off until turned on | Reassign |
 | D. Push the branch first | No | None | No way to |
 | E. Heartbeat and timeout | No | Constant writes to GitHub | Automatic, on a timer |
 | F. A central service | No | A server to run | Through the service |
@@ -65,13 +81,13 @@ option in the docs.
 the backlog by hand. If someone is away, their issues wait. If two labels
 overlap, nothing warns you.
 
-**C. Assign the issue.** polako assigns the issue to you when it picks it
-up. Then it checks it's the only assignee. Every polako skips issues
-assigned to someone else. This also keeps polako off issues a person or
-GitHub's coding agent is working on. Only Triage or above can assign, so
-strangers can't misuse it. To hand over, reassign. Two shifts could assign
-in the same second. A shift that sees another name steps back. If both
-do, each waits a random few seconds and tries again.
+**C. Claim by assigning.** When polako picks up an issue, it assigns you
+and adds a `polako` label. Every polako skips issues claimed by someone
+else. An issue assigned without the label is being worked by hand, so
+polako skips that too. That also keeps polako off issues GitHub's coding
+agent has. Only Triage or above can assign or label, so strangers can't
+misuse it. To hand over, reassign. If two shifts claim at once, the first
+assignment wins. GitHub records which came first.
 
 **D. Push the branch first.** Git can create a branch only if it doesn't
 exist yet. That's a real lock. But it doesn't say who holds it. And today,
@@ -79,317 +95,395 @@ a branch with no PR means "a run crashed, carry on from here". polako
 couldn't tell the two apart.
 
 **E. Heartbeat and timeout.** Each shift tells GitHub "still running"
-every few minutes. If it stops, another shift takes over its issues. An
-earlier design rejected a local lock file, not this, so it deserves a
-look. But it still needs everything C has, plus a timer. And:
-
-- There's no good place to store it. Edited comments keep a history anyone
-  can read. New comments email people. Branch pushes start CI. Commit
-  statuses stop at 1,000.
-- Laptops sleep every night, so takeovers would happen every night.
-- It can't tell a stopped shift from a person working by hand.
-- It records when each developer's computer is on.
-- polako never merges. A stopped shift's PR still waits for a person to
-  review it, and that person can reassign it.
+every few minutes. If it stops, another shift takes over its issues. It
+still needs everything C has, plus a timer. And there's no good place to
+store it: edited comments keep a public history, new comments email
+people, pushes start CI, and commit statuses stop at 1,000. Laptops sleep
+every night, so takeovers would too. It can't tell a stopped shift from a
+person working by hand. It records when each developer's computer is on.
+And since polako never merges, a stopped shift's PR still waits for a
+person, who can reassign it.
 
 **F. A central service.** A server hands out issues. That means a database
 and a server to run. polako keeps all its state in GitHub, so this doesn't
 fit.
 
-**Why C.** It's the only option that needs no setup, can't clash, lets you
-hand work over, and keeps everything in GitHub. Its one weak spot, two
-shifts in the same second, costs a few seconds.
+**Why C.** It's the only option that needs no server, can't clash, lets
+you hand work over, and keeps everything in GitHub. Turning it on is one
+answer to `polako setup`.
 
 ## The answer in one paragraph
 
-When polako picks up an issue, it assigns it to you. Then it checks it's
-the only assignee. If not, it removes itself and picks again. Every polako
-skips issues assigned to someone else. You stay assigned through
-questions, parks and merges, and only a person changes it. To hand an
-issue over, reassign it. The old shift notices, stops, and pushes what it
-has. Your polako works your own issues first. `status` warns about a PR
-that's been broken for an hour with nothing pushed, and shows the command
-to take it over. `unpark`, `status` and `plan` trust teammates' polako
-comments. `-claim=false` turns all of this off.
+A repo turns claims on once, with `polako setup`, which creates a `polako`
+label. From then on, polako assigns you and adds the label when it picks
+up an issue. An issue with the label belongs to its assignee's polako. An
+issue assigned without it is being worked by hand. Every other polako
+skips both. If two claim at once, the first assignment wins. You keep the
+claim through questions, parks and PRs, and your own issues come first.
+To hand one over, reassign it: the old shift pushes what it has and
+stops. Two more changes help everyone. `status` flags a PR that's been
+broken for an hour with nothing pushed. And polako updates a PR that's
+fallen behind main, when the repo requires it.
 
 ## For one developer
 
 Nothing gets worse:
 
-- You see your own name in Assignees on the issues polako picks up. That's
-  the only visible change.
-- Each pickup costs one extra write, one read and a 2-second wait. Runs
-  take minutes.
-- On this repo, where no issue was ever assigned, polako would make the
-  same choices as today.
-- Two things get better. polako leaves alone issues someone else is
-  assigned. And `status` tells you when a PR is broken and no polako is
-  fixing it.
-- It's on by default, because a safety check that's off by default doesn't
-  help. The teammate who forgets the flag is the one who clashes.
-  `-claim=false` gives you today's behaviour exactly. If your token can't
-  assign issues, polako warns once and carries on as today.
+- Claims are off unless you turn them on. With no `polako` label, polako
+  makes the same calls and the same choices as today.
+- Two things get better, with or without claims. `status` tells you when a
+  PR is broken and nothing is fixing it, say after your shift stopped
+  overnight. And polako updates a PR that's behind main, if your repo
+  requires that. Today it just waits.
+- Why not turn claims on for everyone? Then polako would skip any issue
+  you'd assigned to yourself without the label, and your queue would
+  shrink for no reason. And a flag that teams must remember fails on the
+  one teammate who forgets it. A switch stored in GitHub fixes both. It's
+  off on solo repos, and on for every teammate at once.
 
 ## What this may read and write
 
-- **Assignees.** polako adds you when it picks up an issue. It removes you
-  only if it lost a same-second race. It never touches anyone else's
-  assignment. CLAUDE.md gets a new rule saying so. Its rule "keep the
-  labels disjoint" becomes "one GitHub account per shift".
-- **One issue at a time.** Still true for each shift. With three shifts,
-  three issues are in progress. CLAUDE.md already allows this.
+- **Assignees and the `polako` label.** With claims on, polako adds you and
+  the label when it picks up an issue. It removes only you, and only when
+  it lost a claim race. It never touches anyone else's assignment, and
+  never removes the label. Both are orchestration state, like
+  `needs-human`. CLAUDE.md gets a rule saying so.
+- **One issue at a time.** Still true for each shift. Claims make it true
+  for each person too, across machines. CLAUDE.md's "keep the labels
+  disjoint" stays, for one person running two shifts: claims can't tell
+  your two shifts apart. Claims skip issues. Nothing waits on or blocks
+  another run's PR, as today. CLAUDE.md's invariant changes to say this.
+- **`setup`.** Its write surface stays labels plus one PR. `-apply` can
+  create one more label, `polako`, but only after a yes to "Will several
+  people run polako here?". `-yes` alone answers no.
+- **A new refusal.** With claims on, a shift whose account can't assign
+  issues refuses to start, the way a public repo refuses an unfiltered
+  drain. Otherwise it would work issues nobody can see it holds.
+- **Updating a branch.** polako may ask GitHub to merge main into its own
+  PR's branch, the same as the "Update branch" button. CLAUDE.md already
+  lets it update PRs. It still never merges a PR or commits to main.
 - **Pushing on hand-over.** When a shift steps back, it pushes its commits
   to the issue's branch. polako already does this when it parks an issue
   for going over budget.
-- **Trust.** Only Triage or above can assign, the same as for labels. A
-  teammate's comments count if they have Triage or above. A stranger's
-  still don't.
-- **What leaves your machine.** Nothing new. Your username is already on
-  every PR your shift opens.
-- **Run data.** One new outcome, `handed_off`. No usernames.
-- **Skills.** No change. The binary does the claiming.
+- **Trust.** Only Triage or above can assign or label, so a stranger can't
+  claim, route or hand over an issue. A teammate's park comment counts if
+  they hold the issue's claim. A stranger's still doesn't.
+- **Nothing new leaves your machine.** Your username is already on every
+  PR your shift opens. Run data gets one new outcome, `handed_off`, with
+  no usernames. The skills don't change.
 
 ## How it plays out
 
-- **Two shifts start at once.** Alice and Bob both pick #12. Alice sees
-  only her name and works it. Bob sees both names, removes his, and takes
-  #14.
-- **A question.** Alice's run asks a question on #12. Bob's shift leaves
-  it alone. Anyone can answer. Alice's shift picks it up again.
-- **Handing over.** Alice is away and her PR goes red. An hour later,
-  Bob's `status` says nobody is fixing it and shows the command. Bob runs
-  it, and his shift fixes the PR.
-- **Routing.** A lead assigns #30 to Carol. Carol's shift does it next.
-- **Working by hand.** If someone else is assigned, every polako leaves the
-  issue alone. Your own name means "my polako's". To keep your own polako
-  off an issue, use `-skip` or `needs-human`, as today.
+- **Turning it on.** Alice runs `polako setup -apply` and answers yes.
+  Bob and Carol update polako. Their `polako setup` shows `claims on`, and
+  whether their account can assign issues.
+- **Two shifts start at once.** Alice's and Bob's shifts both claim #12.
+  Alice's assignment came first, so Alice's shift works it. Bob's shift
+  removes Bob and takes #14.
+- **Handing over.** Alice is away and Alice's PR goes red. An hour later,
+  Bob's `status` flags it and shows the command. Bob runs it. If Alice's
+  shift is still on, it notices before its next run, pushes and stops.
+  Bob's shift waits a minute, then fixes the PR.
+- **Routing.** A lead assigns #30 to Carol and adds the `polako` label.
+  Carol's shift does it next, before any unassigned issue.
+- **Working by hand.** Assign yourself without the label. Every polako,
+  yours too, leaves the issue alone. To give it to your polako later, add
+  the label.
+- **A PR behind main.** The repo requires up-to-date branches. Bob's PR
+  merges, and Alice's falls behind. Alice's shift asks GitHub to update
+  the branch. CI runs again. No Claude run.
 
 ## Drafted tickets
 
-Ordered by dependency. Sizes are the shape of the work, not money.
+Ordered for shipping. Tickets 1 and 2 help everyone and need no claims.
+Tickets 3 to 6 are the claims. Tickets 7 and 8 finish the job. Sizes are
+the shape of the work, not money.
 
-### 1. Skip issues someone else is assigned
+### 1. `status` flags a PR nothing is fixing
 
-**Problem.** polako will work an issue that a teammate, their polako or
-GitHub's coding agent already has.
+**Problem.** `status` leaves broken PRs out of "needs you" on purpose,
+assuming a running shift will fix them (`statusrender.go:needsYouParts`).
+If no shift is running, nobody fixes the PR and nothing says so. A solo
+user hits this when a shift stops overnight. A team hits it more.
 
 **Shape.**
-- `backlog.go`: ask for `assignees` in the issue list. Add a `taken`
-  group: issues assigned to anyone but you, or to you and others. Check it
-  after `design` and before `awaiting-answer`.
-- `flags.go`: add `-claim`, on by default, for `work` and `design`. When
-  it's off, polako asks for nothing new and behaves as today.
-- `preflight.go`: read your username once per shift with
-  `unpark.go:ghViewerLogin`. If that fails, warn and turn `-claim` off.
-- `status`: add a `taken` row listing each issue's assignees, and a
-  `taken` field in `-json`. Keep "reply on #N" in "needs you" for taken
-  issues, since anyone can reply.
+- `status` already reads each PR's conflicts, checks, reviews and last
+  commit (`status.go:readStatusPRs`). `prView.remediable()` already says
+  whether it's broken.
+- What's new is when it broke. For a failing check, when it finished: add
+  `completedAt` to `checkNode`. For requested changes, when the review was
+  posted: `reviewedAt`, already read. For a conflict, GitHub doesn't say
+  when it began, so use the PR's last commit. A fresh conflict on a quiet
+  PR gets flagged early. It's only a hint.
+- Flag a PR that's been broken for over an hour, with nothing pushed since
+  it broke, and that isn't parked. An hour is enough because
+  `-max-issue-time` (45 minutes by default) covers fix runs too
+  (`budget.go`). In that time, a running shift either fixes the PR or
+  parks the issue. A shift waiting out a usage limit gets flagged too.
+  That's fair: nothing is fixing the PR.
+- In "needs you", add a line per flagged PR: "PR #61 has failed checks for
+  3h, nothing pushed — `polako work` would fix it". Add `unattended` to
+  `-json`. No writes.
+- Raise `statusPRs` from 8 to 20. Its comment assumes one PR in flight. A
+  team has one per person. The cap still guards a repo full of abandoned
+  branches.
+- With `-max-issue-time 0`, a running shift could get flagged. That's only
+  a wrong hint.
+
+**Done when.** A PR red for 2 hours, with no newer commit, gets the line.
+Red for 20 minutes, or with a newer commit, or parked: no line. With 12
+open PRs, `status` reads all 12.
+
+Estimate: M
+
+### 2. Update a PR that's behind main
+
+**Problem.** A repo that requires up-to-date branches reports a PR as
+`BEHIND` once main moves. `pr.go` has no case for it, so the PR sits there
+until someone clicks "Update branch". With several shifts, every merge
+leaves the other PRs behind.
+
+**Shape.**
+- `pr.go:prStatus`: read `mergeStateStatus`. GitHub reports `BEHIND` only
+  when a branch rule requires up-to-date branches, so other repos see no
+  change.
+- `pr.go:supervisePR`: on `BEHIND`, call `gh api -X PUT
+  repos/{owner}/{repo}/pulls/N/update-branch` with the head sha it saw.
+  That's GitHub's own "Update branch" button. No Claude run. CI runs
+  again, as it would after a click. If main conflicts, GitHub reports a
+  conflict instead, and polako's existing conflict fix takes over.
+- A refused update, say because the head moved, is logged, and the wait
+  goes on. Fix runs already start from the branch's remote tip, so the
+  merge commit doesn't trip them.
+- `docs/behaviour.md`: one line, cutting one elsewhere to stay under its
+  limit.
+
+**Done when.** A fake `gh` reporting `BEHIND` gets one update call, with
+the head sha. `CLEAN`, `BLOCKED` and `UNKNOWN` get none. A refusal is
+logged and the wait goes on.
+
+Estimate: S
+
+### 3. Turn claims on per repo
+
+**Problem.** Claims change what polako works. A solo repo shouldn't change
+at all. A team shouldn't rely on each person remembering a flag.
+
+**Shape.**
+- `labels.go`: add a `polako` label, optional like `design`, with a marker
+  description, the way `gateLabelDescription` marks the gate label. The
+  label existing with that marker is the switch. It lives in GitHub, so
+  every teammate's polako reads the same answer.
+- `setup.go`: under `-apply`, ask "Will several people run polako here?
+  [y/N]". Default no, so `-apply -yes` never turns it on, like the
+  scaffold question. Yes creates the label. A `polako` label made some
+  other way reads "exists, not marked" and is offered the marker, like
+  the gate label.
+- `setup`'s report: a `claims` row, off or on. When on, a row saying
+  whether this account can assign issues: `viewerPermission` from the `gh
+  repo view` call `setup` already makes, Triage or above. And the
+  branch-protection advice row suggests "Require branches to be up to
+  date", now that ticket 2 keeps PRs current.
+- `preflight.go`: `work` and `design` read the switch with one label
+  lookup, the call preflight already makes for the gate label. With claims
+  on, they read your username once (`unpark.go:ghViewerLogin`). If that
+  fails, or your account can't assign issues, they refuse to start and say
+  why: run polako under your own account, or delete the label if you work
+  alone. `-dry-run` may still look.
+- To turn claims off, `gh label delete polako`. That also takes the label
+  off every issue. `docs/setup.md` says so.
+- CLAUDE.md: name the new label in `setup`'s invariant.
+
+**Done when.** `setup -apply`, answered `y`, creates the marked label.
+`-apply -yes` doesn't. Without the label, a drain makes exactly today's
+`gh` calls. With it, an account below Triage is refused at preflight with
+that message.
+
+Estimate: M
+
+### 4. Skip issues claimed by someone else
+
+**Problem.** With claims on, polako must leave alone an issue that another
+polako or a person is working on.
+
+**Shape.**
+- `backlog.go`: with claims on, ask for `assignees` in the issue list. Add
+  a `taken` group: issues assigned without the `polako` label, or with the
+  label and a claim holder who isn't you. Check it after `design` and
+  before `awaiting-answer`, so your idle shift never reruns a teammate's
+  question.
+- The claim holder is the only assignee. If there are several, it's the
+  one GitHub assigned first, read from the issue's events (`gh api
+  repos/{owner}/{repo}/issues/N/events`). That read happens only for
+  issues with several assignees. Adding a second person never strands an
+  issue.
+- `drain.go:shift.pick`: with claims on, pick the issues you hold first,
+  lowest number first, then unassigned ones. After a restart, you finish
+  your own issue before starting a new one, so you still have one in
+  flight. It's also how routing works.
+- `status`: a `taken` row listing each issue's assignees, and `taken` in
+  `-json`. Keep "reply on #N" for taken issues, since anyone can reply.
+  Ticket 1's line for a teammate's PR names its holder and the command to
+  take it: "PR #61 (alice's #12) has failed checks for 3h, nothing pushed
+  — `gh issue edit 12 --remove-assignee alice --add-assignee @me` hands it
+  to your shift".
 - `dryrun.go`: list the taken issues it skipped.
-- Docs: start `docs/teams.md` and add it to the README's docs table. Add
-  `-claim` to `docs/reference.md`, cutting a line elsewhere to stay under
-  its limit.
+- CLAUDE.md: amend the one-issue invariant as above. Start
+  `docs/teams.md` and add it to the README's docs table.
 
-**Done when.** In a drain test, with #12 assigned to `alice` and you as
-`bob`, polako works #14. With only `bob` assigned, it works #12. With
-both, neither. With `-claim=false`, polako makes the same `gh` calls as
-today. `status` prints `taken  1 issue — #12 (alice)`.
-
-Estimate: M
-
-### 2. Claim an issue when picking it up
-
-**Problem.** Skipping only works if each shift marks what it's working on.
-
-**Shape.**
-- New `claim.go`: `claimIssue`, called at the start of
-  `issue.go:processIssue`. If you're already the only assignee, do
-  nothing. If nobody is assigned, run `gh issue edit N --add-assignee
-  @me`, wait 2 seconds, and read the assignees back. If you're alone,
-  carry on. If not, remove yourself and return `errClaimLost`.
-- `drain.go`: on `errClaimLost`, log it, wait 1 to 10 seconds at random,
-  and pick again. It isn't a park.
-- If GitHub refuses the assignment (an app token, say), warn once and turn
-  claiming off for the shift.
-- `design.go`: refuse an issue assigned to someone else, and say how to
-  take it. Create `-brief` issues with `--assignee @me`.
-- Update the CLAUDE.md rules as above. Explain in `docs/security.md` why
-  assigning is safe on a public repo. Explain the race in
-  `docs/teams.md`.
-
-**Done when.** If the fake `gh` shows another name after assigning,
-polako removes only itself and works the next issue. If it shows only
-you, polako works it. An app-token refusal gives one warning, and the
-shift carries on. polako never adds or removes anyone else.
-
-Depends on 1.
-
-Estimate: M
-
-### 3. Step back when reassigned between runs
-
-**Problem.** If an issue is reassigned, the old shift should stop.
-Otherwise both shifts work on the same PR.
-
-**Shape.**
-- `issue.go:dispatchRun`: it already reads the issue's labels before each
-  run. Read the assignees in the same call. If you're not the only one,
-  return `errHandedOff`.
-- `pr.go:supervisePR`: while waiting on a PR, also watch the issue. If
-  it's reassigned, return `errHandedOff` before starting any fix.
-- On `errHandedOff`, push any unpushed commits, the way
-  `issue.go:budgetPark` does. Say so in the log and the summary. Record
-  the outcome `handed_off` in `metrics.go`, and show it in `stats`.
-- `docs/teams.md`: how to hand over.
-
-**Done when.** Reassigning #12 before its second run stops that run,
-pushes the branch and records `handed_off`. Reassigning while polako
-waits on a PR stops any fix from starting.
-
-Depends on 2.
-
-Estimate: M
-
-### 4. Notice a reassignment during a run
-
-**Problem.** A run can take 45 minutes. In that time, the new owner's
-shift could start its own run.
-
-**Shape.** `claude.go:armWatchdogs` already watches each run for stalls
-and time limits. Add one more check. Look at the issue every few seconds,
-with the free check polako already uses (`peek.go:issueWatch`). If the
-issue is reassigned, stop the run the way a stall does, and return
-`errHandedOff`. It's off when `-claim=false`.
-
-**Done when.** A fake run stops soon after its issue is reassigned, and
-is recorded as `handed_off`, not a crash. Without a reassignment, nothing
-changes and polako makes no extra full requests.
+**Done when.** In a drain test, you're `bob`. With #12 claimed by `alice`,
+polako works #14. With #12 claimed by `bob`, it works #12 before an
+unassigned #10. With #12 assigned to `bob` and no label, it's skipped.
+With `alice` and `bob` both assigned, `alice` first, `bob` skips it.
 
 Depends on 3.
 
 Estimate: M
 
-### 5. Work your own issues first
+### 5. Claim an issue when picking it up
 
-**Problem.** After a restart, polako may start a new, lower-numbered
-issue while its own PR waits unwatched. Also, assigning someone an issue
-doesn't move it up their queue.
-
-**Shape.** `drain.go:shift.pick`: pick your own ready issues first, lowest
-number first, then unassigned ones. `-strict-order` keeps plain number
-order. Update the README's "lowest open issue" line, and the paragraph in
-`docs/behaviour.md` that says one issue is in flight, keeping both the
-same length. Explain routing in `docs/teams.md`.
-
-**Done when.** With #20 assigned to you and #15 unassigned, polako picks
-#20 first, or #15 under `-strict-order`. The docs line-count test passes.
-
-Depends on 2.
-
-Estimate: S
-
-### 6. Trust a teammate's park comments and plan markers
-
-**Problem.** `unpark` and `status` show a teammate's park as if it was
-done by hand. On a public repo, `plan` doesn't trust a teammate's issues,
-and under `-yes` it skips them.
+**Problem.** Skipping only works if each shift marks what it's working on.
 
 **Shape.**
-- `backlog.go:issueComment`: read `author_association`, which GitHub
-  already sends. `unpark.go:readParkListItem` accepts park comments from
-  you, or from anyone `pr.go:trustedReviewer` accepts.
-- `reconcile_gather.go`: on a public repo, list collaborators with Triage
-  or above once, with `gh api repos/{owner}/{repo}/collaborators`.
-  `reconcile.go` trusts their markers like your own.
-- `unpark`: for a parked issue assigned to someone else, say "assigned to
-  alice; her shift picks it up once needs-human is off, or reassign it".
-- `docs/reconcile.md`: say that teammates count too, at the same length.
+- New `claim.go`: `claimIssue`, called at the start of
+  `issue.go:processIssue` when claims are on. If you hold the claim
+  already, do nothing. If nobody is assigned, run `gh issue edit N
+  --add-assignee @me --add-label polako`, wait 2 seconds, and read the
+  claim back. If someone else was assigned first, remove only yourself and
+  return `errClaimLost`. Leave the label: it's theirs now.
+- `drain.go`: on `errClaimLost`, log it and pick again at once. The rule
+  picks one winner, so there's no need to wait. It isn't a park.
+- If the write fails, don't work the issue unclaimed. Wait a `-poll` and
+  try again. Three failures in a row stop the shift, like a refused fetch
+  does (`drain.go`).
+- `design.go`: claim the named issue the same way. Refuse one claimed by
+  someone else, and print the command to take it. `-brief` files its
+  issue already claimed.
+- `docs/security.md`: why claims are safe on a public repo.
 
-**Done when.** A park comment from a collaborator shows its reason. One
-from a stranger still reads as manual. A teammate's marker on a public
-repo is trusted, and a stranger's isn't.
+**Done when.** If the fake `gh` shows someone assigned first, polako
+removes only itself and works the next issue. If it shows only you,
+polako works it. A failed write starts no run on that issue. polako never
+adds or removes anyone else, and never removes the label.
+
+Depends on 4.
 
 Estimate: M
 
-### 7. Write the team guide
+### 6. Step back when reassigned
+
+**Problem.** After a hand-over, the old shift must stop. Otherwise both
+shifts work the same PR.
+
+**Shape.**
+- `issue.go:dispatchRun`: it already reads the issue's labels before each
+  run. Read the assignees in the same call. If you no longer hold the
+  claim, because you were unassigned or the label was removed, return
+  `errHandedOff`.
+- `pr.go:supervisePR`: while waiting on a PR, also watch the issue. If the
+  claim moved, return `errHandedOff` before any fix run starts.
+- On `errHandedOff`, push any unpushed commits, the way
+  `issue.go:budgetPark` does. Then remove the local worktree and `issue-N`
+  branch if they're clean. Otherwise, if the issue comes back, the skill
+  builds on the stale local branch (Phase 1 prefers it) and its push
+  fails. Say so in the log and the summary. Record the outcome
+  `handed_off` in `metrics.go`, and show it in `stats`.
+- The new owner waits too. If the issue's branch exists on origin and
+  your claim is under a minute old, wait out the minute before the first
+  run. The claim's age comes from the issue's events. The wait gives the
+  old shift time to push.
+- The old shift's `PLAN.md` isn't pushed, so the new run starts from the
+  branch and the thread. A run already going when the issue is reassigned
+  finishes first. Its push may clash with the new owner's: one wasted run
+  at most.
+- `docs/teams.md`: how to hand over.
+
+**Done when.** Reassigning #12 before its second run stops that run,
+pushes the branch, removes the clean worktree and records `handed_off`.
+Reassigning while polako waits on a PR stops any fix from starting. When
+the branch exists, the new owner's first run waits for the minute.
+
+Depends on 5.
+
+Estimate: M
+
+### 7. Trust a teammate's park comments
+
+**Problem.** `unpark` and `status` read park comments from your own
+account only (`unpark.go:readParkListItem`). A teammate's park looks like
+one done by hand, with no reason shown.
+
+**Shape.**
+- `unpark.go:readParkListItem`: with claims on, also accept a park comment
+  from the issue's claim holder. Only Triage or above can make someone the
+  holder, so a stranger's comment still doesn't count.
+- `unpark`: for a parked issue claimed by someone else, say so: "claimed
+  by alice — alice's shift picks it up once needs-human is off, or
+  reassign it".
+
+**Done when.** A park comment from the claim holder shows its reason. One
+from anyone else still reads as manual.
+
+Depends on 4.
+
+Estimate: S
+
+### 8. Write the team guide
 
 **Problem.** Running polako as a team means a few choices nobody has
-written down.
+written down. And the rule "one issue at a time" becomes "one per person".
 
 **Shape.** Fill in `docs/teams.md`:
-- Use one GitHub account per person.
-- A shared bot account means one shared polako (option A). Say when
-  that's the better choice.
+- Turn claims on with `polako setup -apply`. Turn them off with `gh label
+  delete polako`.
+- Use one GitHub account per person. A shared bot account means one shared
+  polako (option A). Say when that's the better choice.
+- The rules: assignee plus `polako` label is that person's polako's. An
+  assignee alone means by hand. Route an issue by assigning it and adding
+  the label. Hand it over by reassigning it.
 - Turn on "Require branches to be up to date", or a merge queue. With
-  several shifts, two PRs can each pass but break together.
+  several shifts, two PRs can each pass but break together. Ticket 2 keeps
+  PRs current.
 - `stats`, logs and spending limits stay on each machine.
 - Everyone needs a polako version with claims. An older one won't claim
   or skip.
+- One person running two shifts still gives each its own `-label`.
 
-Link the page from `docs/install.md`'s "Using it on another project".
+Change the README's "One issue at a time" rule and `docs/VISION.md`'s
+"One issue in flight" to say "per person", and link the guide. Link it
+from `docs/install.md`'s "Using it on another project" too.
 
-**Done when.** The page is under 200 lines, and the README and
-`install.md` link to it. The docs line-count test passes.
+**Done when.** The page is under 200 lines. The README and `VISION.md`
+say "per person", and the README and `install.md` link to the page. The
+docs line-count test passes.
 
-Depends on 2.
+Depends on 6.
 
 Estimate: S
 
-### 8. `status` warns about a PR nobody is fixing
-
-**Problem.** With several shifts merging, PRs break more often. If the
-owner's shift is off, nobody fixes the PR, and nothing says so. `status`
-leaves broken PRs out of "needs you" on purpose
-(`statusrender.go:needsYouParts`), assuming a running shift will fix them.
-
-**Shape.**
-- `status` already reads each PR's conflicts, checks, reviews and last
-  commit time (`status.go:readStatusPRs`). `prView.remediable()` already
-  says whether it's broken.
-- What's new is when it broke. For checks, when the failing check
-  finished: add `completedAt` to `checkNode`. For reviews, when the review
-  was posted: `reviewedAt`, already read. For conflicts, when the main
-  branch last changed: one `gh api repos/{owner}/{repo}/commits?per_page=1`
-  call, made only if some PR has a conflict.
-- Flag a PR when it's been broken for over an hour, nothing has been
-  pushed since, and it isn't parked. An hour is enough because
-  `-max-issue-time` (45 minutes by default) covers fix runs too
-  (`budget.go`). In that time, a running shift either fixes the PR or
-  parks the issue.
-- In "needs you", add a line for each one: "PR #61 (alice's #12) has
-  failed checks for 3h with nothing pushed — `gh issue edit 12
-  --remove-assignee alice --add-assignee @me` to let your shift fix it".
-  For your own PR, say that `polako work` would fix it. Add `unattended`
-  to `-json`. No writes.
-- With `-max-issue-time 0`, a running shift could get flagged. That's only
-  a wrong hint, and reassigning is safe anyway.
-- `docs/teams.md`: explain the warning.
-
-**Done when.** A PR that's been red for 2 hours, with no new commit and
-assigned to `alice`, shows the reassign line. Red for 20 minutes, or with
-a newer commit, or parked: no line. With no assignee, it shows the
-`polako work` line. With no conflicts, `status` makes no extra call.
-
-Depends on 1.
-
-Estimate: M
-
 ## Considered and not proposed
 
+- **Watching for a reassignment during a run.** polako would check the
+  issue every 15 seconds (`peek.go:issueWatch`) and stop the run. But that
+  kills a working run, maybe while it opens its PR. Hand-overs mostly
+  happen when the old shift is off, and a live run costs one wasted run at
+  most. Revisit if `handed_off` records show hand-overs mid-run.
 - **Releasing the claim on a question or park.** Your machine has the plan
   file and any unpushed work. Someone else would start from scratch.
   Reassign when you mean it.
 - **A heartbeat, for takeover or to show who's running.** See option E.
   Revisit if teams often reassign because someone's shift is off. The
-  `handed_off` records will show how often. Show who's running first, and
-  only then think about automatic takeover.
-- **Two assignees meaning "work on it together".** The race only resolves
-  cleanly if the rule is "one assignee or nobody". Assign one person.
+  `handed_off` records will show how often.
+- **Flagging an answered question nobody picked up.** polako can't tell a
+  question from its answer when both come from the same account
+  (`replywait.go:awaitAnswer`). `status` already shows how long each
+  question has been quiet.
+- **Trusting a teammate's plan markers on a public repo.** Today `plan`
+  asks about them at a terminal and `-yes` skips them. Revisit if teams
+  run `plan` on public repos. It would need the collaborators list, which
+  may need write access to read.
 - **A draft PR as the claim.** polako never reruns the skill once a PR
   exists, so the code would never get written.
-- **Splitting issues by number between shifts.** It needs fixed settings,
-  and an absent person's share would sit there.
-- **polako clicking "Update branch".** GitHub's button and merge queue
-  already do it.
 - **Team-wide `stats`.** Run data stays on each machine. Copy the files
   into one folder and point `stats -metrics` at it.
 - **Locking `plan` and `health`.** Two runs at once can file duplicates.
@@ -403,13 +497,18 @@ Estimate: M
 
 Check these before the ticket that needs them:
 
-1. Ticket 2: is 2 seconds long enough to see both shifts' assignments? If
-   GitHub can lag longer, wait longer.
-2. Ticket 2: what happens when an app token, like Actions'
-   `GITHUB_TOKEN`, runs `gh api user` or `--add-assignee @me`?
-3. Ticket 4: does polako's free check (`peek.go`) notice when only the
-   assignees change? If not, read the assignees directly, less often.
-4. Ticket 6: does the collaborators list include org members who only
-   have the org's default access?
-5. Ticket 8: does GitHub report when each check finished? If not, count
+1. Ticket 1: does GitHub report when each check finished? If not, count
    from the last commit. Some PRs would just be flagged a bit early.
+2. Ticket 2: does GitHub report `BEHIND` only under the up-to-date rule?
+   And does it report it before a required review is in? If so, update
+   only once the PR is approved, so CI doesn't rerun after every merge.
+3. Ticket 3: what does an app token, like Actions' `GITHUB_TOKEN`, get
+   from `gh api user` and `viewerPermission`? It should be refused
+   cleanly.
+4. Ticket 4: does the events list keep two same-second assignments in the
+   order GitHub applied them?
+5. Ticket 5: is 2 seconds long enough to see both shifts' assignments? If
+   GitHub can lag longer, wait longer.
+6. Ticket 6: does polako's free check (`peek.go`) notice when only the
+   assignees change? If not, a waiting shift notices at its next full
+   check, within `-poll`.
