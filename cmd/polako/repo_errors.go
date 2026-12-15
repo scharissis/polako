@@ -22,6 +22,9 @@ func checkoutError(ctx context.Context, cfg config) error {
 	if err == nil {
 		return nil
 	}
+	if ctx.Err() != nil {
+		return ctx.Err() // see repoViewError
+	}
 	gap := setupCheckoutGap(ctx, cfg, true)
 	if gap.fix == "" {
 		// rev-parse failed, then worked: a race nobody can act on but a rerun.
@@ -35,7 +38,15 @@ func checkoutError(ctx context.Context, cfg config) error {
 //
 // The checkout is asked first: gh's own errors for a folder with no repo, or
 // a repo with no remote, read like auth trouble, and they aren't.
+//
+// Not after Ctrl+C. A lookup the operator cut short says nothing about the
+// checkout or the login, and every git call made to find out would fail the
+// same way and read as "git can't read -dir". The bare cancellation is what
+// lets the caller say "interrupted" instead.
 func repoViewError(ctx context.Context, cfg config, ghErr error, hint string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if _, err := exec.LookPath("git"); err == nil {
 		if gap := setupCheckoutGap(ctx, cfg, true); gap.fix != "" && !gap.ghCanTry {
 			return gapError(gap, hint)

@@ -92,6 +92,12 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		return err
 	}
 	cfg, rows, defs := readSetup(ctx, cfg, opt.policyLabels)
+	// After Ctrl+C every check still to run fails on the cancelled context,
+	// and a report of those rows would read as a repo missing half its
+	// setup. Print nothing rather than that.
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	next := setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg))
 	renderSetup(out, rpt, cfg, rows, next)
 	if opt.apply {
@@ -104,7 +110,13 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		if gateLabel != "" {
 			cfg.label = gateLabel
 		}
+		if ctx.Err() != nil {
+			return ctx.Err() // a step cut short isn't a failed check
+		}
 		rows = applySetupFiles(ctx, prompt, cfg, rows)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		// The line renderSetup printed came before -apply fixed rows or
 		// chose a gate label; say it again only when that changed it.
 		if after := setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg)); after != next {

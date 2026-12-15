@@ -144,17 +144,40 @@ func useWorkSinks(verbose bool) {
 	}
 }
 
+// exitInterrupted is the exit code when a shutdown signal cancelled the
+// context: 128 plus SIGINT's number, the code a shell reports for a process
+// Ctrl+C killed. Used for every shutdown signal, not only SIGINT. Telling
+// them apart would mean hand-rolling NotifyContext to record which one
+// arrived, and what an operator does about it — rerun — is the same in all
+// three cases.
+const exitInterrupted = 130
+
 // exitOnRunError ends the process for an error out of work or design.
 func exitOnRunError(err error) {
 	if errors.Is(err, context.Canceled) {
-		// 130 for every shutdown signal, not only SIGINT. Telling them apart
-		// would mean hand-rolling NotifyContext to record which one arrived,
-		// and what an operator does about it — rerun, everything is on
-		// GitHub — is the same in all three cases.
 		sinks.logf("interrupted — state is on GitHub; rerun to resume")
-		os.Exit(130)
+		os.Exit(exitInterrupted)
 	}
 	sinks.fatal("stopping: %v", err)
+}
+
+// endReport ends a report verb that returned err. dispatchVerb passes sinks
+// and os.Exit; a test passes a buffer and a recorder. A cancelled context
+// gets one line instead of the error: the chain it arrives in ("could not
+// list the repository's issues: context canceled") reads like a fault to
+// chase. The line leaves out work's "state is on GitHub", which isn't true
+// of update or tidy; every verb re-derives what it needs on a rerun.
+func endReport(u *ui, exit func(int), name string, err error) {
+	switch {
+	case errors.Is(err, errFlagsReported):
+		exit(2) // the usage is already on screen
+	case errors.Is(err, context.Canceled):
+		u.logf("%s: interrupted — rerun to resume", name)
+		exit(exitInterrupted)
+	default:
+		u.narrate(sevError, "%s: %v", name, err)
+		exit(1)
+	}
 }
 
 // dispatchVerb handles every verb but `work`: parses none of work's own
@@ -181,10 +204,7 @@ func dispatchVerb() bool {
 			sinks.style = styleFor(true)
 		}
 		if err := run(); err != nil {
-			if errors.Is(err, errFlagsReported) {
-				os.Exit(2) // the usage is already on screen
-			}
-			sinks.fatal("%s: %v", name, err)
+			endReport(sinks, os.Exit, name, err)
 		}
 	}
 	switch os.Args[1] {

@@ -129,6 +129,9 @@ func syncDefaultBranch(ctx context.Context, cfg config, st *issueState) error {
 		st.fetchAuthFailed = false
 	}
 	if _, err := git(ctx, cfg, "remote", "get-url", "origin"); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err() // Ctrl+C, not a missing remote
+		}
 		cfg.narrate(sevWarning, "no origin remote to fetch in %s, so the default branch is left as it is "+
 			"and a review may run against a stale base: %v", cfg.dir, err)
 		return nil

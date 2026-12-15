@@ -356,6 +356,15 @@ func fakeClaude(mode string) int {
 		return fakeUsageProbe()
 	}
 	switch mode {
+	case "diesofsigint":
+		// A gh or git child taking a terminal's Ctrl+C before polako does.
+		// No handler here, so the default action ends the process. Unix
+		// only: Signal refuses os.Interrupt on Windows, and this returns.
+		if p, err := os.FindProcess(os.Getpid()); err == nil {
+			p.Signal(os.Interrupt)
+			time.Sleep(time.Minute)
+		}
+		return 1
 	case "warmup":
 		// buildFakeCLI's throwaway first exec. It exists to be a process, not
 		// to say anything — but it still has to be a mode, because a child with
@@ -1546,6 +1555,40 @@ func TestShutdownSignalsCoverMoreThanCtrlC(t *testing.T) {
 		if !slices.Contains(got, want) {
 			t.Errorf("shutdownSignals() = %v, want it to carry %v", got, want)
 		}
+	}
+}
+
+// A report verb Ctrl+C'd mid-call used to print the whole chain, ending in
+// "context canceled", and exit 1 — a line that reads like a fault to chase.
+// It gets one plain line and work's 130 instead. A deadline is not an
+// interrupt: a timeout is a real failure and still reads as one.
+func TestEndReportTellsAnInterruptFromAFailure(t *testing.T) {
+	t.Parallel()
+	listing := fmt.Errorf("could not list the repository's issues: %w", context.Canceled)
+	for _, tc := range []struct {
+		name string
+		err  error
+		code int
+		line string
+	}{
+		{"cancelled", context.Canceled, exitInterrupted, "plan: interrupted — rerun to resume\n"},
+		{"cancelled, wrapped twice", fmt.Errorf("label pass: %w", listing), exitInterrupted, "plan: interrupted — rerun to resume\n"},
+		{"bad flags", errFlagsReported, 2, ""},
+		{"timed out", fmt.Errorf("gh api: %w", context.DeadlineExceeded), 1, "plan: gh api: context deadline exceeded\n"},
+		{"failed", errors.New("-design: no such file"), 1, "plan: -design: no such file\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var term bytes.Buffer
+			var codes []int
+			endReport(&ui{terminal: &term, stamp: stampOff}, func(c int) { codes = append(codes, c) }, "plan", tc.err)
+			if !slices.Equal(codes, []int{tc.code}) {
+				t.Errorf("exited %v, want exactly one exit with %d", codes, tc.code)
+			}
+			if got := term.String(); got != tc.line {
+				t.Errorf("printed %q, want %q", got, tc.line)
+			}
+		})
 	}
 }
 

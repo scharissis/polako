@@ -115,6 +115,9 @@ func reclaim(ctx context.Context, cfg config, apply bool) ([]tidyResult, error) 
 	// nil: this sweep isn't about any one about-to-run issue, so there is
 	// nothing to remember a fetch auth failure against.
 	if err := syncDefaultBranch(ctx, cfg, nil); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err() // Ctrl+C: there is no sweep to warn about
+		}
 		cfg.narrate(sevWarning, "sweeping against the default branch as it is: %v", err)
 	}
 
