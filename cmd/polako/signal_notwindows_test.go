@@ -8,9 +8,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/signal"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -45,5 +47,38 @@ func TestSigtermCancelsTheRun(t *testing.T) {
 	case <-ctx.Done():
 	case <-time.After(30 * time.Second):
 		t.Fatal("SIGTERM did not cancel the context, so a running claude would outlive the supervisor")
+	}
+}
+
+// A terminal's Ctrl+C reaches gh and git as well as polako, and a child can
+// die of it before polako's own handler cancels the context. That death has
+// to read as the interrupt: read as gh failing, it got retried, or diagnosed
+// as a checkout git can't read.
+func TestCaptureReadsAChildKilledByCtrlCAsTheInterrupt(t *testing.T) {
+	t.Parallel()
+	bin := fakeCLI(t) // built before the clock starts: the first call compiles it
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The handler landing after the child is dead but inside signalGrace.
+	// On a box slow enough that the child outlives this, the context kills
+	// it instead and the test passes without reaching the grace. It can't
+	// fail falsely.
+	time.AfterFunc(100*time.Millisecond, cancel)
+	_, err := capture(ctx, t.TempDir(), fakeEnv(fakeClaudeEnv, "diesofsigint"), bin)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("capture = %v, want context.Canceled", err)
+	}
+}
+
+// The grace is only a wait. A child killed by something else, with no
+// shutdown on the way, still fails as itself.
+func TestCaptureKeepsAChildKilledByASignalAloneAsAFailure(t *testing.T) {
+	t.Parallel()
+	_, err := capture(context.Background(), t.TempDir(), fakeEnv(fakeClaudeEnv, "diesofsigint"), fakeCLI(t))
+	if err == nil || errors.Is(err, context.Canceled) {
+		t.Fatalf("capture = %v, want the child's own failure", err)
+	}
+	if !strings.Contains(err.Error(), "signal: interrupt") {
+		t.Errorf("capture = %v, want it to name the signal", err)
 	}
 }
