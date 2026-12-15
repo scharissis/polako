@@ -64,7 +64,7 @@ type reconPR struct {
 	} `json:"closingIssuesReferences"`
 }
 
-// stubHit is one "not implemented" in the code. text is the line itself,
+// stubHit is one line of code stubPattern matched. text is the line itself,
 // read to match it to an item and never printed.
 type stubHit struct {
 	path string
