@@ -21,9 +21,11 @@ each PR starts from the last merge and can't conflict with another. With
 claims, it's one issue per person. Three people means three PRs open at
 once, and they can conflict. Each conflict costs a fix run. That's what a
 team pays for speed. The README and `docs/VISION.md` would say "one issue
-at a time per person". Nobody outside this repo has asked for this yet, and
-this repo has one developer. So the first two tickets help everyone, and
-the rest stays behind the switch.
+at a time per person".
+
+Claims are off until a repo turns them on. That protects solo users; it
+doesn't hold teams back. One answer to `setup` turns claims on for the
+whole team, and polako points out a team that forgot.
 
 ## What exists today
 
@@ -121,9 +123,11 @@ issue assigned without it is being worked by hand. Every other polako
 skips both. If two claim at once, the first assignment wins. You keep the
 claim through questions, parks and PRs, and your own issues come first.
 To hand one over, reassign it: the old shift pushes what it has and
-stops. Two more changes help everyone. `status` flags a PR that's been
-broken for an hour with nothing pushed. And polako updates a PR that's
-fallen behind main, when the repo requires it.
+stops. If a repo without claims has open polako PRs from another
+account, `status` and `setup` suggest turning claims on. Two more changes
+help everyone. `status` flags a PR that's been broken for an hour with
+nothing pushed. And polako updates a PR that's fallen behind main, when
+the repo requires it.
 
 ## For one developer
 
@@ -135,11 +139,13 @@ Nothing gets worse:
   PR is broken and nothing is fixing it, say after your shift stopped
   overnight. And polako updates a PR that's behind main, if your repo
   requires that. Today it just waits.
-- Why not turn claims on for everyone? Then polako would skip any issue
-  you'd assigned to yourself without the label, and your queue would
-  shrink for no reason. And a flag that teams must remember fails on the
-  one teammate who forgets it. A switch stored in GitHub fixes both. It's
-  off on solo repos, and on for every teammate at once.
+- Why not turn claims on for everyone? A solo user would pay three ways.
+  polako would skip any issue you'd assigned to yourself without the
+  label. It would put your name and a label on every issue it works. And
+  it would refuse a token that can't assign issues, which may include
+  GitHub Actions' own. A per-person flag is no better: it fails on the
+  one teammate who forgets it. A switch stored in GitHub avoids both.
+  It's off on solo repos, and on for every teammate at once.
 
 ## What this may read and write
 
@@ -290,6 +296,14 @@ at all. A team shouldn't rely on each person remembering a flag.
   fails, or your account can't assign issues, they refuse to start and say
   why: run polako under your own account, or delete the label if you work
   alone. `-dry-run` may still look.
+- A team that never turned claims on gets told. With claims off,
+  `status` asks for `author` and `isCrossRepository` in the PR list it
+  already reads. If an open polako PR, from a branch in this repo, has
+  another author, it adds a hint: "someone else runs polako here — turn
+  on claims with `polako setup -apply`". Telling authors apart needs your
+  username, so `status` reads it once, and only when a polako PR is open.
+  `setup`'s `claims` row shows the same hint, from the same two reads. A
+  solo user never sees it. `work` makes no extra call.
 - To turn claims off, `gh label delete polako`. That also takes the label
   off every issue. `docs/setup.md` says so.
 - CLAUDE.md: name the new label in `setup`'s invariant.
@@ -297,7 +311,9 @@ at all. A team shouldn't rely on each person remembering a flag.
 **Done when.** `setup -apply`, answered `y`, creates the marked label.
 `-apply -yes` doesn't. Without the label, a drain makes exactly today's
 `gh` calls. With it, an account below Triage is refused at preflight with
-that message.
+that message. With claims off, `status` shows the hint for an open
+`issue-N` PR by `alice` when you're `bob`. It shows nothing when the PR is
+yours or comes from a fork.
 
 Estimate: M
 
