@@ -13,6 +13,15 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.43.1]
+
+### What's Changed
+* docs: design a shared backlog with per-repo claims by @scharissis in https://github.com/scharissis/polako/pull/796
+* fix: plan and status work on a gh older than 2.94.0 by @scharissis in https://github.com/scharissis/polako/pull/797
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.43.0...v0.43.1
+
 ## [0.43.0]
 
 ### What's Changed
