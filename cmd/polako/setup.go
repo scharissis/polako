@@ -104,6 +104,7 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		if gateLabel != "" {
 			cfg.label = gateLabel
 		}
+		rows = applyClaims(ctx, prompt, cfg, rows)
 		rows = applySetupFiles(ctx, prompt, cfg, rows)
 		// The line renderSetup printed came before -apply fixed rows or
 		// chose a gate label; say it again only when that changed it.
@@ -141,6 +142,9 @@ func setupConfig(opt setupOptions) (config, error) {
 		ghRetryWait: ghRetryDelay,
 		skill:       defaultSkill,
 		label:       opt.label,
+		// setup has no -branch-prefix; the claims row's hint looks for PRs on
+		// the default one.
+		branchPrefix: "issue-",
 	}
 	abs, err := filepath.Abs(opt.dir)
 	if err != nil {
@@ -212,7 +216,7 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 	// setup_checkout.go.
 	gap := setupCheckoutGap(ctx, cfg, gitOK)
 	noCheckout := gap.fix != "" && !gap.ghCanTry
-	var repoGap string
+	var repoGap, permission string
 	fixShown := false
 	switch {
 	case !ghOK:
@@ -239,6 +243,7 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		} else {
 			cfg.repo, cfg.ghRepo = result.view.NameWithOwner, result.view.NameWithOwner
 			cfg.visibility = result.view.Visibility
+			permission = result.view.ViewerPermission
 			rows = append(rows, setupRepoOKRow(result.view, cfg.label), setupIssuesEnabledRow(result))
 		}
 	}
@@ -274,6 +279,9 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		rows = append(rows, setupBranchProtectionRow(ctx, cfg, repoGap, gitOK))
 	}
 	rows = append(rows, setupDeleteBranchOnMergeRow(ctx, cfg, repoGap))
+	// Before the label rows: applyClaims finds its row as the first one named
+	// "claims", and a -label of that name would otherwise come first.
+	rows = append(rows, setupClaimsRows(ctx, cfg, repoGap, permission)...)
 	defs := setupLabelDefs(cfg, policyLabels)
 	rows = append(rows, setupLabelRows(ctx, cfg, repoGap, defs)...)
 	return cfg, rows, defs
@@ -300,6 +308,10 @@ type setupRepoView struct {
 	NameWithOwner    string `json:"nameWithOwner"`
 	Visibility       string `json:"visibility"`
 	HasIssuesEnabled *bool  `json:"hasIssuesEnabled"`
+	// ViewerPermission is asked for beside hasIssuesEnabled, for the claims
+	// rows (setupClaimsRows); empty on the fallback read, which the rows say
+	// they couldn't tell.
+	ViewerPermission string `json:"viewerPermission"`
 }
 
 // setupRepoViewResult carries readSetupRepoView's answer through retryRead,
@@ -315,7 +327,7 @@ type setupRepoViewResult struct {
 // rejects the whole call before it asks GitHub anything — the same shape
 // listOpenIssues falls back through on an old gh's sub-issue fields.
 func readSetupRepoView(ctx context.Context, cfg config) (setupRepoViewResult, error) {
-	out, err := gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility,hasIssuesEnabled")
+	out, err := gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility,hasIssuesEnabled,viewerPermission")
 	issuesKnown := true
 	if unknownJSONField(err) {
 		issuesKnown = false

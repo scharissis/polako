@@ -148,7 +148,8 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 	if err != nil {
 		return err
 	}
-	snap.notes = notes
+	// Scope notes first: readStatus may have added its own (the claims hint).
+	snap.notes = append(notes, snap.notes...)
 	snap.labelSource = labelSource
 	// After readStatus has returned, not inside it: nothing the GitHub read
 	// derives — queues, next, needs you — can see run data this way.
@@ -392,7 +393,10 @@ type statusPR struct {
 	branch string
 	issue  int // the issue its branch names, or 0 if the suffix is not a number
 	url    string
-	view   prView
+	// author and crossRepo feed the claims-off hint (claimsOffNote).
+	author    string
+	crossRepo bool
+	view      prView
 	// detailed is false for a PR past the statusPRs cap, whose view was never
 	// looked up. Rendering it as though everything were unknown would be a
 	// claim about GitHub that nobody made.
@@ -453,6 +457,9 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 		return snap, err
 	}
 	snap.unattended = unattendedPRs(snap.prs, snap.queues, now)
+	if note := claimsOffNote(ctx, cfg, snap.prs); note != "" {
+		snap.notes = append(snap.notes, note)
+	}
 	// Best-effort, like every claude-CLI read this binary makes: a probe
 	// that fails leaves the row out of the report rather than failing the
 	// snapshot, on a machine that is possibly not even the one running a
@@ -520,7 +527,7 @@ func quietFor(comments []issueComment, now time.Time) (time.Duration, bool) {
 func readStatusPRs(ctx context.Context, cfg config, q issueQueues) ([]statusPR, []int, error) {
 	raw, err := retryRead(ctx, cfg, "listing open PRs", func() ([]byte, error) {
 		return gh(ctx, cfg, "pr", "list", "--state", "open", "--limit", "200",
-			"--json", "number,headRefName,url")
+			"--json", "number,headRefName,url,author,isCrossRepository")
 	})
 	if err != nil {
 		return nil, nil, err
@@ -563,6 +570,10 @@ func branchPRs(raw []byte, prefix string, q issueQueues) ([]statusPR, error) {
 		Number      int    `json:"number"`
 		HeadRefName string `json:"headRefName"`
 		URL         string `json:"url"`
+		Author      struct {
+			Login string `json:"login"`
+		} `json:"author"`
+		IsCrossRepository bool `json:"isCrossRepository"`
 	}
 	if err := json.Unmarshal(raw, &listed); err != nil {
 		return nil, fmt.Errorf("parsing PR list: %w", err)
@@ -578,7 +589,8 @@ func branchPRs(raw []byte, prefix string, q issueQueues) ([]statusPR, error) {
 		if !ok || !slices.Contains(open, issue) {
 			continue
 		}
-		out = append(out, statusPR{number: p.Number, branch: p.HeadRefName, issue: issue, url: p.URL})
+		out = append(out, statusPR{number: p.Number, branch: p.HeadRefName, issue: issue, url: p.URL,
+			author: p.Author.Login, crossRepo: p.IsCrossRepository})
 	}
 	slices.SortFunc(out, func(a, b statusPR) int {
 		if a.issue != b.issue {

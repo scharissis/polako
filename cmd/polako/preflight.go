@@ -125,6 +125,19 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 			return err
 		}
 	}
+	// Both verbs that start runs on the backlog's issues: a design run works
+	// one, and with claims on it must be claimable like any other.
+	on, viewer, refusal, err := claimsGate(ctx, *cfg)
+	if err != nil {
+		return err
+	}
+	if err := refuseOrNote(*cfg, refusal, cfg.dryRun); err != nil {
+		return err
+	}
+	cfg.claims = on
+	if refusal == nil {
+		cfg.claimsViewer = viewer
+	}
 	cfg.claudeVersion = claudeVersion(ctx, *cfg)
 	// The records and each PR's ran-on block read provider, the block even
 	// under -metrics off; a dry run writes neither, so it skips the extra
@@ -187,6 +200,9 @@ func preflightPairs(cfg config) [][2]string {
 			"resolving the next issue only — no claude run, no GitHub write, no run data"})
 	}
 	pairs = append(pairs, [2]string{"model", modelRow(cfg)})
+	if cfg.claimsViewer != "" {
+		pairs = append(pairs, [2]string{"claims", "on — this shift runs as " + cfg.claimsViewer})
+	}
 	if line := limitsRow(cfg); line != "" {
 		pairs = append(pairs, [2]string{"limits", line})
 	}
