@@ -196,19 +196,25 @@ func TestDrainRetriesAFailedClaim(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
 	st := bobClaimsState(map[string]*fakeIssue{"1": {Open: true}})
-	st.PRs = map[string]*fakePR{"issue-1": {Number: 9, State: "MERGED"}}
 	st.FailReads = map[string]int{"issue edit": 1}
-	cfg, path := claimsDrainConfigAt(t, st)
+	cfg, _ := claimsDrainConfigAt(t, st)
+	cfg.once = true
+	args := watchClaudeArgs(t, &cfg)
 
 	if err := drain(context.Background(), cfg); err != nil {
 		t.Fatalf("drain = %v", err)
 	}
-	if finalGhState(t, path).Issues["1"].Open {
-		t.Error("#1 still open — the retried claim should have gone on to merge")
+	if got := args(); len(got) != 1 {
+		t.Errorf("claude ran %d times, want once — after the retried claim", len(got))
 	}
-	if out := buf.String(); !strings.Contains(out, "trying the pickup again") ||
-		!strings.Contains(out, "(1 of 3 before the shift stops)") {
-		t.Errorf("log has no claim hold:\n%s", out)
+	out := buf.String()
+	for _, want := range []string{"(1 of 3 before the shift stops)", "issue #1: claimed as bob"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log is missing %q\ngot:\n%s", want, out)
+		}
+	}
+	if strings.Index(out, "claimed as bob") < strings.Index(out, "1 of 3") {
+		t.Error("claimed before the hold")
 	}
 }
 
@@ -230,6 +236,23 @@ func TestDrainStopsAfterThreeFailedClaims(t *testing.T) {
 	}
 	if got := args(); len(got) != 0 {
 		t.Errorf("claude ran on an unclaimed issue: %v", got)
+	}
+}
+
+// A claim that keeps failing holds back a new run, not the wait on a PR
+// that's already open.
+func TestDrainFailedClaimStillWaitsOnAnOpenPR(t *testing.T) {
+	t.Parallel()
+	st := bobClaimsState(map[string]*fakeIssue{"1": {Open: true}})
+	st.PRs = map[string]*fakePR{"issue-1": {Number: 9, State: "MERGED"}}
+	st.FailReads = map[string]int{"issue edit": claimHoldLimit}
+	cfg, path := claimsDrainConfigAt(t, st)
+
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain = %v, want the PR waited on to merge", err)
+	}
+	if finalGhState(t, path).Issues["1"].Open {
+		t.Error("#1 still open — its PR should have been waited on")
 	}
 }
 
