@@ -33,7 +33,14 @@ in the PR body rather than doing it quietly.
   second `work` with a disjoint `-label` is trading it, on purpose, for
   priority or throughput, and pays at most a remediation run — so nothing in
   the binary locks, refuses or waits on another run's PR. Keep the labels
-  disjoint; that is the one rule.
+  disjoint; that is the one rule. With claims on (`claims.go`,
+  `docs/teams.md`) it is one issue at a time *per person*: each shift skips
+  issues someone else holds (`claimqueue.go`) and works its own first, so
+  several people's PRs can be open at once and can conflict — the same
+  trade, made by the repo instead of by the operator. Claims skip; they
+  still never lock, refuse or wait on another run's PR. One person running
+  two shifts still keeps their labels disjoint: claims can't tell the two
+  apart.
 - **All orchestration state lives in GitHub** — issues, comments, labels, PRs,
   branches. Nothing durable is read back: kill the process anywhere, rerun it
   later, and it re-derives state from GitHub alone. Anything wanting a local
