@@ -37,6 +37,9 @@ const (
 	// claimsUnmarked is a `polako` label without the marker: off, but setup
 	// offers to mark it.
 	claimsUnmarked
+	// claimsGateNamed is a `polako` label carrying the gate-label marker: off,
+	// and never offered the claims marker, which would wipe the gate's.
+	claimsGateNamed
 )
 
 // readClaims reads the switch with one label lookup.
@@ -47,6 +50,8 @@ func readClaims(ctx context.Context, cfg config) (claimsMode, error) {
 		return claimsOff, err
 	case !exists:
 		return claimsOff, nil
+	case desc == gateLabelDescription:
+		return claimsGateNamed, nil
 	case desc != claimsLabelDescription:
 		return claimsUnmarked, nil
 	default:

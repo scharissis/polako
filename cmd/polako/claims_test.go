@@ -204,6 +204,38 @@ func TestSetupOffersTheMarkerToAnUnmarkedPolakoLabel(t *testing.T) {
 	}
 }
 
+// One label can't be both the gate and the switch: neither marker may
+// overwrite the other.
+func TestSetupKeepsTheGateLabelAndClaimsSwitchApart(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	cfg := setupCfg(t, &ghState{
+		Labels:            []string{needsHumanLabel, proposedLabel, awaitingAnswerLabel, claimsLabel},
+		LabelDescriptions: map[string]string{claimsLabel: gateLabelDescription},
+	}, checkout)
+	cfg.label = claimsLabel
+	logPath := filepath.Join(t.TempDir(), "gh.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, logPath)
+
+	cfg, rows, defs := readSetup(context.Background(), cfg, false)
+	if r := findSetupRow(t, rows, claimsRowName); !strings.Contains(r.detail, "is the gate label") {
+		t.Errorf("claims row = %+v, want it to say the label is the gate label", r)
+	}
+	var out strings.Builder
+	prompt := newSetupPrompt(strings.NewReader("y\ny\ny\n"), &out, false)
+	rows, _ = applySetup(context.Background(), prompt, cfg, rows, defs)
+	_ = applyClaims(context.Background(), prompt, cfg, rows)
+	if got := ghCalls(t, logPath, "label edit "+claimsLabel); got != 0 {
+		t.Errorf("label edit %s calls = %d, want 0 — one marker would wipe the other", claimsLabel, got)
+	}
+	if strings.Contains(out.String(), "Will several people") {
+		t.Error("offered to turn claims on over the gate label")
+	}
+	if !setupFailed(rows) {
+		t.Error("-label polako should fail the report: it names the claims switch")
+	}
+}
+
 func TestSetupClaimsOnShowsWhetherThisAccountCanAssign(t *testing.T) {
 	t.Parallel()
 	for perm, wantStatus := range map[string]string{"WRITE": setupOK, "READ": setupMissing} {

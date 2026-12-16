@@ -31,6 +31,9 @@ func setupClaimsRows(ctx context.Context, cfg config, repoGap, permission string
 		return []setupRow{{name: claimsRowName, status: setupUnknown, detail: err.Error()}}
 	}
 	switch mode {
+	case claimsGateNamed:
+		return []setupRow{{name: claimsRowName, status: setupOK,
+			detail: "off — the " + claimsLabel + " label is the gate label; rename it to turn claims on"}}
 	case claimsUnmarked:
 		return []setupRow{{name: claimsRowName, status: setupOK, detail: claimsUnmarkedDetail}}
 	case claimsOff:
