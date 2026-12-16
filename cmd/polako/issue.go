@@ -235,6 +235,14 @@ func waitsOnPR(pr *pullRequest) bool {
 // this call learns. Everything durable is on GitHub; st only saves re-deriving
 // it within one process.
 func processIssue(ctx context.Context, cfg config, issue int, st *issueState) error {
+	// Ahead of every other GitHub call, so a claim lost to a teammate costs
+	// nothing more. With claims off it is free. A claim that didn't land only
+	// holds back a new run, the way a refused fetch does: an open PR is still
+	// waited on.
+	claimHeld := claimIssue(ctx, cfg, issue)
+	if claimHeld != nil && !errors.Is(claimHeld, errClaimWriteHeld) {
+		return claimHeld
+	}
 	r := &issueLoop{
 		ctx:    ctx,
 		cfg:    cfg,
@@ -287,6 +295,9 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 		if !waitsOnPR(pr) {
 			// After the PR check, not before: a PR already open needs no fetch
 			// to be waited on, only a new run does (issue #595).
+			if claimHeld != nil {
+				return claimHeld
+			}
 			if st.fetchAuthFailed {
 				return errFetchAuthHeld
 			}

@@ -248,6 +248,14 @@ type fakeIssue struct {
 	// promises no assignment order, so a test proves the holder came from
 	// the events.
 	Assignees []string `json:"assignees"`
+	// RaceAssignee is a teammate's claim landing just ahead of this shift's:
+	// the next `issue edit --add-assignee` adds them first, then the viewer.
+	RaceAssignee string `json:"race_assignee"`
+	// LabelLag is GitHub not yet showing the label a claim just added: the
+	// claim's write assigns but doesn't label.
+	LabelLag bool `json:"label_lag"`
+	// EventsLag is the events API not yet listing any assignment.
+	EventsLag bool `json:"events_lag"`
 
 	// BlockedBy names the issues this one's blockedBy connection reports,
 	// rendered with a "state" key read off each named issue's own Open bool
@@ -761,6 +769,18 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			fields = append(fields, fmt.Sprintf(`"subIssuesSummary":{"total":%d,"completed":%d}`,
 				is.SubIssues, is.SubIssuesCompleted))
 		}
+		if strings.Contains(want, "number") {
+			fields = append(fields, fmt.Sprintf(`"number":%s`, at(2)))
+		}
+		if strings.Contains(want, "assignees") {
+			// claimIssue's read. Sorted, as the listing serves them: only the
+			// events say who came first.
+			var as []string
+			for _, a := range slices.Sorted(slices.Values(is.Assignees)) {
+				as = append(as, fmt.Sprintf(`{"login":%q}`, a))
+			}
+			fields = append(fields, `"assignees":[`+strings.Join(as, ",")+`]`)
+		}
 		return "{" + strings.Join(fields, ",") + "}", changed, 0
 
 	case "api events":
@@ -770,6 +790,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return "", false, 1
 		}
 		var events []string
+		if is.EventsLag {
+			return "[]", false, 0
+		}
 		for i, a := range is.Assignees {
 			events = append(events, fmt.Sprintf(`{"id":%d,"event":"labeled"}`, 100+2*i),
 				fmt.Sprintf(`{"id":%d,"event":"assigned","assignee":{"login":%q}}`, 101+2*i, a))
@@ -922,6 +945,13 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 					return "", false, 1
 				}
 				created.Labels = append(created.Labels, args[i+1])
+			case "--assignee":
+				// design -brief, filing its issue already claimed.
+				if args[i+1] != "@me" {
+					fmt.Fprintf(os.Stderr, "fake gh: assigning %q, not @me\n", args[i+1])
+					return "", false, 1
+				}
+				created.Assignees = append(created.Assignees, viewerLogin(st))
 			case "--milestone":
 				created.Milestone = args[i+1]
 			case "--title":
@@ -954,6 +984,34 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		if ms := flagVal("--milestone"); ms != "" {
 			is.Milestone = ms
 			return "", true, 0
+		}
+		// claimIssue's writes. Only @me is ever passed, so anything else is a
+		// polako touching someone else's assignment, and fails loudly.
+		if a := flagVal("--add-assignee"); a != "" {
+			if a != "@me" {
+				fmt.Fprintf(os.Stderr, "fake gh: assigning %q, not @me\n", a)
+				return "", false, 1
+			}
+			if is.RaceAssignee != "" {
+				is.Assignees = append(is.Assignees, is.RaceAssignee)
+				is.RaceAssignee = ""
+			}
+			if !slices.Contains(is.Assignees, viewerLogin(st)) {
+				is.Assignees = append(is.Assignees, viewerLogin(st))
+			}
+			if is.LabelLag {
+				return "", true, 0
+			}
+		}
+		if a := flagVal("--remove-assignee"); a != "" {
+			if a != "@me" {
+				fmt.Fprintf(os.Stderr, "fake gh: unassigning %q, not @me\n", a)
+				return "", false, 1
+			}
+			is.Assignees = slices.DeleteFunc(is.Assignees, func(l string) bool { return l == viewerLogin(st) })
+			if flagVal("--add-label") == "" && flagVal("--remove-label") == "" {
+				return "", true, 0
+			}
 		}
 		if label := flagVal("--remove-label"); label != "" {
 			is.Labels = slices.DeleteFunc(is.Labels, func(l string) bool { return l == label })

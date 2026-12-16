@@ -259,6 +259,11 @@ type config struct {
 	// read. See claims.go.
 	claims       bool
 	claimsViewer string
+	// claimSettle is how long a claim waits before reading itself back
+	// (claim.go). A seam like ghRetryWait: pinConfig pins it to
+	// claimSettleDelay, and zero — a config a test builds by hand — waits not
+	// at all.
+	claimSettle time.Duration
 	// goBin is a test seam like ghBin: `polako update` is the one caller, for
 	// `go env` and `go install`. No flag sets it — updateConfig pins it to
 	// "go".
@@ -513,6 +518,7 @@ func pinConfig(cfg *config, local localFlags) error {
 	cfg.peek = defaultPeekInterval
 	cfg.resumeCeiling = defaultResumeCeiling
 	cfg.usageTimeout = defaultUsageProbeTimeout
+	cfg.claimSettle = claimSettleDelay
 	abs, err := filepath.Abs(cfg.dir)
 	if err != nil {
 		return fmt.Errorf("resolving -dir: %w", err)

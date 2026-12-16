@@ -30,6 +30,19 @@ Your own claims come first: your shift works the issues you hold, lowest
 first, before any unassigned one. After a restart it finishes your issue
 before starting another.
 
+## Claiming
+
+Before it works an unassigned issue, a shift assigns you and adds the
+`polako` label, waits two seconds, and reads the claim back. If two shifts
+claim at once, the first assignment wins. The other shift removes only
+itself, leaves the label, and picks another issue straight away. That's not
+a park.
+
+If the claim can't be written, no run starts. The shift waits a `-poll` and
+tries again, and stops after three failures in a row. `polako design`
+claims its issue the same way, refuses one someone else holds, and prints
+the command to take it over. `-brief` files its issue already claimed.
+
 `polako status` lists what others hold on a `taken` row, and
 `polako work -dry-run` names what it skipped.
 
@@ -48,7 +61,6 @@ can't claim, route or hand over an issue.
 
 ## Not yet
 
-A shift doesn't yet assign itself when it picks up an unassigned issue, and
-a shift whose issue was reassigned doesn't yet step back. Until both land,
-two shifts can still reach the same unassigned issue: assign it first, or
-keep the shifts on disjoint `-label`s.
+A shift whose issue was reassigned doesn't yet step back. Until it does,
+reassigning an issue a running shift holds can leave both shifts working
+it: stop the old shift first.
