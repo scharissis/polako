@@ -277,10 +277,12 @@ type fakePR struct {
 	// MergeState is `pr view`'s mergeStateStatus and ReviewDecision its
 	// reviewDecision, both empty unless a test sets them. An accepted
 	// update-branch call turns BEHIND into CLEAN; RefuseUpdate turns it down
-	// the way GitHub does when the expected head no longer matches.
+	// the way GitHub does when the expected head no longer matches, and
+	// FlakyUpdate fails that many calls first with a 502.
 	MergeState     string `json:"merge_state"`
 	ReviewDecision string `json:"review_decision"`
 	RefuseUpdate   bool   `json:"refuse_update"`
+	FlakyUpdate    int    `json:"flaky_update"`
 
 	// Head is the commit `pr view` reports, and Checks the conclusions of its
 	// rollup — "PENDING" for one that has not finished yet. A remediation run
@@ -1153,6 +1155,11 @@ func answerUpdateBranch(st *ghState, args []string) (out string, changed bool, c
 	for _, pr := range st.PRs {
 		if strconv.Itoa(pr.Number) != num {
 			continue
+		}
+		if pr.FlakyUpdate > 0 {
+			pr.FlakyUpdate--
+			fmt.Fprintf(os.Stderr, "gh: Bad Gateway (HTTP 502)\n")
+			return "", true, 1
 		}
 		if pr.RefuseUpdate || sha != pr.Head {
 			fmt.Fprintf(os.Stderr, "gh: expected head sha didn't match current head ref. (HTTP 422)\n")

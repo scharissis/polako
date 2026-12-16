@@ -543,8 +543,18 @@ func TestSupervisePRWaitsOnARefusedUpdate(t *testing.T) {
 	if len(updates) != 1 {
 		t.Errorf("update-branch calls = %q, want one per head, not one per poll", updates)
 	}
-	if !strings.Contains(log, "updating PR #9's branch was refused") {
+	if !strings.Contains(log, "updating PR #9's branch failed") {
 		t.Errorf("log = %q, want the refusal reported", log)
+	}
+}
+
+// A blip isn't a refusal: the next poll tries the same head again, and the
+// update lands.
+func TestSupervisePRRetriesAnUpdateThatHitABlip(t *testing.T) {
+	t.Parallel()
+	updates, _ := superviseBehind(t, &fakePR{MergeState: "BEHIND", FlakyUpdate: 1})
+	if len(updates) != 2 {
+		t.Errorf("update-branch calls = %q, want the 502 retried once", updates)
 	}
 }
 

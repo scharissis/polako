@@ -74,8 +74,10 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	// second, fuller review against the same commit.
 	var remediatedReview time.Time
 	var remediatedReviewHead string
-	// The head the last update-branch call was made from.
+	// The head the update-branch call is done with, and how many times in a
+	// row it has failed for a reason other than a refusal.
 	var updatedHead string
+	var updateFails int
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -128,10 +130,16 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			}
 		case pr.wantsUpdate() && pr.head != updatedHead:
 			// Once per head: GitHub can still say BEHIND for a poll or two
-			// after an update it accepted, and a refusal that isn't about the
-			// head would otherwise be retried every poll. A new head re-arms it.
-			updatedHead = pr.head
-			updateBranch(ctx, cfg, prNumber, pr.head)
+			// after an update it accepted, and a refusal (a 4xx) would only be
+			// refused again. A blip is retried on later polls, ghReads tries in
+			// all. A new head re-arms it.
+			uerr := updateBranch(ctx, cfg, prNumber, pr.head)
+			if uerr != nil && !updateRefused(uerr) {
+				updateFails++
+			}
+			if uerr == nil || updateRefused(uerr) || updateFails >= ghReads {
+				updatedHead, updateFails = pr.head, 0
+			}
 		default:
 			quiet = true
 			// A PR a bot keeps editing can wake this every few seconds; an
@@ -745,17 +753,26 @@ func (p prView) wantsUpdate() bool {
 
 // updateBranch asks GitHub to merge the base into the PR's branch, pinned to
 // the head this poll saw so a push in between turns it down rather than
-// being merged over. Best-effort: a refusal is logged and the wait goes on.
-// It never merges the PR and never writes to the base branch.
-func updateBranch(ctx context.Context, cfg config, prNumber int, head string) {
+// being merged over. Best-effort: a failure is logged and the wait goes on.
+// It never merges the PR and never writes to the base branch. The pin also
+// makes a retry safe: a second call after one that landed is turned down.
+func updateBranch(ctx context.Context, cfg config, prNumber int, head string) error {
 	cfg.logf("PR #%d is behind its base — asking GitHub to update the branch", prNumber)
 	_, err := gh(ctx, cfg, "api", "-X", "PUT",
 		fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/update-branch", prNumber),
 		"-f", "expected_head_sha="+head)
 	if err != nil {
-		cfg.narrate(sevWarning, "updating PR #%d's branch was refused (%v) — still waiting; "+
+		cfg.narrate(sevWarning, "updating PR #%d's branch failed (%v) — still waiting; "+
 			"click \"Update branch\" on the PR if it stays behind", prNumber, err)
 	}
+	return err
+}
+
+// updateRefused reports an update GitHub answered and turned down — a moved
+// head, no permission — matched on gh's "(HTTP 4xx)" wording, as
+// isNotFoundError is. Anything else (a 5xx, a timeout) is worth another try.
+func updateRefused(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "(HTTP 4")
 }
 
 // reviewNote explains a PR that is merely waiting on a person. Without it the
