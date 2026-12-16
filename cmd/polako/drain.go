@@ -323,6 +323,7 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 		return 0, false, err
 	}
 	s.lastContainers = q.containers
+	s.stepBackFromPutDown(ctx, q.taken)
 	logHeldBack(s.cfg, q.heldBack, s.skip)
 	closedNow, retiredNow, err := closeFinishedContainers(ctx, s.cfg, q.containers, s.commentedContainers, s.closedContainers)
 	s.closedEpics = append(s.closedEpics, closedNow...)
@@ -343,6 +344,22 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	// owes an answer on.
 	issue, err = awaitAnswer(ctx, s.cfg, blocked, s.states)
 	return issue, false, err
+}
+
+// stepBackFromPutDown steps back from each issue this shift put down for an
+// answer that someone else holds now. A taken issue is never picked, so
+// processIssue — where every other step back happens — would never see it,
+// and the summary would go on calling it this shift's to wait on.
+func (s *shift) stepBackFromPutDown(ctx context.Context, taken []takenInfo) {
+	for _, t := range taken {
+		st := s.states[t.number]
+		if st == nil || !st.awaiting {
+			continue
+		}
+		r := &issueLoop{ctx: ctx, cfg: s.cfg, issue: t.number, st: st, tally: &st.tally}
+		_ = r.handedOff(0)
+		_ = s.handleOutcome(ctx, t.number, st, errHandedOff) // never fatal for errHandedOff
+	}
 }
 
 // pickSkip is s.skip plus the issues this shift stepped back from, less any

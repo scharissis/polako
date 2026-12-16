@@ -99,6 +99,47 @@ func TestDrainDoesNotReclaimAnIssueYouUnassigned(t *testing.T) {
 	}
 }
 
+// Put down for an answer, then reassigned: a taken issue is never picked, so
+// the step back happens at the listing, and the summary stops calling it
+// this shift's to wait on.
+func TestDrainStepsBackFromAQuestionReassignedWhileItWaits(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	one := bobHolds(0)
+	one.HandOverOnList = 3
+	st := bobClaimsState(map[string]*fakeIssue{"1": one, "2": {Open: true}})
+	st.Labels = append(st.Labels, awaitingAnswerLabel)
+	st.PRs = map[string]*fakePR{"issue-2": {Number: 9, State: "MERGED"}}
+	cfg, _ := claimsDrainConfigAt(t, st)
+	setFakeEnv(&cfg, fakeClaudeEnv, "asks")
+	records := t.TempDir()
+	cfg.rec = newRecorder(records)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := drain(ctx, cfg); err != nil {
+		t.Fatalf("drain = %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"leaving it for a human", "issue #1 was handed over on GitHub", "handed off #1"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log is missing %q\ngot:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "waiting #1") {
+		t.Errorf("summary still has #1 waiting on a reply\ngot:\n%s", out)
+	}
+	var handed int
+	for _, r := range terminalRecords(t, records, cfg.repo) {
+		if r.Issue == 1 && r.Outcome == issueHandedOff {
+			handed++
+		}
+	}
+	if handed != 1 {
+		t.Errorf("handed_off records for #1 = %d, want 1", handed)
+	}
+}
+
 // Reassigned while the shift waits on a red PR: no fix run starts.
 func TestSupervisePRStepsBackBeforeAFixRun(t *testing.T) {
 	t.Parallel()
