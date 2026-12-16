@@ -72,6 +72,25 @@ func TestClaimIssueClaimsOffCallsNothing(t *testing.T) {
 	}
 }
 
+// A read-back that shows bob assigned but not yet the label is GitHub
+// catching up, not a loss: hold, and keep the assignment.
+func TestClaimIssueHoldsAnUnsettledReadBack(t *testing.T) {
+	t.Parallel()
+	cfg, path := claimsDrainConfigAt(t, bobClaimsState(map[string]*fakeIssue{"12": {Open: true, LabelLag: true}}))
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+
+	if err := claimIssue(context.Background(), cfg, 12); !errors.Is(err, errClaimWriteHeld) {
+		t.Fatalf("claimIssue = %v, want errClaimWriteHeld", err)
+	}
+	if got := ghCalls(t, calls, "issue edit 12 --remove-assignee"); got != 0 {
+		t.Error("an unsettled claim was conceded")
+	}
+	if is := finalGhState(t, path).Issues["12"]; !slices.Equal(is.Assignees, []string{"bob"}) {
+		t.Errorf("#12 assignees = %v, want bob kept", is.Assignees)
+	}
+}
+
 // Alice already holds it by the time bob reads: no write at all.
 func TestClaimIssueLeavesATakenIssueAlone(t *testing.T) {
 	t.Parallel()

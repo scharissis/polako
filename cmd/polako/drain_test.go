@@ -251,6 +251,9 @@ type fakeIssue struct {
 	// RaceAssignee is a teammate's claim landing just ahead of this shift's:
 	// the next `issue edit --add-assignee` adds them first, then the viewer.
 	RaceAssignee string `json:"race_assignee"`
+	// LabelLag is GitHub not yet showing the label a claim just added: the
+	// claim's write assigns but doesn't label.
+	LabelLag bool `json:"label_lag"`
 
 	// BlockedBy names the issues this one's blockedBy connection reports,
 	// rendered with a "state" key read off each named issue's own Open bool
@@ -990,6 +993,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			}
 			if !slices.Contains(is.Assignees, viewerLogin(st)) {
 				is.Assignees = append(is.Assignees, viewerLogin(st))
+			}
+			if is.LabelLag {
+				return "", true, 0
 			}
 		}
 		if a := flagVal("--remove-assignee"); a != "" {

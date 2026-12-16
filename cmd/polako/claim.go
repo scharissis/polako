@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -95,11 +96,16 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 	if before.mine() {
 		return nil
 	}
+	n := strconv.Itoa(issue)
 	if t, ok := before.taken(); ok {
-		cfg.logf("issue #%d: %s — leaving it alone", issue, takenRefs([]takenInfo{t}))
+		if !t.byHand && t.holder != "" && before.assigned() {
+			// Left on by an earlier attempt whose read-back hadn't settled.
+			concede(ctx, cfg, issue, t)
+		} else {
+			cfg.logf("issue #%d: %s — leaving it alone", issue, takenRefs([]takenInfo{t}))
+		}
 		return errClaimLost
 	}
-	n := strconv.Itoa(issue)
 	if _, err := gh(ctx, cfg, "issue", "edit", n, "--add-assignee", "@me", "--add-label", claimsLabel); err != nil {
 		return claimHeld(ctx, cfg, issue, "assigning it", err)
 	}
@@ -114,8 +120,28 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 		cfg.logf("issue #%d: claimed as %s", issue, cfg.claimsViewer)
 		return nil
 	}
-	t, _ := after.taken()
-	if _, err := gh(ctx, cfg, "issue", "edit", n, "--remove-assignee", "@me"); err != nil {
+	t, ok := after.taken()
+	if !ok || t.byHand {
+		// Neither mine nor plainly someone else's: GitHub hasn't shown the
+		// whole write yet. Conceding would drop a claim that may well have won,
+		// so hold and read again next pickup.
+		return claimHeld(ctx, cfg, issue, "reading its claim back", errors.New("the claim isn't visible yet"))
+	}
+	concede(ctx, cfg, issue, t)
+	return errClaimLost
+}
+
+// assigned reports whether this account is among the issue's assignees.
+func (c claimRead) assigned() bool {
+	return slices.ContainsFunc(c.issue.Assignees, func(a ghLogin) bool {
+		return strings.EqualFold(a.Login, c.view.viewer)
+	})
+}
+
+// concede is a lost claim: unassign this account only, and leave the label —
+// it's the holder's now.
+func concede(ctx context.Context, cfg config, issue int, t takenInfo) {
+	if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(issue), "--remove-assignee", "@me"); err != nil {
 		// Harmless left in place: the holder is whoever was assigned first,
 		// and that isn't this account.
 		cfg.narrate(sevWarning, "issue #%d: lost the claim to %s, and couldn't unassign %s (%v) — "+
@@ -123,7 +149,6 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 			issue, takenRefs([]takenInfo{t}), cfg.claimsViewer, err)
 	}
 	cfg.logf("issue #%d: %s was assigned first — it's theirs, picking another issue", issue, takenRefs([]takenInfo{t}))
-	return errClaimLost
 }
 
 // claimHeld logs a claim step that failed and returns errClaimWriteHeld, or
