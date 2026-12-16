@@ -150,6 +150,10 @@ type ghState struct {
 	// Empty falls back to fakeViewerLogin, so a fixture that never sets this
 	// still has a login every comment's own author defaults to.
 	ViewerLogin string `json:"viewer_login"`
+	// ViewerPermission is `repo view`'s viewerPermission — the claims rows
+	// and claimsGate read it. Empty answers ADMIN, the operator on their own
+	// repository. "NONE" stands for GitHub reporting nothing.
+	ViewerPermission string `json:"viewer_permission"`
 
 	// DefaultBranch is what `gh api repos/{owner}/{repo} --jq .default_branch`
 	// answers — unpark's own read (unparkDefaultBranch), the base half of the
@@ -306,6 +310,8 @@ type fakePR struct {
 	// "shootreview" fake CLI.
 	Author   string        `json:"author"`
 	Comments []fakeComment `json:"comments"`
+	// CrossRepo is a PR from a fork: `pr list`'s isCrossRepository.
+	CrossRepo bool `json:"cross_repo"`
 
 	// Body is the PR description: what `pr view --json body` reads and
 	// `pr edit --body-file -` writes — the ran-on block's round trip.
@@ -657,6 +663,20 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		if strings.Contains(fields, "deleteBranchOnMerge") {
 			parts = append(parts, fmt.Sprintf(`"deleteBranchOnMerge":%v`, st.DeleteBranchOnMerge))
 		}
+		if strings.Contains(fields, "viewerPermission") {
+			perm := st.ViewerPermission
+			switch perm {
+			case "":
+				perm = "ADMIN"
+			case "NONE":
+				perm = ""
+			}
+			parts = append(parts, fmt.Sprintf(`"viewerPermission":%q`, perm))
+		}
+		if fields == "viewerPermission" {
+			// claimsGate's own read asks for this field alone.
+			return "{" + parts[len(parts)-1] + "}", false, 0
+		}
 		return "{" + strings.Join(parts, ",") + "}", false, 0
 
 	case "issue list":
@@ -1003,7 +1023,7 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			if !ok {
 				return "[]", false, 0
 			}
-			return "[" + prListJSON(head, pr, flagVal("--json")) + "]", false, 0
+			return "[" + prListJSON(head, pr, flagVal("--json"), viewerLogin(st)) + "]", false, 0
 		}
 		var branches []string
 		for branch, pr := range st.PRs {
@@ -1022,7 +1042,7 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		slices.Sort(branches)
 		rows := make([]string, 0, len(branches))
 		for _, branch := range branches {
-			rows = append(rows, prListJSON(branch, st.PRs[branch], flagVal("--json")))
+			rows = append(rows, prListJSON(branch, st.PRs[branch], flagVal("--json"), viewerLogin(st)))
 		}
 		return "[" + strings.Join(rows, ",") + "]", false, 0
 
@@ -1286,15 +1306,21 @@ func answerMilestones(st *ghState, args []string) (out string, changed bool, cod
 // prListJSON renders one row of `gh pr list --json <fields>`, holding only
 // the fields asked for, the way gh does — so a caller that reads a field it
 // forgot to request reads nothing here too. An empty Base is "main",
-// upstream()'s default branch.
-func prListJSON(branch string, pr *fakePR, fields string) string {
+// upstream()'s default branch; an empty Author is viewer, the way Author's
+// own doc says.
+func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 	base := pr.Base
 	if base == "" {
 		base = "main"
 	}
+	author := pr.Author
+	if author == "" {
+		author = viewer
+	}
 	all := map[string]any{"number": pr.Number, "state": pr.State, "headRefName": branch, "headRefOid": pr.Head,
 		"baseRefName": base, "url": fmt.Sprintf("https://example.invalid/pr/%d", pr.Number),
-		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt}
+		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt,
+		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo}
 	row := map[string]any{}
 	for _, f := range strings.Split(fields, ",") {
 		if v, ok := all[f]; ok {

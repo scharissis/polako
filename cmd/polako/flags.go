@@ -253,6 +253,12 @@ type config struct {
 	// provider is claudeProvider's answer, read once per shift beside
 	// claudeVersion: anthropic, a third-party provider's own name, or empty.
 	provider string
+	// claims is whether the repository has claims on, as preflight read it
+	// (claimsGate), and claimsViewer the account this shift claims issues as
+	// — empty when claims are off, or on a dry run whose account couldn't be
+	// read. See claims.go.
+	claims       bool
+	claimsViewer string
 	// goBin is a test seam like ghBin: `polako update` is the one caller, for
 	// `go env` and `go install`. No flag sets it — updateConfig pins it to
 	// "go".

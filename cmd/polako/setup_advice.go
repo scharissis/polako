@@ -106,7 +106,11 @@ func setupBranchProtectionRow(ctx context.Context, cfg config, repoGap string, g
 	case branchProtectionOn:
 		return setupRow{name: name, status: setupOK}
 	case branchProtectionOff:
-		return setupRow{name: name, status: setupMissing, detail: "advice only — " + branch + " has no branch protection rule"}
+		// "Up to date" because polako updates a PR that falls behind (prupdate.go):
+		// the rule then costs a CI rerun, not a human click, and stops two PRs
+		// that each pass from merging into a main that fails.
+		return setupRow{name: name, status: setupMissing, detail: "advice only — " + branch +
+			" has no branch protection rule; consider one with \"Require branches to be up to date\""}
 	case branchProtectionUnavailable:
 		return setupRow{name: name, status: setupMissing,
 			detail: "advice only — not available on this plan (a private repo needs GitHub Pro, or make it public)"}

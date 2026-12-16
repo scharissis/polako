@@ -73,6 +73,10 @@ func policyLabelDefs() []labelDef {
 	return defs
 }
 
+// claimsNameTakenDetail is checkLabelDef's row for a gate label named like
+// the claims switch; applySetup reads it back to leave that label alone.
+const claimsNameTakenDetail = "`" + claimsLabel + "` is the claims switch's name — pick another gate label"
+
 // unmarkedGateLabelDetail is checkLabelDef's row detail for a gate label
 // that exists but predates setup's own marker — an operator's own -label
 // value, hand-created before this feature, or one made outside `polako
@@ -90,6 +94,11 @@ const unmarkedGateLabelDetail = "exists, not marked as the gate label"
 func checkLabelDef(ctx context.Context, cfg config, repoGap string, l labelDef) setupRow {
 	if repoGap != "" {
 		return setupRow{name: l.name, status: setupUnknown, required: l.required, detail: repoGap}
+	}
+	if l.isGateLabel && l.name == claimsLabel {
+		// One label can't carry both markers: marking it as either would
+		// silently undo the other.
+		return setupRow{name: l.name, status: setupMissing, required: true, detail: claimsNameTakenDetail}
 	}
 	// labelDescription over labelExists even for a non-gate def: it reads the
 	// same endpoint and the description comes back either way, so the
@@ -230,6 +239,8 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 	for i, def := range defs {
 		ri := start + i
 		switch {
+		case rows[ri].detail == claimsNameTakenDetail:
+			continue
 		case rows[ri].status == setupMissing:
 			if !prompt.confirm(fmt.Sprintf("create the %q label?", def.name)) {
 				continue

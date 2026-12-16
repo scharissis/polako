@@ -488,7 +488,7 @@ you:` line — the same snapshot the text report renders, field for field:
 `queue` holds the same lists, `next` names the issue a shift would pick
 up and why, `prs` matches the text columns exactly (`not read` for a PR past
 the twenty-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
-closing line's clauses as an array; `notes` names a missing `-label`.
+closing line's clauses as an array; `notes` names a missing `-label`, or [claims](setup.md#claims-several-people-one-backlog) off while another account's polako PR is open.
 `unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"` or `"review"`.
 `scope.source` is `"flag"`, `"env"` or `"github"` — where `scope.label` came
 from, the last one meaning `status` found it itself via `setup`'s
