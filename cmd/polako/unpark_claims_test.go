@@ -83,6 +83,21 @@ func TestUnparkTrustsOnlyTheFirstAssignee(t *testing.T) {
 	}
 }
 
+// Events that don't say who came first leave the holder unknown: the queue
+// treats that as taken, so unpark mustn't read it as ours.
+func TestUnparkUnknownHolderIsNotOurs(t *testing.T) {
+	t.Parallel()
+	issues := alicesPark("alice", "alice", "carol")
+	issues["12"].EventsLag = true
+	it := readOnePark(t, bobClaimsState(issues))
+	if it.category != "" || it.claimedBy != "" {
+		t.Errorf("category %q, claimedBy %q; want neither with no known holder", it.category, it.claimedBy)
+	}
+	if got := parkNextShift(it); !strings.HasPrefix(got, "claimed by one of alice, carol") {
+		t.Errorf("parkNextShift = %q, want it to say the claim is someone else's", got)
+	}
+}
+
 func TestUnparkIgnoresAParkCommentFromSomeoneNotHoldingTheClaim(t *testing.T) {
 	t.Parallel()
 	it := readOnePark(t, bobClaimsState(alicesPark("mallory", "alice")))

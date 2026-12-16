@@ -160,6 +160,9 @@ type parkListItem struct {
 	// claims on, `polako` label, someone else assigned first. Their shift
 	// picks it up once needs-human is off, not ours (parkNextShift).
 	claimedBy string
+	// claimUnread is a claimed issue's assignees when its events wouldn't say
+	// who came first. Every shift leaves such an issue alone, ours included.
+	claimUnread []string
 	// work is read separately from the rest of this struct — it needs
 	// gh calls readParkListItem doesn't make, and readParkListItems is
 	// shared with status's readStatus (status.go), which has no use for it.
@@ -290,7 +293,7 @@ func readParkListItem(ctx context.Context, cfg config, issue int, viewer string)
 	item := parkListItem{issue: issue}
 	var holder string
 	if cfg.claims {
-		item.design, holder = readParkHolder(ctx, cfg, issue, viewer)
+		item.design, holder, item.claimUnread = readParkHolder(ctx, cfg, issue, viewer)
 		if holder != "" && !strings.EqualFold(holder, viewer) {
 			item.claimedBy = holder
 		}
@@ -329,35 +332,42 @@ func readParkListItem(ctx context.Context, cfg config, issue int, viewer string)
 // design label, and who holds the issue's claim. A teammate's park comment is
 // trusted only from the holder, and only Triage or above can make someone
 // that, so a stranger's forged footer still counts for nothing. Best-effort:
-// a read that fails leaves no holder, which trusts nobody new.
-func readParkHolder(ctx context.Context, cfg config, issue int, viewer string) (design bool, holder string) {
+// a read that fails leaves no holder, which trusts nobody new. unread is the
+// assignees of a claimed issue whose holder couldn't be told.
+func readParkHolder(ctx context.Context, cfg config, issue int, viewer string) (design bool, holder string, unread []string) {
 	out, err := retryRead(ctx, cfg, fmt.Sprintf("checking #%d's labels", issue), func() ([]byte, error) {
 		return gh(ctx, cfg, "issue", "view", strconv.Itoa(issue), "--json", "labels,assignees")
 	})
 	if err != nil {
-		return false, ""
+		return false, "", nil
 	}
 	var is ghIssue
 	if err := json.Unmarshal(out, &is); err != nil {
-		return false, ""
+		return false, "", nil
 	}
 	is.Number = issue
 	design = is.hasLabel(designLabel)
 	if !is.hasLabel(claimsLabel) {
 		// Assigned without the label is someone working it by hand: no claim.
-		return design, ""
+		return design, "", nil
 	}
 	v := claimView{on: true, viewer: viewer}
-	if len(is.Assignees) >= 2 {
-		current := make([]string, len(is.Assignees))
-		for i, a := range is.Assignees {
-			current[i] = a.Login
-		}
+	current := make([]string, len(is.Assignees))
+	for i, a := range is.Assignees {
+		current[i] = a.Login
+	}
+	if len(current) >= 2 {
 		if h, err := claimHolder(ctx, cfg, issue, current); err == nil {
 			v.holders = map[int]string{issue: h}
 		}
 	}
-	return design, v.holder(is)
+	holder = v.holder(is)
+	if holder == "" && len(current) > 0 {
+		// The queue treats an unknown holder as taken (claimView.taken), so
+		// this row mustn't read as ours.
+		unread = current
+	}
+	return design, holder, unread
 }
 
 // parkCommentReason pulls the reason clause back out of a park comment's
