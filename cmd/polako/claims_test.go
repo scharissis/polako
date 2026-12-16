@@ -238,11 +238,24 @@ func TestSetupKeepsTheGateLabelAndClaimsSwitchApart(t *testing.T) {
 
 func TestSetupClaimsOnShowsWhetherThisAccountCanAssign(t *testing.T) {
 	t.Parallel()
-	for perm, wantStatus := range map[string]string{"WRITE": setupOK, "READ": setupMissing} {
+	// Every case preflight refuses, setup calls missing — and the reverse.
+	cases := map[string]struct {
+		mut        func(*ghState)
+		wantStatus string
+	}{
+		"WRITE":     {func(st *ghState) { st.ViewerPermission = "WRITE" }, setupOK},
+		"READ":      {func(st *ghState) { st.ViewerPermission = "READ" }, setupMissing},
+		"no access": {func(st *ghState) { st.ViewerPermission = "NONE" }, setupMissing},
+		"app token": {func(st *ghState) {
+			st.FailWith = map[string]*fakeFailure{"api user": {Times: 10, Stderr: "HTTP 403: Resource not accessible by integration"}}
+		}, setupMissing},
+	}
+	for perm, c := range cases {
+		wantStatus := c.wantStatus
 		t.Run(perm, func(t *testing.T) {
 			t.Parallel()
 			_, checkout := upstream(t)
-			cfg := setupCfg(t, claimsOnState(func(st *ghState) { st.ViewerPermission = perm }), checkout)
+			cfg := setupCfg(t, claimsOnState(c.mut), checkout)
 
 			_, rows, _ := readSetup(context.Background(), cfg, false)
 			if r := findSetupRow(t, rows, claimsRowName); r.detail != "on" {

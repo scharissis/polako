@@ -216,7 +216,8 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 	// setup_checkout.go.
 	gap := setupCheckoutGap(ctx, cfg, gitOK)
 	noCheckout := gap.fix != "" && !gap.ghCanTry
-	var repoGap, permission string
+	var repoGap string
+	var permission *string
 	fixShown := false
 	switch {
 	case !ghOK:
@@ -243,7 +244,11 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		} else {
 			cfg.repo, cfg.ghRepo = result.view.NameWithOwner, result.view.NameWithOwner
 			cfg.visibility = result.view.Visibility
-			permission = result.view.ViewerPermission
+			if result.issuesKnown {
+				// The full field set answered, viewerPermission included; an
+				// empty one is GitHub saying no access, not an old gh.
+				permission = &result.view.ViewerPermission
+			}
 			rows = append(rows, setupRepoOKRow(result.view, cfg.label), setupIssuesEnabledRow(result))
 		}
 	}
@@ -309,8 +314,8 @@ type setupRepoView struct {
 	Visibility       string `json:"visibility"`
 	HasIssuesEnabled *bool  `json:"hasIssuesEnabled"`
 	// ViewerPermission is asked for beside hasIssuesEnabled, for the claims
-	// rows (setupClaimsRows); empty on the fallback read, which the rows say
-	// they couldn't tell.
+	// rows (setupClaimsRows); the fallback read lacks it, and the rows then
+	// read it themselves.
 	ViewerPermission string `json:"viewerPermission"`
 }
 

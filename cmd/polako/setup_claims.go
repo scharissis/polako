@@ -20,9 +20,11 @@ const (
 )
 
 // setupClaimsRows is the claims row and, with claims on, whether this account
-// can claim. Neither is required unless claims are on: a repo with them off
-// is a solo repo, and a solo repo is ready.
-func setupClaimsRows(ctx context.Context, cfg config, repoGap, permission string) []setupRow {
+// can claim — claimsAccount, the same check preflight makes. Neither is
+// required unless claims are on: a repo with them off is a solo repo, and a
+// solo repo is ready. permission is setup's own viewerPermission read, or nil
+// when its repo view fell back to fields without it.
+func setupClaimsRows(ctx context.Context, cfg config, repoGap string, permission *string) []setupRow {
 	if repoGap != "" {
 		return []setupRow{{name: claimsRowName, status: setupUnknown, detail: repoGap}}
 	}
@@ -43,21 +45,16 @@ func setupClaimsRows(ctx context.Context, cfg config, repoGap, permission string
 		}
 		return []setupRow{{name: claimsRowName, status: setupOK, detail: detail}}
 	}
-	rows := []setupRow{{name: claimsRowName, status: setupOK, detail: "on"}}
 	const assign = "can assign issues"
-	switch {
-	case permission == "":
-		rows = append(rows, setupRow{name: assign, status: setupUnknown,
-			detail: "this gh didn't report viewerPermission"})
-	case canAssign(permission):
-		rows = append(rows, setupRow{name: assign, status: setupOK, detail: permissionWord(permission)})
-	default:
-		rows = append(rows, setupRow{name: assign, status: setupMissing, required: true,
-			detail: fmt.Sprintf("this account has %s access — polako work refuses to start below Triage; "+
-				"run it under your own account, or `gh label delete %s` if you work alone",
-				permissionWord(permission), claimsLabel)})
+	login, why := claimsAccount(ctx, cfg, permission)
+	if why != "" {
+		return []setupRow{{name: claimsRowName, status: setupOK, detail: "on"},
+			{name: assign, status: setupMissing, required: true,
+				detail: why + " — polako work refuses to start; run it under your own account, " +
+					"or `gh label delete " + claimsLabel + "` if you work alone"}}
 	}
-	return rows
+	return []setupRow{{name: claimsRowName, status: setupOK, detail: "on"},
+		{name: assign, status: setupOK, detail: login}}
 }
 
 // listPolakoPRs is the open PRs on issue branches, author and fork bit only,

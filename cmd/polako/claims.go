@@ -100,19 +100,33 @@ func claimsGate(ctx context.Context, cfg config) (on bool, viewer string, refusa
 	if mode != claimsOn {
 		return false, "", nil, nil
 	}
-	login, lerr := ghViewerLogin(ctx, cfg)
-	if lerr != nil {
-		return true, "", claimsRefusal(fmt.Sprintf("polako couldn't read which account it runs as (%v)", lerr)), nil
-	}
-	perm, perr := readViewerPermission(ctx, cfg)
-	if perr != nil {
-		return true, login, claimsRefusal(fmt.Sprintf("polako couldn't read %s's access to %s (%v)", login, cfg.repo, perr)), nil
-	}
-	if !canAssign(perm) {
-		return true, login, claimsRefusal(fmt.Sprintf("%s has %s access to %s, and claiming an issue needs Triage or above",
-			login, permissionWord(perm), cfg.repo)), nil
+	login, why := claimsAccount(ctx, cfg, nil)
+	if why != "" {
+		return true, login, claimsRefusal(why), nil
 	}
 	return true, login, nil, nil
+}
+
+// claimsAccount is the account half of the gate, shared with setup's
+// can-assign row so the report can't call a repo ready that preflight then
+// refuses. why is "" when the account can claim. permission is a
+// viewerPermission already read (setup's own repo view), or nil to read it.
+func claimsAccount(ctx context.Context, cfg config, permission *string) (login, why string) {
+	login, err := ghViewerLogin(ctx, cfg)
+	if err != nil {
+		return "", fmt.Sprintf("polako couldn't read which account it runs as (%v)", err)
+	}
+	var perm string
+	if permission != nil {
+		perm = *permission
+	} else if perm, err = readViewerPermission(ctx, cfg); err != nil {
+		return login, fmt.Sprintf("polako couldn't read %s's access to %s (%v)", login, cfg.repo, err)
+	}
+	if !canAssign(perm) {
+		return login, fmt.Sprintf("%s has %s access to %s, and claiming an issue needs Triage or above",
+			login, permissionWord(perm), cfg.repo)
+	}
+	return login, ""
 }
 
 func claimsRefusal(why string) error {
