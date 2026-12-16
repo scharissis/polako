@@ -129,7 +129,11 @@ in the PR body rather than doing it quietly.
   `-apply` creates the labels the report found missing (`gh label create`),
   marks an existing-but-unmarked gate label with `gh label edit` (issue
   #512 — the marker `status` reads back to scope itself with no `-label`
-  given, `gateLabelDescription` in `labels.go`), and proposes repo files
+  given, `gateLabelDescription` in `labels.go`), creates or marks the
+  `polako` claims label only on a yes to a default-no question, so `-yes`
+  never turns claims on (`claims.go` — the marked label is the per-repo
+  switch, and with it on `work` and `design` refuse an account below
+  Triage), and proposes repo files
   (issues #416 and #417) through one commit on a
   `polako-setup` branch, built in a worktree
   at `.worktrees/polako-setup`, pushed, behind one PR a human merges — the

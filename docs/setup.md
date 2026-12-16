@@ -27,8 +27,9 @@ setup
   build tools               missing        not in the default allowlist — pass -add-tools "Bash(just:*)"
   issue templates           ok
   CI workflow               missing        advice only — no .github/workflows/*.yml found
-  branch protection         missing        advice only — main has no branch protection rule
+  branch protection         missing        advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
   delete branches on merge  missing        advice only — turn on "automatically delete head branches" in the repository's settings
+  claims                    ok             off
   needs-human               missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  missing        gh label create proposed --color 1D76DB --description "proposed by polako — a human removes this label to queue it"
   awaiting-answer           missing        gh label create awaiting-answer --color FBCA04 --description "polako is waiting for an answer on this issue"
@@ -160,6 +161,14 @@ that doesn't exist is told to check the path.
   admin access to check it, and `missing` with "not available on this plan"
   for a private repo on GitHub's free plan, whatever the token); head branches delete on merge
   (`deleteBranchOnMerge`, "couldn't tell" on a `gh` too old to report it).
+  With no rule, the advice suggests one with "Require branches to be up to
+  date": polako updates a PR that falls behind, so the rule costs a CI rerun,
+  not a click.
+- Whether claims are on — see [Claims](#claims-several-people-one-backlog)
+  below. `off` unless the repo has the marked `polako` label. With claims on,
+  a `can assign issues` row says whether this account has Triage access or
+  above (`viewerPermission`); below that it's `missing` and required, since
+  `polako work` would refuse.
 
 ## Flags
 
@@ -232,3 +241,29 @@ it) reports as `ok` rather than being proposed again — this can happen for
 some items and not others in the same run.
 
 Still no issue is ever touched, and no repo setting is changed.
+
+## Claims: several people, one backlog
+
+When several people each run their own polako on one repo, claims keep them
+off each other's issues. The switch is a `polako` label whose description
+carries setup's claims marker. It lives in GitHub, so it's on for every
+teammate at once and off on a solo repo.
+
+After the label questions, `-apply` asks one more:
+
+```
+Will several people run polako here? (turns on claims) [y/N]
+```
+
+Default no, so `-apply -yes` never turns claims on. Yes creates the label.
+A `polako` label made some other way reads `off — a polako label exists, not
+marked as the claims switch`; the same question then marks it instead.
+
+With claims on, `polako work` and `polako design` refuse to start under an
+account whose login `gh api user` won't give (an app token, say) or that has
+less than Triage access: run polako under your own account. `-dry-run` still
+looks. With claims off, `setup`'s claims row and `polako status` say so when
+an open polako PR from a branch in this repo was opened by another account.
+
+To turn claims off, `gh label delete polako`. That also takes the label off
+every issue.
