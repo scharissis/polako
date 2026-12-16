@@ -138,7 +138,7 @@ func TestStatusFlagsAnUnattendedPR(t *testing.T) {
 	if len(snap.undetailed) != 0 {
 		t.Errorf("undetailed = %v, want all twelve read", snap.undetailed)
 	}
-	if want := "PR #103 has failed checks for 3h, nothing pushed — `polako work` gets to it after #1";!strings.Contains(needsYou(snap), want) {
+	if want := "PR #103 has failed checks for 3h, nothing pushed — `polako work` gets to it after #1"; !strings.Contains(needsYou(snap), want) {
 		t.Errorf("needsYou = %q, want it to contain %q", needsYou(snap), want)
 	}
 
