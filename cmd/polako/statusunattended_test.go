@@ -82,7 +82,14 @@ func TestNeedsYouNamesAnUnattendedPR(t *testing.T) {
 			view: prView{checks: checksFailing, failing: []string{"build"}}}},
 		unattended: []unattendedPR{{number: 61, issue: 14, reason: brokenChecks, broken: 3*time.Hour + 20*time.Second}},
 	}
+	snap.next = 14
 	want := "needs you: PR #61 has failed checks for 3h, nothing pushed — `polako work` would fix it"
+	if got := needsYou(snap); got != want {
+		t.Errorf("needsYou = %q, want %q", got, want)
+	}
+	// A shift takes #9 first and waits on it, so it won't reach #61 yet.
+	snap.next = 9
+	want = "needs you: PR #61 has failed checks for 3h, nothing pushed — `polako work` gets to it after #9"
 	if got := needsYou(snap); got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
@@ -131,7 +138,7 @@ func TestStatusFlagsAnUnattendedPR(t *testing.T) {
 	if len(snap.undetailed) != 0 {
 		t.Errorf("undetailed = %v, want all twelve read", snap.undetailed)
 	}
-	if want := "PR #103 has failed checks for 3h, nothing pushed — `polako work` would fix it"; !strings.Contains(needsYou(snap), want) {
+	if want := "PR #103 has failed checks for 3h, nothing pushed — `polako work` gets to it after #1";!strings.Contains(needsYou(snap), want) {
 		t.Errorf("needsYou = %q, want it to contain %q", needsYou(snap), want)
 	}
 

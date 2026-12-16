@@ -342,7 +342,7 @@ func needsYouParts(snap statusSnapshot) []string {
 		parts = append(parts, "approve the checks waiting on you on PR "+strings.Join(stuck, ", "))
 	}
 	for _, u := range snap.unattended {
-		parts = append(parts, unattendedClause(u))
+		parts = append(parts, unattendedClause(u, snap.next))
 	}
 	// A parked issue whose own park comment named entries a rerun could grant
 	// gets its own clause naming them, whatever its category — including a
