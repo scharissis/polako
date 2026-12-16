@@ -128,9 +128,10 @@ func resolveClaims(ctx context.Context, cfg config, issues []ghIssue) (claimView
 
 // issueEvent is the part of one issue event claimHolder reads.
 type issueEvent struct {
-	ID       int64   `json:"id"`
-	Event    string  `json:"event"`
-	Assignee ghLogin `json:"assignee"`
+	ID        int64   `json:"id"`
+	Event     string  `json:"event"`
+	Assignee  ghLogin `json:"assignee"`
+	CreatedAt string  `json:"created_at"`
 }
 
 // claimHolder is which of current GitHub assigned first, read off the
@@ -140,18 +141,23 @@ type issueEvent struct {
 // and added back queues behind whoever stayed on. "" when no event names any
 // current assignee.
 func claimHolder(ctx context.Context, cfg config, issue int, current []string) (string, error) {
-	path := fmt.Sprintf("repos/{owner}/{repo}/issues/%d/events?per_page=100", issue)
-	out, err := retryRead(ctx, cfg, fmt.Sprintf("reading #%d's events", issue), func() ([]byte, error) {
-		return gh(ctx, cfg, "api", path, "--paginate")
-	})
+	out, err := readIssueEvents(ctx, cfg, issue)
 	if err != nil {
 		return "", err
 	}
 	return holderFromEvents(out, issue, current)
 }
 
-// holderFromEvents is claimHolder on an already-read `--paginate` payload.
-func holderFromEvents(out []byte, issue int, current []string) (string, error) {
+// readIssueEvents is the issue's whole events list, as `--paginate` prints it.
+func readIssueEvents(ctx context.Context, cfg config, issue int) ([]byte, error) {
+	path := fmt.Sprintf("repos/{owner}/{repo}/issues/%d/events?per_page=100", issue)
+	return retryRead(ctx, cfg, fmt.Sprintf("reading #%d's events", issue), func() ([]byte, error) {
+		return gh(ctx, cfg, "api", path, "--paginate")
+	})
+}
+
+// decodeEvents parses a `--paginate` events payload, oldest first by id.
+func decodeEvents(out []byte, issue int) ([]issueEvent, error) {
 	var events []issueEvent
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for {
@@ -159,11 +165,20 @@ func holderFromEvents(out []byte, issue int, current []string) (string, error) {
 		if err := dec.Decode(&page); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return "", fmt.Errorf("parsing #%d's events: %w", issue, err)
+			return nil, fmt.Errorf("parsing #%d's events: %w", issue, err)
 		}
 		events = append(events, page...)
 	}
 	slices.SortFunc(events, func(a, b issueEvent) int { return cmp.Compare(a.ID, b.ID) })
+	return events, nil
+}
+
+// holderFromEvents is claimHolder on an already-read `--paginate` payload.
+func holderFromEvents(out []byte, issue int, current []string) (string, error) {
+	events, err := decodeEvents(out, issue)
+	if err != nil {
+		return "", err
+	}
 	assignedAt := map[string]int64{}
 	for _, e := range events {
 		login := strings.ToLower(e.Assignee.Login)
