@@ -189,6 +189,11 @@ func parkNextShift(it parkListItem) string {
 	if it.claimedBy != "" {
 		claim := fmt.Sprintf("claimed by %s — %s's shift picks it up once %s is off, or reassign it",
 			it.claimedBy, it.claimedBy, needsHumanLabel)
+		if it.design {
+			// No shift works a design request; the holder runs the verb.
+			claim = fmt.Sprintf("claimed by %s — %s runs %s once %s is off, or reassign it",
+				it.claimedBy, it.claimedBy, designRunCommand(it.issue), needsHumanLabel)
+		}
 		// What the holder's shift then does is the same read ours would make:
 		// a closed PR parks theirs again just the same.
 		if it.work.read {

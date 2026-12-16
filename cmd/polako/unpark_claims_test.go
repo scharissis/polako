@@ -60,6 +60,16 @@ func TestParkNextShiftClaimedKeepsTheWorkLine(t *testing.T) {
 	}
 }
 
+// No shift works a design request, so a teammate's one names the verb.
+func TestParkNextShiftClaimedDesignNamesTheVerb(t *testing.T) {
+	t.Parallel()
+	it := parkListItem{issue: 12, claimedBy: "alice", design: true}
+	want := "claimed by alice — alice runs polako design -issue 12 once needs-human is off, or reassign it"
+	if got := parkNextShift(it); got != want {
+		t.Errorf("parkNextShift = %q, want %q", got, want)
+	}
+}
+
 // With several assignees the holder is whoever GitHub assigned first; the
 // second assignee's comment is not the holder's.
 func TestUnparkTrustsOnlyTheFirstAssignee(t *testing.T) {
