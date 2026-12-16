@@ -39,8 +39,24 @@ func TestUnparkTrustsTheClaimHoldersParkComment(t *testing.T) {
 		t.Errorf("claimedBy = %q, want alice", it.claimedBy)
 	}
 	want := "claimed by alice — alice's shift picks it up once needs-human is off, or reassign it"
-	if got := parkNextShift(it); got != want {
-		t.Errorf("parkNextShift = %q, want %q", got, want)
+	if got := parkNextShift(it); !strings.HasPrefix(got, want) {
+		t.Errorf("parkNextShift = %q, want it to start %q", got, want)
+	}
+}
+
+// The claim line keeps what the holder's shift will then do: a closed PR
+// parks theirs again, the same as ours.
+func TestParkNextShiftClaimedKeepsTheWorkLine(t *testing.T) {
+	t.Parallel()
+	it := parkListItem{issue: 12, claimedBy: "alice",
+		work: parkWork{read: true, prNumber: 5, prState: "CLOSED"}}
+	got := parkNextShift(it)
+	if !strings.HasSuffix(got, "; then it parks again — PR #5 is still closed") {
+		t.Errorf("parkNextShift = %q, want the closed-PR line kept", got)
+	}
+	it.work = parkWork{}
+	if got := parkNextShift(it); strings.Contains(got, "then it") {
+		t.Errorf("parkNextShift = %q, want no work line when work wasn't read", got)
 	}
 }
 
