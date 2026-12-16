@@ -304,25 +304,25 @@ func (s *shift) usageGate(ctx context.Context) (wait bool, err error) {
 // was waiting on an answer; the caller re-derives the queue rather than
 // working a stale pick.
 func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
-	ready, blocked, parkedIssues, heldBack, containers, err := openIssues(ctx, s.cfg)
+	q, err := openIssues(ctx, s.cfg)
 	if err != nil {
 		return 0, false, err
 	}
-	s.lastContainers = containers
-	logHeldBack(s.cfg, heldBack, s.skip)
-	closedNow, retiredNow, err := closeFinishedContainers(ctx, s.cfg, containers, s.commentedContainers, s.closedContainers)
+	s.lastContainers = q.containers
+	logHeldBack(s.cfg, q.heldBack, s.skip)
+	closedNow, retiredNow, err := closeFinishedContainers(ctx, s.cfg, q.containers, s.commentedContainers, s.closedContainers)
 	s.closedEpics = append(s.closedEpics, closedNow...)
 	s.retiredDocs = append(s.retiredDocs, retiredNow...)
 	if err != nil {
 		return 0, false, err
 	}
-	if issue = pickLowest(ready, s.skip); issue != 0 {
+	if issue = pickNext(q.ready, q.mine, s.skip); issue != 0 {
 		return issue, false, nil
 	}
-	blocked = slices.DeleteFunc(blocked, func(n int) bool { return s.skip[n] })
+	blocked := slices.DeleteFunc(q.blocked, func(n int) bool { return s.skip[n] })
 	if len(blocked) == 0 {
 		clear(s.states)
-		reportNothingLeftToWork(ctx, s.cfg, parkedIssues)
+		reportNothingLeftToWork(ctx, s.cfg, q.parked)
 		return 0, true, nil
 	}
 	// Nothing else is workable, so the only way forward is an issue somebody

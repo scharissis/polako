@@ -29,6 +29,10 @@ type unattendedPR struct {
 	issue  int
 	reason string // one of the broken* identifiers, also -json's reason
 	broken time.Duration
+	// holder is the teammate whose polako holds the issue, with claims on —
+	// "" when it's this account's own or unclaimed. Their shift is the one
+	// that would fix it, so the clause names them and how to take it over.
+	holder string
 }
 
 // What's broken: fixed identifiers, so -json's reason is something a script
@@ -102,12 +106,22 @@ func (p prView) brokenSince() (time.Time, string) {
 // `work` would take: ready, or awaiting an answer. A parked issue's PR is
 // already on "needs you" through the park, and `work` never touches a
 // proposed, design, container or held-back issue's PR, so telling the
-// operator it would fix one is false.
+// operator it would fix one is false. A teammate's claimed issue counts too —
+// their `work` would fix it — and carries its holder; one worked by hand
+// doesn't, since no polako would.
 func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR {
 	var out []unattendedPR
 	for _, p := range prs {
-		if !p.detailed || !p.view.remediable() ||
-			(!slices.Contains(q.ready, p.issue) && !slices.Contains(q.blocked, p.issue)) {
+		holder := ""
+		if i := slices.IndexFunc(q.taken, func(t takenInfo) bool { return t.number == p.issue }); i >= 0 {
+			if q.taken[i].byHand || q.taken[i].holder == "" {
+				continue
+			}
+			holder = q.taken[i].holder
+		} else if !slices.Contains(q.ready, p.issue) && !slices.Contains(q.blocked, p.issue) {
+			continue
+		}
+		if !p.detailed || !p.view.remediable() {
 			continue
 		}
 		at, why := p.view.brokenSince()
@@ -115,7 +129,7 @@ func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR 
 			continue
 		}
 		if d := now.Sub(at); d > unattendedAfter {
-			out = append(out, unattendedPR{number: p.number, issue: p.issue, reason: why, broken: d})
+			out = append(out, unattendedPR{number: p.number, issue: p.issue, reason: why, broken: d, holder: holder})
 		}
 	}
 	return out
@@ -126,6 +140,12 @@ func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR 
 // reaches this PR straight away when its issue is next; otherwise it says
 // which issue comes first, rather than promise a fix a new shift won't make.
 func unattendedClause(u unattendedPR, next int) string {
+	if u.holder != "" {
+		return fmt.Sprintf("PR #%d (%s's #%d) %s for %s, nothing pushed — "+
+			"`gh issue edit %d --remove-assignee %s --add-assignee @me` hands it to your shift",
+			u.number, u.holder, u.issue, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)),
+			u.issue, u.holder)
+	}
 	fix := "`polako work` would fix it"
 	if next != 0 && next != u.issue {
 		fix = fmt.Sprintf("`polako work` gets to it after #%d", next)

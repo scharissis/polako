@@ -108,10 +108,11 @@ func TestOpenIssuesKeepsAHeldBackIssueOutUnderStrictOrder(t *testing.T) {
 	})
 	cfg.strictOrder = true
 
-	ready, blocked, _, heldBack, _, err := openIssues(context.Background(), cfg)
+	q, err := openIssues(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("openIssues: %v", err)
 	}
+	ready, blocked, heldBack := q.ready, q.blocked, q.heldBack
 	if blocked != nil {
 		t.Errorf("blocked = %v, want nil — -strict-order folds it into ready", blocked)
 	}

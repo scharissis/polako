@@ -242,6 +242,13 @@ type fakeIssue struct {
 	// `issue list` from now. Counted the same way and for the same reason.
 	CloseOnList int `json:"close_on_list"`
 
+	// Assignees are the issue's assignees in the order GitHub assigned them:
+	// `api .../issues/N/events` answers one assigned event each, in this
+	// order. The listing serves them sorted by login instead, the way it
+	// promises no assignment order, so a test proves the holder came from
+	// the events.
+	Assignees []string `json:"assignees"`
+
 	// BlockedBy names the issues this one's blockedBy connection reports,
 	// rendered with a "state" key read off each named issue's own Open bool
 	// in this same ghState — unaffected by any -label filter on the
@@ -579,6 +586,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			// since that path also ends in a name that could (in principle)
 			// itself be "labels", and Contains would then wrongly match here.
 			call = "api labels"
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/events") }) {
+			// claimHolder's read: repos/{owner}/{repo}/issues/N/events.
+			call = "api events"
 		} else if slices.ContainsFunc(args, apiIsBareRepoPath) {
 			// unpark's own default-branch read (unparkDefaultBranch):
 			// repos/{owner}/{repo}, nothing past it.
@@ -752,6 +762,19 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				is.SubIssues, is.SubIssuesCompleted))
 		}
 		return "{" + strings.Join(fields, ",") + "}", changed, 0
+
+	case "api events":
+		is := st.Issues[apiIssue(at(1))]
+		if is == nil {
+			fmt.Fprintf(os.Stderr, "no issue for %s\n", at(1))
+			return "", false, 1
+		}
+		var events []string
+		for i, a := range is.Assignees {
+			events = append(events, fmt.Sprintf(`{"id":%d,"event":"labeled"}`, 100+2*i),
+				fmt.Sprintf(`{"id":%d,"event":"assigned","assignee":{"login":%q}}`, 101+2*i, a))
+		}
+		return "[" + strings.Join(events, ",") + "]", false, 0
 
 	case "api comments":
 		is := st.Issues[apiIssue(at(1))]
@@ -1440,6 +1463,13 @@ func listIssues(st *ghState, label, author, fields string) (out string, changed 
 		row := fmt.Sprintf(`{"number":%d,"labels":[%s]`, n, strings.Join(labels, ","))
 		if strings.Contains(fields, "updatedAt") && is.UpdatedAt != "" {
 			row += fmt.Sprintf(`,"updatedAt":%q`, is.UpdatedAt)
+		}
+		if strings.Contains(fields, "assignees") {
+			var as []string
+			for _, a := range slices.Sorted(slices.Values(is.Assignees)) {
+				as = append(as, fmt.Sprintf(`{"login":%q}`, a))
+			}
+			row += `,"assignees":[` + strings.Join(as, ",") + `]`
 		}
 		if milestone {
 			if is.Milestone == "" {

@@ -33,15 +33,15 @@ import (
 // is untouched too, for the same reason as heldBack — nothing here releases
 // it, only a human removing needs-human does — and the drain reads it back
 // only to tell "nothing workable" from "nothing open" (issue #389).
-func openIssues(ctx context.Context, cfg config) (ready, blocked, parked []int, heldBack []heldBackInfo, containers []containerInfo, err error) {
+func openIssues(ctx context.Context, cfg config) (issueQueues, error) {
 	q, err := openQueues(ctx, cfg)
 	if err != nil {
-		return nil, nil, nil, nil, nil, err
+		return issueQueues{}, err
 	}
 	if cfg.strictOrder {
-		return append(q.ready, q.blocked...), nil, q.parked, q.heldBack, q.containers, nil
+		q.ready, q.blocked = append(q.ready, q.blocked...), nil
 	}
-	return q.ready, q.blocked, q.parked, q.heldBack, q.containers, nil
+	return q, nil
 }
 
 // What the queue is derived from: the labels the exclusions read, the
@@ -74,10 +74,15 @@ func openQueues(ctx context.Context, cfg config) (issueQueues, error) {
 	if err != nil {
 		return issueQueues{}, err
 	}
-	q, err := selectableIssues(out)
+	issues, err := parseIssueList(out)
 	if err != nil {
 		return issueQueues{}, err
 	}
+	claims, err := resolveClaims(ctx, cfg, issues)
+	if err != nil {
+		return issueQueues{}, err
+	}
+	q := sortIssueQueues(issues, claims)
 	cfg.sayProposals(len(q.proposed))
 	cfg.sayDesign(len(q.design))
 	return q, nil
@@ -98,13 +103,19 @@ func listOpenIssues(ctx context.Context, cfg config) ([]byte, error) {
 		}
 		return a
 	}
-	if !cfg.seesExtendedFields() {
-		return gh(ctx, cfg, args(issueFields)...)
+	// Assignees only with claims on: with them off nothing reads them, and
+	// the listing stays the call it was before claims existed.
+	base := issueFields
+	if cfg.claims {
+		base += ",assignees"
 	}
-	out, err := gh(ctx, cfg, args(issueFields+","+subIssuesField+","+blockedByField)...)
+	if !cfg.seesExtendedFields() {
+		return gh(ctx, cfg, args(base)...)
+	}
+	out, err := gh(ctx, cfg, args(base+","+subIssuesField+","+blockedByField)...)
 	if unknownJSONField(err) {
 		cfg.dropExtendedFields()
-		return gh(ctx, cfg, args(issueFields)...)
+		return gh(ctx, cfg, args(base)...)
 	}
 	return out, err
 }
@@ -146,6 +157,12 @@ type issueQueues struct {
 	design     []designInfo
 	containers []containerInfo
 	heldBack   []heldBackInfo
+	// taken is the issues someone else holds, with claims on (claimqueue.go):
+	// never worked, whatever else they carry below design. mine is every
+	// listed issue this account holds the claim on, whichever queue it is in
+	// — the drain works those first (pickNext). Both are empty with claims off.
+	taken []takenInfo
+	mine  []int
 	// detail is what the listing said about each issue beyond its queue, keyed
 	// by number. Only `status` renders it; the drain never reads it, and
 	// re-reads an issue's labels at pickup (issuePickupPolicy) rather than
@@ -211,9 +228,12 @@ func (c containerInfo) finished() bool {
 // work it", so an exclusion must not shorten it.
 func (q issueQueues) open() []int {
 	all := make([]int, 0, len(q.ready)+len(q.blocked)+len(q.parked)+len(q.proposed)+
-		len(q.design)+len(q.containers)+len(q.heldBack))
+		len(q.design)+len(q.containers)+len(q.heldBack)+len(q.taken))
 	for _, list := range [][]int{q.ready, q.blocked, q.parked, q.proposed} {
 		all = append(all, list...)
+	}
+	for _, t := range q.taken {
+		all = append(all, t.number)
 	}
 	for _, d := range q.design {
 		all = append(all, d.number)
@@ -249,7 +269,9 @@ func (q issueQueues) open() []int {
 // nobody's to act on, since exclusion beats inclusion — and above
 // awaiting-answer, so a design request mid-question is never handed to
 // implement-issue, neither by awaitAnswer nor by -strict-order folding
-// blocked back into ready. And an open blockedBy dependency is checked last,
+// blocked back into ready. With claims on, taken sits below design and above
+// awaiting-answer, so an idle shift's awaitAnswer never reruns a teammate's
+// question. And an open blockedBy dependency is checked last,
 // only against what the switch would otherwise call ready: a needs-human,
 // proposed, design or awaiting-answer classification wins
 // outright regardless of any blocker. Awaiting-answer in particular keeps its
@@ -266,7 +288,7 @@ func selectableIssues(raw []byte) (issueQueues, error) {
 	if err != nil {
 		return issueQueues{}, err
 	}
-	return sortIssueQueues(issues), nil
+	return sortIssueQueues(issues, claimView{}), nil
 }
 
 func parseIssueList(raw []byte) ([]ghIssue, error) {
@@ -279,8 +301,8 @@ func parseIssueList(raw []byte) ([]ghIssue, error) {
 
 // sortIssueQueues is selectableIssues on an already-parsed listing, so
 // `status` can sort the issues outside its gate label by the same rules
-// (statusgate.go).
-func sortIssueQueues(issues []ghIssue) issueQueues {
+// (statusgate.go). claims is the zero claimView with claims off.
+func sortIssueQueues(issues []ghIssue, claims claimView) issueQueues {
 	// The state a blockedBy node names is what settles openness. A gh whose
 	// node carries no state at all falls back to this — presence among the
 	// numbers this same open-issues listing already found — numbers already
@@ -300,6 +322,10 @@ func sortIssueQueues(issues []ghIssue) issueQueues {
 	for _, is := range issues {
 		policy, _ := parseLabelPolicy(is.Labels)
 		q.detail[is.Number] = issueDetail{updated: recTime(is.UpdatedAt), policy: policy}
+		taken, isTaken := claims.taken(is)
+		if claims.mine(is) {
+			q.mine = append(q.mine, is.Number)
+		}
 		switch {
 		case is.SubIssues.Total > 0:
 			// A container, and containers are never worked — whatever their
@@ -316,6 +342,8 @@ func sortIssueQueues(issues []ghIssue) issueQueues {
 			q.proposed = append(q.proposed, is.Number)
 		case is.hasLabel(designLabel):
 			q.design = append(q.design, designInfo{number: is.Number, awaiting: is.hasLabel(awaitingAnswerLabel)})
+		case isTaken:
+			q.taken = append(q.taken, taken)
 		case is.hasLabel(awaitingAnswerLabel):
 			q.blocked = append(q.blocked, is.Number)
 		default:
@@ -333,6 +361,8 @@ func sortIssueQueues(issues []ghIssue) issueQueues {
 	slices.SortFunc(q.design, func(a, b designInfo) int { return a.number - b.number })
 	slices.SortFunc(q.containers, func(a, b containerInfo) int { return a.number - b.number })
 	slices.SortFunc(q.heldBack, func(a, b heldBackInfo) int { return a.number - b.number })
+	slices.SortFunc(q.taken, func(a, b takenInfo) int { return a.number - b.number })
+	slices.Sort(q.mine)
 	return q
 }
 
@@ -373,6 +403,10 @@ type ghIssue struct {
 	// UpdatedAt is GitHub's last-touched time for the issue, read by `status`
 	// alone (issueDetail).
 	UpdatedAt string `json:"updatedAt"`
+	// Assignees is asked for only with claims on (listOpenIssues), in
+	// whatever order GitHub lists them — not the order they were assigned,
+	// which is why claimHolder reads the events for two or more.
+	Assignees []ghLogin `json:"assignees"`
 	SubIssues struct {
 		Total     int `json:"total"`
 		Completed int `json:"completed"`
@@ -392,6 +426,10 @@ type ghIssue struct {
 
 type ghLabel struct {
 	Name string `json:"name"`
+}
+
+type ghLogin struct {
+	Login string `json:"login"`
 }
 
 // ghBlocker is one issue named in another's blockedBy connection.

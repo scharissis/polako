@@ -405,6 +405,7 @@ type statusPR struct {
 
 func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot, error) {
 	snap := statusSnapshot{quiet: map[int]time.Duration{}, selfVersion: polakoVersion()}
+	cfg = statusClaims(ctx, cfg)
 
 	// The drain's own listing, exclusions and all: what `status` says a drain
 	// would work has to be derived the way the drain derives it, or the two
@@ -421,8 +422,8 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	// a flagged issue keeps its place and everything behind it waits.
 	snap.strictOrder = cfg.strictOrder
 	if cfg.strictOrder {
-		snap.next = pickLowest(append(slices.Clone(snap.queues.ready), snap.queues.blocked...), nil)
-	} else if snap.next = pickLowest(snap.queues.ready, nil); snap.next == 0 {
+		snap.next = pickNext(append(slices.Clone(snap.queues.ready), snap.queues.blocked...), snap.queues.mine, nil)
+	} else if snap.next = pickNext(snap.queues.ready, snap.queues.mine, nil); snap.next == 0 {
 		snap.next = pickLowest(snap.queues.blocked, nil)
 	}
 
@@ -485,6 +486,22 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 		snap.published = published
 	}
 	return snap, nil
+}
+
+// statusClaims reads the claims switch the way preflight does, so the queue
+// status prints is the one this account's shift would work. Best-effort,
+// like the rest of the snapshot's side reads: a switch that won't read
+// leaves claims off, and a login that won't read leaves every claimed issue
+// taken — what a shift that can't tell who it is would be refused for anyway.
+func statusClaims(ctx context.Context, cfg config) config {
+	if mode, err := readClaims(ctx, cfg); err != nil || mode != claimsOn {
+		return cfg
+	}
+	cfg.claims = true
+	if login, err := ghViewerLogin(ctx, cfg); err == nil {
+		cfg.claimsViewer = login
+	}
+	return cfg
 }
 
 // quietFor is how long the thread has been silent: the age of its newest

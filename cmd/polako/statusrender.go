@@ -102,6 +102,10 @@ func queuePairs(snap statusSnapshot) [][2]string {
 	if len(q.design) > 0 {
 		pairs = append(pairs, [2]string{"design", designLine(q.design)})
 	}
+	if len(q.taken) > 0 {
+		pairs = append(pairs, [2]string{"taken",
+			fmt.Sprintf("%s — %s", plural(len(q.taken), "issue"), takenRefs(q.taken))})
+	}
 	if len(q.containers) > 0 {
 		pairs = append(pairs, [2]string{"containers",
 			fmt.Sprintf("%s — %s", plural(len(q.containers), "issue"), containerRefs(q.containers))})
@@ -166,6 +170,9 @@ func nextLine(snap statusSnapshot) string {
 		}
 		if len(snap.queues.design) > 0 {
 			held = append(held, "a design request")
+		}
+		if len(snap.queues.taken) > 0 {
+			held = append(held, "claimed by someone else")
 		}
 		if len(snap.queues.containers) > 0 {
 			held = append(held, "a tracking container")
@@ -318,8 +325,17 @@ var parkNeedsYouClause = map[string]string{
 // this line specifically.
 func needsYouParts(snap statusSnapshot) []string {
 	var parts []string
-	if len(snap.queues.blocked) > 0 {
-		parts = append(parts, "reply on "+issueRefs(snap.queues.blocked))
+	// A teammate's question is still anyone's to answer, so a taken issue
+	// awaiting one is listed with the rest.
+	reply := slices.Clone(snap.queues.blocked)
+	for _, t := range snap.queues.taken {
+		if t.awaiting {
+			reply = append(reply, t.number)
+		}
+	}
+	slices.Sort(reply)
+	if len(reply) > 0 {
+		parts = append(parts, "reply on "+issueRefs(reply))
 	}
 	var mergeable, stuck []string
 	for _, p := range snap.prs {
