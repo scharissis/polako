@@ -8,6 +8,7 @@ package main
 // pushed, nobody is fixing it, whatever the reason.
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"time"
@@ -42,6 +43,25 @@ var brokenWords = map[string]string{
 	brokenChecks:   "has failed checks",
 	brokenConflict: "has a merge conflict",
 	brokenReview:   "has changes requested",
+}
+
+// failedAt is when the newest failing check in a rollup finished, or zero
+// when none of them carries a readable date. Newest, not oldest: "red for
+// three hours" should mean nothing has changed for three hours.
+func failedAt(nodes []checkNode) time.Time {
+	var at time.Time
+	for _, n := range nodes {
+		if n.Status != "" && n.Status != "COMPLETED" {
+			continue
+		}
+		if !slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)) {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339, cmp.Or(n.CompletedAt, n.StartedAt)); err == nil && t.After(at) {
+			at = t
+		}
+	}
+	return at
 }
 
 // brokenSince is when this PR broke, and how, or a zero time when it isn't

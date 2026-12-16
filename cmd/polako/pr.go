@@ -537,25 +537,6 @@ type checkNode struct {
 	StartedAt   string `json:"startedAt"`
 }
 
-// failedAt is when the newest failing check in a rollup finished, or zero
-// when none of them carries a readable date. Newest, not oldest: "red for
-// three hours" should mean nothing has changed for three hours.
-func failedAt(nodes []checkNode) time.Time {
-	var at time.Time
-	for _, n := range nodes {
-		if n.Status != "" && n.Status != "COMPLETED" {
-			continue
-		}
-		if !slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)) {
-			continue
-		}
-		if t, err := time.Parse(time.RFC3339, cmp.Or(n.CompletedAt, n.StartedAt)); err == nil && t.After(at) {
-			at = t
-		}
-	}
-	return at
-}
-
 // classifyChecks reduces a rollup to one verdict and the names that earned it.
 // Pending outranks failing: a suite still running can only add to the list of
 // failures, and remediating half of one wastes the run. A check stuck on a
