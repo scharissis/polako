@@ -107,6 +107,7 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 		return errClaimLost
 	}
 	if _, err := gh(ctx, cfg, "issue", "edit", n, "--add-assignee", "@me", "--add-label", claimsLabel); err != nil {
+		undoHalfClaim(ctx, cfg, issue)
 		return claimHeld(ctx, cfg, issue, "assigning it", err)
 	}
 	if err := sleep(ctx, cfg.claimSettle); err != nil {
@@ -131,6 +132,23 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 	}
 	concede(ctx, cfg, issue, t)
 	return errClaimLost
+}
+
+// undoHalfClaim cleans up after a claim write that failed. gh applies the
+// assignee and the label separately, so one can land without the other — and
+// assigned without the label reads as working it by hand, which every shift,
+// this one included, would skip for good. Best-effort: a write that landed
+// whole is this account's, and the next pickup finds it so.
+func undoHalfClaim(ctx context.Context, cfg config, issue int) {
+	c, err := readClaim(ctx, cfg, issue)
+	if err != nil || !c.assigned() || c.issue.hasLabel(claimsLabel) {
+		return
+	}
+	if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(issue), "--remove-assignee", "@me"); err != nil {
+		cfg.narrate(sevWarning, "issue #%d: the claim half landed — you're assigned without the %s label, "+
+			"so every polako reads it as worked by hand. Unassign yourself, or add the label, by hand (%v)",
+			issue, claimsLabel, err)
+	}
 }
 
 // assigned reports whether this account is among the issue's assignees.

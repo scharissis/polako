@@ -109,6 +109,23 @@ func TestClaimIssueHoldsWhenEventsLag(t *testing.T) {
 	}
 }
 
+// A claim write that errors after assigning but before labelling would leave
+// #12 reading as bob's by-hand issue, skipped by every shift for good. It is
+// undone before the hold.
+func TestClaimIssueUndoesAHalfLandedWrite(t *testing.T) {
+	t.Parallel()
+	st := bobClaimsState(map[string]*fakeIssue{"12": {Open: true, LabelLag: true}})
+	st.FailWith = map[string]*fakeFailure{"issue edit": {Times: 1, Stderr: "HTTP 502", Apply: true}}
+	cfg, path := claimsDrainConfigAt(t, st)
+
+	if err := claimIssue(context.Background(), cfg, 12); !errors.Is(err, errClaimWriteHeld) {
+		t.Fatalf("claimIssue = %v, want errClaimWriteHeld", err)
+	}
+	if is := finalGhState(t, path).Issues["12"]; len(is.Assignees) != 0 {
+		t.Errorf("#12 assignees = %v, want the half claim undone", is.Assignees)
+	}
+}
+
 // Alice already holds it by the time bob reads: no write at all.
 func TestClaimIssueLeavesATakenIssueAlone(t *testing.T) {
 	t.Parallel()
