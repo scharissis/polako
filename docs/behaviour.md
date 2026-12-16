@@ -380,17 +380,17 @@ then on.
 reads the PR's check rollup, reviews, and mergeability. A conflict gets a
 rebase; a failing check gets a run that reads the failing job logs, fixes
 the cause, runs the suite locally, and pushes. All three are bounded by
-`-retries`, and none may merge, open a second PR, or rerun the workflow it
-was sent to diagnose.
+`-retries`; none may merge, open a second PR, or rerun its workflow. A PR
+merely `BEHIND` a repo that requires up-to-date branches gets GitHub's own
+"Update branch", no run — once approved, if the repo requires a review.
 
-Two rules stop that becoming a treadmill: nothing is dispatched while a
-check is still running, since diagnosing half a suite wastes the run; and a
-run that finishes without moving the branch has said all it's going to, so
-the issue parks instead of going round again. Only conclusions a branch
-change could plausibly fix count as failures — `NEUTRAL` and `SKIPPED` are
-green, and a check stopped on a person (`CANCELLED`, or a deployment gate
-at `ACTION_REQUIRED` or `WAITING`) reports as `needs a human` instead, so a
-real failure beside a gated check is still seen.
+Two rules stop a treadmill: nothing is dispatched while a check is still
+running, since diagnosing half a suite wastes the run; and a run that ends
+without moving the branch has said all it's going to, so the issue parks.
+Only conclusions a branch change could fix count as failures — `NEUTRAL`
+and `SKIPPED` are green, and a check stopped on a person (`CANCELLED`, or a
+deployment gate at `ACTION_REQUIRED` or `WAITING`) reports as `needs a
+human` instead, so a real failure beside a gated check is still seen.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
