@@ -2,10 +2,7 @@ package main
 
 // `status`'s view of design requests: the row and the needs-you clauses.
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // designLine is the `design` row: how many, which, and the label that keeps
 // them out of the queue.
@@ -40,7 +37,7 @@ func designClauses(design []designInfo) []string {
 func parkedDesignClause(it parkListItem) string {
 	then := fmt.Sprintf("polako unpark %d, then %s", it.issue, designRunCommand(it.issue))
 	if len(it.entries) > 0 {
-		return fmt.Sprintf("grant %s or fix the skill, then %s", strings.Join(it.entries, ", "), then)
+		return fmt.Sprintf("%s, then %s", it.grantClause(), then)
 	}
 	clause, ok := parkNeedsYouClause[it.category]
 	if !ok {

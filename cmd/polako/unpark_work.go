@@ -271,6 +271,8 @@ const parkNextStepUnlabeled = "read the thread"
 func parkNextStep(it parkListItem) string {
 	if it.category == parkPermission {
 		switch {
+		case len(it.entries) > 0 && it.claimedBy != "":
+			return fmt.Sprintf("ask %s to grant them and rerun with -add-tools", it.claimedBy)
 		case len(it.entries) > 0:
 			return "grant them, then rerun with -add-tools"
 		case len(it.ignored) > 0:

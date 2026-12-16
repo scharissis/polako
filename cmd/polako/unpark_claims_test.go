@@ -152,6 +152,32 @@ func TestStatusTrustsTheClaimHoldersParkComment(t *testing.T) {
 	}
 }
 
+// A teammate's refused entries are theirs to grant: they stay off our rerun
+// line, and the next step asks the holder.
+func TestUnparkApplyLeavesATeammatesGrantsOffOurRerunLine(t *testing.T) {
+	t.Parallel()
+	issues := alicesPark("alice", "alice")
+	issues["12"].Bodies[1] = parkCommentBody(12, "the run was refused `Bash(make:*)`", []string{"Bash(make:*)"}, parkPermission)
+	st := bobClaimsState(issues)
+	cfg := unparkCfg(t, st)
+	items, err := readParkedIssues(context.Background(), cfg, 12, false)
+	if err != nil {
+		t.Fatalf("readParkedIssues: %v", err)
+	}
+	it := findParkListItem(t, items, 12)
+	if want := "ask alice to grant them and rerun with -add-tools"; parkNextStep(it) != want {
+		t.Errorf("parkNextStep = %q, want %q", parkNextStep(it), want)
+	}
+	if want := "ask alice to grant Bash(make:*)"; it.grantClause() != want {
+		t.Errorf("grantClause = %q, want %q", it.grantClause(), want)
+	}
+	var out strings.Builder
+	union := applyUnpark(context.Background(), nil, true, &out, cfg, items)
+	if len(union) != 0 {
+		t.Errorf("rerun union = %v, want alice's entries left off", union)
+	}
+}
+
 // The holder's own issue reads as today: bob's park, bob's shift.
 func TestUnparkOwnClaimSaysNothingNew(t *testing.T) {
 	t.Parallel()

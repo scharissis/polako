@@ -177,6 +177,22 @@ type parkListItem struct {
 	local leftWork
 }
 
+// theirs reports whether someone else's claim holds it, known or not: this
+// account's shift won't work it.
+func (it parkListItem) theirs() bool {
+	return it.claimedBy != "" || len(it.claimUnread) > 0
+}
+
+// grantClause is the needs-you line's "grant X" for its entries — asked of
+// the holder when the claim is someone else's.
+func (it parkListItem) grantClause() string {
+	entries := strings.Join(it.entries, ", ")
+	if it.claimedBy != "" {
+		return fmt.Sprintf("ask %s to grant %s", it.claimedBy, entries)
+	}
+	return fmt.Sprintf("grant %s or fix the skill", entries)
+}
+
 // unparkReasonWidth is where the table clips a reason. The fallback permission
 // reason (permissionParkReason, refusals.go) runs to several times this, which
 // is why naming one issue prints it whole instead.
@@ -436,6 +452,10 @@ func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out
 		fmt.Fprintf(out, "  #%d next shift: %s\n", it.issue, parkNextShift(it))
 		if warn := staleRedCIWarning(it.category, it.work); warn != "" {
 			fmt.Fprintf(out, "  #%d warning: %s\n", it.issue, warn)
+		}
+		if it.theirs() {
+			// Their shift works it, so a grant on our rerun line does nothing.
+			continue
 		}
 		for _, e := range it.entries {
 			if !seen[e] {
