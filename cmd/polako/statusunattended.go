@@ -16,7 +16,10 @@ import (
 // unattendedAfter is how long a broken PR sits before status calls it
 // unattended. -max-issue-time (45m by default, budget.go) caps a remediation
 // run too, so within an hour a running shift has pushed a fix or parked the
-// issue — either of which takes the PR out of this check.
+// issue — either of which takes the PR out of this check. That assumes the
+// shift's defaults: status can't see a shift's flags, so one running with
+// -max-issue-time 0 or a long one can be flagged mid-fix. Rare, and the
+// clause still only tells the operator to look.
 const unattendedAfter = time.Hour
 
 // unattendedPR is one broken PR nothing has touched since it broke.
