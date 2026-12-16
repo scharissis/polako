@@ -129,6 +129,23 @@ func TestStepBackPushesAndCleansUp(t *testing.T) {
 	}
 }
 
+// A branch origin has moved past is already pushed: no push, and cleaned up.
+func TestStepBackTreatsABranchBehindOriginAsPushed(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	wt := filepath.Join(t.TempDir(), "checkout-issue-12")
+	gitAt(t, checkout, "worktree", "add", wt, "-b", "issue-12")
+	commit(t, wt, "half-one")
+	commit(t, wt, "half-two")
+	gitAt(t, checkout, "push", "origin", "issue-12")
+	gitAt(t, wt, "reset", "--hard", "HEAD~1")
+	cfg := config{dir: checkout, branchPrefix: "issue-"}
+
+	if did := stepBack(context.Background(), cfg, 12); did != "removed its worktree and local branch" {
+		t.Errorf("stepBack = %q, want it cleaned up with no push", did)
+	}
+}
+
 // Uncommitted work stays where it is, pushed commits or not.
 func TestStepBackLeavesADirtyWorktree(t *testing.T) {
 	t.Parallel()

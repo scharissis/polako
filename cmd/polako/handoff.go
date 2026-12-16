@@ -59,6 +59,11 @@ func stepBack(ctx context.Context, cfg config, issue int) string {
 		return "no local branch to clean up"
 	}
 	var did []string
+	if w.commits > 0 && !w.pushed && behindOrigin(ctx, cfg, w.branch) {
+		// Someone moved origin's branch past ours — the new owner, or
+		// update-branch — so every commit here is already there.
+		w.pushed = true
+	}
 	if w.commits > 0 && !w.pushed {
 		if _, err := git(ctx, cfg, "push", "origin", w.branch); err != nil {
 			return fmt.Sprintf("couldn't push %s (%v), so its commits are only on this machine — "+
@@ -86,6 +91,13 @@ func stepBack(ctx context.Context, cfg config, issue int) string {
 		return strings.Join(append(did, "removed its worktree and local branch"), "; ")
 	}
 	return strings.Join(append(did, "deleted local branch "+w.branch), "; ")
+}
+
+// behindOrigin reports whether branch's tip is already in its remote-tracking
+// ref's history.
+func behindOrigin(ctx context.Context, cfg config, branch string) bool {
+	_, err := git(ctx, cfg, "merge-base", "--is-ancestor", branch, "refs/remotes/origin/"+branch)
+	return err == nil
 }
 
 // keepReason is why stepBack leaves the worktree and branch alone, or "".
