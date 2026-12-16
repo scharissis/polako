@@ -1132,46 +1132,6 @@ func answerContents(st *ghState, args []string) (out string, changed bool, code 
 		`"repo":%q,"ref":%q}}]}`, pluginName, updateRepo, st.PublishedRef), false, 0
 }
 
-// answerUpdateBranch is supervisePR's update of a BEHIND PR:
-// `api -X PUT repos/{owner}/{repo}/pulls/N/update-branch -f
-// expected_head_sha=SHA`. GitHub answers 202 and merges the base in; here
-// that turns the PR CLEAN. A stale sha or RefuseUpdate gets GitHub's 422.
-func answerUpdateBranch(st *ghState, args []string) (out string, changed bool, code int) {
-	var path, sha string
-	for i, a := range args {
-		if strings.HasSuffix(a, "/update-branch") {
-			path = a
-		}
-		if a == "-f" && i+1 < len(args) {
-			sha, _ = strings.CutPrefix(args[i+1], "expected_head_sha=")
-		}
-	}
-	if !slices.Contains(args, "PUT") {
-		fmt.Fprintf(os.Stderr, "fake gh: update-branch wants -X PUT\n")
-		return "", false, 1
-	}
-	_, rest, _ := strings.Cut(path, "/pulls/")
-	num, _, _ := strings.Cut(rest, "/")
-	for _, pr := range st.PRs {
-		if strconv.Itoa(pr.Number) != num {
-			continue
-		}
-		if pr.FlakyUpdate > 0 {
-			pr.FlakyUpdate--
-			fmt.Fprintf(os.Stderr, "gh: Bad Gateway (HTTP 502)\n")
-			return "", true, 1
-		}
-		if pr.RefuseUpdate || sha != pr.Head {
-			fmt.Fprintf(os.Stderr, "gh: expected head sha didn't match current head ref. (HTTP 422)\n")
-			return "", false, 1
-		}
-		pr.MergeState = "CLEAN"
-		return `{"message":"Updating pull request branch."}`, true, 0
-	}
-	fmt.Fprintf(os.Stderr, "gh: Not Found (HTTP 404)\n")
-	return "", false, 1
-}
-
 // answerBranchProtection is setup's own branch-protection row: 200 with an
 // empty object when BranchProtected, 403 when NoAdminAccess (checked first —
 // a token without admin gets that regardless of the real state), 404
