@@ -256,6 +256,12 @@ type fakeIssue struct {
 	LabelLag bool `json:"label_lag"`
 	// EventsLag is the events API not yet listing any assignment.
 	EventsLag bool `json:"events_lag"`
+	// HandOverOnRead is a teammate reassigning the issue to alice: it lands on
+	// the Nth claim read (`issue view` asking for assignees) from now.
+	HandOverOnRead int `json:"hand_over_on_read"`
+	// AssignedAt stamps every assigned event's created_at; empty leaves it
+	// blank.
+	AssignedAt string `json:"assigned_at"`
 
 	// BlockedBy names the issues this one's blockedBy connection reports,
 	// rendered with a "state" key read off each named issue's own Open bool
@@ -725,6 +731,13 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			}
 			changed = true
 		}
+		if is.HandOverOnRead > 0 && strings.Contains(flagVal("--json"), "assignees") {
+			is.HandOverOnRead--
+			if is.HandOverOnRead == 0 {
+				is.Assignees = []string{"alice"} // reassigned to alice before this read
+			}
+			changed = true
+		}
 		// Compose only the fields --json asked for, the way real gh does — tidy
 		// reads state and labels together, the park-label check reads labels
 		// alone, the merge check reads state alone.
@@ -795,7 +808,8 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		for i, a := range is.Assignees {
 			events = append(events, fmt.Sprintf(`{"id":%d,"event":"labeled"}`, 100+2*i),
-				fmt.Sprintf(`{"id":%d,"event":"assigned","assignee":{"login":%q}}`, 101+2*i, a))
+				fmt.Sprintf(`{"id":%d,"event":"assigned","assignee":{"login":%q},"created_at":%q}`,
+					101+2*i, a, is.AssignedAt))
 		}
 		return "[" + strings.Join(events, ",") + "]", false, 0
 

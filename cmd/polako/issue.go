@@ -243,6 +243,7 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 	if claimHeld != nil && !errors.Is(claimHeld, errClaimWriteHeld) {
 		return claimHeld
 	}
+	st.claimed = claimHeld == nil && cfg.claims && cfg.claimsViewer != ""
 	r := &issueLoop{
 		ctx:    ctx,
 		cfg:    cfg,
@@ -287,6 +288,7 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 		st.weekUsageAtPickup, st.hasWeekUsageAtPickup = sampleWeekUsage(ctx, cfg)
 	}
 
+	waited := false
 	for {
 		pr, err := prForBranch(ctx, cfg, r.branch)
 		if err != nil {
@@ -300,6 +302,12 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 			}
 			if st.fetchAuthFailed {
 				return errFetchAuthHeld
+			}
+			if st.claimed && !waited {
+				waited = true
+				if err := handOverWait(ctx, cfg, issue, r.branch); err != nil {
+					return err
+				}
 			}
 			// dispatchRun's return shapes are the loop's verdict: (nil, err)
 			// is a terminal exit with that error, (nil, nil) means go round
@@ -355,11 +363,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		return nil, r.parked(0, r.budgetPark(reason))
 	}
 
-	// The label is durable, so "it is up after the run" does not by itself
-	// mean this run raised it. Read it before the run too, and the two
-	// readings tell a question apart from an earlier one's flag that this run
-	// died before clearing.
-	wasBlocked, err := issueHasLabel(ctx, cfg, issue, awaitingAnswerLabel)
+	wasBlocked, err := r.preRunRead()
 	if err != nil {
 		return nil, err
 	}
@@ -464,6 +468,26 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	return pr, nil
 }
 
+// preRunRead is dispatchRun's look at the issue before a run. The
+// awaiting-answer label is durable, so "it is up after the run" does not by
+// itself mean this run raised it. Read it before the run too, and the two
+// readings tell a question apart from an earlier one's flag that this run
+// died before clearing. With a claim held, the same read says whether it still
+// is, and a claim that moved returns errHandedOff.
+func (r *issueLoop) preRunRead() (wasBlocked bool, err error) {
+	if !r.st.claimed {
+		return issueHasLabel(r.ctx, r.cfg, r.issue, awaitingAnswerLabel)
+	}
+	c, err := readClaim(r.ctx, r.cfg, r.issue)
+	if err != nil {
+		return false, err
+	}
+	if !c.mine() {
+		return false, r.handedOff(0)
+	}
+	return c.issue.hasLabel(awaitingAnswerLabel), nil
+}
+
 // errIssueClosedNoChange marks dispatchRun's fourth-ending exit: the run
 // closed its own issue directly rather than opening a PR, and GitHub confirms
 // it. Not a park — processIssue's loop reads it as success, the same as a
@@ -533,6 +557,9 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 		// class representative is enough.
 		remChoice := r.policy.choose(reasonRemediate)
 		state, err := supervisePR(ctx, cfg, issue, pr.Number, r.st, r.tally, remChoice)
+		if errors.Is(err, errHandedOff) {
+			return r.handedOff(pr.Number)
+		}
 		if err != nil {
 			if ctx.Err() == nil { // not Ctrl+C: remediation ran out of attempts
 				return r.parked(pr.Number, err)

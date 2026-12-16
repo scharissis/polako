@@ -264,6 +264,10 @@ type config struct {
 	// claimSettleDelay, and zero — a config a test builds by hand — waits not
 	// at all.
 	claimSettle time.Duration
+	// handOverGrace is how long a new owner waits after its claim before the
+	// first run on a branch already on origin (handoff.go). Same seam shape as
+	// claimSettle: pinned to handOverGraceDelay, zero waits not at all.
+	handOverGrace time.Duration
 	// goBin is a test seam like ghBin: `polako update` is the one caller, for
 	// `go env` and `go install`. No flag sets it — updateConfig pins it to
 	// "go".
@@ -519,6 +523,7 @@ func pinConfig(cfg *config, local localFlags) error {
 	cfg.resumeCeiling = defaultResumeCeiling
 	cfg.usageTimeout = defaultUsageProbeTimeout
 	cfg.claimSettle = claimSettleDelay
+	cfg.handOverGrace = handOverGraceDelay
 	abs, err := filepath.Abs(cfg.dir)
 	if err != nil {
 		return fmt.Errorf("resolving -dir: %w", err)

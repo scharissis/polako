@@ -28,7 +28,10 @@ type issueResult struct {
 	// evidence rather than merged, finished all the same. Mutually exclusive
 	// with parked and awaiting — see issueState.closedNoChange.
 	closedNoChange bool
-	reason         string // why it parked; empty otherwise
+	// handedOff is a shift stepping back from an issue reassigned on GitHub.
+	// Mutually exclusive with the rest.
+	handedOff bool
+	reason    string // why it parked; empty otherwise
 	// parkEntries are the thread-safe -add-tools entries a permission park's
 	// refusals derived (parkEntriesOf), nil for every other park kind — carried
 	// through so the exit summary can union them across every parked issue.
@@ -92,6 +95,10 @@ type issueState struct {
 	// (see parkCleanExit) — issue #425, filed after one such run parked as
 	// "permission refused" when the actual cause was the SSH agent.
 	fetchAuthFailed bool
+	// claimed is whether this leg's pickup confirmed this account holds the
+	// issue's claim. Only then is a claim that later reads as someone else's a
+	// hand-over (handoff.go): a claim that never landed was never ours to lose.
+	claimed bool
 	// ranOn is every provider · model · effort a run on this issue used, for
 	// the PR body's ran-on block (prranon.go). Process-lifetime like the tally:
 	// a restarted supervisor starts empty and merges into what the PR already
@@ -353,6 +360,11 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		}))
 		delete(s.states, issue)
 		parkAndMoveOn(ctx, s.cfg, issue, st, reason, err)
+	case errors.Is(err, errHandedOff):
+		// Not skipped: the next listing shows it taken, and if it comes back
+		// to this account it's this shift's to work again.
+		s.results = append(s.results, spend(st, issueResult{issue: issue, handedOff: true}))
+		delete(s.states, issue)
 	case err != nil:
 		// Ctrl+C mid-issue, or a fatal error: neither prints the park's
 		// resume hint, yet both leave a run's transcript on disk that
@@ -771,6 +783,7 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 	}
 	var merged []string
 	var closedNoChange []string
+	var handedOff []string
 	var waiting []string
 	var parked []string
 	for _, r := range results {
@@ -791,6 +804,8 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 			}
 		case r.closedNoChange:
 			closedNoChange = append(closedNoChange, "#"+strconv.Itoa(r.issue)+price(r.cost))
+		case r.handedOff:
+			handedOff = append(handedOff, "#"+strconv.Itoa(r.issue)+price(r.cost))
 		default:
 			merged = append(merged, "#"+strconv.Itoa(r.issue)+price(r.cost))
 		}
@@ -799,6 +814,9 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 		plural(len(merged), "issue"), plural(len(parked), "issue"))
 	if len(closedNoChange) > 0 {
 		head += ", " + plural(len(closedNoChange), "issue") + " closed with no change needed"
+	}
+	if len(handedOff) > 0 {
+		head += ", " + plural(len(handedOff), "issue") + " handed off"
 	}
 	if len(waiting) > 0 {
 		head += ", " + plural(len(waiting), "issue") + " awaiting an answer"
@@ -821,6 +839,10 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 	}
 	if len(closedNoChange) > 0 {
 		lines = append(lines, "  closed  "+strings.Join(closedNoChange, ", "))
+	}
+	if len(handedOff) > 0 {
+		lines = append(lines, "  handed off "+strings.Join(handedOff, ", ")+
+			" — reassigned on GitHub, so this shift stepped back")
 	}
 	if len(waiting) > 0 {
 		lines = append(lines, "  waiting "+strings.Join(waiting, ", ")+

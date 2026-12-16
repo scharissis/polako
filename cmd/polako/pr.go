@@ -83,6 +83,16 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	var lastLine string
 	for {
 		pr, err := prStatus(ctx, cfg, prNumber)
+		if err == nil && pr.state == "OPEN" && st.claimed && (pr.remediable() || pr.wantsUpdate() || !early) {
+			// Before anything that would touch the PR, and on every poll-timed
+			// check: the free check watches the PR, not the issue, so a
+			// reassignment shows up here within -poll.
+			if moved, cerr := claimMoved(ctx, cfg, issue); cerr != nil {
+				err = fmt.Errorf("reading #%d's claim: %w", issue, cerr)
+			} else if moved {
+				return "", errHandedOff
+			}
+		}
 		// A remediation is another run charged to this issue, so the caps gate
 		// all three of them at once. They never gate the waiting: a PR nobody
 		// has to fix is still free to merge, whatever it has already cost.

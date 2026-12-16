@@ -88,6 +88,9 @@ const (
 	// a *park* category for a PR closed without merging, a human's decision.
 	issueClosedNoChange = "closed_no_change"
 	issueNeedsHuman     = "needs_human"
+	// issueHandedOff is a shift stepping back from an issue reassigned on
+	// GitHub (handoff.go). Not a park: someone else's shift carries on.
+	issueHandedOff = "handed_off"
 )
 
 // Why an issue was handed back. issueNeedsHuman is one bucket, and "what parks
