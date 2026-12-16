@@ -46,6 +46,14 @@ the command to take it over. `-brief` files its issue already claimed.
 `polako status` lists what others hold on a `taken` row, and
 `polako work -dry-run` names what it skipped.
 
+## Parks
+
+`polako unpark` and `status` show the reason for a park your teammate's
+shift made, as long as they hold the issue's claim. A park comment from
+anyone else still reads as a manual park. For an issue someone else holds,
+`unpark` says so: "claimed by alice — alice's shift picks it up once
+needs-human is off, or reassign it".
+
 ## Routing, working by hand, handing over
 
 - **Route an issue to someone:** assign them and add the `polako` label.

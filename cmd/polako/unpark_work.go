@@ -185,6 +185,10 @@ func designRunCommand(issue int) string {
 // names designRunCommand as the subject, since no `work` shift will act on
 // it. "not read" stays as it is — there is no action to attribute.
 func parkNextShift(it parkListItem) string {
+	if it.claimedBy != "" {
+		return fmt.Sprintf("claimed by %s — %s's shift picks it up once %s is off, or reassign it",
+			it.claimedBy, it.claimedBy, needsHumanLabel)
+	}
 	line := nextShiftLine(it.work, it.local)
 	if !it.design || !it.work.read {
 		return line
