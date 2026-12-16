@@ -980,7 +980,7 @@ func TestStatusSaysWhichPRsItLeftUndetailed(t *testing.T) {
 }
 
 // The same cap, this time through -json: undetailed_prs names the PRs past
-// the eighth by number, and each of those PRs still gets a row in prs — with
+// the cap by number, and each of those PRs still gets a row in prs — with
 // "not read" in the fields nobody queried, the same distinction unknownCell
 // preserves in the text table.
 func TestStatusJSONSaysWhichPRsItLeftUndetailed(t *testing.T) {

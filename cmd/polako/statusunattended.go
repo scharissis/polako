@@ -1,0 +1,99 @@
+package main
+
+// An unattended PR: one a drain would remediate, broken long enough that a
+// running shift would already have done so. needsYouParts leaves a
+// remediable PR off "needs you" because a shift will fix it — true only while
+// one is running, and status, reporting state not liveness, can't ask. The
+// clock is the answer it can give instead: past unattendedAfter with nothing
+// pushed, nobody is fixing it, whatever the reason.
+
+import (
+	"fmt"
+	"slices"
+	"time"
+)
+
+// unattendedAfter is how long a broken PR sits before status calls it
+// unattended. -max-issue-time (45m by default, budget.go) caps a remediation
+// run too, so within an hour a running shift has pushed a fix or parked the
+// issue — either of which takes the PR out of this check.
+const unattendedAfter = time.Hour
+
+// unattendedPR is one broken PR nothing has touched since it broke.
+type unattendedPR struct {
+	number int
+	issue  int
+	reason string // one of the broken* identifiers, also -json's reason
+	broken time.Duration
+}
+
+// What's broken: fixed identifiers, so -json's reason is something a script
+// can switch on, worded for the needs-you clause by brokenWords.
+const (
+	brokenChecks   = "checks"
+	brokenConflict = "conflict"
+	brokenReview   = "review"
+)
+
+var brokenWords = map[string]string{
+	brokenChecks:   "has failed checks",
+	brokenConflict: "has a merge conflict",
+	brokenReview:   "has changes requested",
+}
+
+// brokenSince is when this PR broke, and how, or a zero time when it isn't
+// broken or no date says when. With more than one thing wrong it is the
+// earliest: the PR has been broken at least that long. A failing check with
+// no finish date counts from the last commit, the same as a conflict —
+// GitHub doesn't say when a branch started conflicting, and the last commit
+// is the latest it can have.
+func (p prView) brokenSince() (time.Time, string) {
+	var at time.Time
+	var why string
+	consider := func(t time.Time, reason string) {
+		if !t.IsZero() && (at.IsZero() || t.Before(at)) {
+			at, why = t, reason
+		}
+	}
+	if p.mergeable == "CONFLICTING" {
+		consider(p.branchAt, brokenConflict)
+	}
+	if p.checks == checksFailing {
+		if p.failedAt.IsZero() {
+			consider(p.branchAt, brokenChecks)
+		} else {
+			consider(p.failedAt, brokenChecks)
+		}
+	}
+	if p.reviewOutstanding() {
+		consider(p.reviewedAt, brokenReview)
+	}
+	return at, why
+}
+
+// unattendedPRs picks the PRs out of a snapshot that are broken, have been
+// for over unattendedAfter, have had nothing pushed since, and whose issue
+// isn't parked — a parked issue's PR is already on "needs you" through the
+// park, and no shift would touch it.
+func unattendedPRs(prs []statusPR, parked []int, now time.Time) []unattendedPR {
+	var out []unattendedPR
+	for _, p := range prs {
+		if !p.detailed || !p.view.remediable() || slices.Contains(parked, p.issue) {
+			continue
+		}
+		at, why := p.view.brokenSince()
+		if at.IsZero() || p.view.branchAt.After(at) {
+			continue
+		}
+		if d := now.Sub(at); d > unattendedAfter {
+			out = append(out, unattendedPR{number: p.number, issue: p.issue, reason: why, broken: d})
+		}
+	}
+	return out
+}
+
+// unattendedClause is one unattended PR's needs-you clause.
+func unattendedClause(u unattendedPR) string {
+	return fmt.Sprintf("PR #%d %s for %s, nothing pushed — `polako work` would fix it",
+		u.number, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)))
+}

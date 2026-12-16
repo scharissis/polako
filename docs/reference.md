@@ -413,8 +413,7 @@ thing a running shift is already doing. It reports **state, not liveness** —
 never asking whether a shift is running — so it's useful from a laptop about
 a shift running on a server. The closing `needs you:` line is the point of
 the whole thing — items only a person can move. A PR polako would remediate
-itself (conflicting, red, or an unanswered review) is deliberately not on
-it: that's still polako's job. A parked issue's comment naming a category gets its own clause instead of the batched one; a hand-labelled park keeps today's line. `polako unpark`'s own read, reused.
+itself (conflicting, red, or an unanswered review) is deliberately not on it: that's still polako's job — until it has sat broken over an hour with nothing pushed and its issue isn't parked. A running shift would have fixed or parked it by then (`-max-issue-time` caps a fix run too), so it gets a clause: ``PR #61 has failed checks for 3h, nothing pushed — `polako work` would fix it``. Broken-since is the failing check's finish time (the last commit's when GitHub gives none), the review's, or for a conflict the last commit's. A parked issue's comment naming a category gets its own clause instead of the batched one; a hand-labelled park keeps today's line. `polako unpark`'s own read, reused.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -439,8 +438,8 @@ prints no issue, PR or comment text. Three details come from this machine's run 
 Two things about the numbers. **Quiet** is the age of the newest comment on
 a thread, a proxy for how long a question has waited — which comment is the
 skill's own can't be told apart from here, since polako asks under your own
-credentials. The PR table details the first eight PRs on issue branches —
-normally one, since one issue is in flight at a time — anything past that
+credentials. The PR table details the first twenty PRs on issue branches —
+normally one per shift, since a shift has one issue in flight — anything past that
 listed by number rather than dropped. Two more come free with the listing: a parked or proposed issue's `quiet` is GitHub's `updatedAt`, so any edit resets it, not only a comment; a ready or held-back issue shows its own `model:` and `effort:` labels, `#14 (opus, high)` — a malformed or doubled one shows nothing, the way a run falls through it, and an epic's inherited labels aren't shown, since that's a read per issue.
 
 ### As JSON: `-json`
@@ -472,7 +471,7 @@ polako status -json | jq .
       "mergeable": "mergeable", "checks": "failing (test-mac)", "review": "clear"
     }
   ],
-  "undetailed_prs": [],
+  "undetailed_prs": [], "unattended": [],
   "needs_you": [
     "reply on #9",
     "review and merge PR #58",
@@ -488,8 +487,9 @@ With `-json`, stdout carries exactly one document — no header, no `needs
 you:` line — the same snapshot the text report renders, field for field:
 `queue` holds the same lists, `next` names the issue a shift would pick
 up and why, `prs` matches the text columns exactly (`not read` for a PR past
-the eight-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
+the twenty-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
 closing line's clauses as an array; `notes` names a missing `-label`.
+`unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"` or `"review"`.
 `scope.source` is `"flag"`, `"env"` or `"github"` — where `scope.label` came
 from, the last one meaning `status` found it itself via `setup`'s
 gate-label marker; absent when the report is unscoped.

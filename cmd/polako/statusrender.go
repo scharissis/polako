@@ -326,7 +326,9 @@ func needsYouParts(snap statusSnapshot) []string {
 		switch {
 		case !p.detailed:
 		case p.view.remediable():
-			// A drain would dispatch a run at this, so it is not yours yet.
+			// A drain would dispatch a run at this, so it is not yours yet —
+			// unless it has sat broken long enough that no shift is running
+			// (snap.unattended, below).
 		case p.view.checks == checksHuman:
 			stuck = append(stuck, "#"+strconv.Itoa(p.number))
 		case p.view.checks != checksPending:
@@ -338,6 +340,9 @@ func needsYouParts(snap statusSnapshot) []string {
 	}
 	if len(stuck) > 0 {
 		parts = append(parts, "approve the checks waiting on you on PR "+strings.Join(stuck, ", "))
+	}
+	for _, u := range snap.unattended {
+		parts = append(parts, unattendedClause(u))
 	}
 	// A parked issue whose own park comment named entries a rerun could grant
 	// gets its own clause naming them, whatever its category — including a

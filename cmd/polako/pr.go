@@ -530,6 +530,30 @@ type checkNode struct {
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion"`
 	State      string `json:"state"`
+	// When it finished, for status's broken-since (failedAt). A CheckRun
+	// reports completedAt; gh gives a StatusContext only startedAt, its
+	// creation time, which for a status posted once is the same moment.
+	CompletedAt string `json:"completedAt"`
+	StartedAt   string `json:"startedAt"`
+}
+
+// failedAt is when the newest failing check in a rollup finished, or zero
+// when none of them carries a readable date. Newest, not oldest: "red for
+// three hours" should mean nothing has changed for three hours.
+func failedAt(nodes []checkNode) time.Time {
+	var at time.Time
+	for _, n := range nodes {
+		if n.Status != "" && n.Status != "COMPLETED" {
+			continue
+		}
+		if !slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)) {
+			continue
+		}
+		if t, err := time.Parse(time.RFC3339, cmp.Or(n.CompletedAt, n.StartedAt)); err == nil && t.After(at) {
+			at = t
+		}
+	}
+	return at
 }
 
 // classifyChecks reduces a rollup to one verdict and the names that earned it.
@@ -648,6 +672,7 @@ type prView struct {
 	head      string   // head commit: what a remediation run would have moved
 	checks    string   // one of the checks* verdicts
 	failing   []string // the checks that earned a checksFailing verdict
+	failedAt  time.Time
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -785,6 +810,9 @@ func parsePRStatus(raw []byte) (prView, error) {
 	}
 	pr := prView{state: v.State, mergeable: v.Mergeable, head: v.HeadRefOid}
 	pr.checks, pr.failing = classifyChecks(v.Rollup)
+	if pr.checks == checksFailing {
+		pr.failedAt = failedAt(v.Rollup)
+	}
 
 	// The reviews are the authority, not reviewDecision: GitHub leaves that
 	// field empty on a repository whose branch protection does not require a

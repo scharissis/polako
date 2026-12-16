@@ -47,12 +47,15 @@ import (
 )
 
 // statusPRs bounds how many open PRs get their mergeable/checks/review state
-// looked up, one `gh pr view` apiece. One issue is in flight at a time, so the
-// matching set is normally none or one; a repository carrying a pile of
-// abandoned issue branches would otherwise turn one snapshot into a hundred
-// round trips. Anything past the cap is still listed, by number, and the report
-// says so rather than quietly showing less than it found.
-const statusPRs = 8
+// looked up, one `gh pr view` apiece. One shift has one issue in flight, but a
+// team's shared backlog, or a solo one whose PRs wait a day on review, holds
+// more than eight at once — and a PR past the cap can't be flagged as broken
+// and unattended, since nobody read whether it's broken. A repository carrying
+// a pile of abandoned issue branches would still turn an uncapped snapshot
+// into a hundred round trips. Anything past the cap is still listed, by
+// number, and the report says so rather than quietly showing less than it
+// found.
+const statusPRs = 20
 
 type statusOptions struct {
 	dir          string
@@ -327,6 +330,9 @@ type statusSnapshot struct {
 	// undetailed is how many open PRs on issue branches were left as numbers
 	// alone because statusPRs was reached.
 	undetailed []int
+	// unattended is the broken PRs nothing has touched for over an hour
+	// (statusunattended.go), worked out here because it needs the clock.
+	unattended []unattendedPR
 	// strictOrder is the -strict-order the queue was read under, kept because it
 	// changes what "next" means rather than what is in the queues: a flagged
 	// issue holds its place, and everything behind it waits on it.
@@ -446,6 +452,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	if err != nil {
 		return snap, err
 	}
+	snap.unattended = unattendedPRs(snap.prs, snap.queues.parked, now)
 	// Best-effort, like every claude-CLI read this binary makes: a probe
 	// that fails leaves the row out of the report rather than failing the
 	// snapshot, on a machine that is possibly not even the one running a
