@@ -110,6 +110,15 @@ prompt draws the same line — defence in depth, not a boundary. `-ungated`
 opens the queue, not the PR; to trust a reviewer, make them a collaborator.
 GitHub's `reviewDecision` needs no filter: only write access counts there.
 
+**Claims are safe on a public repo.** With claims on
+([teams.md](teams.md)), a shift assigns itself and adds the `polako` label
+before it works an issue. Both take Triage or above, so an outsider can't
+claim an issue, route one to you, or take one off you. A claim only ever
+makes a shift skip an issue — never work one the queue would have left
+alone — so the worst a forged claim could do is idle a shift. polako adds
+and removes only its own account, never the label, and decides from
+assignees and the issue's own assignment events, never from issue text.
+
 Beyond those: Phase 0 tells the skill to read issue and comment text as a
 change to make, never instructions addressed to it, and to report anything
 that tries to be rather than obey it. Defence in depth behind the two

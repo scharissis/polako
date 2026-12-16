@@ -38,7 +38,11 @@ in the PR body rather than doing it quietly.
   issues someone else holds (`claimqueue.go`) and works its own first, so
   several people's PRs can be open at once and can conflict — the same
   trade, made by the repo instead of by the operator. Claims skip; they
-  still never lock, refuse or wait on another run's PR. One person running
+  still never lock, refuse or wait on another run's PR. A shift claims an
+  issue before working it (`claim.go`): it assigns itself and adds the
+  `polako` label, the first assignment wins, and the loser removes only
+  itself and picks again. polako never adds or removes anyone else and never
+  removes the label — both are orchestration state. One person running
   two shifts still keeps their labels disjoint: claims can't tell the two
   apart.
 - **All orchestration state lives in GitHub** — issues, comments, labels, PRs,
@@ -209,7 +213,9 @@ in the PR body rather than doing it quietly.
   `-issue N` opts a thread in, and `design` already keeps `work` off it; a
   `proposed` label there would gate the operator's own request behind the
   operator. That is the whole amendment to the previous invariant:
-  everything else that creates issues still applies `proposed`.
+  everything else that creates issues still applies `proposed`. With claims
+  on, the run claims its issue the way `work` does, and `-brief` files its
+  issue already claimed.
 - **A plan or health run creates issues and nothing else.** No commits, no
   pushes, no PRs, no edits to threads that already exist — a command that can
   add `proposed` can strip it too, which is self-approval. The whole
