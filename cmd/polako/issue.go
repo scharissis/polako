@@ -235,6 +235,11 @@ func waitsOnPR(pr *pullRequest) bool {
 // this call learns. Everything durable is on GitHub; st only saves re-deriving
 // it within one process.
 func processIssue(ctx context.Context, cfg config, issue int, st *issueState) error {
+	// Ahead of every other GitHub call, so a claim lost to a teammate costs
+	// nothing more. With claims off it is free.
+	if err := claimIssue(ctx, cfg, issue); err != nil {
+		return err
+	}
 	r := &issueLoop{
 		ctx:    ctx,
 		cfg:    cfg,

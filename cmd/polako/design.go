@@ -215,6 +215,9 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 	if err != nil {
 		return 0, err
 	}
+	if err := designClaimRefusal(ctx, *cfg, issue); err != nil {
+		return 0, err
+	}
 	if !labelled {
 		// Unlabelled but already holding a PR on its branch means work opened
 		// it, and restart safety would supervise that code PR as if it were the
@@ -258,16 +261,21 @@ func designIssueTitle(brief string) string {
 // the operator authored it at the command line, and the design label already
 // keeps work off it. Same shape as fileRetireIssue, retry included.
 func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error) {
-	title := designIssueTitle(brief)
-	body := brief + "\n\n" + designTrailer
-	raw, err := gh(ctx, cfg, "issue", "create", "--title", title, "--body", body, "--label", designLabel)
+	args := []string{"issue", "create", "--title", designIssueTitle(brief),
+		"--body", brief + "\n\n" + designTrailer, "--label", designLabel}
+	if cfg.claims && cfg.claimsViewer != "" {
+		// Filed already claimed, so no other shift can take it in the gap
+		// before this one's claim (claimIssue then finds it held).
+		args = append(args, "--assignee", "@me", "--label", claimsLabel)
+	}
+	raw, err := gh(ctx, cfg, args...)
 	if err != nil {
 		// A repository that has never had a design run has no `design` label
 		// yet, and GitHub refuses to attach one that doesn't exist. Declare it
 		// and retry the one call that failed, as fileRetireIssue does.
 		l := labelByName(designLabel)
 		if cerr := ensureLabel(ctx, cfg, l.name, l.color, l.description); cerr == nil {
-			raw, err = gh(ctx, cfg, "issue", "create", "--title", title, "--body", body, "--label", designLabel)
+			raw, err = gh(ctx, cfg, args...)
 		}
 	}
 	if err != nil {

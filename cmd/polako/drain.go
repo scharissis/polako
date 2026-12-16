@@ -206,6 +206,9 @@ type shift struct {
 	// it reaches authHoldLimit. In-process only, like everything else here.
 	authFailures int
 	authStreak   int
+	// claimStreak is the same for claims that didn't land (claimHold): any
+	// pickup past its claim resets it.
+	claimStreak int
 }
 
 func newShift(cfg config) *shift {
@@ -411,6 +414,21 @@ func drain(ctx context.Context, cfg config) error {
 		wasAwaiting := st.awaiting
 		st.awaiting = false
 		err = processIssue(ctx, s.cfg, issue, st)
+		if errors.Is(err, errClaimWriteHeld) {
+			// Nothing ran and nothing parked, as with errFetchAuthHeld below.
+			st.awaiting = wasAwaiting
+			if err := s.claimHold(ctx, issue); err != nil {
+				return s.finish(ctx, err)
+			}
+			continue
+		}
+		s.claimStreak = 0
+		if errors.Is(err, errClaimLost) {
+			// Someone else's now: no outcome of ours, and -once hasn't had its
+			// one issue. The next listing shows it taken, so pick again at once.
+			// Its state stays, so whatever an earlier leg spent still counts.
+			continue
+		}
 		if errors.Is(err, errFetchAuthHeld) {
 			// Nothing ran and nothing parked, so this is no issue's outcome and
 			// -once hasn't had its one issue yet. Nor was it worked, so a
