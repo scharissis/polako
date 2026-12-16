@@ -135,12 +135,13 @@ func handOverWait(ctx context.Context, cfg config, issue int, branch string) err
 }
 
 // handOverDelay is how much of grace is left since claimedAt. Zero for an
-// unknown time.
+// unknown time, and never more than grace: claimedAt is GitHub's clock and now
+// this machine's, and a local clock running behind must not stretch the wait.
 func handOverDelay(claimedAt, now time.Time, grace time.Duration) time.Duration {
 	if claimedAt.IsZero() {
 		return 0
 	}
-	return max(claimedAt.Add(grace).Sub(now), 0)
+	return min(max(claimedAt.Add(grace).Sub(now), 0), grace)
 }
 
 // claimedAt is when GitHub last assigned this account to issue, off the

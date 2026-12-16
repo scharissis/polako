@@ -177,11 +177,11 @@ func TestHandOverDelay(t *testing.T) {
 		at   time.Time
 		want time.Duration
 	}{
-		"just claimed": {now.Add(-10 * time.Second), 50 * time.Second},
-		"a minute ago": {now.Add(-time.Minute), 0},
-		"long ago":     {now.Add(-time.Hour), 0},
-		"unknown":      {time.Time{}, 0},
-		"clock skew":   {now.Add(5 * time.Second), 65 * time.Second},
+		"just claimed":       {now.Add(-10 * time.Second), 50 * time.Second},
+		"a minute ago":       {now.Add(-time.Minute), 0},
+		"long ago":           {now.Add(-time.Hour), 0},
+		"unknown":            {time.Time{}, 0},
+		"local clock behind": {now.Add(2 * time.Hour), time.Minute},
 	} {
 		if got := handOverDelay(c.at, now, time.Minute); got != c.want {
 			t.Errorf("%s: handOverDelay = %s, want %s", name, got, c.want)
