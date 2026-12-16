@@ -79,6 +79,26 @@ func TestDrainStepsBackRatherThanParkAnIssueReassignedMidRun(t *testing.T) {
 	}
 }
 
+// Unassigning yourself takes the issue off your shift: it steps back and
+// doesn't claim it again.
+func TestDrainDoesNotReclaimAnIssueYouUnassigned(t *testing.T) {
+	t.Parallel()
+	is := bobHolds(2)
+	is.HandOverToNobody = true
+	cfg, path := claimsDrainConfigAt(t, bobClaimsState(map[string]*fakeIssue{"12": is}))
+	args := watchClaudeArgs(t, &cfg)
+
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain = %v", err)
+	}
+	if got := args(); len(got) != 0 {
+		t.Errorf("claude ran on an issue you took back: %v", got)
+	}
+	if got := finalGhState(t, path).Issues["12"].Assignees; len(got) != 0 {
+		t.Errorf("#12 assignees = %v, want it left unassigned", got)
+	}
+}
+
 // Reassigned while the shift waits on a red PR: no fix run starts.
 func TestSupervisePRStepsBackBeforeAFixRun(t *testing.T) {
 	t.Parallel()

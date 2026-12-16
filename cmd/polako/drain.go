@@ -216,6 +216,10 @@ type shift struct {
 	// claimStreak is the same for claims that didn't land (claimHold): any
 	// pickup past its claim resets it.
 	claimStreak int
+	// handedOff is every issue this shift stepped back from. Unassigning
+	// yourself leaves an issue free, and without this the next pick would
+	// claim it straight back. Assigned to you again, it's yours to work.
+	handedOff map[int]bool
 }
 
 func newShift(cfg config) *shift {
@@ -326,7 +330,7 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	if err != nil {
 		return 0, false, err
 	}
-	if issue = pickNext(q.ready, q.mine, s.skip); issue != 0 {
+	if issue = pickNext(q.ready, q.mine, s.pickSkip(q.mine)); issue != 0 {
 		return issue, false, nil
 	}
 	blocked := slices.DeleteFunc(q.blocked, func(n int) bool { return s.skip[n] })
@@ -339,6 +343,23 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	// owes an answer on.
 	issue, err = awaitAnswer(ctx, s.cfg, blocked, s.states)
 	return issue, false, err
+}
+
+// pickSkip is s.skip plus the issues this shift stepped back from, less any
+// assigned back to this account since.
+func (s *shift) pickSkip(mine []int) map[int]bool {
+	if len(s.handedOff) == 0 {
+		return s.skip
+	}
+	skip := maps.Clone(s.skip)
+	for n := range s.handedOff {
+		if slices.Contains(mine, n) {
+			delete(s.handedOff, n)
+			continue
+		}
+		skip[n] = true
+	}
+	return skip
 }
 
 // handleOutcome classifies processIssue's return and files this issue under
@@ -361,8 +382,12 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		delete(s.states, issue)
 		parkAndMoveOn(ctx, s.cfg, issue, st, reason, err)
 	case errors.Is(err, errHandedOff):
-		// Not skipped: the next listing shows it taken, and if it comes back
-		// to this account it's this shift's to work again.
+		// Not in skip: assigned back to this account, it's this shift's to
+		// work again (pickSkip).
+		if s.handedOff == nil {
+			s.handedOff = map[int]bool{}
+		}
+		s.handedOff[issue] = true
 		s.results = append(s.results, spend(st, issueResult{issue: issue, handedOff: true}))
 		delete(s.states, issue)
 	case err != nil:

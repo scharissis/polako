@@ -259,6 +259,8 @@ type fakeIssue struct {
 	// HandOverOnRead is a teammate reassigning the issue to alice: it lands on
 	// the Nth claim read (`issue view` asking for assignees) from now.
 	HandOverOnRead int `json:"hand_over_on_read"`
+	// HandOverToNobody makes that hand-over an unassign: nobody holds it.
+	HandOverToNobody bool `json:"hand_over_to_nobody"`
 	// AssignedAt stamps every assigned event's created_at; empty leaves it
 	// blank.
 	AssignedAt string `json:"assigned_at"`
@@ -735,6 +737,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			is.HandOverOnRead--
 			if is.HandOverOnRead == 0 {
 				is.Assignees = []string{"alice"} // reassigned to alice before this read
+				if is.HandOverToNobody {
+					is.Assignees = nil
+				}
 			}
 			changed = true
 		}
