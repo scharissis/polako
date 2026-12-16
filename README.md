@@ -429,6 +429,7 @@ happens when it breaks something at 3am.
 | [docs/install.md](docs/install.md) | Every install path, `polako update` and its flags, pinning, and using it on another project. |
 | [docs/reference.md](docs/reference.md) | Every flag for `work`, `plan`, `health`, `design`, `status`, `tidy` and `unpark`, plus `-dry-run`, `-notify`, `-remote` and environment defaults. |
 | [docs/setup.md](docs/setup.md) | `polako setup`, the report on whether a repository is ready, and `-apply` to fix what it's missing. |
+| [docs/teams.md](docs/teams.md) | Several people, one backlog: claims, who holds an issue, routing and handing over. |
 | [docs/run-data.md](docs/run-data.md) | What each run records (`work`, `plan` and `health` alike), spending caps, and the `polako stats` report. |
 | [docs/security.md](docs/security.md) | The threat model, the tool allowlist, the `-label` gate, and what leaves your machine. |
 | [docs/hardening.md](docs/hardening.md) | Wrapping a shift in an egress firewall of your own, and why polako does not ship one. |

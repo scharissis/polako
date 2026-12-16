@@ -390,7 +390,7 @@ needs you: reply on #9; review and merge PR #58; grant Bash(echo:*) or fix the s
 ```
 
 `held back` names an otherwise-ready issue behind an open `blockedBy`
-dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `run polako design -issue N`, or `reply on #N, then polako design -issue N` when it's awaiting an answer. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out.
+dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `run polako design -issue N`, or `reply on #N, then polako design -issue N` when it's awaiting an answer. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out. With [claims](teams.md) on, a `taken` row lists issues someone else holds, with their assignees: `#12 (alice), #13 (carol, by hand)`; `next` puts your own claims first, a teammate's question still shows in `reply on`, and a teammate's broken PR gets the unattended clause with the hand-over: ``PR #61 (alice's #12) has failed checks for 3h, nothing pushed — `gh issue edit 12 --remove-assignee alice --add-assignee @me` hands it to your shift``.
 
 Below that table, `design docs` adds one row per file under `docs/designs/`:
 state derived from the naming issues (`docs/designs/done/plan-conventions.md`'s
@@ -489,7 +489,7 @@ you:` line — the same snapshot the text report renders, field for field:
 up and why, `prs` matches the text columns exactly (`not read` for a PR past
 the twenty-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
 closing line's clauses as an array; `notes` names a missing `-label`, or [claims](setup.md#claims-several-people-one-backlog) off while another account's polako PR is open.
-`unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"` or `"review"`.
+`unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"` or `"review"` — plus `holder` when a teammate's claim holds the issue. `queue.taken` is `{ "issue", "holder", "assignees", "by_hand", "awaiting_answer" }`, the `taken` row's issues; `holder` is `""` when `by_hand`; `[]` with claims off.
 `scope.source` is `"flag"`, `"env"` or `"github"` — where `scope.label` came
 from, the last one meaning `status` found it itself via `setup`'s
 gate-label marker; absent when the report is unscoped.

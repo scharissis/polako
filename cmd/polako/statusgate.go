@@ -74,7 +74,11 @@ func statusQueues(ctx context.Context, cfg config) (issueQueues, gateSplit, erro
 	if err != nil {
 		return issueQueues{}, gateSplit{}, err
 	}
-	split := outsideTheGate(issues, cfg.label)
+	claims, err := resolveClaims(ctx, cfg, issues)
+	if err != nil {
+		return issueQueues{}, gateSplit{}, err
+	}
+	split := outsideTheGate(issues, cfg.label, claims)
 	q.proposed = append(q.proposed, split.ungatedProposed...)
 	slices.Sort(q.proposed)
 	// The ungated proposals just joined q.proposed, so their age comes from
@@ -90,16 +94,16 @@ func statusQueues(ctx context.Context, cfg config) (issueQueues, gateSplit, erro
 // outsideTheGate sorts the issues without the gate label through the same
 // sortIssueQueues the queue uses, so an exclusion added there reaches this
 // row too, precedence and all.
-func outsideTheGate(issues []ghIssue, gate string) gateSplit {
+func outsideTheGate(issues []ghIssue, gate string, claims claimView) gateSplit {
 	var outside []ghIssue
 	for _, is := range issues {
 		if !is.hasLabel(gate) {
 			outside = append(outside, is)
 		}
 	}
-	o := sortIssueQueues(outside)
+	o := sortIssueQueues(outside, claims)
 	split := gateSplit{label: gate, outside: o.ready, ungatedProposed: o.proposed, design: o.design,
-		held: len(o.blocked) + len(o.parked) + len(o.containers), detail: o.detail}
+		held: len(o.blocked) + len(o.parked) + len(o.containers) + len(o.taken), detail: o.detail}
 	for _, h := range o.heldBack {
 		split.outside = append(split.outside, h.number)
 	}

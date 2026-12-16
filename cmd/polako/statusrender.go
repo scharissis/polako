@@ -102,6 +102,10 @@ func queuePairs(snap statusSnapshot) [][2]string {
 	if len(q.design) > 0 {
 		pairs = append(pairs, [2]string{"design", designLine(q.design)})
 	}
+	if len(q.taken) > 0 {
+		pairs = append(pairs, [2]string{"taken",
+			fmt.Sprintf("%s — %s", plural(len(q.taken), "issue"), takenRefs(q.taken))})
+	}
 	if len(q.containers) > 0 {
 		pairs = append(pairs, [2]string{"containers",
 			fmt.Sprintf("%s — %s", plural(len(q.containers), "issue"), containerRefs(q.containers))})
@@ -166,6 +170,9 @@ func nextLine(snap statusSnapshot) string {
 		}
 		if len(snap.queues.design) > 0 {
 			held = append(held, "a design request")
+		}
+		if len(snap.queues.taken) > 0 {
+			held = append(held, "claimed by someone else")
 		}
 		if len(snap.queues.containers) > 0 {
 			held = append(held, "a tracking container")
@@ -318,13 +325,25 @@ var parkNeedsYouClause = map[string]string{
 // this line specifically.
 func needsYouParts(snap statusSnapshot) []string {
 	var parts []string
-	if len(snap.queues.blocked) > 0 {
-		parts = append(parts, "reply on "+issueRefs(snap.queues.blocked))
+	// A teammate's question is still anyone's to answer, so a taken issue
+	// awaiting one is listed with the rest.
+	reply := slices.Clone(snap.queues.blocked)
+	for _, t := range snap.queues.taken {
+		if t.awaiting {
+			reply = append(reply, t.number)
+		}
 	}
-	var mergeable, stuck []string
+	slices.Sort(reply)
+	if len(reply) > 0 {
+		parts = append(parts, "reply on "+issueRefs(reply))
+	}
+	var mergeable, stuck, byHand []string
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
+		case p.view.remediable() && takenByHand(snap.queues.taken, p.issue):
+			// Worked by hand, so no polako will fix it — it's whoever's on it.
+			byHand = append(byHand, "#"+strconv.Itoa(p.number))
 		case p.view.remediable():
 			// A drain would dispatch a run at this, so it is not yours yet —
 			// unless it has sat broken long enough that no shift is running
@@ -340,6 +359,9 @@ func needsYouParts(snap statusSnapshot) []string {
 	}
 	if len(stuck) > 0 {
 		parts = append(parts, "approve the checks waiting on you on PR "+strings.Join(stuck, ", "))
+	}
+	if len(byHand) > 0 {
+		parts = append(parts, "fix PR "+strings.Join(byHand, ", ")+" (worked by hand, so no polako will)")
 	}
 	for _, u := range snap.unattended {
 		parts = append(parts, unattendedClause(u, snap.next))

@@ -267,3 +267,5 @@ an open polako PR from a branch in this repo was opened by another account.
 
 To turn claims off, `gh label delete polako`. That also takes the label off
 every issue.
+
+What claims do to the queue: [teams.md](teams.md).

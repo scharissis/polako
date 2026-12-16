@@ -121,7 +121,7 @@ func TestParkedRowPutsTheReasonBeforeTheAge(t *testing.T) {
 // model:default is a real choice — the account default — so it shows as one.
 func TestPolicyNoteNamesTheDefaultModel(t *testing.T) {
 	t.Parallel()
-	q := sortIssueQueues([]ghIssue{{Number: 1, Labels: labelsFrom("model:default", "effort:low")}})
+	q := sortIssueQueues([]ghIssue{{Number: 1, Labels: labelsFrom("model:default", "effort:low")}}, claimView{})
 	if got, want := q.policyNote(1), "default model, low"; got != want {
 		t.Errorf("policyNote = %q, want %q", got, want)
 	}

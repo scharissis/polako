@@ -1,0 +1,54 @@
+# Running polako as a team
+
+Several people, one repo, each running their own polako under their own
+GitHub account. Claims keep the shifts off each other's issues. They're off
+until the repo turns them on: see [setup.md](setup.md#claims-several-people-one-backlog).
+
+## One issue at a time, per person
+
+Solo, polako works one issue at a time, so every PR starts from the last
+merge and can't conflict. With claims it's one issue at a time per person.
+Three people means up to three PRs open at once, and they can conflict.
+polako fixes a conflict with a run, like any other. That's the price of
+working in parallel.
+
+One person running two shifts still gives each its own `-label`, with no
+overlap. Claims can't tell your two shifts apart.
+
+## Who holds an issue
+
+With claims on, every shift sorts the open issues the same way:
+
+- **Unassigned** — anyone's polako can work it.
+- **Assigned, with the `polako` label** — it belongs to its holder's polako.
+  The holder is the only assignee, or, with several, whoever GitHub
+  assigned first. Every other polako skips it.
+- **Assigned, without the label** — someone is working it by hand. Every
+  polako skips it, yours too.
+
+Your own claims come first: your shift works the issues you hold, lowest
+first, before any unassigned one. After a restart it finishes your issue
+before starting another.
+
+`polako status` lists what others hold on a `taken` row, and
+`polako work -dry-run` names what it skipped.
+
+## Routing, working by hand, handing over
+
+- **Route an issue to someone:** assign them and add the `polako` label.
+  Their shift does it next.
+- **Work one by hand:** assign yourself, no label. To give it to your polako
+  later, add the label.
+- **Take one over:** reassign it to yourself. `status` prints the command
+  for a teammate's broken PR:
+  `gh issue edit 12 --remove-assignee alice --add-assignee @me`.
+
+Only Triage access or above can assign or label, so someone outside the team
+can't claim, route or hand over an issue.
+
+## Not yet
+
+A shift doesn't yet assign itself when it picks up an unassigned issue, and
+a shift whose issue was reassigned doesn't yet step back. Until both land,
+two shifts can still reach the same unassigned issue: assign it first, or
+keep the shifts on disjoint `-label`s.

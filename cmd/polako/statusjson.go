@@ -71,6 +71,9 @@ type statusDocQueue struct {
 	Proposed   []int                `json:"proposed"`
 	Design     []statusDocDesign    `json:"design"`
 	Containers []statusDocContainer `json:"containers"`
+	// Taken is the issues someone else holds, with claims on — always `[]`
+	// with them off.
+	Taken []statusDocTaken `json:"taken"`
 	// OutsideGate is gateSplit.outside in full — the text row stops at ten.
 	// Always `[]` on an unscoped report.
 	OutsideGate []int `json:"outside_gate"`
@@ -97,6 +100,16 @@ type statusDocHeldBack struct {
 type statusDocDesign struct {
 	Issue          int  `json:"issue"`
 	AwaitingAnswer bool `json:"awaiting_answer"`
+}
+
+// statusDocTaken is one takenInfo. Holder is "" when ByHand, or when who
+// claimed it first couldn't be read; Assignees lists the holder first.
+type statusDocTaken struct {
+	Issue          int      `json:"issue"`
+	Holder         string   `json:"holder"`
+	Assignees      []string `json:"assignees"`
+	ByHand         bool     `json:"by_hand"`
+	AwaitingAnswer bool     `json:"awaiting_answer"`
 }
 
 // statusDocParked is one parked issue with the entries and category its own
@@ -191,6 +204,9 @@ type statusDocUnattended struct {
 	Issue         int    `json:"issue"`
 	Reason        string `json:"reason"`
 	BrokenSeconds int64  `json:"broken_seconds"`
+	// Holder is the teammate whose claim the issue is under, omitted when
+	// it's this account's own or claims are off.
+	Holder string `json:"holder,omitempty"`
 }
 
 // renderStatusJSON writes statusDoc as the whole of stdout: one document, no
@@ -257,6 +273,15 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 	for _, u := range snap.unattended {
 		unattended = append(unattended, statusDocUnattended{
 			PR: u.number, Issue: u.issue, Reason: u.reason, BrokenSeconds: int64(u.broken.Seconds()),
+			Holder: u.holder,
+		})
+	}
+
+	taken := make([]statusDocTaken, 0, len(snap.queues.taken))
+	for _, t := range snap.queues.taken {
+		taken = append(taken, statusDocTaken{
+			Issue: t.number, Holder: t.holder, Assignees: nonNilSlice(t.assignees),
+			ByHand: t.byHand, AwaitingAnswer: t.awaiting,
 		})
 	}
 
@@ -286,6 +311,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 			Proposed:        nonNilSlice(snap.queues.proposed),
 			Design:          design,
 			Containers:      nonNilSlice(containers),
+			Taken:           taken,
 			OutsideGate:     nonNilSlice(snap.gate.outside),
 			UngatedProposed: nonNilSlice(snap.gate.ungatedProposed),
 			Details:         statusDocDetails(snap),

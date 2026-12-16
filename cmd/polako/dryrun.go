@@ -28,11 +28,12 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	// issue — but a real run also closes a finished, unheld container before it
 	// picks one up, so this names the containers it would close and writes
 	// nothing, the same promise the rest of the command keeps.
-	ready, blocked, _, heldBack, containers, err := openIssues(ctx, cfg)
+	q, err := openIssues(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	for _, c := range containers {
+	ready, blocked := q.ready, q.blocked
+	for _, c := range q.containers {
 		if c.finished() && !c.held {
 			cfg.logf("epic #%d: all %s closed — would comment on it and close it", c.number, plural(c.total, "sub-issue"))
 		}
@@ -51,12 +52,16 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	if waiting := workable(blocked); len(waiting) > 0 {
 		cfg.logf("waiting on an answer: %s", issueRefs(waiting))
 	}
-	logHeldBack(cfg, heldBack, cfg.skip)
-	// The drain takes the lowest ready issue. With none, it runs the lowest
-	// issue waiting on an answer, to find out whether the reply is already on
-	// the thread — which is what awaitAnswer does on a drain that flagged none
-	// of them itself.
-	issue := pickLowest(ready, cfg.skip)
+	logHeldBack(cfg, q.heldBack, cfg.skip)
+	if len(q.taken) > 0 {
+		cfg.logf("skipping, claimed by someone else: %s", takenRefs(q.taken))
+	}
+	// The drain takes the lowest ready issue — the lowest one this account
+	// holds first, with claims on. With none, it runs the lowest issue
+	// waiting on an answer, to find out whether the reply is already on the
+	// thread — which is what awaitAnswer does on a drain that flagged none of
+	// them itself.
+	issue := pickNext(ready, q.mine, cfg.skip)
 	if issue == 0 {
 		issue = pickLowest(blocked, cfg.skip)
 	}
