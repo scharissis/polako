@@ -44,9 +44,12 @@ var brokenWords = map[string]string{
 // brokenSince is when this PR broke, and how, or a zero time when it isn't
 // broken or no date says when. With more than one thing wrong it is the
 // earliest: the PR has been broken at least that long. A failing check with
-// no finish date counts from the last commit, the same as a conflict —
+// no finish date counts from the last commit, the same as a conflict.
 // GitHub doesn't say when a branch started conflicting, and the last commit
-// is the latest it can have.
+// is the earliest it can have — a conflict usually starts when the default
+// branch moves, later — so a conflict's age can overstate. Overstated, it
+// can flag a PR a running shift is about to rebase; that clears the moment
+// the rebase is pushed, and a better date is a read status doesn't make.
 func (p prView) brokenSince() (time.Time, string) {
 	var at time.Time
 	var why string
