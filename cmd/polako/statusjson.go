@@ -31,7 +31,10 @@ type statusDoc struct {
 	Next          statusDocNext  `json:"next"`
 	PRs           []statusDocPR  `json:"prs"`
 	UndetailedPRs []int          `json:"undetailed_prs"`
-	NeedsYou      []string       `json:"needs_you"`
+	// Unattended is the broken PRs nothing has touched for over an hour, the
+	// facts behind their needs-you clauses.
+	Unattended []statusDocUnattended `json:"unattended"`
+	NeedsYou   []string              `json:"needs_you"`
 	// Notes is everything the text report prints under its header that isn't
 	// part of the queue itself — today just a missing -label's note. Always
 	// `[]`, never null, the same rule every array field here holds to.
@@ -181,6 +184,15 @@ type statusDocPR struct {
 	Review    string `json:"review"`
 }
 
+// statusDocUnattended is one unattendedPR. Reason is "checks", "conflict"
+// or "review" — the identifier, not the clause's wording.
+type statusDocUnattended struct {
+	PR            int    `json:"pr"`
+	Issue         int    `json:"issue"`
+	Reason        string `json:"reason"`
+	BrokenSeconds int64  `json:"broken_seconds"`
+}
+
 // renderStatusJSON writes statusDoc as the whole of stdout: one document, no
 // header, no trailing prose, so `polako status -json | jq` works.
 func renderStatusJSON(w io.Writer, cfg config, snap statusSnapshot) error {
@@ -241,6 +253,13 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		})
 	}
 
+	unattended := make([]statusDocUnattended, 0, len(snap.unattended))
+	for _, u := range snap.unattended {
+		unattended = append(unattended, statusDocUnattended{
+			PR: u.number, Issue: u.issue, Reason: u.reason, BrokenSeconds: int64(u.broken.Seconds()),
+		})
+	}
+
 	planDocs := make([]statusDocPlan, 0, len(snap.plans.docs))
 	for _, d := range snap.plans.docs {
 		dcontainers := make([]statusDocContainer, 0, len(d.containers))
@@ -274,6 +293,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		Next:          statusDocNext{Issue: snap.next, Reason: nextLine(snap)},
 		PRs:           prs,
 		UndetailedPRs: nonNilSlice(snap.undetailed),
+		Unattended:    unattended,
 		NeedsYou:      nonNilSlice(needsYouParts(snap)),
 		Notes:         nonNilSlice(snap.notes),
 		Plans: statusDocPlans{
