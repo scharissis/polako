@@ -91,6 +91,24 @@ func TestClaimIssueHoldsAnUnsettledReadBack(t *testing.T) {
 	}
 }
 
+// Both racers assigned, but the events don't say who came first yet: hold
+// rather than concede, or both shifts would.
+func TestClaimIssueHoldsWhenEventsLag(t *testing.T) {
+	t.Parallel()
+	cfg, _ := claimsDrainConfigAt(t, bobClaimsState(map[string]*fakeIssue{
+		"12": {Open: true, RaceAssignee: "alice", EventsLag: true},
+	}))
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+
+	if err := claimIssue(context.Background(), cfg, 12); !errors.Is(err, errClaimWriteHeld) {
+		t.Fatalf("claimIssue = %v, want errClaimWriteHeld", err)
+	}
+	if got := ghCalls(t, calls, "issue edit 12 --remove-assignee"); got != 0 {
+		t.Error("conceded with no holder known")
+	}
+}
+
 // Alice already holds it by the time bob reads: no write at all.
 func TestClaimIssueLeavesATakenIssueAlone(t *testing.T) {
 	t.Parallel()

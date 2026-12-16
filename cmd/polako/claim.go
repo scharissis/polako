@@ -121,10 +121,12 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 		return nil
 	}
 	t, ok := after.taken()
-	if !ok || t.byHand {
+	if !ok || t.byHand || t.holder == "" {
 		// Neither mine nor plainly someone else's: GitHub hasn't shown the
-		// whole write yet. Conceding would drop a claim that may well have won,
-		// so hold and read again next pickup.
+		// whole write yet — the label, or the assignment events that say who
+		// came first. Conceding would drop a claim that may well have won, and
+		// with both racers conceding nobody would work it, so hold and read
+		// again next pickup.
 		return claimHeld(ctx, cfg, issue, "reading its claim back", errors.New("the claim isn't visible yet"))
 	}
 	concede(ctx, cfg, issue, t)

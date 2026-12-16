@@ -254,6 +254,8 @@ type fakeIssue struct {
 	// LabelLag is GitHub not yet showing the label a claim just added: the
 	// claim's write assigns but doesn't label.
 	LabelLag bool `json:"label_lag"`
+	// EventsLag is the events API not yet listing any assignment.
+	EventsLag bool `json:"events_lag"`
 
 	// BlockedBy names the issues this one's blockedBy connection reports,
 	// rendered with a "state" key read off each named issue's own Open bool
@@ -788,6 +790,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return "", false, 1
 		}
 		var events []string
+		if is.EventsLag {
+			return "[]", false, 0
+		}
 		for i, a := range is.Assignees {
 			events = append(events, fmt.Sprintf(`{"id":%d,"event":"labeled"}`, 100+2*i),
 				fmt.Sprintf(`{"id":%d,"event":"assigned","assignee":{"login":%q}}`, 101+2*i, a))
