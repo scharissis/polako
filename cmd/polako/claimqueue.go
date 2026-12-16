@@ -194,6 +194,11 @@ func pickNext(queue, mine []int, skip map[int]bool) int {
 	return pickLowest(queue, skip)
 }
 
+// takenByHand reports whether issue is taken and worked by hand.
+func takenByHand(taken []takenInfo, issue int) bool {
+	return slices.ContainsFunc(taken, func(t takenInfo) bool { return t.number == issue && t.byHand })
+}
+
 // takenRefs renders taken issues for a log line or a status row:
 // "#12 (alice), #13 (bob, carol), #14 (dave, by hand)".
 func takenRefs(taken []takenInfo) string {

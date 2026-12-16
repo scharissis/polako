@@ -337,10 +337,13 @@ func needsYouParts(snap statusSnapshot) []string {
 	if len(reply) > 0 {
 		parts = append(parts, "reply on "+issueRefs(reply))
 	}
-	var mergeable, stuck []string
+	var mergeable, stuck, byHand []string
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
+		case p.view.remediable() && takenByHand(snap.queues.taken, p.issue):
+			// Worked by hand, so no polako will fix it — it's whoever's on it.
+			byHand = append(byHand, "#"+strconv.Itoa(p.number))
 		case p.view.remediable():
 			// A drain would dispatch a run at this, so it is not yours yet —
 			// unless it has sat broken long enough that no shift is running
@@ -356,6 +359,9 @@ func needsYouParts(snap statusSnapshot) []string {
 	}
 	if len(stuck) > 0 {
 		parts = append(parts, "approve the checks waiting on you on PR "+strings.Join(stuck, ", "))
+	}
+	if len(byHand) > 0 {
+		parts = append(parts, "fix PR "+strings.Join(byHand, ", ")+" (worked by hand, so no polako will)")
 	}
 	for _, u := range snap.unattended {
 		parts = append(parts, unattendedClause(u, snap.next))

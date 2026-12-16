@@ -252,11 +252,16 @@ func TestStatusShowsTakenIssues(t *testing.T) {
 		"14": {Open: true},
 		"15": {Open: true, Labels: []string{claimsLabel}, Assignees: []string{"bob"}},
 	})
-	// alice's PR has been red for two hours, nothing pushed since.
-	st.PRs = map[string]*fakePR{"issue-12": {
-		Number: 61, State: "OPEN", Mergeable: "MERGEABLE", Head: "abc", Author: "alice",
-		Checks: []string{"FAILURE"}, CommittedAt: statusNow.Add(-2 * time.Hour).Format(time.RFC3339),
-	}}
+	// alice's PR has been red for two hours, nothing pushed since; carol's,
+	// on an issue she works by hand, is red too.
+	st.PRs = map[string]*fakePR{
+		"issue-12": {
+			Number: 61, State: "OPEN", Mergeable: "MERGEABLE", Head: "abc", Author: "alice",
+			Checks: []string{"FAILURE"}, CommittedAt: statusNow.Add(-2 * time.Hour).Format(time.RFC3339),
+		},
+		"issue-13": {Number: 62, State: "OPEN", Mergeable: "MERGEABLE", Head: "def", Author: "carol",
+			Checks: []string{"FAILURE"}},
+	}
 	cfg, _ := statusConfigFor(t, st)
 	snap, err := readStatus(context.Background(), cfg, statusNow)
 	if err != nil {
@@ -270,6 +275,7 @@ func TestStatusShowsTakenIssues(t *testing.T) {
 		"reply on #13",
 		"PR #61 (alice's #12) has failed checks for 2h",
 		"`gh issue edit 12 --remove-assignee alice --add-assignee @me` hands it to your shift",
+		"fix PR #62 (worked by hand, so no polako will)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("status lacks %q:\n%s", want, text)
