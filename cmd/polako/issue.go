@@ -212,7 +212,15 @@ func (r *issueLoop) terminal(prNumber int, outcome, why string) {
 // each callsite is what keeps the record and the sentence on the issue thread
 // describing the same thing: a park raised inside supervisePR is several calls
 // away from the record that reports it.
+//
+// A park on an issue someone else now holds would put needs-human on their
+// issue and keep their shift off it, so a moved claim steps back instead.
 func (r *issueLoop) parked(prNumber int, err error) error {
+	if r.st != nil && r.st.claimed {
+		if moved, cerr := claimMoved(r.ctx, r.cfg, r.issue); cerr == nil && moved {
+			return r.handedOff(prNumber)
+		}
+	}
 	r.terminal(prNumber, issueNeedsHuman, parkCategoryOf(err))
 	return err
 }

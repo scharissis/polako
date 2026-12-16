@@ -57,6 +57,28 @@ func TestDrainStepsBackWhenReassignedBetweenRuns(t *testing.T) {
 	}
 }
 
+// A run going when the issue was reassigned ends with nothing to show: that's
+// a step back, not a park on the new owner's issue.
+func TestDrainStepsBackRatherThanParkAnIssueReassignedMidRun(t *testing.T) {
+	t.Parallel()
+	// Claim reads: the pickup's, the run's, then the one before the park.
+	cfg, path := claimsDrainConfigAt(t, bobClaimsState(map[string]*fakeIssue{"12": bobHolds(3)}))
+	records := t.TempDir()
+	cfg.rec = newRecorder(records)
+
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain = %v", err)
+	}
+	is := finalGhState(t, path).Issues["12"]
+	if slices.Contains(is.Labels, needsHumanLabel) || is.Comments != 0 {
+		t.Errorf("#12 = labels %v, %d comments; want no park on alice's issue", is.Labels, is.Comments)
+	}
+	recs := terminalRecords(t, records, cfg.repo)
+	if len(recs) != 1 || recs[0].Outcome != issueHandedOff {
+		t.Fatalf("terminal records = %+v, want one %q", recs, issueHandedOff)
+	}
+}
+
 // Reassigned while the shift waits on a red PR: no fix run starts.
 func TestSupervisePRStepsBackBeforeAFixRun(t *testing.T) {
 	t.Parallel()
