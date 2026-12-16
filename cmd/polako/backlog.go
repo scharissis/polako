@@ -39,7 +39,10 @@ func openIssues(ctx context.Context, cfg config) (issueQueues, error) {
 		return issueQueues{}, err
 	}
 	if cfg.strictOrder {
-		q.ready, q.blocked = append(q.ready, q.blocked...), nil
+		// Mine-first goes too: -strict-order's promise is that a flagged
+		// issue holds its place, and a held issue behind it jumping the
+		// queue would break it.
+		q.ready, q.blocked, q.mine = append(q.ready, q.blocked...), nil, nil
 	}
 	return q, nil
 }

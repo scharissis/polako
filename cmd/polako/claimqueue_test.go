@@ -88,6 +88,20 @@ func TestPickSkipsIssuesClaimedBySomeoneElse(t *testing.T) {
 	}
 }
 
+// -strict-order holds the queue behind a flagged issue, and a claim of your
+// own doesn't jump it.
+func TestStrictOrderKeepsItsPlaceOverMine(t *testing.T) {
+	t.Parallel()
+	cfg := claimsDrainConfig(t, bobClaimsState(map[string]*fakeIssue{
+		"5": {Open: true, Labels: []string{awaitingAnswerLabel}},
+		"9": {Open: true, Labels: []string{claimsLabel}, Assignees: []string{"bob"}},
+	}))
+	cfg.strictOrder = true
+	if got := pickOnce(t, cfg); got != 5 {
+		t.Errorf("picked #%d, want #5 — the flagged issue holds its place", got)
+	}
+}
+
 // With claims off nothing changes: an assigned issue is worked like any
 // other, and the listing doesn't ask for assignees.
 func TestClaimsOffIgnoresAssignees(t *testing.T) {

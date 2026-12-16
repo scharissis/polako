@@ -422,7 +422,9 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	// a flagged issue keeps its place and everything behind it waits.
 	snap.strictOrder = cfg.strictOrder
 	if cfg.strictOrder {
-		snap.next = pickNext(append(slices.Clone(snap.queues.ready), snap.queues.blocked...), snap.queues.mine, nil)
+		// No mine-first here, as openIssues drops it: the flagged issue holds
+		// its place.
+		snap.next = pickLowest(append(slices.Clone(snap.queues.ready), snap.queues.blocked...), nil)
 	} else if snap.next = pickNext(snap.queues.ready, snap.queues.mine, nil); snap.next == 0 {
 		snap.next = pickLowest(snap.queues.blocked, nil)
 	}
