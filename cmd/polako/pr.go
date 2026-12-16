@@ -55,8 +55,9 @@ func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, 
 
 // supervisePR waits on an open PR until it leaves the OPEN state, dispatching a
 // remediation run whenever GitHub reports the branch CONFLICTING, its checks
-// red, or a reviewer asking for changes. Status is checked immediately on
-// entry, then once per poll interval.
+// red, or a reviewer asking for changes. A branch that's merely BEHIND a base
+// the repo requires it to match gets GitHub's own update instead, no run.
+// Status is checked immediately on entry, then once per poll interval.
 //
 // The three remediations keep separate attempt counters, all bounded by
 // -retries. They are independent failures: a rebase that resolved a conflict
@@ -73,6 +74,10 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	// second, fuller review against the same commit.
 	var remediatedReview time.Time
 	var remediatedReviewHead string
+	// The head the update-branch call is done with, and how many times in a
+	// row it has failed for a reason other than a refusal.
+	var updatedHead string
+	var updateFails int
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -122,6 +127,18 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			if err := handleReviewOutstanding(ctx, cfg, issue, prNumber, pr, st, tally,
 				remChoice, &reviewRuns, &remediatedReview, &remediatedReviewHead); err != nil {
 				return "", err
+			}
+		case pr.wantsUpdate() && pr.head != updatedHead:
+			// Once per head: GitHub can still say BEHIND for a poll or two
+			// after an update it accepted, and a refusal (a 4xx) would only be
+			// refused again. A blip is retried on later polls, ghReads tries in
+			// all. A new head re-arms it.
+			uerr := updateBranch(ctx, cfg, prNumber, pr.head)
+			if uerr != nil && !updateRefused(uerr) {
+				updateFails++
+			}
+			if uerr == nil || updateRefused(uerr) || updateFails >= ghReads {
+				updatedHead, updateFails = pr.head, 0
 			}
 		default:
 			quiet = true
@@ -650,10 +667,15 @@ func latestVerdicts(reviews []prReview) map[string]prReview {
 type prView struct {
 	state     string
 	mergeable string
-	head      string   // head commit: what a remediation run would have moved
-	checks    string   // one of the checks* verdicts
-	failing   []string // the checks that earned a checksFailing verdict
-	failedAt  time.Time
+	// mergeState is GitHub's mergeStateStatus (BEHIND, BLOCKED, CLEAN, …) and
+	// reviewDecision its raw review verdict, empty on a repo that requires no
+	// review. Together they say whether the branch only wants updating.
+	mergeState     string
+	reviewDecision string
+	head           string   // head commit: what a remediation run would have moved
+	checks         string   // one of the checks* verdicts
+	failing        []string // the checks that earned a checksFailing verdict
+	failedAt       time.Time
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -741,7 +763,7 @@ func (p prView) reviewNote() string {
 
 func prStatus(ctx context.Context, cfg config, prNumber int) (prView, error) {
 	out, err := gh(ctx, cfg, "pr", "view", strconv.Itoa(prNumber),
-		"--json", "state,mergeable,headRefOid,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
+		"--json", "state,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
 	if err != nil {
 		return prView{}, err
 	}
@@ -758,6 +780,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 	var v struct {
 		State          string      `json:"state"`
 		Mergeable      string      `json:"mergeable"`
+		MergeState     string      `json:"mergeStateStatus"`
 		HeadRefOid     string      `json:"headRefOid"`
 		Rollup         []checkNode `json:"statusCheckRollup"`
 		ReviewDecision string      `json:"reviewDecision"`
@@ -789,7 +812,8 @@ func parsePRStatus(raw []byte) (prView, error) {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return prView{}, fmt.Errorf("parsing PR status: %w", err)
 	}
-	pr := prView{state: v.State, mergeable: v.Mergeable, head: v.HeadRefOid}
+	pr := prView{state: v.State, mergeable: v.Mergeable, mergeState: v.MergeState,
+		reviewDecision: v.ReviewDecision, head: v.HeadRefOid}
 	pr.checks, pr.failing = classifyChecks(v.Rollup)
 	if pr.checks == checksFailing {
 		pr.failedAt = failedAt(v.Rollup)

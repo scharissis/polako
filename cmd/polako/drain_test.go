@@ -274,6 +274,16 @@ type fakePR struct {
 	State     string `json:"state"`
 	Mergeable string `json:"mergeable"`
 
+	// MergeState is `pr view`'s mergeStateStatus and ReviewDecision its
+	// reviewDecision, both empty unless a test sets them. An accepted
+	// update-branch call turns BEHIND into CLEAN; RefuseUpdate turns it down
+	// the way GitHub does when the expected head no longer matches, and
+	// FlakyUpdate fails that many calls first with a 502.
+	MergeState     string `json:"merge_state"`
+	ReviewDecision string `json:"review_decision"`
+	RefuseUpdate   bool   `json:"refuse_update"`
+	FlakyUpdate    int    `json:"flaky_update"`
+
 	// Head is the commit `pr view` reports, and Checks the conclusions of its
 	// rollup — "PENDING" for one that has not finished yet. A remediation run
 	// that pushes moves Head and turns Checks green; see the "fixci" fake CLI.
@@ -535,6 +545,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 	// adds a second — the milestone find-or-create — routed on the path, and
 	// labelExists a third — the label-exists lookup, routed the same way.
 	if at(0) == "api" {
+		if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/update-branch") }) {
+			return answerUpdateBranch(st, args)
+		}
 		if at(1) == "user" {
 			// unpark's own viewer-login read: `gh api user --jq .login`, no
 			// {owner}/{repo} in the path so it needs no per-issue routing.
@@ -1037,10 +1050,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				author = viewerLogin(st)
 			}
 			return fmt.Sprintf(
-					`{"state":%q,"mergeable":%q,"headRefOid":%q,"statusCheckRollup":%s,`+
-						`"reviewDecision":"","reviews":%s,"commits":%s,`+
+					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"statusCheckRollup":%s,`+
+						`"reviewDecision":%q,"reviews":%s,"commits":%s,`+
 						`"author":{"login":%q},"comments":%s}`,
-					pr.State, pr.Mergeable, pr.Head, rollupJSON(pr.Checks),
+					pr.State, pr.Mergeable, pr.MergeState, pr.Head, rollupJSON(pr.Checks), pr.ReviewDecision,
 					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt),
 					author, commentsJSON(pr.Comments)),
 				merging, 0
