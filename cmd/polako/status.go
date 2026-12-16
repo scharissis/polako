@@ -452,7 +452,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	if err != nil {
 		return snap, err
 	}
-	snap.unattended = unattendedPRs(snap.prs, snap.queues.parked, now)
+	snap.unattended = unattendedPRs(snap.prs, snap.queues, now)
 	// Best-effort, like every claude-CLI read this binary makes: a probe
 	// that fails leaves the row out of the report rather than failing the
 	// snapshot, on a machine that is possibly not even the one running a

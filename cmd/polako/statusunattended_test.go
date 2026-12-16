@@ -11,8 +11,8 @@ import (
 )
 
 // A PR broken for over an hour with nothing pushed is flagged; one broken for
-// twenty minutes, one with a newer commit, and one whose issue is parked are
-// not. Each reason counts from its own date.
+// twenty minutes, one with a newer commit, and one whose issue `work` won't
+// take (parked, proposed) are not. Each reason counts from its own date.
 func TestUnattendedPRs(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
@@ -22,32 +22,46 @@ func TestUnattendedPRs(t *testing.T) {
 	cases := []struct {
 		name   string
 		pr     statusPR
-		parked []int
+		queue  string        // where the PR's issue sits: "" for ready
 		want   string        // reason, "" for not flagged
 		broken time.Duration // when flagged
 	}{
 		{"red 2h", pr(1, prView{checks: checksFailing, failedAt: ago(2 * time.Hour), branchAt: ago(3 * time.Hour)}),
-			nil, brokenChecks, 2 * time.Hour},
+			"", brokenChecks, 2 * time.Hour},
 		{"red 20m", pr(2, prView{checks: checksFailing, failedAt: ago(20 * time.Minute), branchAt: ago(3 * time.Hour)}),
-			nil, "", 0},
+			"", "", 0},
 		{"red, no check date, counts from the commit",
-			pr(3, prView{checks: checksFailing, branchAt: ago(3 * time.Hour)}), nil, brokenChecks, 3 * time.Hour},
+			pr(3, prView{checks: checksFailing, branchAt: ago(3 * time.Hour)}), "", brokenChecks, 3 * time.Hour},
 		{"newer commit", pr(4, prView{checks: checksFailing,
-			failedAt: ago(3 * time.Hour), branchAt: ago(2 * time.Hour)}), nil, "", 0},
-		{"parked", pr(5, prView{checks: checksFailing, failedAt: ago(2 * time.Hour)}), []int{5}, "", 0},
+			failedAt: ago(3 * time.Hour), branchAt: ago(2 * time.Hour)}), "", "", 0},
+		{"parked", pr(5, prView{checks: checksFailing, failedAt: ago(2 * time.Hour)}), "parked", "", 0},
+		{"proposed", pr(12, prView{checks: checksFailing, failedAt: ago(2 * time.Hour)}), "proposed", "", 0},
+		{"awaiting an answer", pr(13, prView{checks: checksFailing, failedAt: ago(2 * time.Hour)}),
+			"blocked", brokenChecks, 2 * time.Hour},
 		{"conflict 3h", pr(6, prView{mergeable: "CONFLICTING", branchAt: ago(3 * time.Hour)}),
-			nil, brokenConflict, 3 * time.Hour},
+			"", brokenConflict, 3 * time.Hour},
 		{"review 2h", pr(7, prView{changesRequested: true, reviewedAt: ago(2 * time.Hour), branchAt: ago(5 * time.Hour)}),
-			nil, brokenReview, 2 * time.Hour},
+			"", brokenReview, 2 * time.Hour},
 		{"review answered", pr(8, prView{changesRequested: true, reviewedAt: ago(5 * time.Hour), branchAt: ago(2 * time.Hour)}),
-			nil, "", 0},
-		{"green", pr(9, prView{mergeable: "MERGEABLE", checks: checksPassing, branchAt: ago(9 * time.Hour)}), nil, "", 0},
+			"", "", 0},
+		{"green", pr(9, prView{mergeable: "MERGEABLE", checks: checksPassing, branchAt: ago(9 * time.Hour)}), "", "", 0},
 		{"not read", statusPR{number: 10, issue: 10, view: prView{checks: checksFailing, failedAt: ago(9 * time.Hour)}},
-			nil, "", 0},
-		{"no date at all", pr(11, prView{mergeable: "CONFLICTING"}), nil, "", 0},
+			"", "", 0},
+		{"no date at all", pr(11, prView{mergeable: "CONFLICTING"}), "", "", 0},
 	}
 	for _, c := range cases {
-		got := unattendedPRs([]statusPR{c.pr}, c.parked, now)
+		var q issueQueues
+		switch c.queue {
+		case "":
+			q.ready = []int{c.pr.issue}
+		case "blocked":
+			q.blocked = []int{c.pr.issue}
+		case "parked":
+			q.parked = []int{c.pr.issue}
+		case "proposed":
+			q.proposed = []int{c.pr.issue}
+		}
+		got := unattendedPRs([]statusPR{c.pr}, q, now)
 		switch {
 		case c.want == "" && len(got) != 0:
 			t.Errorf("%s: flagged %+v, want nothing", c.name, got)

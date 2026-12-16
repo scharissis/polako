@@ -73,12 +73,15 @@ func (p prView) brokenSince() (time.Time, string) {
 
 // unattendedPRs picks the PRs out of a snapshot that are broken, have been
 // for over unattendedAfter, have had nothing pushed since, and whose issue
-// isn't parked — a parked issue's PR is already on "needs you" through the
-// park, and no shift would touch it.
-func unattendedPRs(prs []statusPR, parked []int, now time.Time) []unattendedPR {
+// `work` would take: ready, or awaiting an answer. A parked issue's PR is
+// already on "needs you" through the park, and `work` never touches a
+// proposed, design, container or held-back issue's PR, so telling the
+// operator it would fix one is false.
+func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR {
 	var out []unattendedPR
 	for _, p := range prs {
-		if !p.detailed || !p.view.remediable() || slices.Contains(parked, p.issue) {
+		if !p.detailed || !p.view.remediable() ||
+			(!slices.Contains(q.ready, p.issue) && !slices.Contains(q.blocked, p.issue)) {
 			continue
 		}
 		at, why := p.view.brokenSince()
