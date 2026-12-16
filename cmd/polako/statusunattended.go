@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -33,6 +34,9 @@ type unattendedPR struct {
 	// "" when it's this account's own or unclaimed. Their shift is the one
 	// that would fix it, so the clause names them and how to take it over.
 	holder string
+	// assignees is every assignee, holder first: the hand-over removes them
+	// all, since one assigned before you would otherwise hold the claim.
+	assignees []string
 }
 
 // What's broken: fixed identifiers, so -json's reason is something a script
@@ -112,12 +116,13 @@ func (p prView) brokenSince() (time.Time, string) {
 func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR {
 	var out []unattendedPR
 	for _, p := range prs {
-		holder := ""
+		var holder string
+		var assignees []string
 		if i := slices.IndexFunc(q.taken, func(t takenInfo) bool { return t.number == p.issue }); i >= 0 {
 			if q.taken[i].byHand || q.taken[i].holder == "" {
 				continue
 			}
-			holder = q.taken[i].holder
+			holder, assignees = q.taken[i].holder, q.taken[i].assignees
 		} else if !slices.Contains(q.ready, p.issue) && !slices.Contains(q.blocked, p.issue) {
 			continue
 		}
@@ -129,7 +134,8 @@ func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR 
 			continue
 		}
 		if d := now.Sub(at); d > unattendedAfter {
-			out = append(out, unattendedPR{number: p.number, issue: p.issue, reason: why, broken: d, holder: holder})
+			out = append(out, unattendedPR{number: p.number, issue: p.issue, reason: why, broken: d,
+				holder: holder, assignees: assignees})
 		}
 	}
 	return out
@@ -141,10 +147,14 @@ func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR 
 // which issue comes first, rather than promise a fix a new shift won't make.
 func unattendedClause(u unattendedPR, next int) string {
 	if u.holder != "" {
+		remove := u.holder
+		if len(u.assignees) > 0 {
+			remove = strings.Join(u.assignees, ",")
+		}
 		return fmt.Sprintf("PR #%d (%s's #%d) %s for %s, nothing pushed — "+
 			"`gh issue edit %d --remove-assignee %s --add-assignee @me` hands it to your shift",
 			u.number, u.holder, u.issue, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)),
-			u.issue, u.holder)
+			u.issue, remove)
 	}
 	fix := "`polako work` would fix it"
 	if next != 0 && next != u.issue {

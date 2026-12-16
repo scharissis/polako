@@ -88,6 +88,18 @@ func TestPickSkipsIssuesClaimedBySomeoneElse(t *testing.T) {
 	}
 }
 
+// The hand-over removes every assignee: one assigned before you would
+// otherwise hold the claim after it.
+func TestUnattendedHandOverRemovesEveryAssignee(t *testing.T) {
+	t.Parallel()
+	u := unattendedPR{number: 61, issue: 12, reason: brokenChecks, broken: 3 * time.Hour,
+		holder: "alice", assignees: []string{"alice", "carol"}}
+	want := "`gh issue edit 12 --remove-assignee alice,carol --add-assignee @me`"
+	if got := unattendedClause(u, 0); !strings.Contains(got, want) {
+		t.Errorf("clause = %q, want it to contain %q", got, want)
+	}
+}
+
 // -strict-order holds the queue behind a flagged issue, and a claim of your
 // own doesn't jump it.
 func TestStrictOrderKeepsItsPlaceOverMine(t *testing.T) {
