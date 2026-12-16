@@ -55,8 +55,9 @@ func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, 
 
 // supervisePR waits on an open PR until it leaves the OPEN state, dispatching a
 // remediation run whenever GitHub reports the branch CONFLICTING, its checks
-// red, or a reviewer asking for changes. Status is checked immediately on
-// entry, then once per poll interval.
+// red, or a reviewer asking for changes. A branch that's merely BEHIND a base
+// the repo requires it to match gets GitHub's own update instead, no run.
+// Status is checked immediately on entry, then once per poll interval.
 //
 // The three remediations keep separate attempt counters, all bounded by
 // -retries. They are independent failures: a rebase that resolved a conflict
@@ -73,6 +74,8 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	// second, fuller review against the same commit.
 	var remediatedReview time.Time
 	var remediatedReviewHead string
+	// The head the last update-branch call was made from.
+	var updatedHead string
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -123,6 +126,12 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 				remChoice, &reviewRuns, &remediatedReview, &remediatedReviewHead); err != nil {
 				return "", err
 			}
+		case pr.wantsUpdate() && pr.head != updatedHead:
+			// Once per head: GitHub can still say BEHIND for a poll or two
+			// after an update it accepted, and a refusal that isn't about the
+			// head would otherwise be retried every poll. A new head re-arms it.
+			updatedHead = pr.head
+			updateBranch(ctx, cfg, prNumber, pr.head)
 		default:
 			quiet = true
 			// A PR a bot keeps editing can wake this every few seconds; an
@@ -650,10 +659,15 @@ func latestVerdicts(reviews []prReview) map[string]prReview {
 type prView struct {
 	state     string
 	mergeable string
-	head      string   // head commit: what a remediation run would have moved
-	checks    string   // one of the checks* verdicts
-	failing   []string // the checks that earned a checksFailing verdict
-	failedAt  time.Time
+	// mergeState is GitHub's mergeStateStatus (BEHIND, BLOCKED, CLEAN, …) and
+	// reviewDecision its raw review verdict, empty on a repo that requires no
+	// review. Together they say whether the branch only wants updating.
+	mergeState     string
+	reviewDecision string
+	head           string   // head commit: what a remediation run would have moved
+	checks         string   // one of the checks* verdicts
+	failing        []string // the checks that earned a checksFailing verdict
+	failedAt       time.Time
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -718,6 +732,32 @@ func (p prView) remediable() bool {
 	return p.mergeable == "CONFLICTING" || p.checks == checksFailing || p.reviewOutstanding()
 }
 
+// wantsUpdate reports a PR whose only hold-up is a repo rule that branches be
+// up to date with the base: GitHub's "Update branch" button, no run needed.
+//
+// Only with no review pending — none required, or approved. GitHub doesn't
+// promise BLOCKED wins over BEHIND while a required review is missing, and
+// updating then reruns CI after every merge for a PR nobody can merge yet.
+// A request for changes waits too: the run that answers it pushes anyway.
+func (p prView) wantsUpdate() bool {
+	return p.mergeState == "BEHIND" && (p.reviewDecision == "" || p.reviewDecision == reviewApproved)
+}
+
+// updateBranch asks GitHub to merge the base into the PR's branch, pinned to
+// the head this poll saw so a push in between turns it down rather than
+// being merged over. Best-effort: a refusal is logged and the wait goes on.
+// It never merges the PR and never writes to the base branch.
+func updateBranch(ctx context.Context, cfg config, prNumber int, head string) {
+	cfg.logf("PR #%d is behind its base — asking GitHub to update the branch", prNumber)
+	_, err := gh(ctx, cfg, "api", "-X", "PUT",
+		fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/update-branch", prNumber),
+		"-f", "expected_head_sha="+head)
+	if err != nil {
+		cfg.narrate(sevWarning, "updating PR #%d's branch was refused (%v) — still waiting; "+
+			"click \"Update branch\" on the PR if it stays behind", prNumber, err)
+	}
+}
+
 // reviewNote explains a PR that is merely waiting on a person. Without it the
 // poll line reports a green, mergeable PR every five minutes and says nothing
 // about the one thing actually holding it up.
@@ -741,7 +781,7 @@ func (p prView) reviewNote() string {
 
 func prStatus(ctx context.Context, cfg config, prNumber int) (prView, error) {
 	out, err := gh(ctx, cfg, "pr", "view", strconv.Itoa(prNumber),
-		"--json", "state,mergeable,headRefOid,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
+		"--json", "state,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
 	if err != nil {
 		return prView{}, err
 	}
@@ -758,6 +798,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 	var v struct {
 		State          string      `json:"state"`
 		Mergeable      string      `json:"mergeable"`
+		MergeState     string      `json:"mergeStateStatus"`
 		HeadRefOid     string      `json:"headRefOid"`
 		Rollup         []checkNode `json:"statusCheckRollup"`
 		ReviewDecision string      `json:"reviewDecision"`
@@ -789,7 +830,8 @@ func parsePRStatus(raw []byte) (prView, error) {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return prView{}, fmt.Errorf("parsing PR status: %w", err)
 	}
-	pr := prView{state: v.State, mergeable: v.Mergeable, head: v.HeadRefOid}
+	pr := prView{state: v.State, mergeable: v.Mergeable, mergeState: v.MergeState,
+		reviewDecision: v.ReviewDecision, head: v.HeadRefOid}
 	pr.checks, pr.failing = classifyChecks(v.Rollup)
 	if pr.checks == checksFailing {
 		pr.failedAt = failedAt(v.Rollup)

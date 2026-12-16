@@ -274,6 +274,14 @@ type fakePR struct {
 	State     string `json:"state"`
 	Mergeable string `json:"mergeable"`
 
+	// MergeState is `pr view`'s mergeStateStatus and ReviewDecision its
+	// reviewDecision, both empty unless a test sets them. An accepted
+	// update-branch call turns BEHIND into CLEAN; RefuseUpdate turns it down
+	// the way GitHub does when the expected head no longer matches.
+	MergeState     string `json:"merge_state"`
+	ReviewDecision string `json:"review_decision"`
+	RefuseUpdate   bool   `json:"refuse_update"`
+
 	// Head is the commit `pr view` reports, and Checks the conclusions of its
 	// rollup — "PENDING" for one that has not finished yet. A remediation run
 	// that pushes moves Head and turns Checks green; see the "fixci" fake CLI.
@@ -535,6 +543,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 	// adds a second — the milestone find-or-create — routed on the path, and
 	// labelExists a third — the label-exists lookup, routed the same way.
 	if at(0) == "api" {
+		if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/update-branch") }) {
+			return answerUpdateBranch(st, args)
+		}
 		if at(1) == "user" {
 			// unpark's own viewer-login read: `gh api user --jq .login`, no
 			// {owner}/{repo} in the path so it needs no per-issue routing.
@@ -1037,10 +1048,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				author = viewerLogin(st)
 			}
 			return fmt.Sprintf(
-					`{"state":%q,"mergeable":%q,"headRefOid":%q,"statusCheckRollup":%s,`+
-						`"reviewDecision":"","reviews":%s,"commits":%s,`+
+					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"statusCheckRollup":%s,`+
+						`"reviewDecision":%q,"reviews":%s,"commits":%s,`+
 						`"author":{"login":%q},"comments":%s}`,
-					pr.State, pr.Mergeable, pr.Head, rollupJSON(pr.Checks),
+					pr.State, pr.Mergeable, pr.MergeState, pr.Head, rollupJSON(pr.Checks), pr.ReviewDecision,
 					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt),
 					author, commentsJSON(pr.Comments)),
 				merging, 0
@@ -1117,6 +1128,41 @@ func answerContents(st *ghState, args []string) (out string, changed bool, code 
 	}
 	return fmt.Sprintf(`{"name":"scharissis","plugins":[{"name":%q,"source":{"source":"github",`+
 		`"repo":%q,"ref":%q}}]}`, pluginName, updateRepo, st.PublishedRef), false, 0
+}
+
+// answerUpdateBranch is supervisePR's update of a BEHIND PR:
+// `api -X PUT repos/{owner}/{repo}/pulls/N/update-branch -f
+// expected_head_sha=SHA`. GitHub answers 202 and merges the base in; here
+// that turns the PR CLEAN. A stale sha or RefuseUpdate gets GitHub's 422.
+func answerUpdateBranch(st *ghState, args []string) (out string, changed bool, code int) {
+	var path, sha string
+	for i, a := range args {
+		if strings.HasSuffix(a, "/update-branch") {
+			path = a
+		}
+		if a == "-f" && i+1 < len(args) {
+			sha, _ = strings.CutPrefix(args[i+1], "expected_head_sha=")
+		}
+	}
+	if !slices.Contains(args, "PUT") {
+		fmt.Fprintf(os.Stderr, "fake gh: update-branch wants -X PUT\n")
+		return "", false, 1
+	}
+	_, rest, _ := strings.Cut(path, "/pulls/")
+	num, _, _ := strings.Cut(rest, "/")
+	for _, pr := range st.PRs {
+		if strconv.Itoa(pr.Number) != num {
+			continue
+		}
+		if pr.RefuseUpdate || sha != pr.Head {
+			fmt.Fprintf(os.Stderr, "gh: expected head sha didn't match current head ref. (HTTP 422)\n")
+			return "", false, 1
+		}
+		pr.MergeState = "CLEAN"
+		return `{"message":"Updating pull request branch."}`, true, 0
+	}
+	fmt.Fprintf(os.Stderr, "gh: Not Found (HTTP 404)\n")
+	return "", false, 1
 }
 
 // answerBranchProtection is setup's own branch-protection row: 200 with an
