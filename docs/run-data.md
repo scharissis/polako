@@ -11,10 +11,10 @@ cache read / cache write, per model), dollars, and the configuration under
 test (skill, the model and effort asked for, the API `provider`, permission
 mode, `-run-tag`, a tool-allowlist hash, the strategy knobs, and the three
 versions of binary, skill and Claude CLI in play). One more object per issue records how it ended (`merged`,
-`closed_no_change`, `closed_unmerged` or `needs_human`, with a
-`park_reason` when parked) and, when GitHub can answer (one extra `gh pr
-view`, skipped under `-metrics off`), the PR's additions, deletions,
-changed files, review count, and open/merge times. When
+`closed_no_change`, `closed_unmerged`, `needs_human`, with a
+`park_reason` when parked, or `handed_off` when a teammate took it
+over) and, when GitHub can answer (one extra `gh pr view`, skipped
+under `-metrics off`), the PR's additions, deletions, changed files, review count, and open/merge times. When
 [the usage gate](#capping-what-a-shift-spends) is on, it also carries the
 plan's week-usage percent at pickup and at the terminal state.
 
