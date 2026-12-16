@@ -346,39 +346,6 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	return issue, false, err
 }
 
-// stepBackFromPutDown steps back from each issue this shift put down for an
-// answer that someone else holds now. A taken issue is never picked, so
-// processIssue — where every other step back happens — would never see it,
-// and the summary would go on calling it this shift's to wait on.
-func (s *shift) stepBackFromPutDown(ctx context.Context, taken []takenInfo) {
-	for _, t := range taken {
-		st := s.states[t.number]
-		if st == nil || !st.awaiting {
-			continue
-		}
-		r := &issueLoop{ctx: ctx, cfg: s.cfg, issue: t.number, st: st, tally: &st.tally}
-		_ = r.handedOff(0)
-		_ = s.handleOutcome(ctx, t.number, st, errHandedOff) // never fatal for errHandedOff
-	}
-}
-
-// pickSkip is s.skip plus the issues this shift stepped back from, less any
-// assigned back to this account since.
-func (s *shift) pickSkip(mine []int) map[int]bool {
-	if len(s.handedOff) == 0 {
-		return s.skip
-	}
-	skip := maps.Clone(s.skip)
-	for n := range s.handedOff {
-		if slices.Contains(mine, n) {
-			delete(s.handedOff, n)
-			continue
-		}
-		skip[n] = true
-	}
-	return skip
-}
-
 // handleOutcome classifies processIssue's return and files this issue under
 // its ending: deferred to a human reply, parked for a decision, fatal, or
 // finished (merged, or closed with no change needed). Only the fatal case

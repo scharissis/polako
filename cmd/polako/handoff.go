@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +47,39 @@ func (r *issueLoop) handedOff(prNumber int) error {
 	r.cfg.narrate(sevWarning, "issue #%d was handed over on GitHub — stepping back: %s", r.issue, did)
 	r.terminal(prNumber, issueHandedOff, "")
 	return errHandedOff
+}
+
+// stepBackFromPutDown steps back from each issue this shift put down for an
+// answer that someone else holds now. A taken issue is never picked, so
+// processIssue — where every other step back happens — would never see it,
+// and the summary would go on calling it this shift's to wait on.
+func (s *shift) stepBackFromPutDown(ctx context.Context, taken []takenInfo) {
+	for _, t := range taken {
+		st := s.states[t.number]
+		if st == nil || !st.awaiting {
+			continue
+		}
+		r := &issueLoop{ctx: ctx, cfg: s.cfg, issue: t.number, st: st, tally: &st.tally}
+		_ = r.handedOff(0)
+		_ = s.handleOutcome(ctx, t.number, st, errHandedOff) // never fatal for errHandedOff
+	}
+}
+
+// pickSkip is s.skip plus the issues this shift stepped back from, less any
+// assigned back to this account since.
+func (s *shift) pickSkip(mine []int) map[int]bool {
+	if len(s.handedOff) == 0 {
+		return s.skip
+	}
+	skip := maps.Clone(s.skip)
+	for n := range s.handedOff {
+		if slices.Contains(mine, n) {
+			delete(s.handedOff, n)
+			continue
+		}
+		skip[n] = true
+	}
+	return skip
 }
 
 // stepBack pushes the issue branch's unpushed commits, then removes its
