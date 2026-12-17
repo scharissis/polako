@@ -69,10 +69,11 @@ func designFlagSet(out io.Writer, cfg *config, opt *designOptions, local *localF
 	fs.BoolVar(&cfg.dryRun, "dry-run", false,
 		"print the claude invocation -issue would get, or the issue -brief would file, and exit without running or writing anything")
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako design (-issue N | -brief \"<text>\") [flags]\n\n"+
+		fmt.Fprint(fs.Output(), "Usage: polako design (\"<idea>\" | -brief \"<idea>\" | -issue N) [flags]\n\n"+
 			"Work one design request into a design doc: run the design-plan skill on\n"+
 			"issue N unattended and wait for its PR to merge — or park it for a human.\n"+
-			"-brief files that issue first, labelled design, then works it the same way.\n"+
+			"An idea, bare or as -brief, is filed as that issue first, labelled design,\n"+
+			"then worked the same way.\n"+
 			"A question on the thread exits 0; reply there and rerun. Nothing here merges.\n\n"+
 			envUsage("POST_SUMMARY=1")+"\nFlags:\n")
 		fs.PrintDefaults()
@@ -96,8 +97,8 @@ func parseDesignFlags(args []string, out io.Writer) (config, designOptions, erro
 		}
 		return config{}, opt, errFlagsReported
 	}
-	if rest := fs.Args(); len(rest) > 0 {
-		return config{}, opt, fmt.Errorf("unexpected argument %q — design takes flags only; name the issue with -issue N", rest[0])
+	if err := takeBareBrief(fs, &opt); err != nil {
+		return config{}, opt, err
 	}
 	if err := validateDesignSource(&opt); err != nil {
 		return config{}, opt, err
@@ -107,6 +108,36 @@ func parseDesignFlags(args []string, out io.Writer) (config, designOptions, erro
 	}
 	cfg, err := designConfig(cfg, opt, local)
 	return cfg, opt, err
+}
+
+// takeBareBrief lets `polako design "an idea"` stand for -brief, because an
+// idea is typed in a hurry and the verb already says what the text is for.
+// The flag package stops at the first non-flag, so flags after the text are
+// parsed in a second pass. Exactly one argument, and only in place of
+// -brief/-issue: several bare words are usually an unquoted idea the shell
+// has already split, and guessing how to rejoin them would file the wrong text.
+func takeBareBrief(fs *flag.FlagSet, opt *designOptions) error {
+	rest := fs.Args()
+	if len(rest) == 0 {
+		return nil
+	}
+	if opt.issue != 0 || opt.brief != "" {
+		return fmt.Errorf("unexpected argument %q — an idea and -issue or -brief are mutually exclusive; pass one of the three", rest[0])
+	}
+	if err := fs.Parse(rest[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return err
+		}
+		return errFlagsReported
+	}
+	if more := fs.Args(); len(more) > 0 {
+		return fmt.Errorf("unexpected argument %q — put the whole idea in one pair of quotes: polako design \"<idea>\"", more[0])
+	}
+	if opt.issue != 0 || opt.brief != "" {
+		return errors.New("an idea and -issue or -brief are mutually exclusive — pass one of the three")
+	}
+	opt.brief = rest[0]
+	return nil
 }
 
 // validateDesignSource is planConfig's either/or on -issue and -brief: exactly
@@ -122,7 +153,7 @@ func validateDesignSource(opt *designOptions) error {
 		return errors.New("-issue and -brief are mutually exclusive — pass an issue number or inline text, not both")
 	case !haveIssue && !haveBrief:
 		return errors.New("design needs something to design from — pass -issue N (an open issue) " +
-			"or -brief \"<one sentence>\"")
+			"or the idea itself: polako design \"<one sentence>\"")
 	case len(opt.brief) > planBriefMax:
 		return fmt.Errorf("-brief is %d characters — past %d that is a design doc's worth: "+
 			"put it in an issue and pass -issue", len(opt.brief), planBriefMax)

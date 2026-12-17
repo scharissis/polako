@@ -105,7 +105,7 @@ func TestDesignConfigPinsVerbEvidenceAndWait(t *testing.T) {
 		{"-brief", "  "}, // not a brief
 		{"-issue", "7", "-brief", "a dating app for horses"},
 		{"-brief", strings.Repeat("x ", planBriefMax)}, // an issue's worth, not a brief's
-		{"-issue", "7", "extra"},                       // stray argument
+		{"-issue", "7", "extra"},                       // stray argument beside -issue
 		{"-issue", "7", "-label", "x"},                 // a queue flag
 		{"-issue", "7", "-effort", "ultracode"},
 	} {
@@ -129,6 +129,67 @@ func TestDesignConfigPinsVerbEvidenceAndWait(t *testing.T) {
 	}
 	if _, _, err := parseDesignFlags([]string{"-h"}, io.Discard); !errors.Is(err, flag.ErrHelp) {
 		t.Errorf("-h = %v, want flag.ErrHelp", err)
+	}
+}
+
+// A bare quoted idea is -brief, with flags on either side of it.
+func TestDesignTakesABareIdea(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"  a dating app for horses \n", "-metrics", "off", "-log", "off"},
+		{"-metrics", "off", "a dating app for horses", "-log", "off"},
+		{"-metrics", "off", "-log", "off", "a dating app for horses"},
+	} {
+		_, opt, err := parseDesignFlags(args, io.Discard)
+		if err != nil || opt.issue != 0 || opt.brief != "a dating app for horses" {
+			t.Errorf("parseDesignFlags(%q): err %v, issue %d, brief %q", args, err, opt.issue, opt.brief)
+		}
+	}
+	for args, want := range map[string][]string{
+		"one pair of quotes":   {"a", "dating", "app"},
+		"mutually exclusive":   {"-issue", "7", "an idea"},
+		"mutually exclusive ":  {"an idea", "-brief", "another"},
+		"mutually exclusive  ": {"an idea", "-issue", "7"},
+	} {
+		_, _, err := parseDesignFlags(want, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), strings.TrimSpace(args)) {
+			t.Errorf("parseDesignFlags(%q) = %v, want a refusal saying %q", want, err, strings.TrimSpace(args))
+		}
+	}
+	if _, _, err := parseDesignFlags([]string{"an idea", "-h"}, io.Discard); !errors.Is(err, flag.ErrHelp) {
+		t.Errorf("an idea then -h = %v, want flag.ErrHelp", err)
+	}
+	_, _, err := parseDesignFlags([]string{strings.Repeat("x ", planBriefMax), "-metrics", "off", "-log", "off"}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "put it in an issue") {
+		t.Errorf("an over-long bare idea = %v, want the -brief length refusal", err)
+	}
+}
+
+// Flags typed with no verb get a hint that names a command which parses:
+// the verb that has the flag, with the arguments quoted to paste back.
+func TestVerbHintNamesAVerbThatTakesTheFlag(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-design", "add dependabot support? it'd help"},
+			"`polako design 'add dependabot support? it'\\''d help'`"},
+		{[]string{"-design", "docs/VISION.md", "-yes"}, "`polako plan -design docs/VISION.md -yes`"},
+		{[]string{"--design=docs/designs/x.md"}, "`polako plan --design=docs/designs/x.md`"},
+		{[]string{"-brief", "a horse app"},
+			"`polako design 'a horse app'` (a design doc) or `polako plan -brief 'a horse app'` (issues)"},
+		{[]string{"-label", "ready", "-once"}, "`polako work -label ready -once`"},
+		{[]string{"-yes"}, "which verb takes -yes"},
+		{[]string{"-design"}, "which verb takes -design"},
+	} {
+		got := verbHint(c.args)
+		if !strings.Contains(got, c.want) {
+			t.Errorf("verbHint(%q) = %q, want it to contain %q", c.args, got, c.want)
+		}
+		if strings.Contains(got, "polako work") && c.args[0] != "-label" {
+			t.Errorf("verbHint(%q) = %q suggests work, which has no such flag", c.args, got)
+		}
 	}
 }
 

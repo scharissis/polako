@@ -274,7 +274,7 @@ the text and it files the issue for you:
 
 ```
 polako design -issue 31
-polako design -brief "a dating app for horses"
+polako design "a dating app for horses"
 ```
 
 The hand-off is the merge. Once you merge the PR, `polako status` lists the
