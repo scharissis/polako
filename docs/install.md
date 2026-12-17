@@ -215,3 +215,6 @@ Two other knobs matter when moving between repos:
 - `-branch-prefix` must match what the skill names its branches, since that's
   how a PR is matched back to its issue.
 - `-label` is the cleanest way to opt individual issues in on a busy repo.
+
+If several people will run polako on the same repo, read
+[teams.md](teams.md) first.
