@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -452,19 +453,48 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 }
 
 // designHandOff is the success line: which PR landed the document, and the
-// next command. The binary doesn't know the document's path — the skill
-// chose it — so the command names where to find it rather than guessing.
-// Printed, never run: merging is a human gate, and chaining plan onto it
-// would turn the merge into a trigger.
+// next command. The skill chose the document's path, so the command names
+// the doc the merged PR added; if that read fails, it says where to find it
+// rather than guessing. Printed, never run: merging is a human gate, and
+// chaining plan onto it would turn the merge into a trigger.
 func designHandOff(ctx context.Context, cfg config, issue int, st *issueState) {
 	if st.closedNoChange {
 		cfg.logf("issue #%d was closed with no change needed — no design doc to hand off", issue)
 		return
 	}
-	merged := "its PR merged"
+	merged, doc := "its PR merged", ""
 	if pr, err := prForBranch(ctx, cfg, fmt.Sprintf("%s%d", cfg.branchPrefix, issue)); err == nil && pr != nil {
 		merged = fmt.Sprintf("PR #%d merged", pr.Number)
+		doc = designDocOf(ctx, cfg, pr.Number)
+	}
+	if doc != "" {
+		cfg.logf("issue #%d: %s — next: `polako plan -design %s` proposes its tickets", issue, merged, doc)
+		return
 	}
 	cfg.logf("issue #%d: %s — `polako status` lists the new design doc as draft; "+
 		"`polako plan -design <that doc>` proposes its tickets", issue, merged)
+}
+
+// designDocOf is the design doc a design PR added: its one file directly
+// under docs/designs/. "" when the read fails or the PR holds no such file.
+func designDocOf(ctx context.Context, cfg config, pr int) string {
+	out, err := gh(ctx, cfg, "pr", "view", strconv.Itoa(pr), "--json", "files")
+	if err != nil {
+		return ""
+	}
+	var view struct {
+		Files []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	if json.Unmarshal(out, &view) != nil {
+		return ""
+	}
+	for _, f := range view.Files {
+		dir, name := path.Split(f.Path)
+		if dir == planDocsDir+"/" && strings.HasSuffix(name, ".md") && f.Path != designsReadmePath {
+			return f.Path
+		}
+	}
+	return ""
 }

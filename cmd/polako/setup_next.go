@@ -77,8 +77,8 @@ func setupPlanDoc(dir string) string {
 // says it's a draft: an empty backlog is just when a finished design sits in
 // docs/designs/ not yet moved to done/, and planning it again files its
 // tickets twice. A vision is never done, so it needs no such check. A draft
-// goes first, the same doc status's needs-you line names: it's the newer,
-// narrower plan.
+// goes first, the newest one, the same doc status's needs-you line names
+// first: it's the newer, narrower plan.
 func fillBacklogHint(dir string, plans planDocsSnapshot) string {
 	if drafts := draftDocs(plans); len(drafts) > 0 {
 		return "fill it with `polako plan -design " + drafts[0] + "`"

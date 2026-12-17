@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -153,4 +157,51 @@ func renderedStatus(t *testing.T, cfg config) string {
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
 	return out.String()
+}
+
+// The draft a person means is the one they just merged: newest first, with
+// an unknown time keeping folder order at the back.
+func TestDraftDocsNewestFirst(t *testing.T) {
+	t.Parallel()
+	plans := planDocsSnapshot{docs: []planDocStatus{
+		{path: "docs/designs/reconcile.md", state: planDraft, committed: 100},
+		{path: "docs/designs/unknown.md", state: planDraft},
+		{path: "docs/designs/dependabot.md", state: planDraft, committed: 300},
+		{path: "docs/designs/shipped.md", state: planDone, committed: 400},
+	}}
+	got := draftDocs(plans)
+	want := []string{"docs/designs/dependabot.md", "docs/designs/reconcile.md", "docs/designs/unknown.md"}
+	if !slices.Equal(got, want) {
+		t.Errorf("draftDocs = %v, want %v", got, want)
+	}
+}
+
+// docCommitTimes reads each doc's latest change off one git log.
+func TestDocCommitTimesReadsTheLog(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitAt := func(date string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date,
+			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	gitAt("", "init", "-q")
+	writeTestFile(t, dir, "docs/designs/old.md")
+	writeTestFile(t, dir, "docs/designs/new.md")
+	gitAt("2026-01-01T00:00:00Z", "add", ".")
+	gitAt("2026-01-01T00:00:00Z", "commit", "-q", "-m", "both")
+	if err := os.WriteFile(filepath.Join(dir, "docs", "designs", "new.md"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitAt("2026-02-01T00:00:00Z", "commit", "-q", "-am", "new changes")
+
+	times := docCommitTimes(context.Background(), config{dir: dir})
+	if times["docs/designs/new.md"] <= times["docs/designs/old.md"] || times["docs/designs/old.md"] == 0 {
+		t.Errorf("times = %v, want new.md later than a non-zero old.md", times)
+	}
 }

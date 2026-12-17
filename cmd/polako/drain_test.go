@@ -307,6 +307,8 @@ type fakePR struct {
 	Number    int    `json:"number"`
 	State     string `json:"state"`
 	Mergeable string `json:"mergeable"`
+	// Files is what `pr view --json files` lists, by path.
+	Files []string `json:"files"`
 
 	// MergeState is `pr view`'s mergeStateStatus and ReviewDecision its
 	// reviewDecision, both empty unless a test sets them. An accepted
@@ -1181,6 +1183,14 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			// countdown alone.
 			if flagVal("--json") == "body" {
 				return fmt.Sprintf(`{"body":%q}`, pr.Body), false, 0
+			}
+			// designHandOff's read: which files the design PR added.
+			if flagVal("--json") == "files" {
+				files := make([]string, len(pr.Files))
+				for i, f := range pr.Files {
+					files[i] = fmt.Sprintf(`{"path":%q}`, f)
+				}
+				return `{"files":[` + strings.Join(files, ",") + `]}`, false, 0
 			}
 			merging := pr.MergeOnRead > 0
 			if merging {
