@@ -59,11 +59,14 @@ func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, 
 // the repo requires it to match gets GitHub's own update instead, no run.
 // Status is checked immediately on entry, then once per poll interval.
 //
-// The three remediations keep separate attempt counters, all bounded by
+// A trusted `/polako` comment nothing has answered dispatches a fourth kind
+// of run (prcommand.go).
+//
+// The four remediations keep separate attempt counters, all bounded by
 // -retries. They are independent failures: a rebase that resolved a conflict
 // should not eat the budget for fixing a red build, or for answering a review.
 func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issueState, tally *issueTally, remChoice runChoice) (string, error) {
-	failures, redRuns, reviewRuns := 0, 0, 0
+	failures, redRuns, reviewRuns, commandFails := 0, 0, 0, 0
 	// The head commit the last check remediation was aimed at. Seeing the same
 	// one red again is how a run that finished without pushing is recognised.
 	var remediatedHead string
@@ -83,6 +86,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	var lastLine string
 	for {
 		pr, err := prStatus(ctx, cfg, prNumber)
+		pr.commands = unanswered(pr.commands, st.answeredComments)
 		if err == nil && pr.state == "OPEN" && st.claimed && (pr.remediable() || pr.wantsUpdate() || !early) {
 			// Before anything that would touch the PR, and on every poll-timed
 			// check: the free check watches the PR, not the issue, so a
@@ -136,6 +140,10 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 		case pr.reviewOutstanding():
 			if err := handleReviewOutstanding(ctx, cfg, issue, prNumber, pr, st, tally,
 				remChoice, &reviewRuns, &remediatedReview, &remediatedReviewHead); err != nil {
+				return "", err
+			}
+		case pr.commandWaiting():
+			if err := handleCommands(ctx, cfg, issue, prNumber, pr, st, tally, remChoice, &commandFails); err != nil {
 				return "", err
 			}
 		case pr.wantsUpdate() && pr.head != updatedHead:
@@ -484,7 +492,9 @@ func prCommentHow(prNumber int) string {
 		"`gh pr comment %d --body-file <file>` — PR number first, that spelling, the "+
 		"only form this run is granted. Describe a failure in "+
 		"your own words; never paste raw git, ssh, gh or env output into it — a PR is "+
-		"public, and that output can name a key, a username, a home path or a host. ", scratchDir, prNumber)
+		"public, and that output can name a key, a username, a home path or a host. "+
+		"Never start a comment with `%s` — that word opens an instruction to polako. ",
+		scratchDir, prNumber, polakoCommand)
 }
 
 // remediationMaySayWhy is the clause every remediation park reason ends
@@ -701,6 +711,12 @@ type prView struct {
 	// trustedReviewer turns away. It is never a verdict, only something to
 	// report, so a PR with a red review on it doesn't sit there unexplained.
 	outsiderRequest bool
+
+	// The `/polako` half (prcommand.go): who opened the PR, the trusted
+	// comments still waiting on a run, and whether an outsider left one.
+	author          string
+	commands        []prCommand
+	outsiderCommand bool
 }
 
 // outsiderNote is what the poll line and status's review cell say about a
@@ -742,18 +758,30 @@ func (p prView) shotsAnswer() bool {
 }
 
 // remediable reports whether a poll of this PR would dispatch a run. It names
-// the three conditions supervisePR's switch acts on, once, so the spend caps
+// the four conditions supervisePR's switch acts on, once, so the spend caps
 // can be asked about all of them together instead of at each — and so that a
-// fourth kind of remediation has one more place to be added rather than a
+// fifth kind of remediation has one more place to be added rather than a
 // silent hole in the budget. A test holds the two in step.
 func (p prView) remediable() bool {
-	return p.mergeable == "CONFLICTING" || p.checks == checksFailing || p.reviewOutstanding()
+	return p.mergeable == "CONFLICTING" || p.checks == checksFailing || p.reviewOutstanding() ||
+		p.commandWaiting()
 }
 
 // reviewNote explains a PR that is merely waiting on a person. Without it the
 // poll line reports a green, mergeable PR every five minutes and says nothing
 // about the one thing actually holding it up.
 func (p prView) reviewNote() string {
+	note := p.reviewVerdictNote()
+	switch {
+	case p.commandWaiting():
+		note += ", " + commandWaitingNote
+	case p.outsiderCommand:
+		note += ", " + outsiderCommandNote
+	}
+	return note
+}
+
+func (p prView) reviewVerdictNote() string {
 	switch {
 	case !p.changesRequested && p.outsiderRequest:
 		return ", " + outsiderNote
@@ -777,7 +805,14 @@ func prStatus(ctx context.Context, cfg config, prNumber int) (prView, error) {
 	if err != nil {
 		return prView{}, err
 	}
-	return parsePRStatus(out)
+	pr, err := parsePRStatus(out)
+	if err != nil {
+		return prView{}, err
+	}
+	if err := dropHandled(ctx, cfg, &pr); err != nil {
+		return prView{}, err
+	}
+	return pr, nil
 }
 
 // parsePRStatus reduces one `pr view` payload to the handful of facts the
@@ -863,6 +898,8 @@ func parsePRStatus(raw []byte) (prView, error) {
 		}
 	}
 	pr.shotsAt = latestShots(v.Author.Login, v.HeadRefOid, v.Comments)
+	pr.author = v.Author.Login
+	pr.commands, pr.outsiderCommand = readCommands(v.Comments)
 	return pr, nil
 }
 

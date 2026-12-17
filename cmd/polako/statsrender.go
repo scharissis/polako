@@ -273,7 +273,7 @@ func runPairs(s runsSummary) [][2]string {
 			breakdown(s.statuses, []string{"ok", "error", "no-turns", "crash", "stalled",
 				"interrupted", "no-skill", "auth", "limit", "budget"}))},
 		{"reasons", breakdown(s.reasons, []string{reasonImplement, reasonResume, reasonUnfinished,
-			reasonAnswers, reasonRemediate, reasonChecks, reasonReview})},
+			reasonAnswers, reasonRemediate, reasonChecks, reasonReview, reasonComment})},
 		{"outcomes", breakdown(s.outcomes, []string{outcomeOpenedPR, outcomeClosedIssue, outcomeQuestions, outcomeNothing, outcomeUnknown})},
 		{"work", fmt.Sprintf("%s, %s", plural(s.turns, "turn"), plural(s.tools, "tool use"))},
 	}

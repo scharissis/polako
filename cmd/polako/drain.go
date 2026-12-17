@@ -71,6 +71,11 @@ type issueState struct {
 	// and pointing the operator at the wrong transcript is what issue #388
 	// was filed over.
 	remediationSession string
+	// answeredComments are the `/polako` comments (prcommand.go) a run this
+	// shift answered. The 👀 on GitHub is the durable mark; this only covers a
+	// reaction write that failed, so the comment isn't answered twice before a
+	// restart.
+	answeredComments map[int64]bool
 	// closedNoChange is set when this issue's run took the fourth ending
 	// (#210): verified evidence the issue needed no code change, and closed it
 	// directly rather than opening a PR. Read once processIssue returns nil, to

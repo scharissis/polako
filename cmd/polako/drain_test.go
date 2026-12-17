@@ -377,11 +377,17 @@ type fakeReview struct {
 	SubmittedAt string `json:"submitted_at"`
 }
 
-// fakeComment is one entry of `pr view --json comments`.
+// fakeComment is one entry of `pr view --json comments`. Association
+// defaults to OWNER like fakeReview's; ID, when set, is the REST id its url
+// carries; Eyes are the logins that put a 👀 on it, which the reactions
+// calls read and write.
 type fakeComment struct {
-	Author    string `json:"author"`
-	Body      string `json:"body"`
-	CreatedAt string `json:"created_at"`
+	Author      string   `json:"author"`
+	Association string   `json:"association"`
+	ID          int64    `json:"id"`
+	Body        string   `json:"body"`
+	CreatedAt   string   `json:"created_at"`
+	Eyes        []string `json:"eyes"`
 }
 
 // viewerLogin is the account every fake gh call in this test runs as: the
@@ -580,7 +586,14 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/update-branch") }) {
 			return answerUpdateBranch(st, args)
 		}
-		if at(1) == "user" {
+		if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/reactions") }) {
+			// A /polako comment's 👀: "api react" is the write, so a test can
+			// fail it alone.
+			call = "api reactions"
+			if slices.Contains(args, "POST") {
+				call = "api react"
+			}
+		} else if at(1) == "user" {
 			// unpark's own viewer-login read: `gh api user --jq .login`, no
 			// {owner}/{repo} in the path so it needs no per-issue routing.
 			call = "api user"
@@ -803,6 +816,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			fields = append(fields, `"assignees":[`+strings.Join(as, ",")+`]`)
 		}
 		return "{" + strings.Join(fields, ",") + "}", changed, 0
+
+	case "api reactions", "api react":
+		return answerReactions(st, args, call == "api react")
 
 	case "api events":
 		is := st.Issues[apiIssue(at(1))]
@@ -1468,14 +1484,57 @@ func reviewsJSON(reviews []fakeReview) string {
 }
 
 // commentsJSON renders the conversation half: author, body and date, the
-// three fields latestShots reads.
+// three fields latestShots reads, and the association, url and reaction
+// groups readCommands reads.
 func commentsJSON(comments []fakeComment) string {
 	nodes := make([]string, 0, len(comments))
 	for _, c := range comments {
-		nodes = append(nodes, fmt.Sprintf(`{"author":{"login":%q},"body":%q,"createdAt":%q}`,
-			c.Author, c.Body, c.CreatedAt))
+		url := ""
+		if c.ID > 0 {
+			url = fmt.Sprintf("https://github.com/o/n/pull/9#issuecomment-%d", c.ID)
+		}
+		groups := "[]"
+		if len(c.Eyes) > 0 {
+			groups = fmt.Sprintf(`[{"content":"EYES","users":{"totalCount":%d}}]`, len(c.Eyes))
+		}
+		nodes = append(nodes, fmt.Sprintf(
+			`{"author":{"login":%q},"authorAssociation":%q,"body":%q,"createdAt":%q,"url":%q,"reactionGroups":%s}`,
+			c.Author, cmp.Or(c.Association, "OWNER"), c.Body, c.CreatedAt, url, groups))
 	}
 	return "[" + strings.Join(nodes, ",") + "]"
+}
+
+// answerReactions serves a comment's 👀: the read readCommands' follow-up
+// makes, and the write handleCommands makes once a run answered it.
+func answerReactions(st *ghState, args []string, write bool) (string, bool, int) {
+	var path string
+	for _, a := range args {
+		if strings.Contains(a, "/reactions") {
+			path = a
+		}
+	}
+	_, rest, _ := strings.Cut(path, "/issues/comments/")
+	idText, _, _ := strings.Cut(rest, "/")
+	id, _ := strconv.ParseInt(idText, 10, 64)
+	for _, pr := range st.PRs {
+		for i := range pr.Comments {
+			c := &pr.Comments[i]
+			if c.ID != id {
+				continue
+			}
+			if write {
+				c.Eyes = append(c.Eyes, viewerLogin(st))
+				return `{"content":"eyes"}`, true, 0
+			}
+			rows := make([]string, 0, len(c.Eyes))
+			for _, login := range c.Eyes {
+				rows = append(rows, fmt.Sprintf(`{"user":{"login":%q},"content":"eyes"}`, login))
+			}
+			return "[" + strings.Join(rows, ",") + "]", false, 0
+		}
+	}
+	fmt.Fprintf(os.Stderr, "no comment %d\n", id)
+	return "", false, 1
 }
 
 // commitsJSON renders the commits half. Only the newest date matters, so one

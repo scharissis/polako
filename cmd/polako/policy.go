@@ -37,6 +37,7 @@ var remediationReasons = map[string]bool{
 	reasonRemediate: true,
 	reasonChecks:    true,
 	reasonReview:    true,
+	reasonComment:   true,
 }
 
 // runChoice is what the policy resolved for one run: a model, an effort, and
