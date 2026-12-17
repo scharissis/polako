@@ -13,6 +13,16 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.45.0]
+
+### What's Changed
+* Distinguish Ctrl+C interrupts from real failures in report verbs by @scharissis in https://github.com/scharissis/polako/pull/821
+* fix: name the right verb in the no-verb hint, and take a bare idea in design by @scharissis in https://github.com/scharissis/polako/pull/822
+* feat: give design briefs a real title and summary by @scharissis in https://github.com/scharissis/polako/pull/823
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.44.0...v0.45.0
+
 ## [0.44.0]
 
 ### What's Changed
