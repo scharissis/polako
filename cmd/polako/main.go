@@ -242,8 +242,7 @@ func dispatchVerb() bool {
 		// backlog, so flags arriving without a verb get pointed at the verb
 		// they almost certainly meant.
 		if strings.HasPrefix(os.Args[1], "-") {
-			fmt.Fprintf(os.Stderr, "polako needs a verb before any flags — did you mean `polako work %s`?\n\n",
-				strings.Join(os.Args[1:], " "))
+			fmt.Fprintf(os.Stderr, "polako needs a verb before any flags — %s\n\n", verbHint(os.Args[1:]))
 		} else {
 			fmt.Fprintf(os.Stderr, "unknown verb %q\n\n", os.Args[1])
 		}
