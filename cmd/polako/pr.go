@@ -713,10 +713,12 @@ type prView struct {
 	outsiderRequest bool
 
 	// The `/polako` half (prcommand.go): who opened the PR, the trusted
-	// comments still waiting on a run, and whether an outsider left one.
+	// comments still waiting on a run, whether an outsider left one, and the
+	// newest trusted comment that isn't one (readCommands).
 	author          string
 	commands        []prCommand
 	outsiderCommand bool
+	lastReply       int64
 }
 
 // outsiderNote is what the poll line and status's review cell say about a
@@ -899,7 +901,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 	}
 	pr.shotsAt = latestShots(v.Author.Login, v.HeadRefOid, v.Comments)
 	pr.author = v.Author.Login
-	pr.commands, pr.outsiderCommand = readCommands(v.Comments)
+	pr.commands, pr.outsiderCommand, pr.lastReply = readCommands(v.Comments)
 	return pr, nil
 }
 

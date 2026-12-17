@@ -85,10 +85,15 @@ func (c prComment) hasEyes() bool {
 
 // readCommands sorts a PR's `/polako` comments into the ones that may
 // dispatch a run, oldest first as GitHub lists them, and whether an
-// outsider left one too.
-func readCommands(comments []prComment) (cmds []prCommand, outsider bool) {
+// outsider left one too. lastReply is the newest trusted comment that
+// isn't one: how a run that answered in words is told from one that did
+// nothing. REST ids only grow, so no clock is involved.
+func readCommands(comments []prComment) (cmds []prCommand, outsider bool, lastReply int64) {
 	for _, c := range comments {
 		if !isPolakoCommand(c.Body) {
+			if trustedReviewer(c.AuthorAssociation) {
+				lastReply = max(lastReply, commentID(c.URL))
+			}
 			continue
 		}
 		if c.fromBot() || !trustedReviewer(c.AuthorAssociation) {
@@ -102,7 +107,7 @@ func readCommands(comments []prComment) (cmds []prCommand, outsider bool) {
 		at, _ := time.Parse(time.RFC3339, c.CreatedAt)
 		cmds = append(cmds, prCommand{id: id, at: at, eyes: c.hasEyes()})
 	}
-	return cmds, outsider
+	return cmds, outsider, lastReply
 }
 
 // commandWaiting reports a trusted `/polako` comment nothing has answered.
@@ -207,10 +212,11 @@ func unanswered(cmds []prCommand, answered map[int64]bool) []prCommand {
 }
 
 // handleCommands is supervisePR's `/polako` case: one run for every waiting
-// comment, oldest first. Only a run that errors counts toward its budget, the
-// way a conflict remediation's does: a clean run is a finished one, whether
-// it pushed or answered in a comment, and the 👀 says so. A non-nil return
-// means supervisePR should return it at once.
+// comment, oldest first. Only a failed run counts toward its budget, the way
+// a conflict remediation's does. A run that pushed or answered in a PR comment
+// is finished, and the 👀 says so; one that exits clean having done neither
+// is a failure, the same rule errNoPush holds the other three to (issue
+// #381). A non-nil return means supervisePR should return it at once.
 func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prView,
 	st *issueState, tally *issueTally, remChoice runChoice, fails *int) error {
 	ids := make([]int64, len(pr.commands))
@@ -218,8 +224,17 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 		ids[i] = c.id
 	}
 	cfg.logf("PR #%d has %s — dispatching remediation", prNumber, commandWaitingNote)
+	// beforeHead is left empty: runRemediation's check knows only a push,
+	// and a reply in words finishes this run too.
 	rerr := runRemediation(ctx, cfg, issue, prNumber, reasonComment, remChoice,
 		commentPrompt(cfg, issue, prNumber, ids), "", "", st, tally)
+	if rerr == nil {
+		// A failed read is left ambiguous, as runRemediation leaves it.
+		if after, perr := prStatus(ctx, cfg, prNumber); perr == nil &&
+			after.head == pr.head && after.lastReply <= pr.lastReply {
+			rerr = errNoAnswer
+		}
+	}
 	if rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -249,6 +264,10 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 	cfg.logf("comment remediation finished")
 	return nil
 }
+
+// errNoAnswer is a `/polako` run that exited clean having neither pushed nor
+// commented — errNoPush's counterpart for a run that may answer in words.
+var errNoAnswer = errors.New("comment run finished without pushing or commenting")
 
 // commentPrompt is the `/polako` run's prompt, the review prompt's sibling.
 // It names the comments by id rather than quoting them: their text is data,

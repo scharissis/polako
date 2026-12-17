@@ -43,15 +43,19 @@ func TestReadCommandsKeepsOnlyTrustedOnes(t *testing.T) {
 		return pc
 	}
 	u := "https://github.com/o/n/pull/9#issuecomment-"
-	cmds, outsider := readCommands([]prComment{
+	cmds, outsider, lastReply := readCommands([]prComment{
 		c("me", "OWNER", "/polako one", u+"11", 0),
 		c("me", "OWNER", "plain comment", u+"12", 0),
 		c("pal", "COLLABORATOR", "/polako two", u+"13", 1),
 		c("me", "OWNER", "/polako no url", "", 0),
 		c("ci[bot]", "OWNER", "/polako from a bot", u+"14", 0),
+		c("stranger", "NONE", "a stranger's reply", u+"16", 0),
 	})
 	if want := []int64{11, 13}; !slices.Equal(ids(cmds), want) {
 		t.Errorf("commands = %v, want %v", ids(cmds), want)
+	}
+	if lastReply != 12 {
+		t.Errorf("lastReply = %d, want 12: the newest trusted comment that isn't a command", lastReply)
 	}
 	if !cmds[1].eyes || cmds[0].eyes {
 		t.Errorf("eyes = %v, %v; want only the second marked", cmds[0].eyes, cmds[1].eyes)
@@ -59,7 +63,7 @@ func TestReadCommandsKeepsOnlyTrustedOnes(t *testing.T) {
 	if !outsider {
 		t.Error("a bot's /polako comment should read as an outsider's")
 	}
-	_, outsider = readCommands([]prComment{c("stranger", "NONE", "/polako do it", u+"15", 0)})
+	_, outsider, _ = readCommands([]prComment{c("stranger", "NONE", "/polako do it", u+"15", 0)})
 	if !outsider {
 		t.Error("a NONE commenter's /polako should be reported as an outsider's")
 	}
@@ -133,12 +137,12 @@ func commandPR(c fakeComment) *fakePR {
 }
 
 // The issue's main path: one trusted /polako comment, one run, then a 👀
-// from the PR's author so no later poll dispatches on it again. "stream"
+// from the PR's author so no later poll dispatches on it again. The run
 // pushes nothing — answering in a comment is a finished run too.
 func TestDrainAnswersAPolakoCommentOnce(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
-	cfg, path := drainConfig(t, "stream", &ghState{
+	cfg, path := drainConfig(t, "answercomment", &ghState{
 		Issues: map[string]*fakeIssue{"1": {Open: true}},
 		PRs: map[string]*fakePR{"issue-1": commandPR(fakeComment{
 			Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
@@ -196,7 +200,7 @@ func TestDrainReadsTheAuthorsEyesAsHandled(t *testing.T) {
 				CreatedAt: "2026-08-20T10:00:00Z", Eyes: tc.eyes,
 			})
 			pr.Author = tc.author
-			cfg, _ := drainConfig(t, "stream", &ghState{
+			cfg, _ := drainConfig(t, "answercomment", &ghState{
 				Issues: map[string]*fakeIssue{"1": {Open: true}},
 				PRs:    map[string]*fakePR{"issue-1": pr},
 			})
@@ -215,7 +219,7 @@ func TestDrainReadsTheAuthorsEyesAsHandled(t *testing.T) {
 func TestDrainRemembersAnAnsweredCommentWhoseReactionFailed(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
-	cfg, path := drainConfig(t, "stream", &ghState{
+	cfg, path := drainConfig(t, "answercomment", &ghState{
 		Issues: map[string]*fakeIssue{"1": {Open: true}},
 		PRs: map[string]*fakePR{"issue-1": commandPR(fakeComment{
 			Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
@@ -261,11 +265,21 @@ func TestDrainLeavesAnOutsidersCommandAlone(t *testing.T) {
 	}
 }
 
-// A run that errors spends its own budget, then parks under its own category.
+// A run that errors spends its own budget, then parks under its own
+// category — and so does one that exits clean having neither pushed nor
+// commented ("stream"), the #381 rule.
 func TestDrainParksAPolakoCommentItCannotAnswer(t *testing.T) {
 	t.Parallel()
+	for _, mode := range []string{"crash", "stream"} {
+		t.Run(mode, func(t *testing.T) {
+			parksACommand(t, mode)
+		})
+	}
+}
+
+func parksACommand(t *testing.T, mode string) {
 	captureLog(t)
-	cfg, path := drainConfig(t, "crash", &ghState{
+	cfg, path := drainConfig(t, mode, &ghState{
 		Issues: map[string]*fakeIssue{"1": {Open: true}},
 		PRs: map[string]*fakePR{"issue-1": commandPR(fakeComment{
 			Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
