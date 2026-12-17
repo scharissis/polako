@@ -402,6 +402,9 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 		}))
 		parkAndMoveOn(ctx, cfg, issue, st, reason, err)
 		err = nil
+	} else if errors.Is(err, errHandedOff) {
+		s.results = append(s.results, spend(st, issueResult{issue: issue, handedOff: true}))
+		err = nil
 	} else if err != nil {
 		resumeHint(cfg, issue, st)
 		err = fmt.Errorf("issue #%d: %w", issue, err)

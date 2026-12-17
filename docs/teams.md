@@ -67,8 +67,24 @@ needs-human is off, or reassign it".
 Only Triage access or above can assign or label, so someone outside the team
 can't claim, route or hand over an issue.
 
-## Not yet
+## Handing over
 
-A shift whose issue was reassigned doesn't yet step back. Until it does,
-reassigning an issue a running shift holds can leave both shifts working
-it: stop the old shift first.
+To hand an issue over, reassign it. Removing the `polako` label hands it
+back to people: polako steps back the same way.
+
+The old shift notices before its next run, or before its next fix run on an
+open PR. A shift just waiting on a PR checks at every `-poll`. Then it:
+
+- pushes any commits it hasn't,
+- removes the issue's worktree and local branch, if nothing in them would
+  be lost — uncommitted changes stay put, and the log says where,
+- logs it, lists it as handed off in the exit summary, and records
+  `handed_off` for `stats`.
+
+It doesn't push `PLAN.md`, so the new owner's run starts from the branch
+and the thread. A run already going when you reassign finishes first. Its
+push may clash with the new owner's: one wasted run at most.
+
+The new owner's shift waits too. If the branch is already on origin and the
+claim is under a minute old, it waits out the minute before its first run,
+so the old shift has time to push.

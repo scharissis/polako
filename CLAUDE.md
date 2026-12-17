@@ -42,7 +42,10 @@ in the PR body rather than doing it quietly.
   issue before working it (`claim.go`): it assigns itself and adds the
   `polako` label, the first assignment wins, and the loser removes only
   itself and picks again. polako never adds or removes anyone else and never
-  removes the label — both are orchestration state. One person running
+  removes the label — both are orchestration state. Reassigning hands an
+  issue over: the old shift steps back before its next run or fix run
+  (`handoff.go`), pushing its branch the way a budget park does, and never
+  stops a run mid-flight. One person running
   two shifts still keeps their labels disjoint: claims can't tell the two
   apart.
 - **All orchestration state lives in GitHub** — issues, comments, labels, PRs,

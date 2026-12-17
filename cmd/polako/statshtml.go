@@ -268,7 +268,7 @@ func tone(key string) string {
 		return "good"
 	case issueNeedsHuman, issueClosed, "crash", "error", "auth", "no-skill":
 		return "bad"
-	case inFlight, "no-turns", "stalled", "interrupted", "limit", "budget":
+	case inFlight, issueHandedOff, "no-turns", "stalled", "interrupted", "limit", "budget":
 		return "warn"
 	}
 	return "flat"
@@ -330,7 +330,7 @@ func issueBreakdown(issues []*issueStats) htmlBreakdown {
 		Caption: "of " + plural(len(issues), "issue"),
 		// The same order issuePairs lists them in, so the bars and the "terminal"
 		// line further down the page never name them differently.
-		Bars: proportionBars(counts, []string{issueMerged, issueClosedNoChange, issueClosed, issueNeedsHuman, inFlight}),
+		Bars: proportionBars(counts, []string{issueMerged, issueClosedNoChange, issueClosed, issueNeedsHuman, issueHandedOff, inFlight}),
 	}
 }
 

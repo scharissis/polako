@@ -154,7 +154,7 @@ func issuePairs(s issuesSummary, plan planCostSummary) [][2]string {
 	terminal := fmt.Sprintf("%d — merged %d (%s)", s.done, merged, rate)
 	rest := maps.Clone(s.terminal)
 	delete(rest, issueMerged)
-	if other := breakdown(rest, []string{issueClosedNoChange, issueClosed, issueNeedsHuman}); other != "none" {
+	if other := breakdown(rest, []string{issueClosedNoChange, issueClosed, issueNeedsHuman, issueHandedOff}); other != "none" {
 		terminal += ", " + other
 	}
 	// Said on the line itself, so nobody reads an outcome GitHub supplied as
