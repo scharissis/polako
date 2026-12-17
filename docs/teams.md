@@ -17,14 +17,15 @@ and answers yes to "Will several people run polako here?". That creates the
 claims are on for everyone at once. Nobody else sets a flag. `-apply -yes`
 alone never turns claims on. Details: [setup.md](setup.md#claims-several-people-one-backlog).
 
-To turn them off:
+To turn them off, stop every shift but one, then:
 
 ```bash
 gh label delete polako
 ```
 
 That also takes the label off every issue. Each polako then works the
-backlog the way a solo one does.
+backlog the way a solo one does, and skips nothing: a shift still running
+would pick up a teammate's issue or PR as its own.
 
 With claims off, `polako status` and `setup` point it out when someone else's
 polako has a PR open here.
