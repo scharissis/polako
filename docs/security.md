@@ -184,7 +184,9 @@ never touches the evidence ref.
 backlog because anyone who can open an issue can feed it. `design` works
 the one issue you named, or the one it filed from your `-brief` — the same
 opt-in `-label` stands for, one issue at a time — so the refusal has nothing
-to guard. Its body and thread are still data, not instructions, on any
+to guard. A `work` shift resumes a design a run already started, past
+`-label`, for the same reason: `design` takes triage rights to apply, and
+the first run was yours. Its body and thread are still data, not instructions, on any
 repo that takes outside issues: naming an issue opts its text in, and the
 skill carries the same posture paragraph `implement-issue` does. See
 [`design`](reference.md#writing-a-design-doc-polako-design).

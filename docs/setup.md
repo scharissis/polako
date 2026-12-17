@@ -33,7 +33,7 @@ setup
   needs-human               missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  missing        gh label create proposed --color 1D76DB --description "proposed by polako — a human removes this label to queue it"
   awaiting-answer           missing        gh label create awaiting-answer --color FBCA04 --description "polako is waiting for an answer on this issue"
-  design                    missing        gh label create design --color C5DEF5 --description "a design request — polako work skips it; polako design works it into a plan"
+  design                    missing        gh label create design --color C5DEF5 --description "a design request — polako design works it into a plan; polako work only resumes one it started"
 
 next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```

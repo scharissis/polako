@@ -225,6 +225,9 @@ type shift struct {
 	// yourself leaves an issue free, and without this the next pick would
 	// claim it straight back. Assigned to you again, it's yours to work.
 	handedOff map[int]bool
+	// designs and startedDesigns: design_resume.go. In-process only.
+	designs        map[int]bool
+	startedDesigns map[int]bool
 }
 
 func newShift(cfg config) *shift {
@@ -336,10 +339,11 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	if err != nil {
 		return 0, false, err
 	}
-	if issue = pickNext(q.ready, q.mine, s.pickSkip(q.mine)); issue != 0 {
+	ready, blocked := s.withDesigns(ctx, q)
+	if issue = pickNext(ready, q.mine, s.pickSkip(q.mine)); issue != 0 {
 		return issue, false, nil
 	}
-	blocked := slices.DeleteFunc(q.blocked, func(n int) bool { return s.skip[n] })
+	blocked = slices.DeleteFunc(blocked, func(n int) bool { return s.skip[n] })
 	if len(blocked) == 0 {
 		clear(s.states)
 		reportNothingLeftToWork(ctx, s.cfg, q.parked)
@@ -369,7 +373,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 			issue: issue, parked: true, reason: reason, parkEntries: parkEntriesOf(err),
 		}))
 		delete(s.states, issue)
-		parkAndMoveOn(ctx, s.cfg, issue, st, reason, err)
+		parkAndMoveOn(ctx, s.issueConfig(issue), issue, st, reason, err)
 	case errors.Is(err, errHandedOff):
 		// Not in skip: assigned back to this account, it's this shift's to
 		// work again (pickSkip).
@@ -389,6 +393,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 	default:
 		s.results = append(s.results, spend(st, issueResult{issue: issue, closedNoChange: st.closedNoChange}))
 		delete(s.states, issue)
+		s.designDone(ctx, issue, st)
 	}
 	return nil
 }
@@ -439,7 +444,7 @@ func drain(ctx context.Context, cfg config) error {
 		// reply on a thread nobody is waiting on any more.
 		wasAwaiting := st.awaiting
 		st.awaiting = false
-		err = processIssue(ctx, s.cfg, issue, st)
+		err = processIssue(ctx, s.issueConfig(issue), issue, st)
 		if errors.Is(err, errClaimWriteHeld) {
 			// Nothing ran and nothing parked, as with errFetchAuthHeld below.
 			st.awaiting = wasAwaiting

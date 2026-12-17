@@ -189,14 +189,21 @@ in the PR body rather than doing it quietly.
   enforcing pass (`labelpass.go`) runs behind both `plan` and `health`.
 - **The `design` label is orchestration state**, the third hold beside
   `needs-human` and `proposed`: it marks a design request, an issue that
-  wants a plan document rather than code. The `work` queue excludes it;
-  `status` lists it with the command that works it; only `polako design`
-  works it, and only that verb or a human applies it. Precedence: `design`
-  alone is a request waiting for its run; `needs-human` on top means parked,
-  and `unpark -apply` clears it; a `design` issue still carrying `proposed`
-  or holding sub-issues is refused by the verb, naming the fix. `work`'s
-  exclusion is label-only, never structural, so a `gh` too old for the
-  sub-issue rollup still keeps `work` off every design request.
+  wants a plan document rather than code. The `work` queue never runs
+  `implement-issue` on it; `status` lists it with the command that works
+  it; only `polako design` starts it, and only that verb or a human applies
+  it. A `work` shift *resumes* one a design run already started — once
+  labelled `awaiting-answer`, or with a PR on its branch, both read off
+  GitHub — as a design run, under design's skill, tools and model
+  (`design_resume.go`), so answering the question is enough. It never
+  starts one: the first design run is the operator's to pay for. Resuming
+  skips the `-label` gate, since applying `design` already takes triage
+  rights. Precedence: `design` alone is a request waiting for its run;
+  `needs-human` on top means parked, and `unpark -apply` clears it; a
+  `design` issue still carrying `proposed` or holding sub-issues is refused
+  by the verb, naming the fix, and skipped by a shift. The exclusion from
+  `implement-issue` is label-only, never structural, so a `gh` too old for
+  the sub-issue rollup still keeps it off every design request.
 - **`design`'s write surface is `work`'s on one issue, plus one filed
   issue.** A design run is `processIssue` on the issue the operator named:
   the `issue-N` worktree and branch, commits adding one file under

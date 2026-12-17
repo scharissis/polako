@@ -131,6 +131,7 @@ type issueEvent struct {
 	ID        int64   `json:"id"`
 	Event     string  `json:"event"`
 	Assignee  ghLogin `json:"assignee"`
+	Label     ghLabel `json:"label"`
 	CreatedAt string  `json:"created_at"`
 }
 

@@ -293,20 +293,20 @@ for the flags each takes.
 running the `design-plan` skill instead of `implement-issue`: same restart
 safety, same parks, same PR supervision, same worktree sweep. What it
 delivers is one design doc under `docs/designs/` behind a PR. `-brief "text"`
-files the request issue first, then works it. There is no queue, so no
-`-label` gate: naming the issue is the opt-in.
+files the request issue first. No queue, so no `-label` gate: naming the issue is the opt-in.
 
 **A question ends the run, exit 0, flag up.** The skill asks on the issue
 thread and labels it `awaiting-answer`, the way a `work` run does; the
 process then stops and says what to do:
 
 ```
-issue #12 is waiting on your answer — reply on the thread, then rerun polako design -issue 12
+issue #12 is waiting on your answer — reply on the thread; the next polako work shift picks it up, or rerun polako design -issue 12
 ```
 
-There is nothing else to advance to, which is why it exits rather than
-puts the issue down. `-wait` holds the process instead, polling the thread
-the way `-strict-order` does until a person replies, then runs again.
+There is nothing else to advance to, so it exits rather than puts the
+issue down. Reply and the next `work` shift resumes it as a design run: a
+shift resumes any design a run started (asked on, or with a PR), never a
+fresh one, gated or not. `-wait` polls the thread for a reply instead.
 
 **The PR review is the design conversation.** The document lands as a PR,
 so a "requested changes" review is a remediation run, the same repair loop
@@ -318,8 +318,8 @@ design gets argued and, when it's merged, decided.
 names it yet. The run prints the hand-off — `polako plan -design <doc>`
 files its tickets — and never runs it: the merge is a human gate, and a
 merge that triggered a proposal run would be state the binary watches for.
-A `design` issue the request left behind stays out of `work`'s queue for
-good; `status` names the command that works it.
+A `design` issue nobody has run yet stays out of `work`'s queue for
+good; `status` names the command that starts it.
 
 ## Questions on the thread
 
