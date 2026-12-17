@@ -47,7 +47,7 @@ func TestUnattendedPRs(t *testing.T) {
 		{"/polako comment 2h", pr(14, prView{mergeable: "MERGEABLE", checks: checksPassing,
 			commands: []prCommand{{id: 1, at: ago(2 * time.Hour)}}, branchAt: ago(5 * time.Hour)}),
 			"", brokenComment, 2 * time.Hour},
-		{"green", pr(9,prView{mergeable: "MERGEABLE", checks: checksPassing, branchAt: ago(9 * time.Hour)}), "", "", 0},
+		{"green", pr(9, prView{mergeable: "MERGEABLE", checks: checksPassing, branchAt: ago(9 * time.Hour)}), "", "", 0},
 		{"not read", statusPR{number: 10, issue: 10, view: prView{checks: checksFailing, failedAt: ago(9 * time.Hour)}},
 			"", "", 0},
 		{"no date at all", pr(11, prView{mergeable: "CONFLICTING"}), "", "", 0},
