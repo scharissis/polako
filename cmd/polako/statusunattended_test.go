@@ -86,13 +86,13 @@ func TestNeedsYouNamesAnUnattendedPR(t *testing.T) {
 		unattended: []unattendedPR{{number: 61, issue: 14, reason: brokenChecks, broken: 3*time.Hour + 20*time.Second}},
 	}
 	snap.next = 14
-	want := "needs you: PR #61 has failed checks for 3h, nothing pushed — `polako work` would fix it"
+	want := "needs you\n  - PR #61 has failed checks for 3h, nothing pushed — `polako work` would fix it"
 	if got := needsYou(snap); got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 	// A shift takes #9 first and waits on it, so it won't reach #61 yet.
 	snap.next = 9
-	want = "needs you: PR #61 has failed checks for 3h, nothing pushed — `polako work` gets to it after #9"
+	want = "needs you\n  - PR #61 has failed checks for 3h, nothing pushed — `polako work` gets to it after #9"
 	if got := needsYou(snap); got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}

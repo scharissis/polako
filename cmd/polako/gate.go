@@ -37,8 +37,8 @@ func queueGate(visibility, label string, ungated bool, markedLabel string) error
 	if markedLabel != "" {
 		suggestion = "-label " + markedLabel
 	}
-	return fmt.Errorf("this repository is public, so anyone who can open an issue can queue work for an unattended agent — "+
-		"pass %s to work only issues a maintainer labelled (see docs/security.md), "+
+	return fmt.Errorf("this repository is public, so anyone who can open an issue can queue work for an unattended agent. "+
+		"Pass %s to work only issues a maintainer labelled (see docs/security.md), "+
 		"or -ungated to work every open issue anyway", suggestion)
 }
 

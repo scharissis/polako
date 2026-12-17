@@ -107,7 +107,7 @@ func TestGatedStatusKeepsProposalsAndOutsideIssues(t *testing.T) {
 	for _, want := range []string{
 		"proposed          3 issues — #6, #7, #14, labelled proposed",
 		"outside the gate  2 issues — #3, #13",
-		"curate #6 (drop proposed to queue them); curate #7, #14 (drop proposed, add ready)",
+		"  - curate #6 (drop proposed to queue them)\n  - curate #7, #14 (drop proposed, add ready)",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)

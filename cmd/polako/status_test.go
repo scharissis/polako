@@ -100,8 +100,8 @@ func TestStatusReportsWhereTheBacklogStands(t *testing.T) {
 		"parked        1 issue — #9, labelled needs-human",
 		"next          #3 — its branch already has PR #40",
 		"#40  issue-3  #3     mergeable  passing  clear",
-		"needs you: reply on #7; review and merge PR #40; " +
-			"decide what to do about #9 (drop needs-human to requeue)",
+		"needs you\n  - reply on #7\n  - review and merge PR #40\n" +
+			"  - decide what to do about #9 (drop needs-human to requeue)",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
@@ -133,7 +133,10 @@ open prs on issue branches
   pr   branch   issue  mergeable  checks   review  url
   #40  issue-3  #3     mergeable  passing  clear   https://example.invalid/pr/40
 
-needs you: reply on #7; review and merge PR #40; decide what to do about #9 (drop needs-human to requeue)
+needs you
+  - reply on #7
+  - review and merge PR #40
+  - decide what to do about #9 (drop needs-human to requeue)
 `
 	if printed != want {
 		t.Errorf("report differs\n--- got ---\n%s\n--- want ---\n%s", printed, want)
@@ -567,8 +570,8 @@ func TestRenderStatusAppliesThePaletteOnAColourTTY(t *testing.T) {
 		"\x1b[2mmergeable\x1b[0m",                    // a column header, dim
 		"\x1b[33mparked      \x1b[0m  1 issue",       // the parked row's label, yellow
 		"\x1b[33mfailing (check-1)\x1b[0m",           // the failing check, yellow
-		"\x1b[1mneeds you: reply on #7; " +
-			"decide what to do about #9 (drop needs-human to requeue)\x1b[0m", // the closing line, bold
+		"\x1b[1mneeds you\x1b[0m\n  - reply on #7\n" +
+			"  - decide what to do about #9 (drop needs-human to requeue)\n", // the closing block, header bold
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("coloured report is missing %q\ngot:\n%q", want, printed)
@@ -1217,7 +1220,7 @@ func TestNeedsYouOnlyNamesWhatAPersonMustMove(t *testing.T) {
 		detailed(6, prView{mergeable: "MERGEABLE", checks: checksPassing, outsiderRequest: true}),
 	}}
 	got := needsYou(snap)
-	if want := "needs you: review and merge PR #1, #6; approve the checks waiting on you on PR #5"; got != want {
+	if want := "needs you\n  - review and merge PR #1, #6\n  - approve the checks waiting on you on PR #5"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 	if needsYou(statusSnapshot{}) != "" {
@@ -1424,6 +1427,10 @@ func TestResolveStatusScopeStillUnscopedOnAPublicRepoNotesTheGate(t *testing.T) 
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], "-label <name>") {
 		t.Errorf("notes = %v, want one note carrying queueGate's own refusal", notes)
+	}
+	// Status is not a run, so the note names the verb that would refuse.
+	if len(notes) == 1 && (!strings.HasPrefix(notes[0], "note: `polako work` would refuse") || strings.Contains(notes[0], "real run")) {
+		t.Errorf("note = %q, want it to name `polako work`, not \"a real run\"", notes[0])
 	}
 }
 

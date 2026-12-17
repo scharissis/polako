@@ -190,11 +190,15 @@ open prs on issue branches
   pr   branch    issue  mergeable  checks   review  url
   #61  issue-14  #14    mergeable  passing  clear   https://github.com/scharissis/polako/pull/61
 
-needs you: reply on #9; review and merge PR #61; decide what to do about #5 (drop needs-human to requeue); curate #27, #28 (drop proposed to queue them)
+needs you
+  - reply on #9
+  - review and merge PR #61
+  - decide what to do about #5 (drop needs-human to requeue)
+  - curate #27, #28 (drop proposed to queue them)
 ```
 
 On a repository with design docs under `docs/designs/`, a `design docs` table
-sits above the `needs you:` line: one row per doc, and how far along its
+sits above the `needs you` block: one row per doc, and how far along its
 issues are. A shift ends the same way — merged, parked and why, dollars
 spent — see [docs/behaviour.md](docs/behaviour.md) for a worked example.
 

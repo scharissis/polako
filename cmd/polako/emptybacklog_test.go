@@ -121,13 +121,13 @@ func TestStatusOnAnEmptyBacklogSaysHowToFillIt(t *testing.T) {
 		out := renderedStatus(t, cfg)
 		for _, want := range []string{
 			"next   nothing — no open issue at all; fill it with `polako plan -design docs/designs/widgets.md`",
-			"propose tickets from docs/designs/widgets.md — polako plan -design docs/designs/widgets.md",
+			"run polako plan -design docs/designs/widgets.md to propose tickets from this draft",
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("report is missing %q\ngot:\n%s", want, out)
 			}
 		}
-		if strings.Contains(out, "propose tickets from "+designsReadmePath) {
+		if strings.Contains(out, "plan -design "+designsReadmePath) {
 			t.Errorf("the designs README is not a plan:\n%s", out)
 		}
 	})

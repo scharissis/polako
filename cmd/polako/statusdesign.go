@@ -23,7 +23,7 @@ func designClauses(design []designInfo) []string {
 		if d.awaiting {
 			parts = append(parts, fmt.Sprintf("reply on #%d, then polako design -issue %d", d.number, d.number))
 		} else {
-			parts = append(parts, fmt.Sprintf("run polako design -issue %d", d.number))
+			parts = append(parts, fmt.Sprintf("run polako design -issue %d to write its design doc", d.number))
 		}
 	}
 	return parts
