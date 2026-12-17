@@ -388,8 +388,7 @@ func needsYouParts(snap statusSnapshot) []string {
 		case it.design:
 			perIssue = append(perIssue, parkedDesignClause(it))
 		case len(it.entries) > 0:
-			perIssue = append(perIssue, fmt.Sprintf("grant %s or fix the skill, then polako unpark #%d",
-				strings.Join(it.entries, ", "), issue))
+			perIssue = append(perIssue, fmt.Sprintf("%s, then polako unpark #%d", it.grantClause(), issue))
 		case it.category != "":
 			if clause, ok := parkNeedsYouClause[it.category]; ok {
 				perIssue = append(perIssue, fmt.Sprintf("#%d %s — polako unpark %d", issue, clause, issue))
