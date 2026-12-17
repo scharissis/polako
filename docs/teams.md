@@ -156,5 +156,6 @@ Claims share the queue, nothing else:
 - **Spending limits** — `-max-cost`, `-max-issue-time`,
   `-max-session-cost` — cap your own shift. Nothing caps the team's total.
   See [run-data.md](run-data.md#capping-what-a-shift-spends).
-- **`PLAN.md`** stays in your worktree. A hand-over passes on the branch
-  and the thread, not the plan.
+- **`PLAN.md`** stays in your worktree, and a hand-over deletes it with
+  the worktree. Copy it out first, or into the thread, if the new owner
+  should see it.
