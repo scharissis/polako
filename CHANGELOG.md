@@ -13,6 +13,18 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.46.0]
+
+### What's Changed
+* feat: act on a /polako comment on the PR polako is watching by @scharissis in https://github.com/scharissis/polako/pull/826 (closes #819)
+* fix: clearer refusal note and needs-you block in status by @scharissis in https://github.com/scharissis/polako/pull/827
+* docs: design should-we-add-dependabot-support-to by @scharissis in https://github.com/scharissis/polako/pull/828 (closes #820)
+* feat: let a work shift resume a design a design run started by @scharissis in https://github.com/scharissis/polako/pull/829
+* fix: name the exact plan command after a design merges by @scharissis in https://github.com/scharissis/polako/pull/830
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.45.0...v0.46.0
+
 ## [0.45.0]
 
 ### What's Changed
