@@ -13,6 +13,22 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.44.0]
+
+### What's Changed
+* fix: keep the stub scan from reporting its own source by @scharissis in https://github.com/scharissis/polako/pull/808
+* feat: status flags a broken PR nothing is fixing by @scharissis in https://github.com/scharissis/polako/pull/809 (closes #800)
+* feat: update a PR that's behind main when the repo requires it by @scharissis in https://github.com/scharissis/polako/pull/810 (closes #801)
+* feat: turn claims on per repo with a marked polako label by @scharissis in https://github.com/scharissis/polako/pull/811 (closes #802)
+* feat: skip issues claimed by someone else by @scharissis in https://github.com/scharissis/polako/pull/812 (closes #803)
+* feat: claim an issue when a shift picks it up by @scharissis in https://github.com/scharissis/polako/pull/813 (closes #804)
+* feat: trust a teammate's park comments when they hold the claim by @scharissis in https://github.com/scharissis/polako/pull/814 (closes #806)
+* feat: step back when an issue is reassigned by @scharissis in https://github.com/scharissis/polako/pull/815 (closes #805)
+* docs: write the team guide and say one issue at a time per person by @scharissis in https://github.com/scharissis/polako/pull/816 (closes #807)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.43.1...v0.44.0
+
 ## [0.43.1]
 
 ### What's Changed
