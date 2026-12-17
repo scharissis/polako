@@ -128,9 +128,14 @@ const docsBudget = 500
 // instead of exit 1 and the error chain. A script tells the two apart by
 // that code, so the page has to name it. One sentence, folded into the
 // interrupt paragraph; every other sentence there was kept as it was.
+//
+// behaviour.md moved again in issue #819 (2026-12-17), +11: a `/polako` PR
+// comment is a fourth remediation trigger, and the issue asked "Keeping an
+// open PR green" to say how it's handled and when it parks. Cut from 19
+// lines to one 10-line paragraph; nothing existing says any of it.
 var docsDebt = map[string]int{
 	"reference.md": 623,
-	"behaviour.md": 575,
+	"behaviour.md": 586,
 }
 
 func TestDocsStayWithinLineBudget(t *testing.T) {

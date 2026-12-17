@@ -411,24 +411,16 @@ re-reading the same comments every poll. It needs no branch-protection
 review rule either: it reads the reviews themselves, not GitHub's summary
 `reviewDecision`, empty in that case.
 
-**A `/polako` comment is an instruction too.** polako opens PRs with your
-token, so you're the PR's author, and GitHub won't let you request changes
-on your own PR. Instead, leave a top-level PR comment whose first word is
-`/polako` — `/polako rename the flag to -limit`. From an owner, member or
-collaborator, the next poll sends one run for every such comment waiting,
-oldest first. It reads them with the review run's caveats, then pushes a
-change or answers in a PR comment; either one finishes it. The poll line and
-`status` say `comment waiting` meanwhile. `/polako` quoted mid-text doesn't
-count, and polako's own comments never start with it. Anyone else's shows
-in `status` and the poll line as not acted on.
-
-Once the run ends without error, polako puts a 👀 on each comment it
-answered. A 👀 from the PR's author is what "handled" means, so a restarted
-shift skips it too; anyone else's 👀 doesn't count. If the reaction can't
-be written, the shift remembers the comment and won't answer it twice — a
-restarted one would. A run that errors spends its own `-retries` budget,
-then parks as `comment_remediation`. Works on design PRs too, minus the
-screenshot steps. Line comments and "Comment" reviews aren't read this way.
+**So is a `/polako` comment** — GitHub won't let you request changes on a
+PR your own token opened. A top-level comment whose first word is `/polako`,
+from the same three, gets one run for every such comment waiting, oldest
+first: it pushes a change or answers in a comment, and `status` says
+`comment waiting` until then. polako's own comments never start with it; one
+that lands mid-run is skipped for the shift. A finished run puts a 👀 on each
+comment, and a 👀 from the PR's author or the shift's account marks it
+handled for every later shift — answering one by hand, add it yourself. A
+run that pushes nothing and says nothing failed: `-retries` of those park
+as `comment_remediation`. Line comments and "Comment" reviews don't count.
 
 **`-poll` is the full-check interval, with a free check in between.** Every
 15s a wait on a PR or a reply asks GitHub whether it changed, sending back
