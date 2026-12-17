@@ -273,6 +273,29 @@ func fakeGo(args []string) int {
 // at all.
 const fakeUsageEnv = "POLAKO_FAKE_USAGE"
 
+// fakeTitleEnv picks summarizeBrief's reply. Unset fails the call, so every
+// -brief test that doesn't set it files under the brief's opening words.
+const fakeTitleEnv = "POLAKO_FAKE_TITLE"
+
+// fakeBriefTitle answers summarizeBrief's call the way `--output-format json`
+// does: one result object, its reply in result.
+func fakeBriefTitle() int {
+	var reply string
+	switch os.Getenv(fakeTitleEnv) {
+	case "":
+		return 1
+	case "ok":
+		reply = "```json\n{\"title\": \"Horse dating app\", \"summary\": \"A dating app for horses. Owners meet at the paddock.\"}\n```"
+	case "long":
+		reply = `{"title": "` + strings.Repeat("horse ", 20) + `", "summary": "Too long a title."}`
+	case "prose":
+		reply = "Sure! Here is a title: Horse dating app."
+	}
+	b, _ := json.Marshal(map[string]any{"type": "result", "is_error": false, "result": reply})
+	fmt.Println(string(b))
+	return 0
+}
+
 // fakeEffortHelpEnv toggles whether fakeClaude's `--help` lists `--effort`.
 // Unset means it does — today's CLI — so effortFlagGate's probe passes wherever
 // a test sets -effort without opting out. Set to "0" to model an older CLI that
@@ -354,6 +377,11 @@ func fakeClaude(mode string) int {
 	// drain test picks selects it.
 	if slices.Contains(os.Args, "-p") && slices.Contains(os.Args, "/usage") {
 		return fakeUsageProbe()
+	}
+	// summarizeBrief's call, dispatched on its own system prompt for the
+	// same reason: it goes around execClaude.
+	if slices.Contains(os.Args, briefTitleSystem) {
+		return fakeBriefTitle()
 	}
 	switch mode {
 	case "diesofsigint":

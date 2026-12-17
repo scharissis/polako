@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -415,6 +416,78 @@ func TestDesignBriefFilesOneIssueAndWorksIt(t *testing.T) {
 	}
 }
 
+// With a usable reply from the titling call, the issue is filed under the
+// model's title, the summary on top and the brief verbatim below it.
+func TestDesignBriefFilesUnderTheModelsTitle(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, path := designTestConfig(t, "design", &ghState{})
+	setFakeEnv(&cfg, fakeTitleEnv, "ok")
+	const brief = "should we build a dating app for horses?\nmaybe with a paddock-side pickup flow"
+	n, err := fileDesignIssue(context.Background(), cfg, brief)
+	if err != nil {
+		t.Fatalf("fileDesignIssue: %v", err)
+	}
+	is := finalGhState(t, path).Issues[strconv.Itoa(n)]
+	if is == nil {
+		t.Fatalf("no issue #%d filed", n)
+	}
+	if want := "design: Horse dating app"; is.Title != want {
+		t.Errorf("title = %q, want %q", is.Title, want)
+	}
+	want := "A dating app for horses. Owners meet at the paddock.\n\n**The request, as typed:**\n\n" +
+		"> should we build a dating app for horses?\n> maybe with a paddock-side pickup flow\n\n" + designTrailer
+	if is.Body != want {
+		t.Errorf("body = %q\nwant   %q", is.Body, want)
+	}
+}
+
+// A reply that isn't a short title and a summary is no reply: the brief is
+// filed the old way, and the verb carries on.
+func TestDesignBriefFallsBackOnABadTitle(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"", "long", "prose"} {
+		buf := captureLog(t)
+		cfg, path := designTestConfig(t, "design", &ghState{})
+		if mode != "" {
+			setFakeEnv(&cfg, fakeTitleEnv, mode)
+		}
+		const brief = "a dating app for horses, with a paddock-side pickup flow"
+		n, err := fileDesignIssue(context.Background(), cfg, brief)
+		if err != nil {
+			t.Fatalf("%q: fileDesignIssue: %v", mode, err)
+		}
+		is := finalGhState(t, path).Issues[strconv.Itoa(n)]
+		if is == nil || is.Title != "design: a dating app for horses, with a paddock-side" || is.Body != brief+"\n\n"+designTrailer {
+			t.Errorf("%q: filed %+v, want the brief's opening words and the brief as the body", mode, is)
+		}
+		if !strings.Contains(buf.String(), "filing it under its opening words") {
+			t.Errorf("%q: no log line saying the titling failed:\n%s", mode, buf.String())
+		}
+	}
+}
+
+func TestParseBriefSummaryShapes(t *testing.T) {
+	t.Parallel()
+	for reply, ok := range map[string]bool{
+		`{"title":"Horse app","summary":"Two lines."}`:              true,
+		`{"title":"design: Horse app","summary":"Two lines."}`:      true,
+		"```json\n{\"title\":\"Horse app\",\"summary\":\"x\"}\n```": true,
+		`{"title":"","summary":"x"}`:                                false,
+		`{"title":"a\nb","summary":"x"}`:                            false,
+		`{"title":"Horse app","summary":""}`:                        false,
+		`no json here`:                                              false,
+	} {
+		s, got := parseBriefSummary(reply)
+		if got != ok {
+			t.Errorf("parseBriefSummary(%q) ok = %v, want %v", reply, got, ok)
+		}
+		if got && strings.HasPrefix(s.Title, "design:") {
+			t.Errorf("parseBriefSummary(%q) kept the design: prefix: %q", reply, s.Title)
+		}
+	}
+}
+
 // A dry run from a brief says what it would file and files nothing: no
 // issue, no label, no claude run.
 func TestDesignBriefDryRunFilesNothing(t *testing.T) {
@@ -432,7 +505,7 @@ func TestDesignBriefDryRunFilesNothing(t *testing.T) {
 	if err := runDesign(context.Background(), cfg, designOptions{brief: "a dating app for horses"}, &out); err != nil {
 		t.Fatalf("runDesign -brief -dry-run: %v", err)
 	}
-	if want := `would file an issue titled "design: a dating app for horses"`; !strings.Contains(buf.String(), want) {
+	if want := `or else "design: a dating app for horses"`; !strings.Contains(buf.String(), want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, buf.String())
 	}
 	if out.Len() != 0 {

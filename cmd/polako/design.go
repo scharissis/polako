@@ -230,8 +230,8 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 		// Before the label declarations below: the create's own retry declares
 		// the one label it needs, and a dry run declares nothing.
 		if cfg.dryRun {
-			cfg.logf("would file an issue titled %q, labelled %s, and work it — nothing filed on a dry run",
-				designIssueTitle(opt.brief), designLabel)
+			cfg.logf("would file an issue labelled %s and work it, titled by %s or else %q — nothing filed or asked on a dry run",
+				designLabel, briefTitleModel, designIssueTitle(opt.brief, briefSummary{}, false))
 			return 0, nil
 		}
 		n, err := fileDesignIssue(ctx, *cfg, opt.brief)
@@ -281,9 +281,13 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 	return issue, nil
 }
 
-// designIssueTitle is the title -brief files under: the brief's opening
-// words, cut the way plan cuts a milestone title from one.
-func designIssueTitle(brief string) string {
+// designIssueTitle is the title -brief files under: the model's title when
+// summarizeBrief gave one, else the brief's opening words, cut the way plan
+// cuts a milestone title from one.
+func designIssueTitle(brief string, s briefSummary, ok bool) string {
+	if ok {
+		return "design: " + s.Title
+	}
 	return "design: " + briefTitle(brief)
 }
 
@@ -292,8 +296,9 @@ func designIssueTitle(brief string) string {
 // the operator authored it at the command line, and the design label already
 // keeps work off it. Same shape as fileRetireIssue, retry included.
 func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error) {
-	args := []string{"issue", "create", "--title", designIssueTitle(brief),
-		"--body", brief + "\n\n" + designTrailer, "--label", designLabel}
+	sum, ok := summarizeBrief(ctx, cfg, brief)
+	args := []string{"issue", "create", "--title", designIssueTitle(brief, sum, ok),
+		"--body", designIssueBody(brief, sum, ok), "--label", designLabel}
 	if cfg.claims && cfg.claimsViewer != "" {
 		// Filed already claimed, so no other shift can take it in the gap
 		// before this one's claim (claimIssue then finds it held).
