@@ -25,6 +25,7 @@ package main
 // had when they were filed.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -82,6 +83,9 @@ type planDocStatus struct {
 	// openChildren is the sum of total-completed across those containers:
 	// how much of the work those epics still track is unfinished.
 	openChildren int
+	// committed is when the doc last changed on this checkout, unix seconds,
+	// 0 when git couldn't say. draftDocs orders by it, newest first.
+	committed int64
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -182,8 +186,11 @@ func readPlanDocs(ctx context.Context, cfg config) (planDocsSnapshot, error) {
 	}
 
 	if haveLocal {
+		committed := docCommitTimes(ctx, cfg)
 		for _, path := range local {
-			snap.docs = append(snap.docs, planDocStatusFrom(path, byDoc[path]))
+			d := planDocStatusFrom(path, byDoc[path])
+			d.committed = committed[path]
+			snap.docs = append(snap.docs, d)
 		}
 		for _, path := range localDoneDocs(cfg.dir) {
 			d := planDocStatusFrom(path, byDoc[planDocsDir+"/"+strings.TrimPrefix(path, planDocsDoneDir+"/")])
@@ -303,13 +310,44 @@ func draftDocs(plans planDocsSnapshot) []string {
 	if plans.truncated {
 		return nil
 	}
-	var drafts []string
+	var drafts []planDocStatus
 	for _, d := range plans.docs {
 		if d.state == planDraft && d.path != designsReadmePath {
-			drafts = append(drafts, d.path)
+			drafts = append(drafts, d)
 		}
 	}
-	return drafts
+	// Newest first: the draft a person most likely means is the design they
+	// just merged, not the oldest one left lying in the folder.
+	slices.SortStableFunc(drafts, func(a, b planDocStatus) int { return cmp.Compare(b.committed, a.committed) })
+	paths := make([]string, len(drafts))
+	for i, d := range drafts {
+		paths[i] = d.path
+	}
+	return paths
+}
+
+// docCommitTimes is when each file under docs/designs last changed, from one
+// `git log` over the folder. Best-effort: an empty map leaves every draft at
+// 0, so they keep their folder order.
+func docCommitTimes(ctx context.Context, cfg config) map[string]int64 {
+	out, err := git(ctx, cfg, "log", "--format=@%ct", "--name-only", "--", planDocsDir)
+	times := map[string]int64{}
+	if err != nil {
+		return times
+	}
+	var at int64
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "@"):
+			at, _ = strconv.ParseInt(line[1:], 10, 64)
+		case line != "":
+			if _, seen := times[line]; !seen {
+				times[line] = at // newest first, so the first sighting is the latest change
+			}
+		}
+	}
+	return times
 }
 
 // localPlanDocs lists the *.md files directly under docs/designs in the given

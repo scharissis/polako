@@ -133,6 +133,33 @@ func TestDesignConfigPinsVerbEvidenceAndWait(t *testing.T) {
 	}
 }
 
+// After a merge, the hand-off names the doc the PR added, so the next command
+// pastes as is; with nothing to read it falls back to pointing at status.
+func TestDesignHandOffNamesTheDoc(t *testing.T) {
+	t.Parallel()
+	for name, files := range map[string][]string{
+		"named":    {designsReadmePath, "docs/designs/done/old.md", "docs/designs/dependabot.md"},
+		"fallback": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			buf := captureLog(t)
+			cfg, _ := designTestConfig(t, "design", &ghState{
+				Issues: map[string]*fakeIssue{"1": {Open: false, Labels: []string{designLabel}}},
+				PRs:    map[string]*fakePR{"issue-1": {Number: 42, State: "MERGED", Files: files}},
+			})
+			designHandOff(context.Background(), cfg, 1, &issueState{})
+			want := "issue #1: PR #42 merged — next: `polako plan -design docs/designs/dependabot.md` proposes its tickets"
+			if files == nil {
+				want = "`polako plan -design <that doc>` proposes its tickets"
+			}
+			if !strings.Contains(buf.String(), want) {
+				t.Errorf("log is missing %q\ngot:\n%s", want, buf.String())
+			}
+		})
+	}
+}
+
 // A bare quoted idea is -brief, with flags on either side of it.
 func TestDesignTakesABareIdea(t *testing.T) {
 	t.Parallel()
