@@ -155,6 +155,13 @@ type parkListItem struct {
 	// next-shift line and status's needs-you clause name that verb instead.
 	// False when the label read fails, which falls back to today's wording.
 	design bool
+	// claimedBy is the issue's claim holder when that isn't this account —
+	// claims on, `polako` label, someone else assigned first. Their shift
+	// picks it up once needs-human is off, not ours (parkNextShift).
+	claimedBy string
+	// claimUnread is a claimed issue's assignees when its events wouldn't say
+	// who came first. Every shift leaves such an issue alone, ours included.
+	claimUnread []string
 	// work is read separately from the rest of this struct — it needs
 	// gh calls readParkListItem doesn't make, and readParkListItems is
 	// shared with status's readStatus (status.go), which has no use for it.
@@ -195,6 +202,11 @@ func readParkedIssues(ctx context.Context, cfg config, only int, localWork bool)
 	if err != nil {
 		return nil, err
 	}
+	// The switch status reads too (statusClaims), so a teammate's park reads
+	// the same in both. Best-effort: one that won't read leaves claims off.
+	if !cfg.claims {
+		cfg = statusClaims(ctx, cfg)
+	}
 	parked := q.parked
 	if only != 0 {
 		if !slices.Contains(parked, only) {
@@ -233,9 +245,8 @@ func readParkedIssues(ctx context.Context, cfg config, only int, localWork bool)
 // readParkListItems reads every named issue's latest park comment, keyed by
 // issue number — the one gh-viewer-login read and the per-issue comment
 // reads readParkedIssues itself needs, factored out so readStatus
-// (status.go), for status's needs-you line, can reuse the same viewer-only
-// read and
-// strict-shape filter without re-deriving the parked queue a second time.
+// (status.go), for status's needs-you line, can reuse the same author filter
+// (the viewer, or with claims on the claim holder too) and strict-shape filter without re-deriving the parked queue a second time.
 // Empty for no issues, so a caller with nothing parked pays for no gh call
 // at all.
 func readParkListItems(ctx context.Context, cfg config, issues []int) (map[int]parkListItem, error) {
@@ -270,14 +281,24 @@ func ghViewerLogin(ctx context.Context, cfg config) (string, error) {
 }
 
 // readParkListItem reads one issue's thread and finds the newest comment
-// that is both authored by viewer and shaped like parkIssue's own — walking
+// that is both authored by viewer — or, with claims on, by the issue's claim
+// holder (readParkHolder) — and shaped like parkIssue's own, walking
 // newest-first, since a re-park after a reply appends a second one. Best
 // effort: a thread that fails to read still gets a row, with a reason that
 // says so, rather than dropping the issue from the listing entirely. One more
-// gh call reads the issue's labels for item.design.
+// gh call reads the issue's labels for item.design (and its assignees, with
+// claims on).
 func readParkListItem(ctx context.Context, cfg config, issue int, viewer string) parkListItem {
 	item := parkListItem{issue: issue}
-	item.design, _ = issueHasLabel(ctx, cfg, issue, designLabel)
+	var holder string
+	if cfg.claims {
+		item.design, holder, item.claimUnread = readParkHolder(ctx, cfg, issue, viewer)
+		if holder != "" && !strings.EqualFold(holder, viewer) {
+			item.claimedBy = holder
+		}
+	} else {
+		item.design, _ = issueHasLabel(ctx, cfg, issue, designLabel)
+	}
 	comments, err := issueComments(ctx, cfg, issue)
 	if err != nil {
 		item.reason = "could not read its comments"
@@ -285,7 +306,8 @@ func readParkListItem(ctx context.Context, cfg config, issue int, viewer string)
 	}
 	for i := len(comments) - 1; i >= 0; i-- {
 		c := comments[i]
-		if c.User.Login != viewer || !strings.HasPrefix(c.Body, parkCommentPrefix) {
+		trusted := c.User.Login == viewer || (holder != "" && strings.EqualFold(c.User.Login, holder))
+		if !trusted || !strings.HasPrefix(c.Body, parkCommentPrefix) {
 			continue
 		}
 		item.reason = strings.Join(strings.Fields(parkCommentReason(c.Body)), " ")
@@ -371,6 +393,10 @@ func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out
 		fmt.Fprintf(out, "  #%d next shift: %s\n", it.issue, parkNextShift(it))
 		if warn := staleRedCIWarning(it.category, it.work); warn != "" {
 			fmt.Fprintf(out, "  #%d warning: %s\n", it.issue, warn)
+		}
+		if it.theirs() {
+			// Their shift works it, so a grant on our rerun line does nothing.
+			continue
 		}
 		for _, e := range it.entries {
 			if !seen[e] {

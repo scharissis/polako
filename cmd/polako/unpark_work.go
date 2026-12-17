@@ -186,6 +186,26 @@ func designRunCommand(issue int) string {
 // it. "not read" stays as it is — there is no action to attribute.
 func parkNextShift(it parkListItem) string {
 	line := nextShiftLine(it.work, it.local)
+	if len(it.claimUnread) > 0 {
+		return fmt.Sprintf("claimed by one of %s, and polako couldn't read who was first — "+
+			"no shift picks it up until that reads; reassign it to one person to settle it",
+			strings.Join(it.claimUnread, ", "))
+	}
+	if it.claimedBy != "" {
+		claim := fmt.Sprintf("claimed by %s — %s's shift picks it up once %s is off, or reassign it",
+			it.claimedBy, it.claimedBy, needsHumanLabel)
+		if it.design {
+			// No shift works a design request; the holder runs the verb.
+			claim = fmt.Sprintf("claimed by %s — %s runs %s once %s is off, or reassign it",
+				it.claimedBy, it.claimedBy, designRunCommand(it.issue), needsHumanLabel)
+		}
+		// What the holder's shift then does is the same read ours would make:
+		// a closed PR parks theirs again just the same.
+		if it.work.read {
+			claim += "; then it " + line
+		}
+		return claim
+	}
 	if !it.design || !it.work.read {
 		return line
 	}
@@ -251,6 +271,8 @@ const parkNextStepUnlabeled = "read the thread"
 func parkNextStep(it parkListItem) string {
 	if it.category == parkPermission {
 		switch {
+		case len(it.entries) > 0 && it.claimedBy != "":
+			return fmt.Sprintf("ask %s to grant them and rerun with -add-tools", it.claimedBy)
 		case len(it.entries) > 0:
 			return "grant them, then rerun with -add-tools"
 		case len(it.ignored) > 0:
