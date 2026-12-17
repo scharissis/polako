@@ -345,13 +345,13 @@ for you: the merge is a human gate. Records `design-run`/`design-issue`; `stats`
 
 ```bash
 polako design -issue 12 -dry-run
-polako design -brief "a dating app for horses"   # files the issue, then works it
+polako design "a dating app for horses"   # files the issue, then works it; same as -brief
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-issue` | *(none)* | The design request: an open issue number. Exactly one of `-issue` / `-brief` is required. `POLAKO_ISSUE` and `POLAKO_BRIEF` are ignored — a request left in a profile would start runs nobody typed. |
-| `-brief` | *(none)* | Inline request text in place of `-issue`: files it as a new `design` issue, then writes a design doc from it, e.g. `-brief "a dating app for horses"`. Past ~2000 characters, put it in an issue. A dry run says what it would file and files nothing. |
+| `-issue` | *(none)* | The design request: an open issue number. Exactly one of `-issue`, `-brief` or a bare idea is required. `POLAKO_ISSUE` and `POLAKO_BRIEF` are ignored — a request left in a profile would start runs nobody typed. |
+| `-brief` | *(none)* | Inline request text in place of `-issue`: files it as a new `design` issue, then writes a design doc from it, e.g. `-brief "a dating app for horses"`. A bare quoted argument means the same. Past ~2000 characters, put it in an issue. A dry run says what it would file and files nothing. |
 | `-wait` | `false` | When the run asks a question, wait on the thread for a reply instead of exiting 0. |
 | `-model` / `-effort` | `opus` / *(CLI default)* | One design steers every ticket filed from it, so `-model` defaults to a strong tier, as `plan` does. |
 | `-skill` | `polako:design-plan` | Slash command the run invokes. |

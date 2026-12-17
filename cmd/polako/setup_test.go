@@ -195,6 +195,25 @@ func TestRunSetupRejectsAnArgument(t *testing.T) {
 	}
 }
 
+// After Ctrl+C every check still to run fails on the cancelled context. A
+// report of those rows reads as a repo missing half its setup, ending in
+// "required checks failed". Nothing prints, and the cancellation comes back
+// for endReport to call an interrupt. Hermetic: exec starts no process on a
+// context that's already done.
+func TestRunSetupInterruptedPrintsNoReport(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	err := runSetup(ctx, []string{"-dir", t.TempDir()}, strings.NewReader(""), false, &out, report{})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("an interrupted setup printed a report:\n%s", out.String())
+	}
+}
+
 // setupCfg writes st to a fake gh state file and returns a config wired to
 // it, the handshake carried on config.env the way tidyCfg's is, so no test
 // here needs t.Setenv.
@@ -606,6 +625,26 @@ func TestApplySetupCreatesMissingRequiredLabelsIdempotently(t *testing.T) {
 	rows2, _ = applySetup(context.Background(), newSetupPrompt(strings.NewReader(""), &out2, true), cfg, rows2, defs)
 	if out2.String() != "" {
 		t.Errorf("second -apply -yes run wrote %q, want nothing left to create", out2.String())
+	}
+}
+
+// Ctrl+C during -apply is not a token without push access. Each create
+// left fails on the cancelled context, and each used to print "could not
+// create — needs write access", sending the operator off to fix their
+// token. applySetup stops at the first one and says nothing; runSetup
+// reports the interrupt.
+func TestApplySetupInterruptedBlamesNoPermission(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	cfg := setupCfg(t, &ghState{}, checkout)
+
+	cfg, rows, defs := readSetup(context.Background(), cfg, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	applySetup(ctx, newSetupPrompt(strings.NewReader(""), &out, true), cfg, rows, defs)
+	if out.Len() != 0 {
+		t.Errorf("an interrupted -apply printed:\n%s", out.String())
 	}
 }
 

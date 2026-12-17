@@ -370,6 +370,49 @@ func verbUsage(w io.Writer) {
 			"Run 'polako <verb> -h' for that verb's flags.\n")
 }
 
+// verbHint is the bare-flags answer's guess at the verb, from the first flag.
+// It suggests only a command that parses: `work` for work's flags, and for
+// -design, plan when the value reads as a doc path and design when it reads
+// as an idea — the slip an operator makes reaching for the design verb. Any
+// other flag gets no guess, since a wrong one costs a second failed command.
+// Arguments are shell-quoted, so the suggestion pastes back as typed.
+func verbHint(args []string) string {
+	name, value, hasValue := strings.Cut(strings.TrimLeft(args[0], "-"), "=")
+	rest := args[1:]
+	if !hasValue && len(rest) > 0 {
+		value, rest = rest[0], rest[1:]
+	}
+	quoted := func(words []string) string {
+		q := make([]string, len(words))
+		for i, w := range words {
+			q[i] = shellQuote(w)
+		}
+		return strings.Join(q, " ")
+	}
+	switch {
+	case value == "" && (name == "design" || name == "brief"):
+		// Nothing to read the intent from, so no guess.
+	case name == "design":
+		if !strings.ContainsAny(value, " \t\n") &&
+			(strings.HasSuffix(value, ".md") || strings.Contains(value, "/")) {
+			return fmt.Sprintf("did you mean `polako plan %s`?", quoted(args))
+		}
+		return fmt.Sprintf("did you mean `polako design %s`?", quoted(append([]string{value}, rest...)))
+	case name == "brief":
+		tail := quoted(append([]string{value}, rest...))
+		return fmt.Sprintf("did you mean `polako design %s` (a design doc) or `polako plan -brief %s` (issues)?", tail, tail)
+	}
+	var cfg config
+	var w workFlags
+	var local localFlags
+	fs := flag.NewFlagSet("work", flag.ContinueOnError)
+	registerWorkFlags(fs, &cfg, &w, &local)
+	if fs.Lookup(name) != nil {
+		return fmt.Sprintf("did you mean `polako work %s`?", quoted(args))
+	}
+	return fmt.Sprintf("pick one below; 'polako <verb> -h' shows which verb takes -%s.", name)
+}
+
 func parseFlags() config {
 	var cfg config
 	var w workFlags

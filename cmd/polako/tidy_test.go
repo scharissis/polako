@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -876,5 +877,21 @@ func TestRenderTidyReportsBothHalves(t *testing.T) {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 		}
+	}
+}
+
+// Ctrl+C before or during the sweep's fetch is not a missing or unreachable
+// origin: no warning about either, and no sweep carrying on without it.
+func TestReclaimStopsOnACancelledFetch(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	_, checkout := upstream(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := reclaim(ctx, tidyCfg(t, &ghState{}, checkout), true); !errors.Is(err, context.Canceled) {
+		t.Errorf("reclaim = %v, want context.Canceled", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("an interrupted sweep narrated:\n%s", buf)
 	}
 }
