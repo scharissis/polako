@@ -11,8 +11,8 @@ package main
 //
 // Handled is GitHub state, not memory: once a run ends without error, the
 // binary puts a 👀 on each comment it answered, and a 👀 from the PR's author
-// is what every later poll — this shift's or a restarted one's — reads as
-// done. The author's and nobody else's, since anyone can react.
+// — or the shift's own account — is what every later poll, this shift's or a
+// restarted one's, reads as done. Nobody else's, since anyone can react.
 
 import (
 	"context"
@@ -112,13 +112,28 @@ func (p prView) commandWaiting() bool { return len(p.commands) > 0 }
 // already put a 👀 on. Only a comment showing a 👀 at all costs a call. A
 // lookup that fails fails the poll rather than guessing: guessing "not
 // handled" would dispatch a second run at an answered comment.
+//
+// The shift's own login counts too, read only when the author's 👀 isn't
+// there: after a claims hand-over (handoff.go) the shift answering is
+// someone else's, and its 👀 is the one it wrote. A stranger's still
+// counts for nothing.
 func dropHandled(ctx context.Context, cfg config, pr *prView) error {
 	kept := pr.commands[:0]
+	var viewer string
 	for _, c := range pr.commands {
 		if c.eyes {
-			done, err := authorReacted(ctx, cfg, c.id, pr.author)
+			reactors, err := eyesFrom(ctx, cfg, c.id)
 			if err != nil {
 				return fmt.Errorf("reading the reactions on comment %d: %w", c.id, err)
+			}
+			done := reactedAs(reactors, pr.author)
+			if !done && len(reactors) > 0 {
+				if viewer == "" {
+					if viewer, err = ghViewerLogin(ctx, cfg); err != nil {
+						return err
+					}
+				}
+				done = reactedAs(reactors, viewer)
 			}
 			if done {
 				continue
@@ -130,13 +145,11 @@ func dropHandled(ctx context.Context, cfg config, pr *prView) error {
 	return nil
 }
 
-func authorReacted(ctx context.Context, cfg config, id int64, author string) (bool, error) {
-	if author == "" {
-		return false, nil
-	}
+// eyesFrom lists the logins that put a 👀 on a comment.
+func eyesFrom(ctx context.Context, cfg config, id int64) ([]string, error) {
 	out, err := gh(ctx, cfg, "api", reactionsPath(id)+"?content=eyes&per_page=100")
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var rs []struct {
 		User struct {
@@ -145,14 +158,35 @@ func authorReacted(ctx context.Context, cfg config, id int64, author string) (bo
 		Content string `json:"content"`
 	}
 	if err := json.Unmarshal(out, &rs); err != nil {
-		return false, fmt.Errorf("parsing reactions: %w", err)
+		return nil, fmt.Errorf("parsing reactions: %w", err)
 	}
+	var logins []string
 	for _, r := range rs {
-		if r.Content == "eyes" && strings.EqualFold(r.User.Login, author) {
-			return true, nil
+		if r.Content == "eyes" {
+			logins = append(logins, r.User.Login)
 		}
 	}
-	return false, nil
+	return logins, nil
+}
+
+// reactedAs reports whether login is among reactors. A GitHub App is
+// spelled `app/<name>` as a PR's author and `<name>[bot]` on a reaction,
+// so both reduce to the bare name first.
+func reactedAs(reactors []string, login string) bool {
+	want := bareLogin(login)
+	if want == "" {
+		return false
+	}
+	for _, r := range reactors {
+		if strings.EqualFold(bareLogin(r), want) {
+			return true
+		}
+	}
+	return false
+}
+
+func bareLogin(login string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(login, "app/"), "[bot]")
 }
 
 func reactionsPath(id int64) string {

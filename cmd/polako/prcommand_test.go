@@ -65,6 +65,25 @@ func TestReadCommandsKeepsOnlyTrustedOnes(t *testing.T) {
 	}
 }
 
+func TestReactedAsMatchesAnAppsTwoSpellings(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		reactors []string
+		login    string
+		want     bool
+	}{
+		{[]string{"me"}, "me", true},
+		{[]string{"Me"}, "me", true},
+		{[]string{"mallory"}, "me", false},
+		{[]string{"polako-bot[bot]"}, "app/polako-bot", true},
+		{[]string{"me"}, "", false},
+	} {
+		if got := reactedAs(tc.reactors, tc.login); got != tc.want {
+			t.Errorf("reactedAs(%v, %q) = %v, want %v", tc.reactors, tc.login, got, tc.want)
+		}
+	}
+}
+
 func ids(cmds []prCommand) []int64 {
 	var out []int64
 	for _, c := range cmds {
@@ -160,21 +179,26 @@ func TestDrainAnswersAPolakoCommentOnce(t *testing.T) {
 func TestDrainReadsTheAuthorsEyesAsHandled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name string
-		eyes []string
-		runs int
+		name, author string
+		eyes         []string
+		runs         int
 	}{
-		{"author's eyes", []string{fakeViewerLogin}, 0},
-		{"someone else's eyes", []string{"mallory"}, 1},
+		{"author's eyes", "", []string{fakeViewerLogin}, 0},
+		{"someone else's eyes", "", []string{"mallory"}, 1},
+		// A hand-over: alice opened the PR, this shift's account answered.
+		{"this shift's eyes on someone else's PR", "alice", []string{fakeViewerLogin}, 0},
+		{"a stranger's eyes on someone else's PR", "alice", []string{"mallory"}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			buf := captureLog(t)
+			pr := commandPR(fakeComment{
+				Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
+				CreatedAt: "2026-08-20T10:00:00Z", Eyes: tc.eyes,
+			})
+			pr.Author = tc.author
 			cfg, _ := drainConfig(t, "stream", &ghState{
 				Issues: map[string]*fakeIssue{"1": {Open: true}},
-				PRs: map[string]*fakePR{"issue-1": commandPR(fakeComment{
-					Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
-					CreatedAt: "2026-08-20T10:00:00Z", Eyes: tc.eyes,
-				})},
+				PRs:    map[string]*fakePR{"issue-1": pr},
 			})
 			if err := drain(context.Background(), cfg); err != nil {
 				t.Fatalf("drain: %v", err)
