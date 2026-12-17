@@ -266,6 +266,10 @@ func reviewCell(p statusPR) string {
 	switch {
 	case !p.detailed:
 		return unknownCell
+	case p.view.commandWaiting() && !p.view.reviewOutstanding():
+		return commandWaitingNote
+	case p.view.outsiderCommand && !p.view.changesRequested && !p.view.outsiderRequest:
+		return outsiderCommandNote
 	case !p.view.changesRequested && p.view.outsiderRequest:
 		return outsiderNote
 	case !p.view.changesRequested:
@@ -314,6 +318,7 @@ var parkNeedsYouClause = map[string]string{
 	parkConflicts:  "gave up resolving a merge conflict",
 	parkChecks:     "gave up on a failing check",
 	parkReview:     "gave up resolving review feedback",
+	parkComment:    "gave up answering a /polako comment",
 	parkPRState:    "left its PR in a state polako doesn't know",
 	parkPRClosed:   "had its PR closed without merging",
 	parkUnknown:    "parked for a reason polako couldn't name",

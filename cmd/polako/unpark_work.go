@@ -233,6 +233,7 @@ var parkNextStepTable = map[string]string{
 	parkChecks:    "fix the failing check on the PR, then unpark",
 	parkConflicts: "resolve the conflict on the PR, then unpark",
 	parkReview:    "resolve the review on the PR, then unpark",
+	parkComment:   "answer the /polako comment by hand and put a 👀 on it, or the next shift answers it again; then unpark",
 	parkNothing:   "check the issue says what to change, then unpark to retry",
 	parkRetries:   "check claude runs at all on this machine, then unpark to retry",
 	parkPRClosed:  "to start over, file a fresh issue and close this one; or reopen the PR, then unpark",

@@ -152,13 +152,21 @@ const shootTemplate = `    import { createRequire } from 'node:module';
 var shotsLink = regexp.MustCompile(`/blob/[0-9a-f]{7,64}/issue-[0-9]+/([0-9a-f]{7})/after-[^\s/?#)]+\.png`)
 
 // prComment is one entry of `pr view --json comments`, reduced to what decides
-// whether it answered a review.
+// whether it answered a review, or is a `/polako` instruction (prcommand.go).
 type prComment struct {
 	Author struct {
 		Login string `json:"login"`
 	} `json:"author"`
-	Body      string `json:"body"`
-	CreatedAt string `json:"createdAt"`
+	AuthorAssociation string `json:"authorAssociation"`
+	Body              string `json:"body"`
+	CreatedAt         string `json:"createdAt"`
+	URL               string `json:"url"`
+	ReactionGroups    []struct {
+		Content string `json:"content"`
+		Users   struct {
+			TotalCount int `json:"totalCount"`
+		} `json:"users"`
+	} `json:"reactionGroups"`
 }
 
 // latestShots is when the PR's author last linked an after shot of head, zero

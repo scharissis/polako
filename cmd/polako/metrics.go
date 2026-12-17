@@ -54,6 +54,7 @@ const (
 	reasonRemediate  = "remediate" // conflict remediation while a PR is open
 	reasonChecks     = "checks"    // CI remediation while a PR is open
 	reasonReview     = "review"    // answering a reviewer who asked for changes
+	reasonComment    = "comment"   // answering a /polako comment on the PR
 )
 
 // What a run left behind. A remediation run pushes to a PR that already
@@ -117,6 +118,7 @@ const (
 	parkConflicts  = "conflict_remediation"
 	parkChecks     = "checks_remediation"
 	parkReview     = "review_remediation"
+	parkComment    = "comment_remediation"
 	parkPRState    = "pr_state" // the PR is in a state the supervisor does not know
 	// Closed without merging — a human's decision, and the one park whose
 	// record says closed_unmerged rather than needs_human. recordIssue drops
@@ -131,7 +133,7 @@ const (
 // merged. breakdown appends anything a newer version wrote, so the list never
 // has to be exhaustive.
 var parkReasonOrder = []string{parkNoSkill, parkAuth, parkBudget, parkRetries,
-	parkNothing, parkPermission, parkConflicts, parkChecks, parkReview, parkPRState, parkPRClosed, parkUnknown}
+	parkNothing, parkPermission, parkConflicts, parkChecks, parkReview, parkComment, parkPRState, parkPRClosed, parkUnknown}
 
 // Where a run's numbers came from. Crash, stall and interrupt never emit a
 // result event, yet burned real tokens; those runs report the tally observed

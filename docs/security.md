@@ -110,6 +110,14 @@ prompt draws the same line — defence in depth, not a boundary. `-ungated`
 opens the queue, not the PR; to trust a reviewer, make them a collaborator.
 GitHub's `reviewDecision` needs no filter: only write access counts there.
 
+A `/polako` PR comment dispatches a run the same way, behind the same
+three associations; anyone else's is reported, not acted on. Its prompt
+names the comments rather than quoting them, and holds the run to
+`reviewersToHeed`. Once a run answers one, polako adds a 👀 reaction to it
+— a new write, with no new content, on a comment the operator's own
+account can already react to. Only a 👀 from the PR's author marks a
+comment handled, so a stranger's reaction can't silence one.
+
 **Claims are safe on a public repo.** With claims on
 ([teams.md](teams.md)), a shift assigns itself and adds the `polako` label
 before it works an issue. Both take Triage or above, so an outsider can't

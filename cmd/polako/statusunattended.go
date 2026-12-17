@@ -45,12 +45,14 @@ const (
 	brokenChecks   = "checks"
 	brokenConflict = "conflict"
 	brokenReview   = "review"
+	brokenComment  = "comment"
 )
 
 var brokenWords = map[string]string{
 	brokenChecks:   "has failed checks",
 	brokenConflict: "has a merge conflict",
 	brokenReview:   "has changes requested",
+	brokenComment:  "has a /polako comment waiting",
 }
 
 // failedAt is when the newest failing check in a rollup finished, or zero
@@ -101,6 +103,9 @@ func (p prView) brokenSince() (time.Time, string) {
 	}
 	if p.reviewOutstanding() {
 		consider(p.reviewedAt, brokenReview)
+	}
+	for _, c := range p.commands {
+		consider(c.at, brokenComment)
 	}
 	return at, why
 }

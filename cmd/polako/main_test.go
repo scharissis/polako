@@ -1054,6 +1054,15 @@ func fakeClaude(mode string) int {
 			return 1
 		}
 		return fakeClaude("stream")
+	case "answercomment", "selfcommand":
+		// A /polako run that answered in words: one PR comment, no push.
+		// "selfcommand" pushes too, and opens its comment with /polako
+		// despite being told not to.
+		if err := fakeCommentAnswer(mode == "selfcommand"); err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		return fakeClaude("stream")
 	case "shootreview":
 		// A review remediation that answered with screenshots alone: shots
 		// published and linked in a PR comment, nothing pushed to the branch.
@@ -1454,6 +1463,34 @@ func fakeReviewShots() error {
 				"| ![before /](" + dir + "before-home.png?raw=true) | ![after /](" + dir +
 				"after-home.png?raw=true) |\n",
 			CreatedAt: "2026-08-20T12:00:00Z", // after every review the tests write
+		})
+	}
+	return writeGhState(path, st)
+}
+
+// fakeCommentAnswer stands in for a /polako run that replied rather than
+// pushed: one comment from the viewer, with an id above every other on the
+// PR, the way GitHub's REST ids only grow. Every PR, for fakeReviewFix's
+// reason.
+func fakeCommentAnswer(selfCommand bool) error {
+	path := os.Getenv(fakeGhEnv)
+	st, err := readGhState(path)
+	if err != nil {
+		return err
+	}
+	for _, pr := range st.PRs {
+		var top int64
+		for _, c := range pr.Comments {
+			top = max(top, c.ID)
+		}
+		body := "Renamed it."
+		if selfCommand {
+			body = "/polako done: renamed it."
+			pr.Head += "+"
+		}
+		pr.Comments = append(pr.Comments, fakeComment{
+			Author: viewerLogin(st), ID: top + 1, Body: body,
+			CreatedAt: "2026-08-20T12:00:00Z",
 		})
 	}
 	return writeGhState(path, st)

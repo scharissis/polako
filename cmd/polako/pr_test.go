@@ -390,6 +390,8 @@ func TestRemediableCoversEveryDispatch(t *testing.T) {
 		{"conflicting", prView{mergeable: "CONFLICTING"}, true},
 		{"red checks", prView{checks: checksFailing, failing: []string{"build"}}, true},
 		{"review outstanding", reviewed, true},
+		{"/polako comment waiting", prView{mergeable: "MERGEABLE", checks: checksPassing,
+			commands: []prCommand{{id: 1}}}, true},
 		{"green and mergeable", prView{mergeable: "MERGEABLE", checks: checksPassing}, false},
 		{"checks still running", prView{mergeable: "MERGEABLE", checks: checksPending}, false},
 		{"a check stopped on a person", prView{mergeable: "MERGEABLE", checks: checksHuman}, false},

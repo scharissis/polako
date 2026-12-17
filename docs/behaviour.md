@@ -411,6 +411,17 @@ re-reading the same comments every poll. It needs no branch-protection
 review rule either: it reads the reviews themselves, not GitHub's summary
 `reviewDecision`, empty in that case.
 
+**So is a `/polako` comment** — GitHub won't let you request changes on a
+PR your own token opened. A top-level comment whose first word is `/polako`,
+from the same three, gets one run for every such comment waiting, oldest
+first: it pushes a change or answers in a comment, and `status` says
+`comment waiting` until then. polako's own comments never start with it; one
+that lands mid-run is skipped for the shift. A finished run puts a 👀 on each
+comment, and a 👀 from the PR's author or the shift's account marks it
+handled for every later shift — answering one by hand, add it yourself. A
+run that pushes nothing and says nothing failed: `-retries` of those park
+as `comment_remediation`. Line comments and "Comment" reviews don't count.
+
 **`-poll` is the full-check interval, with a free check in between.** Every
 15s a wait on a PR or a reply asks GitHub whether it changed, sending back
 the last ETag; unchanged is a 304, which costs no rate limit. A change runs
@@ -435,7 +446,7 @@ Six levels can set them, most specific first:
 | 1. Ticket | `model:<value>` / `effort:<level>` labels on the issue | A maintainer, at curation | Yes |
 | 2. Epic | The same labels on the parent issue, taken by a child without its own | A maintainer | Yes |
 | 3. Size | `-model-by-size` / `-effort-by-size` cells, keyed off the issue body's `Estimate:` line — implementation runs only | The operator | Yes |
-| 4. Run reason | `-remediation-model` / `-remediation-effort`, for the rebase, red-check and review runs against an open PR | The operator | Yes |
+| 4. Run reason | `-remediation-model` / `-remediation-effort`, for the rebase, red-check, review and `/polako` runs against an open PR | The operator | Yes |
 | 5. Command | `-model` / `-effort` on `work`, `plan`, `health` | The operator | Yes |
 | 6. Inherit | Nothing passed — the CLI resolves it from Claude Code settings, the repo's `.claude/settings.json`, the account tier | — | — |
 
