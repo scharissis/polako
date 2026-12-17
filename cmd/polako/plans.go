@@ -284,13 +284,13 @@ func planDocClauses(plans planDocsSnapshot) []string {
 	for _, d := range plans.docs {
 		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") {
 			parts = append(parts, fmt.Sprintf(
-				"move %s to done/ (every issue closed — git mv it, fix inbound links)", d.path))
+				"git mv %s %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir))
 		}
 	}
 	// A draft is a design merged into the checkout with nothing proposed from
 	// it yet (issue #736). Only a person starts that `plan` run.
 	for _, d := range draftDocs(plans) {
-		parts = append(parts, fmt.Sprintf("propose tickets from %s — polako plan -design %s", d, d))
+		parts = append(parts, fmt.Sprintf("run polako plan -design %s to propose tickets from this draft", d))
 	}
 	return parts
 }

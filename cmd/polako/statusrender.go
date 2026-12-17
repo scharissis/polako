@@ -31,8 +31,11 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	if line := statusPlanLine(snap); line != "" {
 		fmt.Fprintf(w, "%s\n", line)
 	}
-	if line := needsYou(snap); line != "" {
-		fmt.Fprintf(w, "\n%s\n", rpt.bold(line))
+	if block := needsYou(snap); block != "" {
+		// Only the header is bold: it marks where the asks start, and a whole
+		// bold block is no louder than a bold header, just harder to read.
+		head, asks, _ := strings.Cut(block, "\n")
+		fmt.Fprintf(w, "\n%s\n%s\n", rpt.bold(head), asks)
 	}
 }
 
@@ -286,16 +289,18 @@ func reviewCell(p statusPR) string {
 	}
 }
 
-// needsYou is the closing line: the things on GitHub that only a person can
-// move, in the order they are usually dealt with. Absent when there are none,
-// because a line that reads "needs you: nothing" on every healthy backlog is
+// needsYou is the closing block: the things on GitHub that only a person can
+// move, in the order they are usually dealt with, one ask per line. One line
+// joined with semicolons was tried first, and with three asks that each carry
+// a command it read as one run-on sentence nobody could act on. Absent when
+// there are none, because "needs you: nothing" on every healthy backlog is
 // one an operator learns to skip past.
 func needsYou(snap statusSnapshot) string {
 	parts := needsYouParts(snap)
 	if len(parts) == 0 {
 		return ""
 	}
-	return "needs you: " + strings.Join(parts, "; ")
+	return "needs you\n  - " + strings.Join(parts, "\n  - ")
 }
 
 // parkNeedsYouClause is the short "why it parked" phrase the needs-you line

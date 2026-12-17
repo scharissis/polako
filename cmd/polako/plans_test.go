@@ -261,7 +261,7 @@ func TestPlanDocsShowsEveryDocUnderDoneAsDone(t *testing.T) {
 	}
 	// active.md is a draft, so it gets its plan clause — but nothing is told
 	// to move.
-	if n := needsYou(statusSnapshot{plans: snap}); strings.Contains(n, "move ") {
+	if n := needsYou(statusSnapshot{plans: snap}); strings.Contains(n, "git mv ") {
 		t.Errorf("needsYou = %q, want no move clause — a document under done/ has already moved", n)
 	}
 }
@@ -435,7 +435,7 @@ func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}
 	got := needsYou(snap)
-	if want := "needs you: move docs/designs/shipped.md to done/ (every issue closed — git mv it, fix inbound links)"; got != want {
+	if want := "needs you\n  - git mv docs/designs/shipped.md docs/designs/done/ and fix inbound links (every issue closed)"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 }
