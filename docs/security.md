@@ -164,7 +164,10 @@ narrowing not sandbox. Its write surface is `work`'s on that one issue —
 the `issue-N` branch, one PR adding a file under `docs/designs/`, the
 thread's question and pinned label edits — plus two label writes of its
 own: preflight adds `design` to a `-issue N` that lacks it, and `-brief`
-files the request issue itself. That issue is the one the binary creates
+files the request issue itself. Its title and summary come from one
+`claude -p` call on `haiku` with no tools, which sees only your brief and
+can write nothing; a reply of the wrong shape is dropped and the brief is
+filed under its opening words. That issue is the one the binary creates
 without `proposed`: you typed it at the command line, and the `design`
 label already keeps `work` off it. The skill never creates an issue and
 never touches the evidence ref.

@@ -331,8 +331,8 @@ public repo: naming the issue, or writing it in `-brief`, is the opt-in.
 Preflight adds the `design` label if it's missing, so `polako work` leaves
 the issue alone, and refuses a closed, container, parked (`needs-human`) or
 still-`proposed` issue, naming the fix. `-brief "text"` files that issue
-first — `design: ` plus its opening words, the text plus a trailer, labelled
-`design` and never `proposed` — then works it. A question exits 0, flag up:
+first — titled and summarized by one tool-less `haiku` call, the text kept
+verbatim below (its opening words if the call fails), labelled `design`, never `proposed`. A question exits 0, flag up:
 
 ```
 issue #12 is waiting on your answer — reply on the thread, then rerun polako design -issue 12
