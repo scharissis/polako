@@ -2,7 +2,62 @@
 
 Several people, one repo, each running their own polako under their own
 GitHub account. Claims keep the shifts off each other's issues. They're off
-until the repo turns them on: see [setup.md](setup.md#claims-several-people-one-backlog).
+until the repo turns them on.
+
+## Turning claims on and off
+
+One person runs:
+
+```bash
+polako setup -apply
+```
+
+and answers yes to "Will several people run polako here?". That creates the
+`polako` label, marked as the claims switch. The label lives in GitHub, so
+claims are on for everyone at once. Nobody else sets a flag. `-apply -yes`
+alone never turns claims on. Details: [setup.md](setup.md#claims-several-people-one-backlog).
+
+To turn them off, stop every shift but one, then:
+
+```bash
+gh label delete polako
+```
+
+That also takes the label off every issue. Each polako then works the
+backlog the way a solo one does, and skips nothing: a shift still running
+would pick up a teammate's issue or PR as its own.
+
+With claims off, `polako status` and `setup` point it out when someone else's
+polako has a PR open here.
+
+## Before you start
+
+- **Everyone needs a version with claims.** An older polako doesn't claim
+  or skip. It works whatever is lowest in the queue, teammates' issues
+  included. Run `polako update` on every machine.
+- **One GitHub account per person.** Claims go by assignee, so each shift
+  needs its own account, with Triage access or above. With claims on,
+  `work` and `design` refuse to start under an account that can't assign
+  issues. One account on several machines looks like one person: those
+  shifts can't tell each other apart.
+- **Branch rules.** Turn on "Require branches to be up to date before
+  merging", or a merge queue. With several PRs open, two can each pass CI
+  and still break together. polako updates its own PR when it falls behind
+  main, the same as the "Update branch" button, so the rule costs a CI
+  rerun, not a Claude run.
+
+## One shared polako instead
+
+You don't need claims if the team runs one polako, on one machine, under
+one account, a bot account say. That works today, with no setup. It's the
+better choice when:
+
+- the backlog is small, or one PR at a time is fast enough,
+- PRs touch the same files a lot, so parallel PRs mostly conflict,
+- only one person should pay for runs, or hold the keys.
+
+The cost: the whole team gets one PR at a time, and a shared bot account
+can't route an issue to one person.
 
 ## One issue at a time, per person
 
@@ -46,15 +101,7 @@ the command to take it over. `-brief` files its issue already claimed.
 `polako status` lists what others hold on a `taken` row, and
 `polako work -dry-run` names what it skipped.
 
-## Parks
-
-`polako unpark` and `status` show the reason for a park your teammate's
-shift made, as long as they hold the issue's claim. A park comment from
-anyone else still reads as a manual park. For an issue someone else holds,
-`unpark` says so: "claimed by alice — alice's shift picks it up once
-needs-human is off, or reassign it".
-
-## Routing, working by hand, handing over
+## Routing and working by hand
 
 - **Route an issue to someone:** assign them and add the `polako` label.
   Their shift does it next.
@@ -88,3 +135,27 @@ push may clash with the new owner's: one wasted run at most.
 The new owner's shift waits too. If the branch is already on origin and the
 claim is under a minute old, it waits out the minute before its first run,
 so the old shift has time to push.
+
+## Parks
+
+`polako unpark` and `status` show the reason for a park your teammate's
+shift made, as long as they hold the issue's claim. A park comment from
+anyone else still reads as a manual park. For an issue someone else holds,
+`unpark` says so: "claimed by alice — alice's shift picks it up once
+needs-human is off, or reassign it".
+
+## What stays on each machine
+
+Claims share the queue, nothing else:
+
+- **`stats`** reads this machine's run data only. For a team view, copy
+  everyone's `~/.polako/metrics` files into one folder, renamed so they
+  don't overwrite each other (`stats` reads every `.jsonl` there), and run
+  `polako stats -metrics <folder>`.
+- **Shift logs** stay under each person's `~/.polako/logs`.
+- **Spending limits** — `-max-cost`, `-max-issue-time`,
+  `-max-session-cost` — cap your own shift. Nothing caps the team's total.
+  See [run-data.md](run-data.md#capping-what-a-shift-spends).
+- **`PLAN.md`** stays in your worktree, and a hand-over deletes it with
+  the worktree. Copy it out first, or into the thread, if the new owner
+  should see it.
