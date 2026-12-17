@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -228,12 +229,12 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 	// and a reply in words finishes this run too.
 	rerr := runRemediation(ctx, cfg, issue, prNumber, reasonComment, remChoice,
 		commentPrompt(cfg, issue, prNumber, ids), "", "", st, tally)
-	if rerr == nil {
-		// A failed read is left ambiguous, as runRemediation leaves it.
-		if after, perr := prStatus(ctx, cfg, prNumber); perr == nil &&
-			after.head == pr.head && after.lastReply <= pr.lastReply {
+	// A failed read is left ambiguous, as runRemediation leaves it.
+	if after, perr := prStatus(ctx, cfg, prNumber); perr == nil && ctx.Err() == nil {
+		if rerr == nil && after.head == pr.head && after.lastReply <= pr.lastReply {
 			rerr = errNoAnswer
 		}
+		skipInFlight(cfg, prNumber, st, ids, after.commands)
 	}
 	if rerr != nil {
 		if ctx.Err() != nil {
@@ -263,6 +264,26 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 	}
 	cfg.logf("comment remediation finished")
 	return nil
+}
+
+// skipInFlight sets aside, for the shift, every `/polako` comment that
+// appeared while a run was working. The run posts as the operator, so its
+// own comment passes trustedReviewer; prCommentHow tells it never to open
+// one with `/polako`, and this is the code behind that sentence, so a run
+// that ignores it can't start the next. The cost is a human's comment
+// posted mid-run waits for a restart, and the log says so.
+func skipInFlight(cfg config, prNumber int, st *issueState, dispatched []int64, after []prCommand) {
+	for _, c := range unanswered(after, st.answeredComments) {
+		if slices.Contains(dispatched, c.id) {
+			continue
+		}
+		if st.answeredComments == nil {
+			st.answeredComments = map[int64]bool{}
+		}
+		st.answeredComments[c.id] = true
+		cfg.narrate(sevWarning, "comment %d on PR #%d landed while a run was working, so it may be "+
+			"the run's own — skipped this shift. If it's yours, post it again", c.id, prNumber)
+	}
 }
 
 // errNoAnswer is a `/polako` run that exited clean having neither pushed nor

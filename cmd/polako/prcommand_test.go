@@ -242,6 +242,34 @@ func TestDrainRemembersAnAnsweredCommentWhoseReactionFailed(t *testing.T) {
 	}
 }
 
+// A run that opens its own reply with /polako doesn't start the next run:
+// the comment landed mid-run, so it's set aside for the shift.
+func TestDrainSkipsACommandThatLandedMidRun(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, path := drainConfig(t, "selfcommand", &ghState{
+		Issues: map[string]*fakeIssue{"1": {Open: true}},
+		PRs: map[string]*fakePR{"issue-1": commandPR(fakeComment{
+			Author: fakeViewerLogin, ID: 77, Body: "/polako rename the flag",
+			CreatedAt: "2026-08-20T10:00:00Z",
+		})},
+	})
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	out := buf.String()
+	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+		t.Errorf("dispatched %d runs, want 1 — the run's own /polako must not start another\n%s", got, out)
+	}
+	if !strings.Contains(out, "comment 78 on PR #9 landed while a run was working") {
+		t.Errorf("the skipped comment wasn't logged\n%s", out)
+	}
+	cs := finalGhState(t, path).PRs["issue-1"].Comments
+	if len(cs[0].Eyes) != 1 || len(cs[1].Eyes) != 0 {
+		t.Errorf("eyes = %v / %v, want only the answered comment marked", cs[0].Eyes, cs[1].Eyes)
+	}
+}
+
 // An outsider's /polako dispatches nothing and says so on the poll line.
 func TestDrainLeavesAnOutsidersCommandAlone(t *testing.T) {
 	t.Parallel()
