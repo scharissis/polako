@@ -489,7 +489,7 @@ you:` line — the same snapshot the text report renders, field for field:
 up and why, `prs` matches the text columns exactly (`not read` for a PR past
 the twenty-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
 closing line's clauses as an array; `notes` names a missing `-label`, or [claims](setup.md#claims-several-people-one-backlog) off while another account's polako PR is open.
-`unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"` or `"review"` — plus `holder` when a teammate's claim holds the issue. `queue.taken` is `{ "issue", "holder", "assignees", "by_hand", "awaiting_answer" }`, the `taken` row's issues; `holder` is `""` when `by_hand`; `[]` with claims off.
+`unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"`, `"review"` or `"comment"` — plus `holder` when a teammate's claim holds the issue. `queue.taken` is `{ "issue", "holder", "assignees", "by_hand", "awaiting_answer" }`, the `taken` row's issues; `holder` is `""` when `by_hand`; `[]` with claims off.
 `scope.source` is `"flag"`, `"env"` or `"github"` — where `scope.label` came
 from, the last one meaning `status` found it itself via `setup`'s
 gate-label marker; absent when the report is unscoped.
