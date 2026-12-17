@@ -53,7 +53,7 @@ var labelTable = []labelDef{
 	{name: needsHumanLabel, color: "D93F0B", description: "polako parked this issue for a human", required: true},
 	{name: proposedLabel, color: "1D76DB", description: "proposed by polako — a human removes this label to queue it", required: true},
 	{name: awaitingAnswerLabel, color: "FBCA04", description: "polako is waiting for an answer on this issue", required: true},
-	{name: designLabel, color: "C5DEF5", description: "a design request — polako work skips it; polako design works it into a plan"},
+	{name: designLabel, color: "C5DEF5", description: "a design request — polako design works it into a plan; polako work only resumes one it started"},
 }
 
 // labelTableNames is every name labelTable holds, in table order — the one

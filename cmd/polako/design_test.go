@@ -574,7 +574,7 @@ func TestDesignExitsZeroOnAQuestion(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"reply on the thread, then rerun polako design -issue 1",
+		"reply on the thread; the next polako work shift picks it up, or rerun polako design -issue 1",
 		"1 issue awaiting an answer",
 	} {
 		if !strings.Contains(out, want) {

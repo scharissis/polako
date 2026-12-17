@@ -434,7 +434,7 @@ func TestStatusListsDesignRequests(t *testing.T) {
 		t.Errorf("design row = %q, want %q", row, want)
 	}
 	got := needsYou(snap)
-	for _, want := range []string{"reply on #8, then polako design -issue 8", "run polako design -issue 9"} {
+	for _, want := range []string{"reply on #8 — the next polako work shift picks it up, or run polako design -issue 8", "run polako design -issue 9"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("needsYou = %q, want it to contain %q", got, want)
 		}

@@ -256,6 +256,10 @@ type fakeIssue struct {
 	LabelLag bool `json:"label_lag"`
 	// EventsLag is the events API not yet listing any assignment.
 	EventsLag bool `json:"events_lag"`
+	// WasAsked is a run having once labelled the issue awaiting-answer: the
+	// events read answers with that labeled event, which is how a shift
+	// tells a started design request from a fresh one.
+	WasAsked bool `json:"was_asked"`
 	// HandOverOnRead is a teammate reassigning the issue to alice: it lands on
 	// the Nth claim read (`issue view` asking for assignees) from now.
 	HandOverOnRead int `json:"hand_over_on_read"`
@@ -829,6 +833,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		var events []string
 		if is.EventsLag {
 			return "[]", false, 0
+		}
+		if is.WasAsked {
+			events = append(events, fmt.Sprintf(`{"id":50,"event":"labeled","label":{"name":%q}}`, awaitingAnswerLabel))
 		}
 		for i, a := range is.Assignees {
 			events = append(events, fmt.Sprintf(`{"id":%d,"event":"labeled"}`, 100+2*i),
@@ -5182,7 +5189,7 @@ func TestDrainWorksNoDesignRequest(t *testing.T) {
 				t.Errorf("the drain touched a design request\n%s", out)
 			}
 			// A shift that ends "backlog cleared" has already named what it left.
-			want := "ignoring 2 design request(s) labelled design — they want a plan, not code"
+			want := "2 design request(s) labelled design — this shift resumes only one a design run started"
 			if got := strings.Count(out, want); got != 1 {
 				t.Errorf("the ignored design requests should be named exactly once, got %d\n%s", got, out)
 			}

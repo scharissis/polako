@@ -429,8 +429,8 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 		// stillWaiting, the same as a drain's put-down issue.
 		st.awaiting, st.baseline = true, deferred.baseline
 		s.states[issue] = st
-		cfg.logf("issue #%d is waiting on your answer — reply on the thread, then rerun polako design -issue %d",
-			issue, issue)
+		cfg.logf("issue #%d is waiting on your answer — reply on the thread; the next polako work shift "+
+			"picks it up, or rerun polako design -issue %d", issue, issue)
 		err = nil
 	} else if parked {
 		s.results = append(s.results, spend(st, issueResult{

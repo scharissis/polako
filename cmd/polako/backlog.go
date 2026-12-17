@@ -203,10 +203,12 @@ type containerInfo struct {
 
 // designInfo is one design request, and whether it also carries
 // awaiting-answer — which decides what `status` tells the operator to do
-// next: reply first, or just run `polako design` on it.
+// next: reply first, or just run `polako design` on it. taken is whether
+// someone else holds its claim, so a shift never resumes a teammate's design.
 type designInfo struct {
 	number   int
 	awaiting bool
+	taken    bool
 }
 
 // heldBackInfo is one otherwise-ready issue put down for this pass because at
@@ -344,7 +346,8 @@ func sortIssueQueues(issues []ghIssue, claims claimView) issueQueues {
 		case is.hasLabel(proposedLabel):
 			q.proposed = append(q.proposed, is.Number)
 		case is.hasLabel(designLabel):
-			q.design = append(q.design, designInfo{number: is.Number, awaiting: is.hasLabel(awaitingAnswerLabel)})
+			_, taken := claims.taken(is)
+			q.design = append(q.design, designInfo{number: is.Number, awaiting: is.hasLabel(awaitingAnswerLabel), taken: taken})
 		case isTaken:
 			q.taken = append(q.taken, taken)
 		case is.hasLabel(awaitingAnswerLabel):
@@ -716,5 +719,6 @@ func (c config) sayDesign(n int) {
 	if c.queue != nil && c.queue.saidDesign.Swap(true) {
 		return
 	}
-	c.narrate(sevWarning, "ignoring %d design request(s) labelled %s — they want a plan, not code", n, designLabel)
+	c.narrate(sevWarning, "%d design request(s) labelled %s — this shift resumes only one a design run started; "+
+		"polako design -issue N starts one", n, designLabel)
 }

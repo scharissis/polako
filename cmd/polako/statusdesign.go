@@ -14,14 +14,15 @@ func designLine(design []designInfo) string {
 	return fmt.Sprintf("%s — %s, labelled %s", plural(len(nums), "issue"), issueRefs(nums), designLabel)
 }
 
-// designClauses is one needs-you clause per design request. Nothing a drain
-// does moves one, so every one is the operator's: answer the question first
-// if a design run stopped to ask one, else start the run.
+// designClauses is one needs-you clause per design request. A drain never
+// starts one, so a fresh request is the operator's to start; one a design run
+// stopped to ask about needs only the answer, since a work shift resumes it
+// (design_resume.go).
 func designClauses(design []designInfo) []string {
 	parts := make([]string, 0, len(design))
 	for _, d := range design {
 		if d.awaiting {
-			parts = append(parts, fmt.Sprintf("reply on #%d, then polako design -issue %d", d.number, d.number))
+			parts = append(parts, designResumeHint(d.number))
 		} else {
 			parts = append(parts, fmt.Sprintf("run polako design -issue %d to write its design doc", d.number))
 		}
