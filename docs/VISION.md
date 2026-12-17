@@ -13,7 +13,8 @@ Everything between those two decisions is the machine's job.
   anywhere, rerun it later, it re-derives where it was. Local files are
   write-only telemetry or nothing.
 - **Correctness over speed.** One issue in flight per person, branched from
-  the last merge ([teams.md](teams.md)). Slow is fine. Wrong costs a reviewer's time, which is the one thing
+  the last merge. A team trades some of that for parallel PRs that can
+  conflict ([teams.md](teams.md)). Slow is fine. Wrong costs a reviewer's time, which is the one thing
   we are here to save.
 - **It runs in other people's repos.** Every convention polako relies on has
   to travel: a skill carries its own rules, a label is spelled the same

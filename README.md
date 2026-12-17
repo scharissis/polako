@@ -304,9 +304,9 @@ batch surfaces rather than rots.
 
 ## The rules it follows
 
-- **One issue at a time, per person.** Never two. That is what makes the runs
-  unable to conflict. A team that turns on claims gets one each — see
-  [docs/teams.md](docs/teams.md).
+- **One issue at a time, per person.** Never two. Solo, that is what makes the
+  runs unable to conflict. A team that turns on claims gets one each, so
+  teammates' PRs can conflict — see [docs/teams.md](docs/teams.md).
 - **Nothing merges itself.** polako opens, updates and repairs pull requests. It
   never merges one, and it never commits to your default branch.
 - **All the state is in GitHub** — issues, labels, comments, branches, PRs. Kill
