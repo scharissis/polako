@@ -113,6 +113,9 @@ func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 		err = ensureLabel(ctx, cfg, claimsLabel, claimsLabelColor, claimsLabelDescription)
 	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return rows // Ctrl+C, not a missing permission: runSetup says so
+		}
 		fmt.Fprintf(prompt.out, "  could not turn claims on — needs write access to %s\n", cfg.repo)
 		return rows
 	}

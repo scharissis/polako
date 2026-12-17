@@ -185,6 +185,27 @@ func TestSetupApplyAnsweredYesCreatesTheMarkedLabel(t *testing.T) {
 	}
 }
 
+// Ctrl+C after a yes is not a token without push access: the label write
+// fails on the cancelled context, and applyClaims leaves the operator no
+// "needs write access" line to chase. runSetup reports the interrupt.
+func TestSetupApplyClaimsInterruptedBlamesNoPermission(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	cfg := setupCfg(t, &ghState{Labels: []string{needsHumanLabel, proposedLabel, awaitingAnswerLabel}}, checkout)
+
+	cfg, rows, _ := readSetup(context.Background(), cfg, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	rows = applyClaims(ctx, newSetupPrompt(strings.NewReader("y\n"), &out, false), cfg, rows)
+	if strings.Contains(out.String(), "write access") {
+		t.Errorf("an interrupted -apply blamed permissions:\n%s", out.String())
+	}
+	if r := findSetupRow(t, rows, claimsRowName); r.detail != claimsOffDetail {
+		t.Errorf("claims row after an interrupt = %+v, want off", r)
+	}
+}
+
 func TestSetupOffersTheMarkerToAnUnmarkedPolakoLabel(t *testing.T) {
 	t.Parallel()
 	_, checkout := upstream(t)

@@ -246,6 +246,9 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 				continue
 			}
 			if err := ensureLabel(ctx, cfg, def.name, def.color, def.description); err != nil {
+				if ctx.Err() != nil {
+					return rows, gateLabel // Ctrl+C, not a missing permission: runSetup says so
+				}
 				if isAlreadyExistsError(err) {
 					// Someone else created it between the read pass and here —
 					// a concurrent operator, or (with -policy-labels) an -label
@@ -270,6 +273,9 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 				continue
 			}
 			if err := ensureLabelMarked(ctx, cfg, def.name); err != nil {
+				if ctx.Err() != nil {
+					return rows, gateLabel
+				}
 				fmt.Fprintf(prompt.out, "  could not mark %q — needs write access to %s\n", def.name, cfg.repo)
 				continue
 			}

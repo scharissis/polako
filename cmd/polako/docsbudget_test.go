@@ -122,9 +122,15 @@ const docsBudget = 500
 // behaviour.md moved again in issue #615 (2026-09-25), +8: `-poll` stopped
 // meaning "how long a merge takes to notice", and the issue asked this page
 // to say so — one paragraph, no existing one saying anything it replaces.
+//
+// behaviour.md moved again on 2026-12-15, +1: it was already at 574 with no
+// slack, and a report verb Ctrl+C'd now prints one line and exits 130
+// instead of exit 1 and the error chain. A script tells the two apart by
+// that code, so the page has to name it. One sentence, folded into the
+// interrupt paragraph; every other sentence there was kept as it was.
 var docsDebt = map[string]int{
 	"reference.md": 623,
-	"behaviour.md": 574,
+	"behaviour.md": 575,
 }
 
 func TestDocsStayWithinLineBudget(t *testing.T) {

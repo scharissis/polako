@@ -160,3 +160,22 @@ func TestRepoViewErrorTellsNoGitHubRemoteFromNotLoggedIn(t *testing.T) {
 		}
 	}
 }
+
+// Ctrl+C during the repo lookup is not a checkout problem. Each git call the
+// diagnosis makes fails on the same cancelled context, which used to come
+// back as "git can't read -dir … fix that", a fix for a checkout that's fine.
+func TestRepoErrorsPassACancellationThrough(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cfg := config{dir: t.TempDir()}
+	for name, err := range map[string]error{
+		"checkoutError": checkoutError(ctx, cfg),
+		// gh died of the Ctrl+C itself: its error isn't the cancellation.
+		"repoViewError": repoViewError(ctx, cfg, errors.New("gh repo view: signal: interrupt"), ""),
+	} {
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("%s = %v, want the cancellation itself", name, err)
+		}
+	}
+}

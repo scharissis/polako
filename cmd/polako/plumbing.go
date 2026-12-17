@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -237,6 +238,9 @@ func captureAll(ctx context.Context, dir string, env []string, stdin io.Reader, 
 	cmd.Stderr = &errBuf
 	out, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() == nil && diedOfSignal(err) {
+			sleep(ctx, signalGrace) // ends early once the handler cancels ctx
+		}
 		if ctx.Err() != nil {
 			return out, ctx.Err()
 		}
@@ -244,6 +248,22 @@ func captureAll(ctx context.Context, dir string, env []string, stdin io.Reader, 
 			strings.TrimSpace(trimErrorPage(errBuf.String())))
 	}
 	return out, nil
+}
+
+// signalGrace is how long a child that died of a signal waits for this
+// process's own shutdown handler. A terminal's Ctrl+C reaches the whole
+// process group, gh and git included, and the child can die of it before
+// the handler cancels ctx. Without the wait, a Ctrl+C reads as gh failing,
+// and its error gets diagnosed: "will retry", "git can't read -dir". A
+// child killed by anything else just reports 250ms later.
+const signalGrace = 250 * time.Millisecond
+
+// diedOfSignal is whether err is a waited-on child that a signal ended.
+// ExitCode is -1 for that and nothing else. Never true on Windows, which
+// has no signals to die of.
+func diedOfSignal(err error) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && ee.ExitCode() == -1
 }
 
 // errorPage matches the HTML page gh's GraphQL client quotes after an HTTP

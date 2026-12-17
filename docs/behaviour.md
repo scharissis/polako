@@ -15,13 +15,14 @@ that nothing reads back: a line of numbers per run (see
 [Run data & cost tracking](run-data.md)) and a per-shift log of everything
 it narrated (see [The shift log](reference.md#the-shift-log--log)).
 
-**Being interrupted is not failing.** Ctrl+C, a service manager stopping
-the unit, a shutdown — all take the running `claude` down with the
-supervisor, so no orphaned run keeps editing, pushing or opening PRs
-unsupervised. A laptop that sleeps mid-issue costs the run, not the issue:
-`-retries` bounds crashes that got *nothing* done, so real work already
-saved resets the count instead of spending it. A `gh` call that fails
-before the network's back is retried a few times before it's believed.
+**Being interrupted is not failing.** Ctrl+C, a service manager stopping the
+unit, a shutdown — all take the running `claude` down with the supervisor,
+so no orphaned run keeps editing, pushing or opening PRs unsupervised. Every
+verb but `stats` then prints one line, like `plan: interrupted — rerun to
+resume`, and exits 130, not 1. A laptop that sleeps mid-issue costs the run,
+not the issue: `-retries` bounds crashes that got *nothing* done, so real
+work already saved resets the count instead of spending it. A `gh` call that
+fails before the network's back is retried a few times before it's believed.
 
 **Your checkout stays level with origin and is never written to.** polako
 fast-forwards `-dir`'s default branch before each issue and after every

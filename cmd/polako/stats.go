@@ -199,7 +199,8 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 	// grow: the two things here that reach outside the process, probeUsage
 	// and resolveFromGitHub, are best-effort and bounded by their own
 	// timeouts, so nothing downstream needs external cancellation the way a
-	// long-running drain does.
+	// long-running drain does. With no handler, Ctrl+C ends stats on the
+	// spot, so endReport's "interrupted" line never prints for it.
 	ds, issues, summary, err := statsReport(context.Background(), cfg, opt, dir, now)
 	if err != nil {
 		return err
