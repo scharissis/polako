@@ -1425,6 +1425,10 @@ func TestResolveStatusScopeStillUnscopedOnAPublicRepoNotesTheGate(t *testing.T) 
 	if len(notes) != 1 || !strings.Contains(notes[0], "-label <name>") {
 		t.Errorf("notes = %v, want one note carrying queueGate's own refusal", notes)
 	}
+	// Status is not a run, so the note names the verb that would refuse.
+	if len(notes) == 1 && (!strings.HasPrefix(notes[0], "note: `polako work` would refuse") || strings.Contains(notes[0], "real run")) {
+		t.Errorf("note = %q, want it to name `polako work`, not \"a real run\"", notes[0])
+	}
 }
 
 // No label carries the marker, and the repository is private: nothing to

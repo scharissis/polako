@@ -201,14 +201,14 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 	}
 	switch {
 	case cfg.label == "":
-		// Still unscoped: the same note a real run would refuse on, on a
+		// Still unscoped: the same note `work` would refuse on, on a
 		// public repository — statusLabelNote's own shape, but for "no label
 		// at all" rather than "-label names one the repository never
 		// defined". One extra best-effort `gh repo view` read, made only
 		// here — a label-scoped report never pays for it.
 		if vis, vErr := repoVisibility(ctx, cfg); vErr == nil {
 			if gateErr := queueGate(vis, "", false, ""); gateErr != nil {
-				notes = append(notes, fmt.Sprintf("note: a real run would refuse to start here — %v", gateErr))
+				notes = append(notes, statusRefusalNote(gateErr))
 			}
 		}
 	case labelSource != "github":
@@ -238,9 +238,16 @@ func repoVisibility(ctx context.Context, cfg config) (string, error) {
 	})
 }
 
+// statusRefusalNote words a preflight refusal for status. It names `work`
+// rather than "a real run", the dry-run wording, because status is not a
+// run of anything, so "a real run" leaves the reader guessing which verb.
+func statusRefusalNote(err error) string {
+	return fmt.Sprintf("note: `polako work` would refuse to start here: %v", err)
+}
+
 // statusLabelNote calls out a -label the repository has never defined —
 // the same thing preflight refuses `work` for, downgraded to a note here
-// because status only ever reads: it says what a real run would refuse
+// because status only ever reads: it says what `work` would refuse
 // (labelGate), then carries on regardless. Returned rather than narrated —
 // status prints one report, on stdout, and this note belongs under its
 // header like every other one, not on stderr above it. Best-effort like the
@@ -255,7 +262,7 @@ func statusLabelNote(ctx context.Context, cfg config) string {
 		return ""
 	}
 	if err := labelGate(cfg.label, exists); err != nil {
-		return fmt.Sprintf("note: a real run would refuse to start here — %v", err)
+		return statusRefusalNote(err)
 	}
 	return ""
 }

@@ -16,7 +16,7 @@ setup
   claude                    ok
   gh                        ok
   git                       ok
-  gh repo view              ok             PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent — pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
+  gh repo view              ok             PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
   issues enabled            ok
   origin/HEAD               ok
   .gitignore                missing        missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
