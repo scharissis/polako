@@ -411,6 +411,25 @@ re-reading the same comments every poll. It needs no branch-protection
 review rule either: it reads the reviews themselves, not GitHub's summary
 `reviewDecision`, empty in that case.
 
+**A `/polako` comment is an instruction too.** polako opens PRs with your
+token, so you're the PR's author, and GitHub won't let you request changes
+on your own PR. Instead, leave a top-level PR comment whose first word is
+`/polako` — `/polako rename the flag to -limit`. From an owner, member or
+collaborator, the next poll sends one run for every such comment waiting,
+oldest first. It reads them with the review run's caveats, then pushes a
+change or answers in a PR comment; either one finishes it. The poll line and
+`status` say `comment waiting` meanwhile. `/polako` quoted mid-text doesn't
+count, and polako's own comments never start with it. Anyone else's shows
+in `status` and the poll line as not acted on.
+
+Once the run ends without error, polako puts a 👀 on each comment it
+answered. A 👀 from the PR's author is what "handled" means, so a restarted
+shift skips it too; anyone else's 👀 doesn't count. If the reaction can't
+be written, the shift remembers the comment and won't answer it twice — a
+restarted one would. A run that errors spends its own `-retries` budget,
+then parks as `comment_remediation`. Works on design PRs too, minus the
+screenshot steps. Line comments and "Comment" reviews aren't read this way.
+
 **`-poll` is the full-check interval, with a free check in between.** Every
 15s a wait on a PR or a reply asks GitHub whether it changed, sending back
 the last ETag; unchanged is a 304, which costs no rate limit. A change runs
@@ -435,7 +454,7 @@ Six levels can set them, most specific first:
 | 1. Ticket | `model:<value>` / `effort:<level>` labels on the issue | A maintainer, at curation | Yes |
 | 2. Epic | The same labels on the parent issue, taken by a child without its own | A maintainer | Yes |
 | 3. Size | `-model-by-size` / `-effort-by-size` cells, keyed off the issue body's `Estimate:` line — implementation runs only | The operator | Yes |
-| 4. Run reason | `-remediation-model` / `-remediation-effort`, for the rebase, red-check and review runs against an open PR | The operator | Yes |
+| 4. Run reason | `-remediation-model` / `-remediation-effort`, for the rebase, red-check, review and `/polako` runs against an open PR | The operator | Yes |
 | 5. Command | `-model` / `-effort` on `work`, `plan`, `health` | The operator | Yes |
 | 6. Inherit | Nothing passed — the CLI resolves it from Claude Code settings, the repo's `.claude/settings.json`, the account tier | — | — |
 
