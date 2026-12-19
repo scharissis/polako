@@ -254,7 +254,7 @@ know whether a case is flaky rather than whether it works — every case here se
 `runs: 1`, so one run each is what you get otherwise — and `--json` or
 `--report <path>` to keep the numbers somewhere.
 
-## This suite is deliberately not in CI
+## This suite is deliberately not in the CI matrix
 
 `scripts/check.sh` and the CI matrix stay hermetic: no network, no `gh`, no real
 `claude`. This suite is all three, and it costs money per run — every case is a
@@ -264,9 +264,16 @@ full cycle driven by a live model. So it is opt-in, run by hand, and
 That is a deliberate exception to the hermetic-tests convention in `CLAUDE.md`,
 agreed on issue #9 rather than taken quietly.
 
-An unattended `implement-issue` run is the one other caller, and only when its
-own commits change a shipped `SKILL.md` ("When to run it", above). Still
-opt-in — nothing runs it unless a skill file moved.
+Two other callers run it, and each only when a skill file moved:
+
+- An unattended `implement-issue` run, when its own commits change a shipped
+  `SKILL.md` ("When to run it", above).
+- The **evals** check on a publish PR (`.github/workflows/evals.yml`), when
+  the release changed a skill since the one installs resolve to now. It runs
+  every `case.yaml` whose prompt invokes a changed skill, from the tag, under
+  a `--max-cost` cap (`EVALS_MAX_COST`, default $10), and `lib/publish.py`
+  writes the verdicts and spend into the PR body. The `by-hand.yaml` cases
+  stay out: they need a browser. `docs/releasing.md` has the setup.
 
 The free half of skill coverage lives in `cmd/polako/repo_test.go` and its
 `*_skill_test.go` siblings, which assert the contract-bearing lines of every

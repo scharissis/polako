@@ -69,9 +69,10 @@ the next case once the spend so far reaches the cap — not a hard ceiling
 inside one case), when its commits change a shipped `SKILL.md`. What is still
 owed is that one clean pass.
 
-The suite stays opt-in and out of CI, per the agreement on issue #9 — it
-needs network, a real `claude` and money. The gate is the skill PR, not the
-push or the release; `evals/README.md`, "When to run it", has the full list.
+The suite stays opt-in and out of the CI matrix, per the agreement on issue
+#9 — it needs network, a real `claude` and money. The gate is the skill PR,
+and again the publish PR of a release that changed a skill, never a push;
+`evals/README.md`, "When to run it", has the full list.
 
 ## Pillar 2 — sums you can trust: the resume probe *(settled)*
 
