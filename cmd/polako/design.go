@@ -18,9 +18,11 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // designSkillDir is the skill under skills/ a design run invokes.
@@ -171,8 +173,32 @@ func validateDesignSource(opt *designOptions) error {
 			"put it in an issue and pass -issue", len(opt.brief), planBriefMax)
 	case opt.refresh != "":
 		return plainDesignPath(opt.refresh)
+	case briefNamesAFile(opt.brief):
+		return fmt.Errorf("-brief is the path of a file, not its text — pass the text: polako design -brief \"$(cat %s)\"", opt.brief)
 	}
 	return nil
+}
+
+// briefNamesAFile catches the operator who typed a path and forgot $(cat …)
+// (issue #904): filed as is, the path became the request and leaked a home
+// directory onto a public issue. It refuses rather than reads the file — a
+// mistyped path could post a private file to a public thread. A quoted `~`
+// never met the shell, so it is expanded here. A directory isn't refused: the
+// $(cat) hint wouldn't fit it, and a one-word idea may share a name with one.
+func briefNamesAFile(brief string) bool {
+	if brief == "" || strings.ContainsFunc(brief, unicode.IsSpace) {
+		return false
+	}
+	p := brief
+	if rest, ok := strings.CutPrefix(p, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		p = filepath.Join(home, rest)
+	}
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
 }
 
 // designConfig pins what parseFlags pins for work, then the three things that
