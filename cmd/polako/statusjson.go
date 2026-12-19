@@ -291,9 +291,14 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		for _, c := range d.containers {
 			dcontainers = append(dcontainers, toStatusDocContainer(c))
 		}
+		var drift *statusDocDrift
+		if d.drift != nil {
+			drift = &statusDocDrift{Baseline: d.drift.baseline, Moved: nonNilSlice(d.drift.moved),
+				Gone: nonNilSlice(d.drift.gone), New: nonNilSlice(d.drift.new)}
+		}
 		planDocs = append(planDocs, statusDocPlan{
 			Path: d.path, State: string(d.state), Containers: nonNilSlice(dcontainers), OpenChildren: d.openChildren,
-			NameTaken: d.nameTaken, StaleReasons: d.staleReasons,
+			NameTaken: d.nameTaken, StaleReasons: d.staleReasons, Drift: drift,
 		})
 	}
 	gone := make([]statusDocGone, 0, len(snap.plans.gone))
