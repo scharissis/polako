@@ -93,7 +93,7 @@ func usageGateReason(ctx context.Context, cfg config) (time.Duration, string, bo
 	}
 	snap, ok := probeUsage(ctx, cfg)
 	if !ok {
-		cfg.logf("usage gate: could not read the plan's usage this pass " +
+		cfg.logf("Usage gate: could not read the plan's usage this pass " +
 			"(an older claude with no /usage, or an unparseable reply) — " +
 			"proceeding as if -max-session-usage and -max-week-usage were unset until the next check")
 		return 0, "", false
@@ -126,14 +126,14 @@ func usageGateWait(label, flagName string, threshold int, pool usagePool, poll t
 		if until := time.Until(pool.reset); until > 0 {
 			wait := until + 90*time.Second
 			return wait, fmt.Sprintf(
-				"this shift's %s usage is at %d%%, at or over its %s of %d%% — waiting %s for it "+
+				"This shift's %s usage is at %d%%, at or over its %s of %d%% — waiting %s for it "+
 					"to reset (%s), then carrying on where this left off "+
 					"(Ctrl+C is safe: everything is on GitHub)",
 				label, pool.percent, flagName, threshold, dur(wait), formatUsageReset(pool.reset))
 		}
 	}
 	return poll, fmt.Sprintf(
-		"this shift's %s usage is at %d%%, at or over its %s of %d%%, and no upcoming reset this "+
+		"This shift's %s usage is at %d%%, at or over its %s of %d%%, and no upcoming reset this "+
 			"can wait out — re-checking every %s until it drops "+
 			"(Ctrl+C is safe: everything is on GitHub)",
 		label, pool.percent, flagName, threshold, dur(poll))

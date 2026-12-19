@@ -500,7 +500,7 @@ func TestWarnOnVersionSkew(t *testing.T) {
 			warnOnVersionSkew(tc.binary, config{ui: testUI(t), skill: skill, pluginVersion: tc.plugin})
 
 			out := buf.String()
-			got := strings.Contains(out, "version skew")
+			got := strings.Contains(out, "Version skew")
 			if got != tc.warn {
 				t.Errorf("warned = %v, want %v\nlog: %s", got, tc.warn, out)
 			}

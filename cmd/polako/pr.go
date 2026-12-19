@@ -107,13 +107,13 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
-			cfg.narrate(sevWarning, "transient: checking PR #%d failed (%v) — will retry", prNumber, err)
+			cfg.narrate(sevWarning, "Transient: checking PR #%d failed (%v) — will retry", prNumber, err)
 		case pr.state != "OPEN":
 			return pr.state, nil
 		case overspent != "" && pr.remediable():
 			return "", park(parkBudget, "%s", overspent)
 		case pr.mergeable == "CONFLICTING":
-			cfg.logf("PR #%d has merge conflicts — dispatching remediation", prNumber)
+			cfg.narrate(sevWarning, "PR #%d has merge conflicts — %s", prNumber, fixRunNote)
 			if rerr := remediateConflicts(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice); rerr != nil {
 				if ctx.Err() != nil {
 					return "", ctx.Err()
@@ -122,7 +122,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 					return "", authAdvice(rerr)
 				}
 				failures++
-				cfg.logf("remediation attempt %d/%d failed (%v)", failures, cfg.retries, rerr)
+				cfg.narrate(sevWarning, "Fix run %d of %d failed (%v)", failures, cfg.retries, rerr)
 				if failures >= cfg.retries {
 					return "", park(parkConflicts,
 						"conflict remediation for PR #%d failed %d times — needs a human."+
@@ -130,7 +130,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 				}
 			} else {
 				failures = 0
-				cfg.logf("remediation pushed — GitHub will recompute mergeability")
+				cfg.narrate(sevSuccess, "Pushed a fix to PR #%d — GitHub will recheck whether it merges", prNumber)
 			}
 		case pr.checks == checksFailing:
 			if err := handleFailingChecks(ctx, cfg, issue, prNumber, pr, st, tally,
@@ -162,8 +162,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			quiet = true
 			// A PR a bot keeps editing can wake this every few seconds; an
 			// early wake that changed nothing here says nothing.
-			line := fmt.Sprintf("PR #%d still open (mergeable: %s, checks: %s%s) — %s",
-				prNumber, pr.mergeable, pr.checks, pr.reviewNote(), nextCheck(cfg))
+			line := fmt.Sprintf("PR #%d still open: %s — %s", prNumber, pr.waitWords(), nextCheck(cfg))
 			if !early || line != lastLine {
 				cfg.logf("%s", line)
 			}
@@ -209,8 +208,7 @@ func handleFailingChecks(ctx context.Context, cfg config, issue, prNumber int, p
 	}
 	*redRuns++
 	*remediatedHead = pr.head
-	cfg.logf("PR #%d has %s failing (%s) — dispatching remediation",
-		prNumber, plural(len(pr.failing), "check"), strings.Join(pr.failing, ", "))
+	cfg.narrate(sevError, "Checks failed on PR #%d: %s — %s", prNumber, strings.Join(pr.failing, ", "), fixRunNote)
 	if rerr := remediateChecks(ctx, cfg, issue, prNumber, pr.failing, pr.head, st, tally, remChoice); rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -225,9 +223,9 @@ func handleFailingChecks(ctx context.Context, cfg config, issue, prNumber int, p
 		// head; clearing it just avoids a stale match against whatever the
 		// next dispatch's own head turns out to be.
 		*remediatedHead = ""
-		cfg.logf("check remediation %d/%d failed (%v)", *redRuns, max(cfg.retries, 1), rerr)
+		cfg.narrate(sevWarning, "Fix run %d of %d for the checks failed (%v)", *redRuns, max(cfg.retries, 1), rerr)
 	} else {
-		cfg.logf("remediation finished — GitHub will re-run the checks")
+		cfg.narrate(sevSuccess, "Pushed a fix to PR #%d — GitHub will re-run the checks", prNumber)
 	}
 	return nil
 }
@@ -259,7 +257,7 @@ func handleReviewOutstanding(ctx context.Context, cfg config, issue, prNumber in
 	}
 	*reviewRuns++
 	*remediatedReview, *remediatedReviewHead = pr.reviewedAt, pr.head
-	cfg.logf("PR #%d has changes requested — dispatching remediation", prNumber)
+	cfg.narrate(sevWarning, "Changes requested on PR #%d — %s", prNumber, fixRunNote)
 	if rerr := remediateReview(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice); rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -273,12 +271,18 @@ func handleReviewOutstanding(ctx context.Context, cfg config, issue, prNumber in
 		// left for the cross-poll comparison above to add by remembering
 		// this review/head pair.
 		*remediatedReview, *remediatedReviewHead = time.Time{}, ""
-		cfg.logf("review remediation %d/%d failed (%v)", *reviewRuns, max(cfg.retries, 1), rerr)
+		cfg.narrate(sevWarning, "Fix run %d of %d for the review failed (%v)", *reviewRuns, max(cfg.retries, 1), rerr)
 	} else {
-		cfg.logf("remediation finished — waiting for the reviewer to look again")
+		// Not "pushed": a review answered with screenshots alone moves no
+		// head (shotsAnswer), and is still a finished run.
+		cfg.narrate(sevSuccess, "Answered the review on PR #%d — waiting for the reviewer to look again", prNumber)
 	}
 	return nil
 }
+
+// fixRunNote ends every line that sends a run at an open PR, so a reader —
+// or a test counting dispatches — finds them all by one phrase.
+const fixRunNote = "sending a fix run"
 
 // errNoPush marks a remediation run that exited cleanly but never moved the
 // branch head — a run that only edits files and stops is not finished, it is
@@ -545,8 +549,8 @@ func postSummary(ctx context.Context, cfg config, prNumber int, tally issueTally
 		return
 	}
 	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(prNumber), "--body", summaryComment(tally)); err != nil {
-		cfg.narrate(sevWarning, "could not comment the run summary on PR #%d (%v) — the shift continues", prNumber, err)
+		cfg.narrate(sevWarning, "Could not comment the run summary on PR #%d (%v) — the shift continues", prNumber, err)
 		return
 	}
-	cfg.logf("commented the run summary on PR #%d", prNumber)
+	cfg.logf("Commented the run summary on PR #%d", prNumber)
 }

@@ -25,7 +25,7 @@ func waitForReply(ctx context.Context, cfg config, issue int, baseline int64) er
 		}
 		comments, err := issueComments(ctx, cfg, issue)
 		if err != nil {
-			cfg.narrate(sevWarning, "transient: checking #%d comments failed (%v) — will retry", issue, err)
+			cfg.narrate(sevWarning, "Transient: checking #%d comments failed (%v) — will retry", issue, err)
 			continue
 		}
 		if replyArrived(comments, baseline) {
@@ -35,7 +35,7 @@ func waitForReply(ctx context.Context, cfg config, issue int, baseline int64) er
 		// so only when a new bot comment caused it, and otherwise waits out the
 		// full poll without a line per peek.
 		if note := botsOnly(comments, baseline); full || note != lastNote {
-			cfg.logf("issue #%d still awaiting a reply%s — %s", issue, note, nextCheck(cfg))
+			cfg.logf("Issue #%d still awaiting a reply%s — %s", issue, note, nextCheck(cfg))
 			lastNote = note
 		}
 	}
@@ -74,12 +74,12 @@ func botsOnly(comments []issueComment, baseline int64) string {
 func awaitAnswer(ctx context.Context, cfg config, blocked []int, states map[int]*issueState) (int, error) {
 	for _, issue := range blocked {
 		if st := states[issue]; st == nil || !st.awaiting {
-			cfg.logf("issue #%d was already labelled %q when this shift reached it — re-running it "+
+			cfg.logf("Issue #%d was already labelled %q when this shift reached it — re-running it "+
 				"to see whether the answer is on the thread", issue, awaitingAnswerLabel)
 			return issue, nil
 		}
 	}
-	cfg.logf("nothing else to work — waiting for a reply on %s, %s",
+	cfg.narrate(sevTurn, "Your turn: nothing else to work until you reply on %s — %s",
 		issueRefs(blocked), nextCheck(cfg))
 	watches := make([]*etagWatch, len(blocked))
 	for i, issue := range blocked {
@@ -134,14 +134,14 @@ func replyOn(ctx context.Context, cfg config, issues []int, states map[int]*issu
 			if ctx.Err() != nil {
 				return 0, false, ctx.Err()
 			}
-			cfg.narrate(sevWarning, "transient: checking #%d comments failed (%v) — will retry", issue, err)
+			cfg.narrate(sevWarning, "Transient: checking #%d comments failed (%v) — will retry", issue, err)
 			// Unread, so not known to be anything but a bot: keep waiting.
 			newBots = true
 			continue
 		}
 		baseline := states[issue].baseline
 		if replyArrived(comments, baseline) {
-			cfg.logf("somebody replied on #%d — re-running to fold the answers in", issue)
+			cfg.logf("Somebody replied on #%d — re-running to fold the answers in", issue)
 			states[issue].answered = true
 			return issue, false, nil
 		}
@@ -150,7 +150,7 @@ func replyOn(ctx context.Context, cfg config, issues []int, states map[int]*issu
 			newBots = true
 		}
 		if note != "" && (full || note != notes[issue]) {
-			cfg.logf("issue #%d still awaiting a reply%s", issue, note)
+			cfg.logf("Issue #%d still awaiting a reply%s", issue, note)
 			notes[issue] = note
 		}
 	}

@@ -245,7 +245,7 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 		// Before the label declarations below: the create's own retry declares
 		// the one label it needs, and a dry run declares nothing.
 		if cfg.dryRun {
-			cfg.logf("would file an issue labelled %s and work it, titled by %s or else %q — nothing filed or asked on a dry run",
+			cfg.logf("Would file an issue labelled %s and work it, titled by %s or else %q — nothing filed or asked on a dry run",
 				designLabel, briefTitleModel, designIssueTitle(opt.brief, briefSummary{}, false))
 			return 0, nil
 		}
@@ -253,7 +253,7 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 		if err != nil {
 			return 0, fmt.Errorf("could not file the design issue: %w — open it by hand and pass -issue", err)
 		}
-		cfg.logf("filed issue #%d for the brief, labelled %s — rerun with -issue %d if this run stops early", n, designLabel, n)
+		cfg.logf("Filed issue #%d for the brief, labelled %s — rerun with -issue %d if this run stops early", n, designLabel, n)
 		issue = n
 	}
 	if opt.refresh != "" {
@@ -405,15 +405,15 @@ func checkDesignIssue(ctx context.Context, cfg config, issue int) (labelled bool
 // run itself doesn't need it.
 func labelDesignIssue(ctx context.Context, cfg config, issue int) {
 	if cfg.dryRun {
-		cfg.logf("issue #%d has no %q label — a real run would add it", issue, designLabel)
+		cfg.logf("Issue #%d has no %q label — a real run would add it", issue, designLabel)
 		return
 	}
 	if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(issue), "--add-label", designLabel); err != nil {
-		cfg.narrate(sevWarning, "could not add the %q label to #%d (%v) — add it by hand, or polako work may pick the issue up",
+		cfg.narrate(sevWarning, "Could not add the %q label to #%d (%v) — add it by hand, or polako work may pick the issue up",
 			designLabel, issue, err)
 		return
 	}
-	cfg.logf("issue #%d: added the %q label, so polako work leaves it alone", issue, designLabel)
+	cfg.logf("Issue #%d: added the %q label, so polako work leaves it alone", issue, designLabel)
 }
 
 // designPairs is work's startup recap minus what doesn't apply to one named
@@ -422,19 +422,19 @@ func designPairs(cfg config) [][2]string {
 	var pairs [][2]string
 	for _, p := range preflightPairs(cfg) {
 		switch p[0] {
-		case "shift":
+		case "Shift":
 			// stats skips design kinds, so its -shift pointer would name an
 			// empty report — resumeHint drops it for the same reason.
 			continue
-		case "dry-run":
+		case "Dry run":
 			p[1] = "printing the invocation only — no claude run, no GitHub write, no run data"
-		case "notify":
+		case "Notify":
 			p[1] = cfg.notifyCmd + " — on park, question, early stop"
 		}
 		pairs = append(pairs, p)
 	}
 	if cfg.strictOrder {
-		pairs = append(pairs, [2]string{"wait", "on — a question waits on the thread for a reply instead of exiting"})
+		pairs = append(pairs, [2]string{"Wait", "on — a question waits on the thread for a reply instead of exiting"})
 	}
 	return pairs
 }
@@ -449,7 +449,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 	// Before the pickup, as drain does: a design issue merged by hand since
 	// the last run left a worktree nothing else revisits.
 	tidySweep(ctx, cfg, 0)
-	cfg.narrate(sevSection, "=== issue #%d ===", issue)
+	cfg.narrate(sevSection, "=== Issue #%d ===", issue)
 	st := &issueState{}
 	err := processIssue(ctx, cfg, issue, st)
 	reason, parked := parkReason(err)
@@ -458,7 +458,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 		// stillWaiting, the same as a drain's put-down issue.
 		st.awaiting, st.baseline = true, deferred.baseline
 		s.states[issue] = st
-		cfg.logf("issue #%d is waiting on your answer — reply on the thread; the next polako work shift "+
+		cfg.narrate(sevTurn, "Your turn: answer the question on #%d — the next polako work shift "+
 			"picks it up, or rerun polako design -issue %d", issue, issue)
 		err = nil
 	} else if parked {
@@ -487,7 +487,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 // chaining plan onto it would turn the merge into a trigger.
 func designHandOff(ctx context.Context, cfg config, issue int, st *issueState) {
 	if st.closedNoChange {
-		cfg.logf("issue #%d was closed with no change needed — no design doc to hand off", issue)
+		cfg.logf("Issue #%d was closed with no change needed — no design doc to hand off", issue)
 		return
 	}
 	merged, doc := "its PR merged", ""
@@ -496,10 +496,10 @@ func designHandOff(ctx context.Context, cfg config, issue int, st *issueState) {
 		doc = designDocOf(ctx, cfg, pr.Number)
 	}
 	if doc != "" {
-		cfg.logf("issue #%d: %s — next: `polako plan -design %s` proposes its tickets", issue, merged, doc)
+		cfg.logf("Issue #%d: %s — next: `polako plan -design %s` proposes its tickets", issue, merged, doc)
 		return
 	}
-	cfg.logf("issue #%d: %s — `polako status` lists the new design doc as draft; "+
+	cfg.logf("Issue #%d: %s — `polako status` lists the new design doc as draft; "+
 		"`polako plan -design <that doc>` proposes its tickets", issue, merged)
 }
 

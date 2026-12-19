@@ -35,7 +35,7 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	ready, blocked := q.ready, q.blocked
 	for _, c := range q.containers {
 		if c.finished() && !c.held {
-			cfg.logf("epic #%d: all %s closed — would comment on it and close it", c.number, plural(c.total, "sub-issue"))
+			cfg.logf("Epic #%d: all %s closed — would comment on it and close it", c.number, plural(c.total, "sub-issue"))
 		}
 	}
 	// What the operator would see if they ran it for real, in the two queues
@@ -47,14 +47,14 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 		return queue
 	}
 	if queue := workable(ready); len(queue) > 0 {
-		cfg.logf("ready: %s", issueRefs(queue))
+		cfg.logf("Ready: %s", issueRefs(queue))
 	}
 	if waiting := workable(blocked); len(waiting) > 0 {
-		cfg.logf("waiting on an answer: %s", issueRefs(waiting))
+		cfg.logf("Waiting on an answer: %s", issueRefs(waiting))
 	}
 	logHeldBack(cfg, q.heldBack, cfg.skip)
 	if len(q.taken) > 0 {
-		cfg.logf("skipping, claimed by someone else: %s", takenRefs(q.taken))
+		cfg.logf("Skipping, claimed by someone else: %s", takenRefs(q.taken))
 	}
 	// The drain takes the lowest ready issue — the lowest one this account
 	// holds first, with claims on. With none, it runs the lowest issue
@@ -66,7 +66,7 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 		issue = pickLowest(blocked, cfg.skip)
 	}
 	if issue == 0 {
-		cfg.logf("no open issues — nothing to work")
+		cfg.logf("No open issues — nothing to work")
 		return nil
 	}
 	return printIssueInvocation(ctx, cfg, issue, out)
@@ -97,7 +97,7 @@ func printIssueInvocation(ctx context.Context, cfg config, issue int, out io.Wri
 		default:
 			next = "park the issue for a human"
 		}
-		cfg.logf("issue #%d already has PR #%d (%s) on branch %s — it would %s "+
+		cfg.logf("Issue #%d already has PR #%d (%s) on branch %s — it would %s "+
 			"rather than run claude: %s", issue, pr.Number, pr.State, branch, next, pr.URL)
 		return nil
 	}
@@ -111,7 +111,7 @@ func printIssueInvocation(ctx context.Context, cfg config, issue int, out io.Wri
 	policy := newRunPolicy(cfg)
 	policy.labels, policy.size = issuePickupPolicy(ctx, cfg, issue)
 	runCfg = policy.choose(reasonImplement).apply(runCfg)
-	cfg.logf("issue #%d would be worked next; the invocation follows on stdout", issue)
+	cfg.logf("Issue #%d would be worked next; the invocation follows on stdout", issue)
 	if runCfg.remote {
 		// Under -remote the prompt travels on stdin (see remoteStdin), not
 		// argv — the printed invocation alone would no longer show it, so

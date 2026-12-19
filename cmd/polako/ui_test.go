@@ -69,8 +69,8 @@ func TestShiftLogFailureWarnsOnceAndNeverStopsNarration(t *testing.T) {
 	fw := &failWriter{}
 	u := &ui{terminal: &term, file: fw}
 
-	emitM(u, []byte("=== issue #1 ===\n"))
-	emitM(u, []byte("=== issue #2 ===\n"))
+	emitM(u, []byte("=== Issue #1 ===\n"))
+	emitM(u, []byte("=== Issue #2 ===\n"))
 
 	if got := strings.Count(term.String(), "shift log not written"); got != 1 {
 		t.Errorf("warned %d times, want exactly once: %q", got, term.String())
@@ -78,7 +78,7 @@ func TestShiftLogFailureWarnsOnceAndNeverStopsNarration(t *testing.T) {
 	if !strings.Contains(term.String(), "-log off") {
 		t.Errorf("the warning should say how to silence it: %q", term.String())
 	}
-	if !strings.Contains(term.String(), "=== issue #2 ===") {
+	if !strings.Contains(term.String(), "=== Issue #2 ===") {
 		t.Errorf("narration should continue past a dead log: %q", term.String())
 	}
 	if fw.n < 2 {
@@ -151,12 +151,14 @@ func replayStream(t *testing.T, u *ui, lines ...string) *runReport {
 	if rep.hasResult {
 		sev, line := finishLine(rep)
 		u.narrate(sev, "%s", line)
+		u.detailf("%s", finishDetail(rep))
 	}
 	return rep
 }
 
-// The terminal's audience is an operator glancing over: a healthy run is a
-// pair of lines, and the conversation between them belongs to the shift log.
+// The terminal's audience is an operator glancing over: a healthy run is its
+// finish line, and the conversation before it — the session's start
+// included — belongs to the shift log.
 func TestQuietTerminalShowsARunAsMilestones(t *testing.T) {
 	t.Parallel()
 	var term, file bytes.Buffer
@@ -169,17 +171,16 @@ func TestQuietTerminalShowsARunAsMilestones(t *testing.T) {
 		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":4.12,"result":"Done."}`,
 	)
 
-	for _, want := range []string{"session started (model claude-opus-5", "finished (ok) — 74 turns"} {
-		if !strings.Contains(term.String(), want) {
-			t.Errorf("terminal missing the %q milestone\ngot:\n%s", want, term.String())
-		}
+	if want := "Finished · 19m1s · $4.12"; !strings.Contains(term.String(), want) {
+		t.Errorf("terminal missing the %q milestone\ngot:\n%s", want, term.String())
 	}
-	for _, quiet := range []string{"Gathering context", "→ Bash", "Done."} {
+	for _, quiet := range []string{"Session started", "74 turns", "Gathering context", "→ Bash", "Done."} {
 		if strings.Contains(term.String(), quiet) {
 			t.Errorf("the terminal should not carry %q — that is the shift log's job\ngot:\n%s", quiet, term.String())
 		}
 	}
-	for _, want := range []string{"session started", "Gathering context", "→ Bash: gh issue view 48", "Done.", "finished (ok)"} {
+	for _, want := range []string{"Session started (model claude-opus-5", "Gathering context", "→ Bash: gh issue view 48",
+		"Done.", "Finished · 19m1s · $4.12", "74 turns"} {
 		if !strings.Contains(file.String(), want) {
 			t.Errorf("shift log missing %q\ngot:\n%s", want, file.String())
 		}
@@ -223,20 +224,23 @@ func TestBackgroundTaskWakeupsDoNotRepeatTheMilestones(t *testing.T) {
 			`"usage":{"input_tokens":20,"output_tokens":20000,"cache_read_input_tokens":2060000,"cache_creation_input_tokens":6000}}`,
 	)
 
-	if got := strings.Count(term.String(), "session started"); got != 1 {
-		t.Errorf("terminal shows %d \"session started\", want 1\ngot:\n%s", got, term.String())
+	if got := strings.Count(file.String(), "Session started"); got != 1 {
+		t.Errorf("shift log shows %d \"Session started\", want 1\ngot:\n%s", got, file.String())
 	}
-	if got := strings.Count(term.String(), "finished ("); got != 1 {
+	if got := strings.Count(term.String(), "Finished"); got != 1 {
 		t.Errorf("terminal shows %d finish lines, want 1\ngot:\n%s", got, term.String())
 	}
 	// The one finish line is the whole run's standing — turns and wall summed
 	// across both result events (16+74, 61s+1141s), cost the last event's
 	// cumulative figure (issue #227), tokens the summed usage blocks.
-	if !strings.Contains(term.String(), "finished (ok) — 90 turns, 20m2s, 3.1M tokens (36k out), $29.57") {
+	if !strings.Contains(term.String(), "Finished · 20m2s · $29.57") {
 		t.Errorf("terminal finish line is not the run's standing\ngot:\n%s", term.String())
 	}
+	if !strings.Contains(file.String(), "90 turns, 3.1M tokens (36k out)") {
+		t.Errorf("shift log is missing the run's turns and tokens\ngot:\n%s", file.String())
+	}
 	// The shift log still keeps every wakeup, worded for what it is.
-	if !strings.Contains(file.String(), "resumed after a background task") {
+	if !strings.Contains(file.String(), "Resumed after a background task") {
 		t.Errorf("shift log missing the repeated init\ngot:\n%s", file.String())
 	}
 }
@@ -255,13 +259,13 @@ func TestFinishLineReflectsTheFinalState(t *testing.T) {
 			`{"type":"result","subtype":"error_max_turns","num_turns":9,"is_error":true}`,
 			`{"type":"result","subtype":"success","num_turns":40,"duration_ms":600000,"total_cost_usd":5.00}`,
 		)
-		if strings.Contains(term.String(), "ERROR") {
+		if strings.Contains(term.String(), "error") {
 			t.Errorf("an earlier error result must not be the operator's last word\ngot:\n%s", term.String())
 		}
 		// is_error is the final event's (a clean success); turns are summed
 		// across both result events, 9 + 40 (issue #227).
-		if !strings.Contains(term.String(), "finished (ok) — 49 turns") {
-			t.Errorf("terminal missing the run's real finish\ngot:\n%s", term.String())
+		if !strings.Contains(term.String(), "Finished · 10m · $5.00") || !strings.Contains(file.String(), "49 turns") {
+			t.Errorf("missing the run's real finish\nterminal:\n%s\nlog:\n%s", term.String(), file.String())
 		}
 	})
 	t.Run("a run that ends in error says so", func(t *testing.T) {
@@ -272,7 +276,7 @@ func TestFinishLineReflectsTheFinalState(t *testing.T) {
 			`{"type":"result","subtype":"success","num_turns":10}`,
 			`{"type":"result","subtype":"error_max_turns","num_turns":9,"is_error":true}`,
 		)
-		if !strings.Contains(term.String(), "finished (ERROR: error_max_turns)") {
+		if !strings.Contains(term.String(), "Finished with an error (error_max_turns)") {
 			t.Errorf("a run ending in error must say so on the terminal\ngot:\n%s", term.String())
 		}
 	})
@@ -426,7 +430,7 @@ func TestShiftLogFailureWarningStampsTTYTimeOnlyAndDim(t *testing.T) {
 	fw := &failWriter{}
 	u := &ui{terminal: &term, stamp: stampTTYDim, style: styler{on: true}, file: fw}
 
-	emitM(u, []byte("=== issue #1 ===\n"))
+	emitM(u, []byte("=== Issue #1 ===\n"))
 
 	if !strings.Contains(term.String(), "shift log not written") {
 		t.Errorf("the warning should still fire on a TTY, got: %q", term.String())
@@ -492,10 +496,10 @@ func TestStyleForGatesColour(t *testing.T) {
 	}
 }
 
-// TestRenderStylesBySeverityNotWording replaces the old wording-matching
-// assertion: the exact same wording renders a different colour depending on
-// the severity declared alongside it, and unrelated wording sharing a
-// severity gets the same colour — proving render never looks at the text.
+// TestRenderStylesBySeverityNotWording: the exact same wording renders a
+// different mark depending on the severity declared alongside it, and
+// unrelated wording sharing a severity gets the same mark — proving render
+// never looks at the text. Only the mark is coloured; the words are not.
 func TestRenderStylesBySeverityNotWording(t *testing.T) {
 	t.Parallel()
 	s := styler{on: true}
@@ -504,28 +508,44 @@ func TestRenderStylesBySeverityNotWording(t *testing.T) {
 		in   string
 		want string
 	}{
-		{sevSection, "=== issue #14 ===\n", "\x1b[1m=== issue #14 ===\x1b[0m\n"},
-		{sevSuccess, "finished (ok) — 74 turns, 19m1s, $4.12\n", "\x1b[32mfinished (ok) — 74 turns, 19m1s, $4.12\x1b[0m\n"},
-		{sevError, "[claude] finished (ERROR: error_max_turns)\n", "\x1b[31m[claude] finished (ERROR: error_max_turns)\x1b[0m\n"},
-		{sevWarning, "transient: listing open issues failed\n", "\x1b[33mtransient: listing open issues failed\x1b[0m\n"},
-		{sevSettings, "-remote is on, registering with Remote Control\n", "\x1b[2m-remote is on, registering with Remote Control\x1b[0m\n"},
-		{sevProgress, "PR #61 open — waiting for merge\n", "PR #61 open — waiting for merge\n"}, // default: plain
-		// The same wording a semantic severity would colour, declared as
-		// progress instead, must stay plain — proving the colour follows the
+		{sevSection, "=== Issue #14 ===\n", "\x1b[1m=== Issue #14 ===\x1b[0m\n"},
+		{sevSuccess, "PR #61 merged\n", "\x1b[32m✓\x1b[0m PR #61 merged\n"},
+		{sevError, "[claude] Finished with an error\n", "\x1b[31mX\x1b[0m [claude] Finished with an error\n"},
+		{sevWarning, "Transient: listing open issues failed\n", "\x1b[33m!\x1b[0m Transient: listing open issues failed\n"},
+		{sevTurn, "Your turn: review and merge PR #61\n", "\x1b[36m→\x1b[0m Your turn: review and merge PR #61\n"},
+		{sevSettings, "  Model  opus\n", "\x1b[2m  Model  opus\x1b[0m\n"},
+		{sevHint, "`claude --resume abc` reopens #14's last run\n", "\x1b[2m  `claude --resume abc` reopens #14's last run\x1b[0m\n"},
+		// Progress takes no mark but the mark's width, so its words line up
+		// under a marked line's.
+		{sevProgress, "[claude] Reading the issue…\n", "  [claude] Reading the issue…\n"},
+		// The same wording a semantic severity would mark, declared as
+		// progress instead, must stay unmarked — the mark follows the
 		// declared severity, not anything render can read off the text.
-		{sevProgress, "finished (ok) — 1 turn, 1s, $0.00\n", "finished (ok) — 1 turn, 1s, $0.00\n"},
+		{sevProgress, "PR #61 merged\n", "  PR #61 merged\n"},
 	}
 	for _, tc := range cases {
 		if got := s.render(tc.in, true, tc.sev); got != tc.want {
 			t.Errorf("render(%q, sev=%v) = %q, want %q", tc.in, tc.sev, got, tc.want)
 		}
 	}
-	if got := s.render("[claude] → Bash: ls\n", false, sevError); got != "\x1b[2m[claude] → Bash: ls\x1b[0m\n" {
-		t.Errorf("detail renders dim regardless of severity, got %q", got)
+	if got := s.render("[claude] → Bash: ls\n", false, sevError); got != "\x1b[2m  [claude] → Bash: ls\x1b[0m\n" {
+		t.Errorf("detail renders dim and unmarked regardless of severity, got %q", got)
 	}
+}
+
+// TestPlainRenderHasNoMarks: a pipe, NO_COLOR, TERM=dumb and Windows all get
+// a styler that is off, and every severity then passes through as the words
+// alone — no mark, no indent — which is what a redirected transcript and
+// every grep over one has always seen.
+func TestPlainRenderHasNoMarks(t *testing.T) {
+	t.Parallel()
 	off := styler{}
-	if got := off.render("=== issue #14 ===\n", true, sevSection); got != "=== issue #14 ===\n" {
-		t.Errorf("a styler that is off must pass lines through untouched, got %q", got)
+	for sev := sevProgress; sev <= sevHint; sev++ {
+		for _, milestone := range []bool{true, false} {
+			if got := off.render("PR #61 merged\n", milestone, sev); got != "PR #61 merged\n" {
+				t.Errorf("render(sev=%v, milestone=%v) with styling off = %q, want the line untouched", sev, milestone, got)
+			}
+		}
 	}
 }
 

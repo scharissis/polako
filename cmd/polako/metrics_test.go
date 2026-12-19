@@ -602,7 +602,7 @@ func TestRecorderFailsQuietlyAndOnlyOnce(t *testing.T) {
 	for range 3 {
 		cfg.rec.recordIssue(cfg, 1, 0, issueMerged, "", prFacts{}, issueUsageSamples{}, "")
 	}
-	if n := strings.Count(buf.String(), "run data not recorded"); n != 1 {
+	if n := strings.Count(buf.String(), "Run data not recorded"); n != 1 {
 		t.Errorf("warned %d times, want exactly 1\ngot:\n%s", n, buf.String())
 	}
 }

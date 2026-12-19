@@ -114,7 +114,7 @@ func resolveClaims(ctx context.Context, cfg config, issues []ghIssue) (claimView
 			}
 			// Left unresolved, the issue reads as taken: skipping an issue
 			// this pass costs less than two shifts working it.
-			cfg.narrate(sevWarning, "could not read who claimed #%d first (%v) — leaving it alone this pass",
+			cfg.narrate(sevWarning, "Could not read who claimed #%d first (%v) — leaving it alone this pass",
 				is.Number, err)
 			continue
 		}

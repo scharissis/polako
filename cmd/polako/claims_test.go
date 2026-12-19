@@ -125,7 +125,7 @@ func TestPreflightWithClaimsOnLetsATriageAccountThrough(t *testing.T) {
 	if !cfg.claims || cfg.claimsViewer != "bob" {
 		t.Errorf("claims = %v, viewer %q; want on as bob", cfg.claims, cfg.claimsViewer)
 	}
-	if !slices.Contains(preflightPairs(cfg), [2]string{"claims", "on — this shift runs as bob"}) {
+	if !slices.Contains(preflightPairs(cfg), [2]string{"Claims", "on — this shift runs as bob"}) {
 		t.Errorf("startup recap has no claims row: %v", preflightPairs(cfg))
 	}
 }

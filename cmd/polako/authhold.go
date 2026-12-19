@@ -39,7 +39,7 @@ func (s *shift) authHold(ctx context.Context, issue int) error {
 		return fetchOriginError(s.cfg.dir, fmt.Errorf("polako's own git fetch failed to authenticate at %s in a row",
 			plural(s.authStreak, "pickup")))
 	}
-	s.cfg.narrate(sevWarning, "issue #%d: no run started and nothing parked, since polako's own git fetch "+
+	s.cfg.narrate(sevWarning, "Issue #%d: no run started and nothing parked, since polako's own git fetch "+
 		"could not authenticate — trying the pickup again in %s (%d of %d before the shift stops)",
 		issue, s.cfg.poll, s.authStreak, authHoldLimit)
 	return sleep(ctx, s.cfg.poll)
@@ -48,6 +48,6 @@ func (s *shift) authHold(ctx context.Context, issue int) error {
 // authSummaryLine is the exit summary's one auth line — once for the shift
 // rather than repeated per issue, so an operator sees one number.
 func authSummaryLine(n int) string {
-	return fmt.Sprintf("  auth    polako's own git fetch failed to authenticate at %s this shift "+
+	return fmt.Sprintf("  Auth    polako's own git fetch failed to authenticate at %s this shift "+
 		"— no run started after one; check git access in -dir if it keeps happening", plural(n, "pickup"))
 }

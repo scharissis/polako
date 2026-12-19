@@ -224,7 +224,7 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 	for i, c := range pr.commands {
 		ids[i] = c.id
 	}
-	cfg.logf("PR #%d has %s — dispatching remediation", prNumber, commandWaitingNote)
+	cfg.narrate(sevWarning, "PR #%d has a /polako %s — %s", prNumber, commandWaitingNote, fixRunNote)
 	// beforeHead is left empty: runRemediation's check knows only a push,
 	// and a reply in words finishes this run too.
 	rerr := runRemediation(ctx, cfg, issue, prNumber, reasonComment, remChoice,
@@ -244,7 +244,7 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 			return authAdvice(rerr)
 		}
 		*fails++
-		cfg.logf("comment remediation %d/%d failed (%v)", *fails, max(cfg.retries, 1), rerr)
+		cfg.narrate(sevWarning, "Fix run %d of %d for the comment failed (%v)", *fails, max(cfg.retries, 1), rerr)
 		if *fails >= max(cfg.retries, 1) {
 			return park(parkComment, "the /polako comment on PR #%d still isn't answered after %d "+
 				"failed runs — needs a human."+remediationMaySayWhy(prNumber), prNumber, *fails)
@@ -258,11 +258,15 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 	for _, id := range ids {
 		st.answeredComments[id] = true
 		if _, err := gh(ctx, cfg, "api", "-X", "POST", reactionsPath(id), "-f", "content=eyes"); err != nil {
-			cfg.narrate(sevWarning, "could not mark comment %d on PR #%d handled (%v) — this shift "+
+			cfg.narrate(sevWarning, "Could not mark comment %d on PR #%d handled (%v) — this shift "+
 				"won't act on it again, but a restarted one will", id, prNumber, err)
 		}
 	}
-	cfg.logf("comment remediation finished")
+	what := "the /polako comment"
+	if len(ids) > 1 {
+		what = fmt.Sprintf("%d /polako comments", len(ids))
+	}
+	cfg.narrate(sevSuccess, "Answered %s on PR #%d", what, prNumber)
 	return nil
 }
 
@@ -281,7 +285,7 @@ func skipInFlight(cfg config, prNumber int, st *issueState, dispatched []int64, 
 			st.answeredComments = map[int64]bool{}
 		}
 		st.answeredComments[c.id] = true
-		cfg.narrate(sevWarning, "comment %d on PR #%d landed while a run was working, so it may be "+
+		cfg.narrate(sevWarning, "Comment %d on PR #%d landed while a run was working, so it may be "+
 			"the run's own — skipped this shift. If it's yours, post it again", c.id, prNumber)
 	}
 }

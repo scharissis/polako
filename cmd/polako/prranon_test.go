@@ -183,7 +183,7 @@ func TestDrainNotesRanOnInThePRBody(t *testing.T) {
 	if got != want {
 		t.Errorf("PR body:\n got %q\nwant %q\nlog:\n%s", got, want, buf.String())
 	}
-	if n := strings.Count(buf.String(), "noted on PR #42 which provider"); n != 2 {
+	if n := strings.Count(buf.String(), "Noted on PR #42 which provider"); n != 2 {
 		t.Errorf("logged %d ran-on writes, want 2 (implement, rebase)\n%s", n, buf.String())
 	}
 	if strings.Contains(term.String(), "noted on PR") {
@@ -210,7 +210,7 @@ func TestDrainCarriesOnWhenTheRanOnWriteFails(t *testing.T) {
 	if strings.Contains(st.PRs["issue-1"].Body, ranOnBegin) {
 		t.Errorf("the failed edit still wrote the block: %q", st.PRs["issue-1"].Body)
 	}
-	if want := "could not note on PR #42 which provider, model and effort ran on it"; !strings.Contains(buf.String(), want) {
+	if want := "Could not note on PR #42 which provider, model and effort ran on it"; !strings.Contains(buf.String(), want) {
 		t.Errorf("log is missing %q\n%s", want, buf.String())
 	}
 }
@@ -220,8 +220,8 @@ func TestDrainCarriesOnWhenTheRanOnWriteFails(t *testing.T) {
 const gh502 = `non-200 OK status code: 502 Bad Gateway body: "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n</body>\r\n</html>\r\n"`
 
 const (
-	ranOnNoted  = "noted on PR #42 which provider"
-	ranOnFailed = "could not note on PR #42"
+	ranOnNoted  = "Noted on PR #42 which provider"
+	ranOnFailed = "Could not note on PR #42"
 	ranOnAuth   = "gh auth status"
 	ranOnServer = "GitHub had a server error"
 )
@@ -265,7 +265,7 @@ func TestWriteRanOnRetriesAFailedEdit(t *testing.T) {
 	if !strings.Contains(st.PRs["issue-1"].Body, "- c (implement)") {
 		t.Errorf("the third try didn't land the block: %q\n%s", st.PRs["issue-1"].Body, log)
 	}
-	if n := strings.Count(log, "transient: noting on PR #42"); n != 2 {
+	if n := strings.Count(log, "Transient: noting on PR #42"); n != 2 {
 		t.Errorf("logged %d retries, want 2:\n%s", n, log)
 	}
 	if !strings.Contains(log, ranOnNoted) || strings.Contains(log, ranOnFailed) {
@@ -326,7 +326,7 @@ func TestWriteRanOnWarnsOnceWhenTheBodyCannotBeRead(t *testing.T) {
 		t.Errorf("an unread body was edited: %q", final.PRs["issue-1"].Body)
 	}
 	log := buf.String()
-	if strings.Count(log, ranOnFailed) != 1 || strings.Count(log, "transient:") != ghReads-1 || !strings.Contains(log, " pr view 42") {
+	if strings.Count(log, ranOnFailed) != 1 || strings.Count(log, "Transient:") != ghReads-1 || !strings.Contains(log, " pr view 42") {
 		t.Errorf("want %d retries and one warning naming the read:\n%s", ghReads-1, log)
 	}
 }

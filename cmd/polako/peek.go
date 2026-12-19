@@ -74,9 +74,14 @@ func peeking(cfg config, watches []*etagWatch) bool {
 // is which.
 func nextCheck(cfg config) string {
 	if !peekOn(cfg) {
-		return "next check in " + cfg.poll.String()
+		return "next check in " + dur(cfg.poll)
 	}
-	return fmt.Sprintf("next full check in %s, a free one every %s", cfg.poll, cfg.peek)
+	// dur would round a test's millisecond peek down to "0s".
+	peek := cfg.peek.String()
+	if cfg.peek >= time.Second {
+		peek = dur(cfg.peek)
+	}
+	return fmt.Sprintf("next full check in %s, a free one every %s", dur(cfg.poll), peek)
 }
 
 // waitForChange sleeps until deadline, peeking at each watch every cfg.peek on

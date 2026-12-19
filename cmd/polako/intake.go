@@ -255,7 +255,7 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 			cfg.repo, err)
 	}
 
-	cfg.logf("running %s %s — capped at %s", cfg.skill, spec.announceTarget, plural(opt.maxIssues, "issue"))
+	cfg.logf("Running %s %s — capped at %s", cfg.skill, spec.announceTarget, plural(opt.maxIssues, "issue"))
 	started := time.Now()
 	rep, runErr := execClaude(ctx, cfg, spec.prompt, "", cfg.skill, 0)
 	// Timed here, before the label pass, so the record's wall time is the run's
@@ -273,7 +273,7 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 	passCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 	defer cancel()
 	if ctx.Err() != nil {
-		cfg.narrate(sevWarning, "the run was interrupted — still normalising anything it created before exiting")
+		cfg.narrate(sevWarning, "The run was interrupted — still normalising anything it created before exiting")
 	}
 	milestone := spec.milestone
 	if spec.nameMilestone != nil {

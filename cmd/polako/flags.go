@@ -428,7 +428,7 @@ func parseFlags() config {
 	// Before Parse, so an argument on the command line always wins over a
 	// preference set in the environment.
 	if err := applyEnvDefaults(flag.CommandLine); err != nil {
-		sinks.fatal("%v", err)
+		sinks.fatal("%s", upperFirst(err.Error()))
 	}
 	flag.Parse()
 
@@ -436,7 +436,7 @@ func parseFlags() config {
 	// value would otherwise surface as a usage error an hour in, looking like
 	// a crash. Same exit shape as an unparseable env default above.
 	if err := validatePolicyFlags(&cfg); err != nil {
-		sinks.fatal("%v", err)
+		sinks.fatal("%s", upperFirst(err.Error()))
 	}
 
 	// Answered before anything else a flag implies, so it stays usable on a
@@ -448,7 +448,7 @@ func parseFlags() config {
 	}
 
 	if err := pinConfig(&cfg, local); err != nil {
-		sinks.fatal("%v", err)
+		sinks.fatal("%s", upperFirst(err.Error()))
 	}
 	cfg.verb = "work"
 	cfg.skip = parseSkip(w.skip)

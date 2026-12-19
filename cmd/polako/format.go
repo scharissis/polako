@@ -27,6 +27,18 @@ func orList(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " or " + items[len(items)-1]
 }
 
+// upperFirst puts a phrase into sentence case: what a terminal line starts
+// with when it is built from a phrase that also appears mid-sentence, such as
+// a stage name or a reason that is posted to an issue thread too. Only an
+// ASCII lowercase letter changes, so a line that starts with a flag, a path,
+// a number or a backticked command is left exactly as it is.
+func upperFirst(s string) string {
+	if s == "" || s[0] < 'a' || s[0] > 'z' {
+		return s
+	}
+	return string(s[0]-'a'+'A') + s[1:]
+}
+
 // label renders a record's snake_case value as prose.
 func label(s string) string { return strings.ReplaceAll(s, "_", " ") }
 

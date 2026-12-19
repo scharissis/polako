@@ -149,7 +149,7 @@ func TestDesignHandOffNamesTheDoc(t *testing.T) {
 				PRs:    map[string]*fakePR{"issue-1": {Number: 42, State: "MERGED", Files: files}},
 			})
 			designHandOff(context.Background(), cfg, 1, &issueState{})
-			want := "issue #1: PR #42 merged — next: `polako plan -design docs/designs/dependabot.md` proposes its tickets"
+			want := "Issue #1: PR #42 merged — next: `polako plan -design docs/designs/dependabot.md` proposes its tickets"
 			if files == nil {
 				want = "`polako plan -design <that doc>` proposes its tickets"
 			}
@@ -229,18 +229,18 @@ func TestDesignPairsDropWhatOneIssueDoesNot(t *testing.T) {
 	for _, p := range designPairs(cfg) {
 		rows[p[0]] = p[1]
 	}
-	for _, gone := range []string{"epics", "shift"} {
+	for _, gone := range []string{"Epics", "Shift"} {
 		if _, ok := rows[gone]; ok {
 			t.Errorf("design's recap has a %q row: %v", gone, rows)
 		}
 	}
-	if rows["model"] == "" || rows["run data"] == "" {
+	if rows["Model"] == "" || rows["Run data"] == "" {
 		t.Errorf("design's recap lost the model or run data row: %v", rows)
 	}
-	if strings.Contains(rows["notify"], "backlog") {
-		t.Errorf("notify row promises a backlog event: %q", rows["notify"])
+	if strings.Contains(rows["Notify"], "backlog") {
+		t.Errorf("notify row promises a backlog event: %q", rows["Notify"])
 	}
-	if rows["wait"] == "" {
+	if rows["Wait"] == "" {
 		t.Errorf("-wait on, but no wait row: %v", rows)
 	}
 }
@@ -375,10 +375,10 @@ func TestDesignRunsALabelledIssueToMerge(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"could not sweep finished worktrees", // the sweep ran (against a non-checkout)
-		"issue #1: PR #42 merged",
+		"Could not sweep finished worktrees", // the sweep ran (against a non-checkout)
+		"Issue #1: PR #42 merged",
 		"polako plan -design",
-		"summary: 1 issue merged, 0 issues parked, $0.50 spent",
+		"Summary: 1 issue merged, 0 issues parked, $0.50 spent",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -434,8 +434,8 @@ func TestDesignBriefFilesOneIssueAndWorksIt(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"filed issue #1 for the brief, labelled design",
-		"issue #1: PR #42 merged",
+		"Filed issue #1 for the brief, labelled design",
+		"Issue #1: PR #42 merged",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -601,7 +601,7 @@ func TestDesignExitsZeroOnAQuestion(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"reply on the thread; the next polako work shift picks it up, or rerun polako design -issue 1",
+		"Your turn: answer the question on #1 — the next polako work shift picks it up, or rerun polako design -issue 1",
 		"1 issue awaiting an answer",
 	} {
 		if !strings.Contains(out, want) {

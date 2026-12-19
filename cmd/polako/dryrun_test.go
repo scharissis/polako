@@ -74,16 +74,16 @@ func TestDryRunSaysWhatItWouldDoAndChangesNothing(t *testing.T) {
 
 	said := buf.String()
 	for _, want := range []string{
-		"ready: #1", // #3 is parked and #4 is skipped, so neither is offered
-		"waiting on an answer: #2",
-		"issue #1 would be worked next",
-		"epic #5: all 6 sub-issues closed — would comment on it and close it",
+		"Ready: #1", // #3 is parked and #4 is skipped, so neither is offered
+		"Waiting on an answer: #2",
+		"Issue #1 would be worked next",
+		"Epic #5: all 6 sub-issues closed — would comment on it and close it",
 	} {
 		if !strings.Contains(said, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, said)
 		}
 	}
-	if strings.Contains(said, "session started") {
+	if strings.Contains(said, "Session started") {
 		t.Errorf("a dry run started a claude session:\n%s", said)
 	}
 	for _, unwanted := range []string{"#3", "#4"} {
@@ -114,9 +114,9 @@ func TestDryRunInheritsTheCurationGate(t *testing.T) {
 
 	said := buf.String()
 	for _, want := range []string{
-		"ready: #3\n", // and nothing else on that line
-		"issue #3 would be worked next",
-		"ignoring 1 proposed issue(s) awaiting curation",
+		"Ready: #3\n", // and nothing else on that line
+		"Issue #3 would be worked next",
+		"Ignoring 1 proposed issue(s) awaiting curation",
 	} {
 		if !strings.Contains(said, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, said)
@@ -143,10 +143,10 @@ func TestDryRunNamesOnlyContainersItWouldClose(t *testing.T) {
 	}
 
 	said := buf.String()
-	if !strings.Contains(said, "epic #7: all 2 sub-issues closed — would comment on it and close it") {
+	if !strings.Contains(said, "Epic #7: all 2 sub-issues closed — would comment on it and close it") {
 		t.Errorf("dry run should name the finished, unheld container\ngot:\n%s", said)
 	}
-	if strings.Contains(said, "epic #8") {
+	if strings.Contains(said, "Epic #8") {
 		t.Errorf("dry run named a held container it would not touch\ngot:\n%s", said)
 	}
 }
@@ -171,7 +171,7 @@ func TestDryRunPrintsTheInvocationARunWouldMake(t *testing.T) {
 
 	// Re-splitting the printed line undoes the quoting a paste needs, leaving
 	// the argv itself — which is what a run logs, one space between each.
-	want := "running: " + strings.Join(splitCommand(strings.TrimSpace(out.String())), " ")
+	want := "Running: " + strings.Join(splitCommand(strings.TrimSpace(out.String())), " ")
 	if !strings.Contains(buf.String(), want) {
 		t.Errorf("the dry run printed an invocation no run makes\nwant: %s\ngot:\n%s", want, buf.String())
 	}
@@ -255,7 +255,7 @@ func TestDryRunReportsWhatItWouldDoWithAnExistingPR(t *testing.T) {
 		state string
 		want  string
 	}{
-		{"OPEN", "issue #1 already has PR #42 (OPEN) on branch issue-1 — it would wait on that PR"},
+		{"OPEN", "Issue #1 already has PR #42 (OPEN) on branch issue-1 — it would wait on that PR"},
 		{"MERGED", "PR #42 (MERGED) on branch issue-1 — it would close the issue and move on"},
 		{"CLOSED", "PR #42 (CLOSED) on branch issue-1 — it would park the issue for a human"},
 	} {

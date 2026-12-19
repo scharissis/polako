@@ -232,7 +232,7 @@ func TestSyncDefaultBranchReportsAnUnreachableOrigin(t *testing.T) {
 		}
 	}
 	// Bounded patience first: a network still waking up is not a dead remote.
-	if got := strings.Count(buf.String(), "transient: git fetch origin failed"); got != ghReads-1 {
+	if got := strings.Count(buf.String(), "Transient: git fetch origin failed"); got != ghReads-1 {
 		t.Errorf("fetch was retried %d times, want %d\n%s", got, ghReads-1, buf)
 	}
 }
@@ -403,7 +403,7 @@ func TestSyncDefaultBranchWithoutAnOriginIsNotFatal(t *testing.T) {
 	if err := syncDefaultBranch(context.Background(), config{dir: checkout, ui: testUI(t)}, nil); err != nil {
 		t.Fatalf("err = %v, want a warning and nothing more", err)
 	}
-	if !strings.Contains(buf.String(), "no origin remote to fetch") {
+	if !strings.Contains(buf.String(), "No origin remote to fetch") {
 		t.Errorf("log does not say the sync was skipped:\n%s", buf)
 	}
 }

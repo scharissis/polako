@@ -181,9 +181,9 @@ func TestDrainLosesAClaimRaceAndMovesOn(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"issue #1: #1 (alice, bob) was assigned first — it's theirs, picking another issue",
-		"issue #2: claimed as bob",
-		"summary: 1 issue merged, 0 issues parked",
+		"Issue #1: #1 (alice, bob) was assigned first — it's theirs, picking another issue",
+		"Issue #2: claimed as bob",
+		"Summary: 1 issue merged, 0 issues parked",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -208,7 +208,7 @@ func TestDrainRetriesAFailedClaim(t *testing.T) {
 		t.Errorf("claude ran %d times, want once — after the retried claim", len(got))
 	}
 	out := buf.String()
-	for _, want := range []string{"(1 of 3 before the shift stops)", "issue #1: claimed as bob"} {
+	for _, want := range []string{"(1 of 3 before the shift stops)", "Issue #1: claimed as bob"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
 		}

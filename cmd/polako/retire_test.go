@@ -58,7 +58,7 @@ func TestDrainFilesARetireIssueForAPlainDesign(t *testing.T) {
 			t.Errorf("body is missing %q\ngot: %q", want, retired.Body)
 		}
 	}
-	if want := "retire  #12: docs/designs/foo.md — every issue it proposed is closed"; !strings.Contains(buf.String(), want) {
+	if want := "Retire  #12: docs/designs/foo.md — every issue it proposed is closed"; !strings.Contains(buf.String(), want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, buf.String())
 	}
 }

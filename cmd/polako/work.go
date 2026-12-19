@@ -142,27 +142,23 @@ func resumeHint(cfg config, issue int, st *issueState) {
 		return
 	}
 	if st.remediationSession != "" {
-		cfg.logf("issue #%d: `claude --resume %s` reopens the remediation run that gave up",
-			issue, st.remediationSession)
+		cfg.narrate(sevHint, "`claude --resume %s` reopens #%d's fix run that gave up",
+			st.remediationSession, issue)
 	}
 	if st.session != "" {
-		cfg.logf("issue #%d: `claude --resume %s` reopens what the last skill run on it did",
-			issue, st.session)
-	}
-	// stats skips design kinds, so for a design run it would point at an
-	// empty report.
-	if cfg.shiftID != "" && cfg.verb != designVerb {
-		cfg.logf("issue #%d: `polako stats -shift %s` reports on this shift alone",
-			issue, cfg.shiftID)
+		cfg.narrate(sevHint, "`claude --resume %s` reopens #%d's last run", st.session, issue)
 	}
 	// A permission park's reason names "this shift's log" but cannot carry its
 	// path — the path is exactly the kind of local detail that belongs beside
 	// the resume id, not on the issue thread — so it is repeated here, at the
 	// one park-adjacent line an operator reading only the terminal (or its
-	// scrollback later) is guaranteed to see.
+	// scrollback later) is guaranteed to see. stats skips design kinds, so for
+	// a design run its pointer would name an empty report.
 	if cfg.logPath != "" {
-		cfg.logf("issue #%d: %s has the full transcript, including any refused tool call",
-			issue, cfg.logPath)
+		cfg.narrate(sevHint, "Full transcript, refused tool calls included: %s", cfg.logPath)
+	}
+	if cfg.shiftID != "" && cfg.verb != designVerb {
+		cfg.narrate(sevHint, "`polako stats -shift %s` reports on this shift alone", cfg.shiftID)
 	}
 }
 
@@ -304,7 +300,7 @@ func (s *shift) costGate(ctx context.Context) bool {
 	if s.cfg.maxSessionCost <= 0 || spent < s.cfg.maxSessionCost {
 		return false
 	}
-	reason := fmt.Sprintf("this shift has spent %s of its -max-session-cost of %s — stopping here; "+
+	reason := fmt.Sprintf("This shift has spent %s of its -max-session-cost of %s — stopping here; "+
 		"everything is on GitHub, so raise the budget and start it again to carry on",
 		usd(spent), usd(s.cfg.maxSessionCost))
 	s.cfg.logf("%s", reason)
@@ -400,8 +396,13 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 	switch deferred, isDeferred := deferReason(err); {
 	case isDeferred:
 		st.awaiting, st.baseline = true, deferred.baseline
-		s.cfg.logf("issue #%d is labelled %q — leaving it for a human and working the queue behind it",
-			issue, awaitingAnswerLabel)
+		// -once ends the shift right after this, so promising to move on would
+		// be the line the next one contradicts.
+		next := "moving on until you reply"
+		if s.cfg.once {
+			next = "reply there, then start the shift again"
+		}
+		s.cfg.narrate(sevTurn, "Waiting on your answer on #%d — %s", issue, next)
 	case parked:
 		s.skip[issue] = true
 		s.results = append(s.results, spend(st, issueResult{
@@ -469,7 +470,7 @@ func drain(ctx context.Context, cfg config) error {
 		if issue == 0 {
 			continue // the queue moved while waiting — ask GitHub again
 		}
-		s.cfg.narrate(sevSection, "=== issue #%d ===", issue)
+		s.cfg.narrate(sevSection, "=== Issue #%d ===", issue)
 
 		st := s.states[issue]
 		if st == nil {
@@ -517,7 +518,7 @@ func drain(ctx context.Context, cfg config) error {
 			return s.finish(ctx, err)
 		}
 		if s.cfg.once {
-			s.cfg.logf("-once set — exiting after one issue")
+			s.cfg.logf("-once set — ending the shift after one issue")
 			return s.finish(ctx, nil)
 		}
 	}
@@ -593,22 +594,22 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 	closedNums := make(map[int]bool, len(closed))
 	for _, c := range closed {
 		closedNums[c.number] = true
-		epics = append(epics, fmt.Sprintf("  epic    #%d: all %s closed — closed it",
+		epics = append(epics, fmt.Sprintf("  Epic    #%d: all %s closed — closed it",
 			c.number, plural(c.total, "sub-issue")))
 		if r, ok := retiredByContainer[c.number]; ok {
-			epics = append(epics, fmt.Sprintf("  retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
+			epics = append(epics, fmt.Sprintf("  Retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
 		}
 	}
 	for _, c := range containers {
 		if c.finished() && !closedNums[c.number] {
-			epics = append(epics, fmt.Sprintf("  epic    #%d: all %s closed — close it when the design is satisfied",
+			epics = append(epics, fmt.Sprintf("  Epic    #%d: all %s closed — close it when the design is satisfied",
 				c.number, plural(c.total, "sub-issue")))
 		}
 	}
 	// The plain route: no epic closed this shift to hang the line under.
 	for _, r := range retired {
 		if !closedNums[r.container] {
-			epics = append(epics, fmt.Sprintf("  retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
+			epics = append(epics, fmt.Sprintf("  Retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
 		}
 	}
 	// A shift that touched no issue has nothing to summarize in the usual
@@ -647,10 +648,10 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 			// grants block below carries the paste-ready form. Every other park
 			// keeps its full reason, the only place it appears.
 			if len(r.parkEntries) > 0 {
-				parked = append(parked, fmt.Sprintf("  parked  #%d%s — refused %s",
+				parked = append(parked, fmt.Sprintf("  Parked  #%d%s — refused %s",
 					r.issue, price(r.cost), quotedEntries(r.parkEntries)))
 			} else {
-				parked = append(parked, fmt.Sprintf("  parked  #%d%s — %s", r.issue, price(r.cost), r.reason))
+				parked = append(parked, fmt.Sprintf("  Parked  #%d%s — %s", r.issue, price(r.cost), r.reason))
 			}
 		case r.closedNoChange:
 			closedNoChange = append(closedNoChange, "#"+strconv.Itoa(r.issue)+price(r.cost))
@@ -660,7 +661,7 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 			merged = append(merged, "#"+strconv.Itoa(r.issue)+price(r.cost))
 		}
 	}
-	head := fmt.Sprintf("summary: %s merged, %s parked",
+	head := fmt.Sprintf("Summary: %s merged, %s parked",
 		plural(len(merged), "issue"), plural(len(parked), "issue"))
 	if len(closedNoChange) > 0 {
 		head += ", " + plural(len(closedNoChange), "issue") + " closed with no change needed"
@@ -685,18 +686,22 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 	}
 	lines := []string{head + ", " + dur(elapsed) + " of wall clock"}
 	if len(merged) > 0 {
-		lines = append(lines, "  merged  "+strings.Join(merged, ", "))
+		lines = append(lines, "  Merged  "+strings.Join(merged, ", "))
 	}
 	if len(closedNoChange) > 0 {
-		lines = append(lines, "  closed  "+strings.Join(closedNoChange, ", "))
+		lines = append(lines, "  Closed  "+strings.Join(closedNoChange, ", "))
 	}
 	if len(handedOff) > 0 {
-		lines = append(lines, "  handed off "+strings.Join(handedOff, ", ")+
+		lines = append(lines, "  Handed off "+strings.Join(handedOff, ", ")+
 			" — reassigned on GitHub, so this shift stepped back")
 	}
 	if len(waiting) > 0 {
-		lines = append(lines, "  waiting "+strings.Join(waiting, ", ")+
-			" — reply on the thread and the next shift picks them up")
+		them := "them"
+		if len(waiting) == 1 {
+			them = "it"
+		}
+		lines = append(lines, "  Waiting "+strings.Join(waiting, ", ")+
+			" — reply on the thread and the next shift picks "+them+" up")
 	}
 	lines = append(lines, parked...)
 	lines = append(lines, parkGrantsBlock(results)...)
@@ -726,9 +731,9 @@ func parkGrantsBlock(results []issueResult) []string {
 	}
 	value := strings.Join(union, ",")
 	return []string{
-		fmt.Sprintf("  grants  -add-tools %q", value),
-		fmt.Sprintf("  grants  POLAKO_ADD_TOOLS=%s", value),
-		"  grants  polako unpark -apply",
+		fmt.Sprintf("  Grants  -add-tools %q", value),
+		fmt.Sprintf("  Grants  POLAKO_ADD_TOOLS=%s", value),
+		"  Grants  polako unpark -apply",
 	}
 }
 
@@ -756,7 +761,7 @@ func reportNothingLeftToWork(ctx context.Context, cfg config, parked []int) {
 	if len(parked) > 0 {
 		// The backlog is not empty, only unworkable — an operator reading only
 		// the notification must not think the work is done.
-		reason := fmt.Sprintf("nothing left to work — %s, waiting on a human",
+		reason := fmt.Sprintf("Nothing left to work — %s, waiting on a human",
 			plural(len(parked), "parked issue"))
 		cfg.narrate(sevWarning, "%s", reason)
 		notify(ctx, cfg, notification{event: notifyStuck, reason: reason})
@@ -772,7 +777,7 @@ func reportNothingLeftToWork(ctx context.Context, cfg config, parked []int) {
 	// on one more listing that finds nothing open at all. A listing that
 	// fails just leaves the hint off; a plans read that fails only drops the
 	// draft docs from it.
-	line := "no open issues — backlog cleared"
+	line := "No open issues — backlog cleared"
 	if open, err := hasOpenIssues(ctx, cfg); err == nil && !open {
 		plans, _ := readPlanDocs(ctx, cfg)
 		line += "; " + fillBacklogHint(cfg.dir, plans)
@@ -791,7 +796,7 @@ func logHeldBack(cfg config, heldBack []heldBackInfo, skip map[int]bool) {
 		if skip[h.number] {
 			continue
 		}
-		cfg.logf("issue #%d blocked by %s — skipping this pass", h.number, issueRefs(h.blockers))
+		cfg.logf("Issue #%d blocked by %s — skipping this pass", h.number, issueRefs(h.blockers))
 	}
 }
 

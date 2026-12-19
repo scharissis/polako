@@ -66,6 +66,9 @@ type ui struct {
 	// it, and nothing branches on it. Atomic so that reader never has to take
 	// mu, which emit holds while it writes.
 	lastTerm atomic.Int64 // UnixNano, 0 until the first terminal write
+	// unwatchedSaid is whether this shift's terminal has had its one "no
+	// Remote Control reply" warning (claudeVerdict). Narration only.
+	unwatchedSaid atomic.Bool
 }
 
 // sinks is the process's one real ui: stderr, and a shift log once preflight
@@ -79,10 +82,10 @@ type ui struct {
 var sinks = &ui{terminal: os.Stderr}
 
 // severity is what a call site declares about a milestone line, so render
-// can choose its colour without re-deriving meaning from the wording the way
-// the rule table it replaces did. sevProgress, the zero value, is what a
-// plain progress line (logf) gets — it renders exactly as an unclassified
-// line always has: plain. sevSection is not one of the
+// can choose its mark and colour without re-deriving meaning from the
+// wording the way the rule table it replaces did. sevProgress, the zero
+// value, is what a plain progress line (logf) gets — no mark, only the
+// mark's width of indent. sevSection is not one of the
 // semantic severities a caller "feels" (success/warning/error/settings); it
 // marks the shift's own two structural headings, which need a colour but no
 // sentiment: the issue's acceptance criteria pin the other five colours to
@@ -90,6 +93,13 @@ var sinks = &ui{terminal: os.Stderr}
 // combination of those five leaves a slot for bold without turning some
 // unrelated severity bold too — so it gets a sixth, purely structural value
 // instead.
+//
+// sevTurn and sevHint came with the marks (see render). sevTurn is the one
+// severity that is about the reader rather than the run: a PR waiting on
+// their merge, a question waiting on their reply — the moments nothing moves
+// until a person does. sevHint is a follow-up line that belongs to the
+// milestone above it, such as the resume command under a park, so it sits
+// under that milestone the way a settings row sits under the startup header.
 type severity int
 
 const (
@@ -99,6 +109,8 @@ const (
 	sevError
 	sevSettings
 	sevSection
+	sevTurn
+	sevHint
 )
 
 // narrate emits one milestone line at the severity its caller declares.
@@ -186,14 +198,15 @@ func (u *ui) emit(p []byte, milestone bool, sev severity) {
 // A settings row on a TTY gets blanks instead: the startup block prints in
 // one instant, so its header's stamp already dates every row, and ten copies
 // of the same second add nothing. The blanks keep the rows aligned under the
-// header. Piped output keeps the full stamp on every row, which
-// docs/designs/done/terminal-output.md §2 promised for compatibility.
+// header. A hint gets them for the same reason: it prints in the instant of
+// the milestone it follows. Piped output keeps the full stamp on every row,
+// which docs/designs/done/terminal-output.md §2 promised for compatibility.
 func (u *ui) termStamp(now time.Time, sev severity) string {
 	switch u.stamp {
 	case stampOff:
 		return ""
 	case stampTTYDim:
-		if sev == sevSettings {
+		if sev == sevSettings || sev == sevHint {
 			return strings.Repeat(" ", len(ttyStampLayout))
 		}
 		return u.style.dim(now.Format(ttyStampLayout))
@@ -270,32 +283,60 @@ func (s styler) dim(text string) string {
 	return s.wrap("\x1b[2m", text)
 }
 
-// render styles one terminal record. Detail lines (seen only under -verbose)
-// are dimmed as a block so the milestones keep standing out; a milestone's
-// colour comes from the severity its call site declared, never from the
-// wording — a caller that forgets to declare one renders plain, never
-// wrong, and every future rewording keeps its colour for free.
+// The marks are gh's own vocabulary (Primer's CLI rules), so a polako
+// operator who already reads `gh pr checks` reads these without a legend:
+// ✓ done, X lost something, ! needs an eye. → is polako's one addition, for
+// sevTurn: your move. Each mark has one colour and one meaning in every
+// verb, and only the mark is coloured — the words carry the meaning, the
+// mark only speeds up the glance, which is also why a pipe, NO_COLOR and
+// the shift log get the words alone. markIndent is the width a mark and its
+// space take, so a plain progress line's words line up with a marked one's.
+const (
+	markSuccess = "✓"
+	markError   = "X"
+	markWarning = "!"
+	markTurn    = "→"
+	markIndent  = "  "
+)
+
+// render styles one terminal record. A milestone gets the mark of the
+// severity its call site declared, never one derived from the wording — a
+// caller that forgets to declare one renders as plain progress, never as
+// something it isn't, and every future rewording keeps its mark for free.
+// Detail lines (seen only under -verbose) are dimmed as a block, indented
+// like progress, so the milestones keep standing out.
 func (s styler) render(line string, milestone bool, sev severity) string {
 	if !s.on {
 		return line
 	}
 	text, nl, _ := strings.Cut(line, "\n")
 	if !milestone {
-		return s.dim(text) + "\n" + nl
+		return s.dim(markIndent+text) + "\n" + nl
 	}
 	switch sev {
 	case sevSection:
 		text = s.wrap("\x1b[1m", text) // bold: the shift's section marks
 	case sevError:
-		text = s.wrap("\x1b[31m", text) // red: the shift lost something here
+		text = s.mark("\x1b[31m", markError, text) // red: the shift lost something here
 	case sevSuccess:
-		text = s.wrap("\x1b[32m", text) // green: forward progress
+		text = s.mark("\x1b[32m", markSuccess, text) // green: forward progress
 	case sevWarning:
-		text = s.wrap("\x1b[33m", text) // yellow: needs an eye, not a stop
+		text = s.mark("\x1b[33m", markWarning, text) // yellow: needs an eye, not a stop
+	case sevTurn:
+		text = s.mark("\x1b[36m", markTurn, text) // cyan: the commands colour, since what follows is yours to do
 	case sevSettings:
-		text = s.dim(text) // dim: the startup preference recap
+		text = s.dim(text) // dim: the startup preference recap, which brings its own indent
+	case sevHint:
+		text = s.dim(markIndent + text) // dim, under the milestone it follows
+	default:
+		text = markIndent + text
 	}
 	return text + "\n" + nl
+}
+
+// mark prefixes text with a coloured mark. The words stay uncoloured.
+func (s styler) mark(code, mark, text string) string {
+	return s.wrap(code, mark) + " " + text
 }
 
 // report renders `status` and `stats`: printPairs and printTable share it,

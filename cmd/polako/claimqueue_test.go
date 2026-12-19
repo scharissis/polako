@@ -236,10 +236,10 @@ func TestDryRunListsTakenIssues(t *testing.T) {
 	if err := dryRun(context.Background(), cfg, &out); err != nil {
 		t.Fatalf("dryRun: %v", err)
 	}
-	if want := "skipping, claimed by someone else: #12 (alice), #13 (carol, by hand)"; !strings.Contains(buf.String(), want) {
+	if want := "Skipping, claimed by someone else: #12 (alice), #13 (carol, by hand)"; !strings.Contains(buf.String(), want) {
 		t.Errorf("log lacks %q:\n%s", want, buf.String())
 	}
-	if !strings.Contains(buf.String(), "issue #14 would be worked next") {
+	if !strings.Contains(buf.String(), "Issue #14 would be worked next") {
 		t.Errorf("dry run didn't pick #14:\n%s", buf.String())
 	}
 }

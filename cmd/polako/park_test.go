@@ -61,7 +61,7 @@ func TestLeftWorkDescribe(t *testing.T) {
 func TestLeftWorkWhereIsForTheLogAlone(t *testing.T) {
 	t.Parallel()
 	w := leftWork{branch: "issue-42", counted: true, path: "/src/repo-issue-42", dirty: 6}
-	if got, want := w.where(), "the work it left is in /src/repo-issue-42"; got != want {
+	if got, want := w.where(), "The work it left is in /src/repo-issue-42"; got != want {
 		t.Errorf("where() = %q, want %q", got, want)
 	}
 	if strings.Contains(w.describe(), w.path) {

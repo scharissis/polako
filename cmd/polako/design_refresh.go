@@ -98,7 +98,7 @@ func refreshDraft(ctx context.Context, cfg config, doc string, drift bool) (plan
 		// Said, not refused: past a search's bound this holds on every run, and
 		// a refresh ends in a PR a human merges, unlike a second plan run,
 		// which files tickets twice.
-		cfg.narrate(sevWarning, "could not read every issue naming %s (a search failed or hit its bound) — "+
+		cfg.narrate(sevWarning, "Could not read every issue naming %s (a search failed or hit its bound) — "+
 			"treating it as the draft it looks like", doc)
 	}
 	return d, nil
@@ -212,18 +212,18 @@ func refreshRequest(ctx context.Context, cfg config, doc string) (int, error) {
 		return 0, fmt.Errorf("could not look for an open refresh request for %s: %w", doc, err)
 	}
 	if n != 0 {
-		cfg.logf("issue #%d already asks to refresh %s — working that one", n, doc)
+		cfg.logf("Issue #%d already asks to refresh %s — working that one", n, doc)
 		return n, nil
 	}
 	if cfg.dryRun {
-		cfg.logf("would file %q labelled %s and work it — nothing filed on a dry run", refreshTitle(doc), designLabel)
+		cfg.logf("Would file %q labelled %s and work it — nothing filed on a dry run", refreshTitle(doc), designLabel)
 		return 0, nil
 	}
 	n, err = fileRefreshIssue(ctx, cfg, d)
 	if err != nil {
 		return 0, fmt.Errorf("could not file the refresh request: %w — open it by hand and pass -issue", err)
 	}
-	cfg.logf("filed issue #%d to refresh %s, labelled %s — rerun with -issue %d if this run stops early", n, doc, designLabel, n)
+	cfg.logf("Filed issue #%d to refresh %s, labelled %s — rerun with -issue %d if this run stops early", n, doc, designLabel, n)
 	return n, nil
 }
 
@@ -256,7 +256,7 @@ func refreshPathFor(ctx context.Context, cfg config, issue int, strict bool) (st
 		return "", fmt.Errorf("could not check who opened #%d: %w", issue, err)
 	}
 	if !facts[issue].trusted {
-		cfg.logf("issue #%d names %s to refresh, but its author isn't an owner, member or collaborator — ignoring the marker", issue, doc)
+		cfg.logf("Issue #%d names %s to refresh, but its author isn't an owner, member or collaborator — ignoring the marker", issue, doc)
 		return "", nil
 	}
 	// Synced first: the request may come from another machine, about a doc
@@ -273,7 +273,7 @@ func refreshPathFor(ctx context.Context, cfg config, issue int, strict bool) (st
 		if strict {
 			return "", fmt.Errorf("issue #%d asks to refresh %s, which can't be refreshed now: %w", issue, doc, err)
 		}
-		cfg.logf("issue #%d asks to refresh %s, but not now: %v — running it without the path", issue, doc, err)
+		cfg.logf("Issue #%d asks to refresh %s, but not now: %v — running it without the path", issue, doc, err)
 		return "", nil
 	}
 	return doc, nil

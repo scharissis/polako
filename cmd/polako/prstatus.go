@@ -257,6 +257,29 @@ func (p prView) remediable() bool {
 		p.commandWaiting()
 }
 
+// waitWords is a waiting PR's state in plain words: its checks, whether it
+// merges, then any review note. GitHub's own enum values (MERGEABLE,
+// CONFLICTING) are an API's spelling, not an operator's, so none of them
+// reaches the line.
+func (p prView) waitWords() string {
+	words := "checks " + p.checks
+	switch p.checks {
+	case checksNone, "":
+		words = "no checks yet"
+	case checksHuman:
+		words = "a check is waiting on a person"
+	}
+	switch p.mergeable {
+	case "MERGEABLE":
+		words += ", no conflicts"
+	case "CONFLICTING":
+		words += ", has conflicts"
+	case "UNKNOWN":
+		words += ", GitHub hasn't worked out yet whether it merges"
+	}
+	return words + p.reviewNote()
+}
+
 // reviewNote explains a PR that is merely waiting on a person. Without it the
 // poll line reports a green, mergeable PR every five minutes and says nothing
 // about the one thing actually holding it up.
@@ -413,7 +436,7 @@ func lookupPRFacts(ctx context.Context, cfg config, prNumber int) prFacts {
 		facts, err = parsePRFacts(out)
 	}
 	if err != nil {
-		cfg.logf("run data: GitHub could not say what PR #%d changed (%v) — recording the outcome without it",
+		cfg.logf("Run data: GitHub could not say what PR #%d changed (%v) — recording the outcome without it",
 			prNumber, err)
 		return prFacts{}
 	}

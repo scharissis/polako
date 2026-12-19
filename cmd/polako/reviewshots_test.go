@@ -211,7 +211,7 @@ func TestDrainTakesScreenshotsAsAnAnswer(t *testing.T) {
 	}
 
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want exactly 1\ngot:\n%s", got, out)
 	}
 	if strings.Contains(out, errNoPush.Error()) {
@@ -255,7 +255,7 @@ func TestDrainParksScreenshotsTheAuthorDidNotPost(t *testing.T) {
 		t.Errorf("issue 1 labels = %v, want it parked", got)
 	}
 	out := buf.String()
-	if want := "review remediation 1/1 failed (" + errNoPush.Error() + ")"; !strings.Contains(out, want) {
+	if want := "Fix run 1 of 1 for the review failed (" + errNoPush.Error() + ")"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	if want := "changes requested on PR #9 are still outstanding after 1 remediation runs"; !strings.Contains(out, want) {

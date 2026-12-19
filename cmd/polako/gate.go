@@ -72,7 +72,7 @@ func refuseOrNote(cfg config, err error, dryRun bool) error {
 	if !dryRun {
 		return err
 	}
-	cfg.logf("note: a real run would refuse to start here — %v", err)
+	cfg.logf("Note: a real run would refuse to start here — %v", err)
 	return nil
 }
 
@@ -123,7 +123,7 @@ func effortFlagGate(ctx context.Context, cfg config) error {
 	}
 	out, err := capture(ctx, cfg.dir, cfg.env, cfg.claudeBin, "--help")
 	if err != nil {
-		cfg.logf("could not check whether claude takes --effort (%v) — running anyway; "+
+		cfg.logf("Could not check whether claude takes --effort (%v) — running anyway; "+
 			"a run that then rejects %s needs a newer CLI", err, set)
 		return nil
 	}
@@ -277,7 +277,7 @@ func warnOnVersionSkew(binary string, cfg config) {
 	if !ok {
 		return
 	}
-	cfg.logf("version skew: this binary is %s but the installed %s plugin is %s — "+
+	cfg.logf("Version skew: this binary is %s but the installed %s plugin is %s — "+
 		"they are meant to ship together, and the supervisor finds a PR by the "+
 		"branch name the skill chooses. To fix, %s", self, pluginName, plugin, skewRemedy())
 }

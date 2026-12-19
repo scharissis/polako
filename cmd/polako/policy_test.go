@@ -397,9 +397,9 @@ func TestRunChoiceDispatchLine(t *testing.T) {
 		want   string
 	}{
 		{"both resolved", runChoice{model: "sonnet", effort: "medium", modelSource: sourceFlag, effortSource: sourceRemediation},
-			"issue #42: model sonnet (flag), effort medium (remediation)"},
+			"Issue #42: model sonnet (flag), effort medium (remediation)"},
 		{"one knob", runChoice{effort: "medium", modelSource: sourceInherit, effortSource: sourceRemediation},
-			"issue #42: effort medium (remediation)"},
+			"Issue #42: effort medium (remediation)"},
 		{"both inherit", runChoice{modelSource: sourceInherit, effortSource: sourceInherit}, ""},
 	}
 	for _, tc := range cases {

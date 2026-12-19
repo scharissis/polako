@@ -390,7 +390,7 @@ func applyStampedBinary(ctx context.Context, cfg config, published, exe string) 
 	}
 	defer func() {
 		if err := os.RemoveAll(tmp); err != nil {
-			cfg.logf("could not remove the temp dir %s: %v — safe to delete by hand", tmp, err)
+			cfg.logf("Could not remove the temp dir %s: %v — safe to delete by hand", tmp, err)
 		}
 	}()
 
@@ -692,7 +692,7 @@ func applyUpdate(ctx context.Context, cfg config, check bool, published string, 
 	}
 
 	if !pAction && !bAction {
-		cfg.logf("nothing to run — both halves are already current, or neither can be updated by this verb")
+		cfg.logf("Nothing to run — both halves are already current, or neither can be updated by this verb")
 		return nil
 	}
 	if check {
@@ -724,6 +724,6 @@ func applyUpdate(ctx context.Context, cfg config, check bool, published string, 
 	if bAction {
 		done = append(done, "polako "+published)
 	}
-	cfg.logf("done — %s — restart Claude Code, or `/reload-plugins`", strings.Join(done, ", "))
+	cfg.logf("Done — %s — restart Claude Code, or `/reload-plugins`", strings.Join(done, ", "))
 	return nil
 }

@@ -201,7 +201,7 @@ func TestSampleTickScalesWithInterval(t *testing.T) {
 func TestPreflightPairsSaysNothingUnasked(t *testing.T) {
 	t.Parallel()
 	got := preflightPairs(config{})
-	if len(got) != 1 || got[0][0] != "model" || got[0][1] != "Claude Code's default, effort default" {
+	if len(got) != 1 || got[0][0] != "Model" || got[0][1] != "Claude Code's default, effort default" {
 		t.Errorf("preflightPairs(zero value) = %v, want only the default model row", got)
 	}
 }
@@ -228,7 +228,7 @@ func TestPreflightPairsGatesAndOrdersEveryRow(t *testing.T) {
 	}
 	got := preflightPairs(cfg)
 	wantLabels := []string{
-		"dry-run", "model", "limits", "usage", "notify", "post-summary", "remote", "shift", "log", "run data",
+		"Dry run", "Model", "Limits", "Usage", "Notify", "Post summary", "Remote", "Shift", "Log", "Run data",
 	}
 	if len(got) != len(wantLabels) {
 		t.Fatalf("preflightPairs with every condition set = %d rows %v, want %d rows %v",
@@ -244,21 +244,21 @@ func TestPreflightPairsGatesAndOrdersEveryRow(t *testing.T) {
 		rows[p[0]] = p[1]
 	}
 	for label, want := range map[string]string{
-		"model":  "opus, effort medium",
-		"limits": "$15 per issue",
-		"usage":  "session 10% (pauses at 97%)",
-		"notify": "notify-send — on park, question, empty backlog, early stop",
-		"shift":  "abc123 — polako stats -shift abc123",
+		"Model":  "opus, effort medium",
+		"Limits": "$15 per issue",
+		"Usage":  "session 10% (pauses at 97%)",
+		"Notify": "notify-send — on park, question, empty backlog, early stop",
+		"Shift":  "abc123 — polako stats -shift abc123",
 		// Through homeTilde, so a HOME of /tmp doesn't break the test.
-		"log":      homeTilde("/tmp/logs/shift.log") + " — full transcript, local (-log off)",
-		"run data": homeTilde("/tmp/metrics") + " — numbers only, local (-metrics off)",
+		"Log":      homeTilde("/tmp/logs/shift.log") + " — full transcript, local (-log off)",
+		"Run data": homeTilde("/tmp/metrics") + " — numbers only, local (-metrics off)",
 	} {
 		if rows[label] != want {
 			t.Errorf("%s row = %q, want %q", label, rows[label], want)
 		}
 	}
 	// CLAUDE.md calls this row the operator's only notice of Remote Control.
-	if r := rows["remote"]; !strings.Contains(r, "claude.ai account") || !strings.Contains(r, "-remote=false") {
+	if r := rows["Remote"]; !strings.Contains(r, "claude.ai account") || !strings.Contains(r, "-remote=false") {
 		t.Errorf("remote row = %q, want it to name the claude.ai account and the off switch", r)
 	}
 }
@@ -351,7 +351,7 @@ func TestExecClaudeStreamsEventsAndCapturesSession(t *testing.T) {
 	if rep.sessionID != "sess-xyz" {
 		t.Errorf("session id = %q, want %q", rep.sessionID, "sess-xyz")
 	}
-	for _, want := range []string{"session started", "Reading the issue.", "finished (ok)"} {
+	for _, want := range []string{"Session started", "Reading the issue.", "Finished · "} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("stream not rendered: missing %q\ngot:\n%s", want, buf.String())
 		}
@@ -373,7 +373,7 @@ func TestExecClaudeCarriesChildStderrIntoTheNarration(t *testing.T) {
 	}
 	// The recap milestone, from execClaude itself so remediation dispatches
 	// get it too — for a crash it is often the only cause on record.
-	if want := "last stderr: No conversation found"; !strings.Contains(buf.String(), want) {
+	if want := "Last stderr: No conversation found"; !strings.Contains(buf.String(), want) {
 		t.Errorf("a failed run should surface its stderr tail: want %q\ngot:\n%s", want, buf.String())
 	}
 }
@@ -442,7 +442,7 @@ func TestDispatchUnderRemoteRegistersAndLogsTheSessionURL(t *testing.T) {
 	if !rep.remoteRegistered || rep.remoteURL != "https://claude.ai/code/session/abc123" {
 		t.Errorf("a success reply should register and capture the session URL, got %+v", rep)
 	}
-	if !strings.Contains(buf.String(), "registered with Remote Control: https://claude.ai/code/session/abc123") {
+	if !strings.Contains(buf.String(), "Registered with Remote Control: https://claude.ai/code/session/abc123") {
 		t.Errorf("the session URL should be narrated once, got:\n%s", buf.String())
 	}
 }
@@ -482,7 +482,7 @@ func TestDispatchUnderRemoteLogsNoReply(t *testing.T) {
 	if rep.remoteRegistered || rep.remoteError != "" {
 		t.Errorf("no reply should leave both unset, got %+v", rep)
 	}
-	if !strings.Contains(buf.String(), "no Remote Control reply — this run stayed unwatched") {
+	if !strings.Contains(buf.String(), "No Remote Control reply — this run stayed unwatched") {
 		t.Errorf("the silence should be narrated once, got:\n%s", buf.String())
 	}
 }
@@ -504,7 +504,7 @@ func TestDispatchUnderRemoteIgnoresAMismatchedRequestID(t *testing.T) {
 	if rep.remoteRegistered || rep.remoteURL != "" || rep.remoteError != "" {
 		t.Errorf("a mismatched request_id must not be read as this run's own reply, got %+v", rep)
 	}
-	if !strings.Contains(buf.String(), "no Remote Control reply — this run stayed unwatched") {
+	if !strings.Contains(buf.String(), "No Remote Control reply — this run stayed unwatched") {
 		t.Errorf("a mismatched reply should still be narrated as no reply, got:\n%s", buf.String())
 	}
 	if strings.Contains(buf.String(), "unrelated") {
@@ -614,7 +614,7 @@ func TestExecClaudeKillsAStalledRun(t *testing.T) {
 }
 
 // While the terminal is quiet but the run is not — a stream of tool calls the
-// default terminal filters out — the heartbeat says one "still working" line
+// default terminal filters out — the heartbeat says one "Still working" line
 // per -heartbeat, naming the stage and counting the tool calls, and never
 // after the finish line.
 func TestExecClaudeHeartbeatSpeaksWhileTheTerminalIsQuiet(t *testing.T) {
@@ -627,7 +627,7 @@ func TestExecClaudeHeartbeatSpeaksWhileTheTerminalIsQuiet(t *testing.T) {
 		t.Fatalf("execClaude: %v", err)
 	}
 	got := buf.String()
-	if !strings.Contains(got, "still working") {
+	if !strings.Contains(got, "Still working") {
 		t.Fatalf("no heartbeat in a run quiet on the terminal for ~1s\ngot:\n%s", got)
 	}
 	for _, want := range []string{"reading the code", "tool call"} {
@@ -635,7 +635,7 @@ func TestExecClaudeHeartbeatSpeaksWhileTheTerminalIsQuiet(t *testing.T) {
 			t.Errorf("heartbeat missing %q\ngot:\n%s", want, got)
 		}
 	}
-	if i, j := strings.LastIndex(got, "still working"), strings.Index(got, "finished ("); j >= 0 && i > j {
+	if i, j := strings.LastIndex(got, "Still working"), strings.Index(got, "Finished"); j >= 0 && i > j {
 		t.Errorf("a heartbeat landed after the finish line\ngot:\n%s", got)
 	}
 }
@@ -653,7 +653,7 @@ func TestExecClaudeHeartbeatIsSilentUnderVerbose(t *testing.T) {
 	if _, err := execClaude(context.Background(), cfg, "/implement-issue 7", "", "implement-issue", 0); err != nil {
 		t.Fatalf("execClaude: %v", err)
 	}
-	if strings.Contains(buf.String(), "still working") {
+	if strings.Contains(buf.String(), "Still working") {
 		t.Errorf("the heartbeat fired under -verbose, where the terminal is never quiet\ngot:\n%s", buf.String())
 	}
 }
@@ -672,10 +672,10 @@ func TestExecClaudeHeartbeatIsTheRunUpToAStallKill(t *testing.T) {
 		t.Fatal("the hung run should still be killed as stalled")
 	}
 	got := buf.String()
-	if !strings.Contains(got, "still working") {
+	if !strings.Contains(got, "Still working") {
 		t.Fatalf("the stall kill had no heartbeat run-up\ngot:\n%s", got)
 	}
-	if i, j := strings.Index(got, "still working"), strings.Index(got, "killing the run"); i < 0 || j < 0 || i > j {
+	if i, j := strings.Index(got, "Still working"), strings.Index(got, "killing the run"); i < 0 || j < 0 || i > j {
 		t.Errorf("the heartbeat should land before the stall kill, not after\ngot:\n%s", got)
 	}
 }

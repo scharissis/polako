@@ -113,11 +113,11 @@ func (a *runAttempt) waitOutLimit() (*pullRequest, error) {
 		// Slack behind the CLI's own clock: a resume dispatched on the named
 		// minute can still be refused by it.
 		wait = time.Until(reset) + 90*time.Second
-		a.cfg.logf("claude is over its usage limit until %s — waiting %s, then resuming "+
+		a.cfg.logf("Claude is over its usage limit until %s — waiting %s, then resuming "+
 			"(Ctrl+C is safe: state is on GitHub, and rerunning after the reset "+
 			"picks this issue back up)", reset.Format("15:04 MST"), dur(wait))
 	} else {
-		a.cfg.logf("claude is over its usage limit, and the refusal names no reset time "+
+		a.cfg.logf("Claude is over its usage limit, and the refusal names no reset time "+
 			"this supervisor can read (%q) — retrying every %s until it lifts "+
 			"(Ctrl+C is safe: state is on GitHub, and rerunning later picks this "+
 			"issue back up)", clip(a.rep.limitMsg, 120), dur(a.cfg.poll))
@@ -155,12 +155,11 @@ func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 		// no-conflict guarantee is untouched.
 		return nil, &deferredError{baseline: baseline}
 	}
-	cfg.logf("issue #%d is labelled %q — waiting for a reply on the thread",
-		issue, awaitingAnswerLabel)
+	cfg.narrate(sevTurn, "Your turn: answer the question on #%d — this shift waits for your reply", issue)
 	if err := waitForReply(ctx, cfg, issue, baseline); err != nil {
 		return nil, err
 	}
-	cfg.logf("somebody replied on #%d — re-running to fold the answers in", issue)
+	cfg.logf("Somebody replied on #%d — re-running to fold the answers in", issue)
 	a.ledger.clearRetries()
 	a.st.answered = true
 	return nil, nil
@@ -183,21 +182,23 @@ func (a *runAttempt) resumeCrash() (*pullRequest, error) {
 	}
 	progressed := a.rep.progressed()
 	a.ledger.noteCrashResume(progressed)
-	mode := "restarting fresh"
+	how := "with a fresh run"
 	if a.st.session != "" {
-		mode = "resuming session " + a.st.session
+		how = "by resuming its session"
+		cfg.detailf("Resuming session %s", a.st.session)
+	}
+	if cfg.retryWait > 0 {
+		how += " in " + dur(cfg.retryWait)
 	}
 	if progressed {
 		// This run did real work before it died — an hour of it, for all
 		// anyone here knows — so it was not the crash loop -retries exists to
 		// stop. A host that sleeps four times across one long issue must not
 		// park it.
-		cfg.logf("%s (retry %d/%d; the last run got work done before it "+
-			"ended, so the -retries budget starts over) in %s",
-			mode, a.ledger.resumes, cfg.resumeCeiling, cfg.retryWait)
+		cfg.narrate(sevWarning, "Trying again %s (try %d of %d; the last run got work done before it "+
+			"ended, so the -retries count starts over)", how, a.ledger.resumes, cfg.resumeCeiling)
 	} else {
-		cfg.logf("%s (attempt %d/%d) in %s",
-			mode, a.ledger.fruitless, cfg.retries, cfg.retryWait)
+		cfg.narrate(sevWarning, "Trying again %s (attempt %d of %d)", how, a.ledger.fruitless, cfg.retries)
 	}
 	if err := sleep(a.ctx, cfg.retryWait); err != nil {
 		return nil, err
@@ -312,11 +313,11 @@ func (a *runAttempt) afterCleanExit() (*pullRequest, error) {
 		// not: the process ended because the model ended its turn, and waiting
 		// changes nothing about what the next attempt finds.
 		if workedAround {
-			a.cfg.logf("the run was refused a tool mid-run but kept going and left work "+
+			a.cfg.logf("The run was refused a tool mid-run but kept going and left work "+
 				"behind — resuming it to finish before treating the refusal as the blocker (%d/%d)",
 				a.ledger.cleanResumes, cleanExitResumeCeiling)
 		} else {
-			a.cfg.logf("the run ended its turn without opening a PR but left work "+
+			a.cfg.logf("The run ended its turn without opening a PR but left work "+
 				"behind — resuming it to finish (%d/%d)", a.ledger.cleanResumes, cleanExitResumeCeiling)
 		}
 		return nil, nil

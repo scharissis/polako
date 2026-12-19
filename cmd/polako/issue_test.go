@@ -107,7 +107,7 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 				}
 				// By ID: the research the dead run did is the whole reason to
 				// resume rather than start the issue over.
-				if !strings.Contains(out, "resuming session sess-crash") {
+				if !strings.Contains(out, "Resuming session sess-crash") {
 					t.Errorf("want the crashed session resumed by id\ngot:\n%s", out)
 				}
 				if st.Issues["1"].Open {
@@ -133,10 +133,10 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 				if err != nil {
 					t.Errorf("err = %v, want the fresh fallback to finish the issue", err)
 				}
-				if !strings.Contains(out, "session sess-crash could not be resumed") {
+				if !strings.Contains(out, "Session sess-crash could not be resumed") {
 					t.Errorf("want the dead session named and given up on\ngot:\n%s", out)
 				}
-				if !strings.Contains(out, "restarting fresh") {
+				if !strings.Contains(out, "Trying again with a fresh run") {
 					t.Errorf("want the attempt after it announced as a fresh run\ngot:\n%s", out)
 				}
 				if st.Issues["1"].Open {
@@ -164,7 +164,7 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 				if got := parkedFor(t, err); got != want {
 					t.Errorf("park reason = %q, want %q", got, want)
 				}
-				if !strings.Contains(out, "the -retries budget starts over") {
+				if !strings.Contains(out, "the -retries count starts over") {
 					t.Errorf("want the reset said out loud, since -retries 1 would not explain "+
 						"%d runs on its own\ngot:\n%s", 1+ceiling, out)
 				}
@@ -415,7 +415,7 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 			err := processIssue(ctx, cfg, 1, &issueState{})
 
 			out := buf.String()
-			if got := strings.Count(out, "session started"); got != tc.runs {
+			if got := strings.Count(out, "Session started"); got != tc.runs {
 				t.Errorf("%d runs dispatched, want %d\ngot:\n%s", got, tc.runs, out)
 			}
 			tc.check(t, err, finalGhState(t, path), out)

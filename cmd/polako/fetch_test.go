@@ -79,7 +79,7 @@ func TestRetryFetchReportsAPersistentRefLockRace(t *testing.T) {
 	if calls != 2*ghReads {
 		t.Errorf("fetch ran %d times, want %d", calls, 2*ghReads)
 	}
-	if got := strings.Count(buf.String(), "transient: git fetch origin failed"); got != ghReads-1 {
+	if got := strings.Count(buf.String(), "Transient: git fetch origin failed"); got != ghReads-1 {
 		t.Errorf("%d transient warnings, want %d\n%s", got, ghReads-1, buf)
 	}
 }
@@ -96,7 +96,7 @@ func TestRetryFetchLeavesOtherFailuresAlone(t *testing.T) {
 	if calls != 2 {
 		t.Errorf("fetch ran %d times, want 2", calls)
 	}
-	if !strings.Contains(buf.String(), "transient: git fetch origin failed") {
+	if !strings.Contains(buf.String(), "Transient: git fetch origin failed") {
 		t.Errorf("an ordinary failure skipped the warning:\n%s", buf)
 	}
 	if strings.Contains(buf.String(), "raced another git process") {

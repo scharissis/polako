@@ -316,10 +316,10 @@ func TestPlanDryRunWritesNothingAndPrintsTheInvocation(t *testing.T) {
 
 	said := buf.String()
 	for _, want := range []string{
-		"focus: the observability section",
-		"issue cap: 7",
-		`milestone: "VISION"`,
-		"dry run — no proposed label",
+		"Focus: the observability section",
+		"Issue cap: 7",
+		`Milestone: "VISION"`,
+		"Dry run — no proposed label",
 	} {
 		if !strings.Contains(said, want) {
 			t.Errorf("narration is missing %q\ngot:\n%s", want, said)
@@ -1131,7 +1131,7 @@ func TestPlanDryRunSaysABriefMilestoneIsNamedByTheRun(t *testing.T) {
 	if err := planDryRun(cfg, opt, milestone, hierarchical, io.Discard); err != nil {
 		t.Fatalf("planDryRun: %v", err)
 	}
-	want := `milestone: named by the run once it has shaped the batch — "a dating app for horses" if it names none`
+	want := `Milestone: named by the run once it has shaped the batch — "a dating app for horses" if it names none`
 	if !strings.Contains(buf.String(), want) {
 		t.Errorf("narration is missing %q\ngot:\n%s", want, buf.String())
 	}

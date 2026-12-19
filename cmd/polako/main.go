@@ -155,10 +155,10 @@ const exitInterrupted = 130
 // exitOnRunError ends the process for an error out of work or design.
 func exitOnRunError(err error) {
 	if errors.Is(err, context.Canceled) {
-		sinks.logf("interrupted — state is on GitHub; rerun to resume")
+		sinks.logf("Interrupted — state is on GitHub; rerun to resume")
 		os.Exit(exitInterrupted)
 	}
-	sinks.fatal("stopping: %v", err)
+	sinks.fatal("Stopping: %v", err)
 }
 
 // endReport ends a report verb that returned err. dispatchVerb passes sinks

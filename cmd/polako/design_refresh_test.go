@@ -60,7 +60,7 @@ func TestDesignRefreshFilesOneRequestAndPassesThePath(t *testing.T) {
 	if !slices.ContainsFunc(got, func(a string) bool { return strings.Contains(a, "/"+defaultDesignSkill+" 1 docs/designs/stale.md") }) {
 		t.Errorf("claude argv = %v, want the path as the skill's second argument", got)
 	}
-	if !strings.Contains(buf.String(), "filed issue #1 to refresh docs/designs/stale.md") {
+	if !strings.Contains(buf.String(), "Filed issue #1 to refresh docs/designs/stale.md") {
 		t.Errorf("log is missing the filed line:\n%s", buf.String())
 	}
 }
@@ -92,7 +92,7 @@ func TestDesignRefreshReusesATrustedOpenRequest(t *testing.T) {
 			if reused != tc.reuse {
 				t.Errorf("reused #7 = %v, want %v\nout:\n%s\nlog:\n%s", reused, tc.reuse, out.String(), buf.String())
 			}
-			if !tc.reuse && !strings.Contains(buf.String(), `would file "design: refresh stale"`) {
+			if !tc.reuse && !strings.Contains(buf.String(), `Would file "design: refresh stale"`) {
 				t.Errorf("log is missing the would-file line:\n%s", buf.String())
 			}
 		})

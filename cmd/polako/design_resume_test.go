@@ -72,7 +72,7 @@ func TestDrainResumesAStartedDesign(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"issue #5 is a design request a design run started — this shift resumes it as one",
+		"Issue #5 is a design request a design run started — this shift resumes it as one",
 		"polako plan -design",
 	} {
 		if !strings.Contains(out, want) {

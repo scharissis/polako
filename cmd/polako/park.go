@@ -233,7 +233,7 @@ func (w leftWork) where() string {
 	if w.path == "" || !w.salvageable() {
 		return ""
 	}
-	return "the work it left is in " + w.path
+	return "The work it left is in " + w.path
 }
 
 // inspectLeftWork reads what is on disk for one issue. Best-effort in the same
@@ -345,7 +345,7 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 		}
 	}
 	if err != nil {
-		cfg.narrate(sevWarning, "could not label issue #%d %q (%v) — the next shift will pick it up again "+
+		cfg.narrate(sevWarning, "Could not label issue #%d %q (%v) — the next shift will pick it up again "+
 			"unless you label it yourself or close it", issue, needsHumanLabel, err)
 	}
 	// Parking supersedes any question still flagged on the issue: what it now
@@ -356,7 +356,7 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 	_, _ = gh(ctx, cfg, "issue", "edit", n, "--remove-label", awaitingAnswerLabel)
 	body := parkCommentBody(issue, reason, entries, category)
 	if _, cerr := gh(ctx, cfg, "issue", "comment", n, "--body", body); cerr != nil {
-		cfg.narrate(sevWarning, "could not comment on issue #%d (%v) — the reason is in this log and in the exit summary",
+		cfg.narrate(sevWarning, "Could not comment on issue #%d (%v) — the reason is in this log and in the exit summary",
 			issue, cerr)
 	}
 }
@@ -366,11 +366,11 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 // from this shift's queue by the time this runs — split out so the loop body
 // reads as one step per line.
 func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, reason string, err error) {
-	cfg.narrate(sevWarning, "issue #%d needs a human: %s — parking it and moving on", issue, reason)
+	cfg.narrate(sevWarning, "Parked #%d for a human: %s", issue, reason)
 	// Whatever the park had to say that the issue thread must not carry. Today
 	// that is where on this disk the work it left is sitting.
 	if aside := parkAsideOf(err); aside != "" {
-		cfg.logf("issue #%d: %s", issue, aside)
+		cfg.narrate(sevHint, "%s", aside)
 	}
 	// A park is exactly when somebody wants to read what the run actually did,
 	// and the session is the whole transcript of it.

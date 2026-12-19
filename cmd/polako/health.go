@@ -149,17 +149,17 @@ func healthPreflight(ctx context.Context, cfg *config, opt *healthOptions) (hier
 // records nothing: pointing it at an unfamiliar repository leaves that
 // repository exactly as it found it.
 func healthDryRun(cfg config, opt healthOptions, hierarchical bool, out io.Writer) error {
-	cfg.logf("auditing %s", cfg.dir)
+	cfg.logf("Auditing %s", cfg.dir)
 	if opt.focus != "" {
-		cfg.logf("focus: %s", opt.focus)
+		cfg.logf("Focus: %s", opt.focus)
 	}
-	cfg.logf("issue cap: %d, epics included", opt.maxIssues)
+	cfg.logf("Issue cap: %d, epics included", opt.maxIssues)
 	if hierarchical {
-		cfg.logf("issue shape: hierarchical — epics with sub-issues")
+		cfg.logf("Issue shape: hierarchical — epics with sub-issues")
 	} else {
-		cfg.logf("issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
+		cfg.logf("Issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
 	}
-	cfg.logf("dry run — no proposed label, no run data; the invocation follows on stdout")
+	cfg.logf("Dry run — no proposed label, no run data; the invocation follows on stdout")
 
 	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt)))
 	return err
