@@ -198,8 +198,8 @@ needs you
 ```
 
 On a repository with design docs under `docs/designs/`, a `design docs` table
-sits above the `needs you` block: one row per doc, and how far along its
-issues are. A shift ends the same way — merged, parked and why, dollars
+sits above the `needs you` block: one row per doc still in progress, and how
+far along its issues are, with the finished ones counted on one line. A shift ends the same way — merged, parked and why, dollars
 spent — see [docs/parks.md](docs/parks.md) for a worked example.
 
 See what the runs cost, from the records every run leaves on your machine:
