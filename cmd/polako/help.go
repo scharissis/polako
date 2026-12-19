@@ -244,6 +244,10 @@ var verbHelpers = map[string]func(out io.Writer) error{
 		var w workFlags
 		var local localFlags
 		registerWorkFlags(fs, &cfg, &w, &local)
+		// As parseFlags does, so the defaults printed are the ones in force.
+		if err := applyEnvDefaults(fs); err != nil {
+			return err
+		}
 		return helpParse(fs.Parse([]string{"-h"}))
 	},
 	"design": func(out io.Writer) error {
