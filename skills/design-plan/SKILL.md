@@ -383,8 +383,11 @@ the last one as the baseline:
     Measured on this worktree at `<old sha7>`, <date>; re-measured at `<new sha7>`, <date>.
 
 Update each `## What exists today` claim to what Phase 2 found, drop the
-tickets the code shows already built, and fix pointers that moved;
-renumber the rest and their `Depends on` lines to match. Commit with the
+tickets the code shows already built, and fix pointers that moved. Never
+renumber the tickets left: `polako plan` ties a filed issue to its
+`### N.` heading, so a gap is fine and a shifted number points an old
+issue at the wrong ticket. Drop a `Depends on` that names a ticket you
+removed. Commit with the
 subject `docs: refresh <topic>`, `<topic>` the file's name without `.md`.
 
 If every ticket turns out built, don't edit it. Move it unchanged instead
