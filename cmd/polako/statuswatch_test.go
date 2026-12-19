@@ -179,10 +179,16 @@ func TestStatusWatchRefusals(t *testing.T) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
 		}
 	}
-	if err := checkWatch(statusOptions{poll: time.Second}, false); err != nil {
+	if err := checkWatch(statusOptions{poll: time.Second}, false, "xterm"); err != nil {
 		t.Errorf("-poll without -watch: %v, want it ignored", err)
 	}
-	if err := checkWatch(statusOptions{watch: true, poll: watchFloor}, true); err != nil {
+	if err := checkWatch(statusOptions{watch: true, poll: watchFloor}, true, "dumb"); !errors.Is(err, errWatchNeedsTerminal) {
+		t.Errorf("TERM=dumb: %v, want the terminal refusal", err)
+	}
+	if !ansiCapable {
+		return // conhost: every -watch is refused, rightly
+	}
+	if err := checkWatch(statusOptions{watch: true, poll: watchFloor}, true, "xterm"); err != nil {
 		t.Errorf("-poll at the floor: %v", err)
 	}
 }

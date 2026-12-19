@@ -115,7 +115,7 @@ func runStatusWith(ctx context.Context, args []string, out io.Writer, rpt report
 	if rest := fs.Args(); len(rest) > 0 {
 		return fmt.Errorf("unexpected argument %q — status takes flags only", rest[0])
 	}
-	if err := checkWatch(opt, rpt.tty); err != nil {
+	if err := checkWatch(opt, rpt.tty, os.Getenv("TERM")); err != nil {
 		return err
 	}
 	metricsDir, err := statusMetricsDir(opt.metrics)

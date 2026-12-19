@@ -37,7 +37,9 @@ const (
 )
 
 // errWatchNeedsTerminal is the one refusal -watch has, for every case it
-// can't redraw in: a pipe, -json, -design.
+// can't redraw in: a pipe, -json, -design, and a terminal that would print
+// the escape codes as text (Windows conhost, TERM=dumb — the same test the
+// live footer makes, liveWanted).
 var errWatchNeedsTerminal = errors.New("-watch needs a terminal; run polako status without it to print once")
 
 // statusClock is what a watch reads the time from and waits on, so a test
@@ -53,15 +55,15 @@ func realStatusClock() statusClock { return statusClock{now: time.Now, wait: sle
 // floor. -poll is checked only under -watch: a POLAKO_POLL set for work
 // reaches status through applyEnvDefaults too, and a one-shot report has
 // no use for it.
-func checkWatch(opt statusOptions, tty bool) error {
+func checkWatch(opt statusOptions, tty bool, term string) error {
 	if !opt.watch {
 		return nil
 	}
-	if !tty || opt.json || opt.design != "" {
-		return errWatchNeedsTerminal
-	}
 	if opt.poll < watchFloor {
 		return fmt.Errorf("-poll %s is under the %s floor — pass -poll %s or more", dur(opt.poll), dur(watchFloor), dur(watchFloor))
+	}
+	if !tty || !ansiCapable || term == "dumb" || opt.json || opt.design != "" {
+		return errWatchNeedsTerminal
 	}
 	return nil
 }
