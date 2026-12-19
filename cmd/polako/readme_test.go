@@ -61,6 +61,47 @@ func TestReadmeStaysWithinBudget(t *testing.T) {
 	}
 }
 
+// readmeFirstSentence is the README's first prose paragraph up to its first
+// period, skipping the title, badges and any HTML before it. start-release.yml
+// reads it the same way, with awk, to check the live About text — change one,
+// change both.
+func readmeFirstSentence(readme string) string {
+	var para []string
+	for _, line := range strings.Split(readme, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if line == "" {
+			if len(para) > 0 {
+				break
+			}
+			continue
+		}
+		if len(para) == 0 && strings.ContainsAny(line[:1], "#[<!") {
+			continue
+		}
+		para = append(para, line)
+	}
+	first, _, _ := strings.Cut(strings.Join(para, " "), ".")
+	return first + "."
+}
+
+// The About text is the README's first sentence, applied by hand from
+// releasing.md's command. A README edit that skips the command leaves the
+// next person to copy it applying a stale description.
+func TestAboutTextIsTheReadmesFirstSentence(t *testing.T) {
+	t.Parallel()
+	want := readmeFirstSentence(readRepoFile(t, "README.md"))
+	if want == "." {
+		t.Fatal("found no prose paragraph in README.md — readmeFirstSentence broke, or the README lost its opening")
+	}
+	m := regexp.MustCompile(`--description "([^"]*)"`).FindStringSubmatch(readRepoFile(t, "docs", "releasing.md"))
+	if m == nil {
+		t.Fatal(`docs/releasing.md has no --description "…" in its gh repo edit command`)
+	}
+	if m[1] != want {
+		t.Errorf("docs/releasing.md's About text is %q, want README.md's first sentence %q — update the command, then run it", m[1], want)
+	}
+}
+
 // The loop diagram is drawn by hand, once per theme. An edit to one that
 // skips the other would show light-mode and dark-mode readers different
 // words, so the two must say the same thing in the same order.

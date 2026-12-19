@@ -272,10 +272,16 @@ applies it automatically. It's applied by hand, with this:
 
 ```bash
 gh repo edit scharissis/polako \
-  --description "Works a GitHub issue backlog to zero, unattended: work drives one issue at a time to a pull request, design writes the plan document first, plan and health propose the backlog behind a label, and status, stats, tidy, unpark, update and setup look after the shift. Never merges anything itself." \
+  --description "polako works through your GitHub issues one at a time." \
   --add-topic claude-code --add-topic claude-code-plugin --add-topic github-issues \
   --add-topic backlog --add-topic automation --add-topic ai-agents --add-topic golang --add-topic cli
 ```
 
-Keep the description matching the README's opening line, and naming all
-ten verbs, whenever either changes.
+The description is the README's first sentence and nothing more. No verb
+list: every new verb would make it stale. A test holds the command above to
+the README, and *Start a release* compares the live description with it,
+warning in its job summary, with this command, when they differ. It never
+edits the description and never fails the release over it.
+
+Before each release, read the README cold, top to bottom, as someone who has
+never heard of polako. Fix what no longer holds before you merge.
