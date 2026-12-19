@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 const proseOptOut = "<!-- prose:ok -->"
@@ -114,13 +115,25 @@ func proseProblems(name, text string, readme bool) []string {
 			if loc := proseStop.FindStringIndex(rest); loc != nil {
 				cut, next = loc[1], rest[loc[1]:]
 			}
-			if words := len(strings.Fields(rest[:cut])); words > readmeMaxSentenceWords {
+			if words := sentenceWords(rest[:cut]); words > readmeMaxSentenceWords {
 				report(b.n, "a %d-word sentence — split it; README sentences stay at %d words or fewer", words, readmeMaxSentenceWords)
 			}
 			rest = next
 		}
 	}
 	return problems
+}
+
+// sentenceWords skips tokens a reader doesn't count: a spaced dash, a stop
+// left behind by a link, bits of markup.
+func sentenceWords(s string) int {
+	n := 0
+	for _, f := range strings.Fields(s) {
+		if strings.IndexFunc(f, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0 {
+			n++
+		}
+	}
+	return n
 }
 
 func TestDocsProse(t *testing.T) {
@@ -190,6 +203,7 @@ func TestProseProblemsSkipsCodeAndOptOuts(t *testing.T) {
 		{"short sentences", "One. Two words. " + strings.Repeat("word ", 30) + "end.", true},
 		{"stop inside bold", "- **" + strings.Repeat("word ", 20) + "end.** " + strings.Repeat("word ", 20) + "end.", true},
 		{"stop inside a bracket and a quote", "(" + strings.Repeat("word ", 20) + "end.) \"" + strings.Repeat("word ", 20) + "end.\" " + strings.Repeat("word ", 20), true},
+		{"dashes and markup aren't words", strings.Repeat("word — ", 20) + "**word** [x](y.md).", true},
 		{"stop after a URL", strings.Repeat("word ", 10) + "see https://example.com/x. " + strings.Repeat("word ", 30) + "end.", true},
 		{"list items are their own sentences", strings.Repeat("- "+strings.Repeat("word ", 20)+"\n", 3), true},
 	} {
