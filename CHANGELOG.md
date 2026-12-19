@@ -13,6 +13,25 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.49.0]
+
+### What's Changed
+* fix: stats counts a run record once, however many files hold it by @scharissis in https://github.com/scharissis/polako/pull/876 (closes #862)
+* fix: plan's reconcile output says what it means by @scharissis in https://github.com/scharissis/polako/pull/877 (closes #864)
+* docs: move reconcile.md to done/, it shipped by hand by @scharissis in https://github.com/scharissis/polako/pull/883 (closes #866)
+* docs: design break-stats-down-by-repository by @scharissis in https://github.com/scharissis/polako/pull/886 (closes #884)
+* fix: status's gone line names only docs that are really missing by @scharissis in https://github.com/scharissis/polako/pull/885 (closes #867)
+* feat: status lists design docs in progress and counts the done ones by @scharissis in https://github.com/scharissis/polako/pull/887 (closes #868)
+* fix: status and retire catch a design that reuses a done design's name by @scharissis in https://github.com/scharissis/polako/pull/888 (closes #869)
+* fix(design-plan): never name a new design after a done one by @scharissis in https://github.com/scharissis/polako/pull/890 (closes #870)
+* feat: status calls a draft untouched for 14 days stale, and says why by @scharissis in https://github.com/scharissis/polako/pull/898 (closes #871)
+* docs: make the README a landing page, with output the code generates by @scharissis in https://github.com/scharissis/polako/pull/892 (closes #891)
+* feat: group release PR changes by type, most impactful first by @scharissis in https://github.com/scharissis/polako/pull/899 (closes #873)
+* docs: say what the publish PR actually gates and how to undo a release by @scharissis in https://github.com/scharissis/polako/pull/902 (closes #875)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.48.0...v0.49.0
+
 ## [0.48.0]
 
 ### What's Changed
