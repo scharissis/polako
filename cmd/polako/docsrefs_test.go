@@ -152,13 +152,15 @@ func docCommands(code string) []docCommand {
 		for _, sep := range []string{"&&", "||", ";", "|", "$(", "("} {
 			cmd.leads = cmd.leads || strings.HasSuffix(before, sep)
 		}
-		rest := code[m[6]:m[7]]
+		// Quoted arguments are blanked first, so neither a separator nor a
+		// `-v` inside one (`-notify "say -v Alex polako done"`) counts.
+		rest := quoted.ReplaceAllStringFunc(code[m[6]:m[7]], func(s string) string { return strings.Repeat("x", len(s)) })
 		// A second invocation on the same line (`polako plan && polako work`)
 		// is its own command; the loop picks it up next.
 		if end := cmdEnd.FindStringIndex(rest); end != nil {
 			rest = rest[:end[0]]
 		}
-		for _, tok := range strings.Fields(quoted.ReplaceAllString(rest, "x")) {
+		for _, tok := range strings.Fields(rest) {
 			if f := flagToken.FindStringSubmatch(strings.TrimLeft(tok, "[")); f != nil {
 				cmd.flags = append(cmd.flags, f[1])
 			}
@@ -465,6 +467,9 @@ func TestCheckDocRefsCatchesEachFailure(t *testing.T) {
 		{"prose in an output block", map[string]string{
 			"docs/guide.md": guide + "\n```\nsetup   a repo → what polako still needs\n" +
 				"reply; the next polako work shift picks it up, or rerun polako plan -dir x\n```\n",
+		}, ""},
+		{"polako inside a quoted argument", map[string]string{
+			"docs/guide.md": guide + "\nRun `polako work -label \"say -v Alex polako done; -x\"`.\n",
 		}, ""},
 		{"unknown flag mid-line", map[string]string{
 			"docs/guide.md": guide + "\n```\nthe next polako work shift picks it up, or rerun polako plan -issue 12\n```\n",
