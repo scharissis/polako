@@ -256,9 +256,13 @@ nothing merges under a waiting branch. A shift that ends with issues still
 waiting says so:
 
 ```
-Summary: 3 issues merged, 0 issues parked, 1 issue awaiting an answer, $12.86 spent, 4h02m of wall clock
-  Merged  #14 ($4.90), #15 ($6.12), #17 ($1.20)
-  Waiting #16 ($0.64) — reply on the thread and the next shift picks it up
+Shift over: $12.86 spent, 4h02m of wall clock
+✓ #14 Retry webhook sends on 5xx — merged ($4.90)
+✓ #15 Add a dark theme toggle — merged ($6.12)
+→ #16 Cache the rate-limit lookup — waiting on your answer ($0.64)
+✓ #17 Fix the login redirect loop — merged ($1.20)
+Your turn
+→ Reply on #16: https://github.com/you/your-repo/issues/16
 ```
 
 One caveat: the wait's baseline lives in memory, so a restarted shift can't

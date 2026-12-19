@@ -85,7 +85,7 @@ isn't parked, since the work is on GitHub already. The reason goes on the
 park comment and the exit summary:
 
 ```
-  Parked  #16 ($15.40) — this shift has spent $15.40 on it, the whole of its -max-cost of $15.00
+! #16 Cache the rate-limit lookup — parked: this shift has spent $15.40 on it, the whole of its -max-cost of $15.00 ($15.40)
 ```
 
 `-max-session-cost` is checked between issues, not inside one, so one issue
@@ -98,7 +98,7 @@ a `result` event, so it reports zero cost, and a shift that keeps dying
 spends more than the number admits:
 
 ```
-Summary: 2 issues merged, 1 issue parked, $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
+Shift over: $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
 ```
 
 ## Putting it on the PR: `-post-summary`
