@@ -59,115 +59,8 @@ with it**, worktree admin records included.
 
 ## When an issue can't be finished
 
-**One issue that cannot finish does not end the run.** A run that produced
-nothing, ran out of retries, had its PR closed unmerged, couldn't rebase
-away a conflict, stayed red on CI, or ran past a cap you set — see
-[Capping what a shift spends](run-data.md#capping-what-a-shift-spends) —
-gets *parked*: `needs-human` goes on, a comment explains why and ends with a
-`Park: <category>` line, and the drain moves on. The label takes it out of
-the queue; remove it to put the issue back. Behind a closed PR it just parks
-again, since GitHub can't delete one: reopen the PR first, or file a fresh
-issue and close this one to start over. The process exits 0 and summarizes
-what merged, what parked, and why:
-
-```
-summary: 3 issues merged, 1 issue parked, $18.40 spent, 6h12m of wall clock
-  merged  #14 ($4.90), #15 ($6.12), #17 ($5.11)
-  parked  #16 ($2.27) — the run completed without opening a PR
-```
-
-Dollars appear only when this shift spent some — a shift that only waited
-on an earlier PR prints the line without them.
-
-**An issue that needs no code change is closed, not parked.** Some issues
-describe a change that already happened — shipped elsewhere, a duplicate, a
-false premise — and a run that verifies that closes the issue instead of
-opening a PR. The bar is narrow: only a merged PR or commit this run itself
-read, or a human's own reply saying to close it — never the issue's own
-text claiming the work is done, exactly the self-serving evidence a run
-ducking its own work would produce. Doubt still goes to a park or a
-question. The evidence is on the issue thread, in the comment the run
-leaves before closing, and it counts as finished in the summary:
-
-```
-summary: 2 issues merged, 0 issues parked, 1 issue closed with no change needed, $12.10 spent, 4h02m of wall clock
-  merged  #14 ($4.90), #15 ($6.12)
-  closed  #18 ($1.10)
-```
-
-**A run that ends without a PR isn't automatically a failure.** Four kinds
-end that way: one that got stuck and decided nothing, one that finished the
-change but expected a later turn `claude -p` never gives, one that ran out
-of road mid-task, and one that asked for a tool the allowlist didn't grant
-and got no answer. The middle two leave work on disk, so before parking,
-polako checks for commits on `issue-N` ahead of the default branch and
-uncommitted changes in the worktree. The fourth is read off each call the
-CLI says it refused — except one reaching outside the session, which no
-grant lets through — and off the run's own words, final or earlier. An ask
-that was the final word parks immediately rather than retrying — resuming
-replays the same session against the same allowlist and hits the same
-wall, so only `-add-tools` or a skill fix gets past it. The reason says
-what to grant, derived from the refusal itself, narrated once and posted
-to the thread as e.g. "the run was refused `Bash(echo:*)`. Rerun with
-`-add-tools "Bash(echo:*)"`, then remove needs-human, or fix the skill."
-
-Nothing to grant says why: a `$VAR`, a `$(…)` or a `cd` joined to git,
-which the CLI refuses whatever the grant, or a never-grant-table command.
-Nothing derivable, unknown refusal words included, falls back to the old
-terminal pointer. The comment ends with a `Refused: <entry>, <entry>` line,
-thread-safe entries only. A worked-around refusal (kept going, ended
-calmly) gets a hedge — issue #390's refusal was a red herring, the real
-blocker in its last words — leading with "refused N calls along the way".
-
-The exit summary's own `parked` line shortens to the entries, and — when any
-park this shift made derives one — ends with the union to paste, deduped,
-plus the command per issue:
-
-```
-  parked  #16 ($2.27) — refused `Bash(echo:*)`
-  grants  -add-tools "Bash(echo:*),Bash(curl:*)"
-  grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)
-  grants  polako unpark -apply
-```
-
-No entries, no block. Each park's own `-notify` call carries only its own
-entries in `POLAKO_NOTIFY_GRANTS` — fired at park time, before this union
-exists. [`polako unpark`](reference.md#clearing-a-permission-park-polako-unpark)
-is the attended step that line runs.
-
-When the ask was only an earlier turn, polako resumes first if there's work
-to resume into, telling it outright that its turn ends the process. If it
-finds nothing, it parks — a machine can't tell what "decided nothing" meant.
-
-Resumes are capped at **two per issue**, off the same allowance a crash
-resume uses, not `-retries` (which counts consecutive *fruitless crashes*
-only) — so alternating crashes and turn-endings can't outlive both caps.
-The park says which cap stopped it:
-
-```
-  parked  #16 ($2.27) — the run completed without opening a PR;
-  it has been resumed 2 times after ending a turn without opening a PR and has
-  still not opened one, which needs a human; branch issue-16 has no commits and
-  its worktree has uncommitted changes in 6 files — the run left work behind,
-  so start there rather than from scratch
-```
-
-The worktree's path is printed beside the park in the terminal, not here —
-this text is posted to the issue thread, and a local path is nobody's
-business but yours.
-
-Parking preserves the no-conflict guarantee: only one issue is ever in
-flight, and a parked issue isn't in flight.
-
-**To re-run a parked issue on a stronger tier, relabel it.** Add
-`model:opus` (or any `model:` value) or an `effort:` level, then remove
-`needs-human`. Both are ordinary ticket labels — see [Which model and effort
-a run gets](#which-model-and-effort-a-run-gets) — read fresh at pickup, so
-the next drain picks the new one up on its own; nothing in the binary
-triggers this for you. There's no escalate-on-park trigger in polako itself,
-on purpose: a clean park with no work done isn't evidence the model was too
-weak, a crash is infrastructure, and a run stopped by a spend cap has
-nothing left to retry with anyway.
+It gets parked, and the shift moves on. What parks, what the summary says,
+and how to put one back: [parks.md](parks.md).
 
 ## The `proposed` and container gates
 
@@ -276,9 +169,9 @@ so a cap of N always leaves N issues for this pass to find, never N-1. A
 failure to label is reported loudly, never swallowed.
 
 See [`polako
-plan`](reference.md#planning-a-backlog-unattended-polako-plan) and
+plan`](planning.md#planning-a-backlog-unattended-polako-plan) and
 [`polako
-health`](reference.md#auditing-repository-health-unattended-polako-health)
+health`](planning.md#auditing-repository-health-unattended-polako-health)
 for the flags each takes.
 
 ## `design`: one request to a design doc
