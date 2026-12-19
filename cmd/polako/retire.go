@@ -64,7 +64,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		cfg.narrate(sevWarning, "could not list plan-stamped issues to look for finished designs (%v) — "+
+		cfg.narrate(sevWarning, "Could not list plan-stamped issues to look for finished designs (%v) — "+
 			"none retired this pass", err)
 		return nil, nil
 	}
@@ -88,7 +88,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
-				cfg.narrate(sevWarning, "could not list the issues naming %s (%v) — not retired this pass", d.path, err)
+				cfg.narrate(sevWarning, "Could not list the issues naming %s (%v) — not retired this pass", d.path, err)
 				continue
 			}
 			if !retireEligible(d, justClosed, filed) {
@@ -113,7 +113,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		cfg.narrate(sevWarning, "could not check who wrote the issues naming a finished design (%v) — "+
+		cfg.narrate(sevWarning, "Could not check who wrote the issues naming a finished design (%v) — "+
 			"none retired this pass", err)
 		return nil, nil
 	}
@@ -135,15 +135,15 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 			if ctx.Err() != nil {
 				return retired, ctx.Err()
 			}
-			cfg.narrate(sevWarning, "could not file a retire issue for %s (%v) — file one by hand, or wait for "+
+			cfg.narrate(sevWarning, "Could not file a retire issue for %s (%v) — file one by hand, or wait for "+
 				"the next shift to try again", d.path, err)
 			continue
 		}
 		filed[d.path] = true
 		if container != 0 {
-			cfg.logf("epic #%d: filed #%d to retire %s", container, issue, d.path)
+			cfg.logf("Epic #%d: filed #%d to retire %s", container, issue, d.path)
 		} else {
-			cfg.logf("filed #%d to retire %s — every issue it proposed is closed", issue, d.path)
+			cfg.logf("Filed #%d to retire %s — every issue it proposed is closed", issue, d.path)
 		}
 		retired = append(retired, retiredDoc{container: container, doc: d.path, issue: issue})
 	}

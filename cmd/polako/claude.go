@@ -357,7 +357,7 @@ func execClaude(ctx context.Context, cfg config, prompt, resumeID, invokes strin
 	// is the operator's own doing, not a cause to explain.
 	if err != nil && ctx.Err() == nil && !cfg.verbose {
 		if t := strings.TrimSpace(rep.stderrTail); t != "" {
-			cfg.logf("last stderr: %s", clip(t, 300))
+			cfg.logf("Last stderr: %s", clip(t, 300))
 		}
 	}
 	return rep, err
@@ -419,7 +419,7 @@ func dispatchClaude(ctx context.Context, cfg config, prompt, resumeID, invokes s
 
 	// The stream is over, so the terminal is about to get the finish line and
 	// nothing more from this invocation — stop the heartbeat and wait for it to
-	// return before that line, so it cannot print past "finished (…)".
+	// return before that line, so it cannot print past "Finished".
 	w.stopHeartbeat()
 
 	// A read that failed leaves the child writing into a pipe nobody is
@@ -468,7 +468,7 @@ type claudeProc struct {
 func startClaude(ctx context.Context, cfg config, prompt, resumeID string) (*claudeProc, error) {
 	args := buildArgs(cfg, prompt, resumeID)
 	sink := cfg.sink()
-	sink.detailf("running: %s %s", cfg.claudeBin, strings.Join(args, " "))
+	sink.detailf("Running: %s %s", cfg.claudeBin, strings.Join(args, " "))
 	cmd := exec.CommandContext(ctx, cfg.claudeBin, args...)
 	cmd.Dir = cfg.dir
 	cmd.Env = childEnv(cfg.env) // nil in production, so os/exec passes the parent env through
@@ -546,7 +546,7 @@ func armWatchdogs(cfg config, cmd *exec.Cmd, invokeStart time.Time, limit time.D
 				case <-t.C:
 					idle := time.Since(time.Unix(0, w.lastEvent.Load()))
 					if idle > cfg.stall {
-						sink.narrate(sevWarning, "no activity for %s — killing the run to resume it",
+						sink.narrate(sevWarning, "No activity for %s — killing the run to resume it",
 							idle.Round(time.Millisecond))
 						w.stalled.Store(true)
 						_ = cmd.Process.Kill()
@@ -564,7 +564,7 @@ func armWatchdogs(cfg config, cmd *exec.Cmd, invokeStart time.Time, limit time.D
 	// there is nothing to sample.
 	if limit > 0 {
 		w.budget = time.AfterFunc(limit, func() {
-			sink.logf("this run has used the %s of -max-issue-time the issue had left — killing it",
+			sink.logf("This run has used the %s of -max-issue-time the issue had left — killing it",
 				dur(limit))
 			w.overspent.Store(true)
 			_ = cmd.Process.Kill()
@@ -631,7 +631,7 @@ func armWatchdogs(cfg config, cmd *exec.Cmd, invokeStart time.Time, limit time.D
 
 // stopHeartbeat ends the heartbeat goroutine and waits for it to return. Called
 // from the teardown ahead of claudeVerdict's finish line, so a "still working"
-// line can never print past "finished (…)", and ahead of cmd.Wait, which can
+// line can never print past "Finished", and ahead of cmd.Wait, which can
 // block on an orphan holding the stderr pipe.
 func (w *watchdogs) stopHeartbeat() {
 	close(w.hbDone)
@@ -689,7 +689,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 				missing += " (it does list " + strings.Join(near, ", ") + ")"
 			}
 			rep.skillMissing = true
-			sink.logf("%s — stopping the run", missing)
+			sink.logf("Stopping the run: %s", missing)
 			_ = cmd.Process.Kill()
 		}
 		// The issue cap, plan's and health's alike. Killed here, in the reader,
@@ -698,7 +698,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 		// the label pass (runPlan, runHealth) would keep. Normalised, not stranded.
 		if cfg.maxIssues > 0 && rep.issueCreates >= cfg.maxIssues && !rep.capped {
 			rep.capped = true
-			sink.narrate(sevWarning, "the run has filed %s, the whole of -max-issues — killing it; "+
+			sink.narrate(sevWarning, "The run has filed %s, the whole of -max-issues — killing it; "+
 				"the label pass still normalises what it created", plural(cfg.maxIssues, "issue"))
 			_ = cmd.Process.Kill()
 		}
@@ -721,6 +721,7 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 	if rep.hasResult {
 		sev, line := finishLine(rep)
 		cfg.narrate(sev, "%s", line)
+		cfg.detailf("%s", finishDetail(rep))
 	}
 	// polako never waits on the control_response — no reply, in whichever
 	// direction, by the time the stream ends is not an error, only a run this
@@ -728,7 +729,15 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 	// rather than left silent, since a success or an error reply already
 	// logged itself the moment it arrived (see eventLog.event).
 	if cfg.remote && !rep.remoteRegistered && rep.remoteError == "" {
-		cfg.narrate(sevWarning, "[claude] no Remote Control reply — this run stayed unwatched")
+		// To the terminal once a shift: a CLI that never answers never answers
+		// for any run, and the same warning under every finish line teaches
+		// the operator to skip warnings. Every run's own copy is in the log.
+		if cfg.sink().unwatchedSaid.CompareAndSwap(false, true) {
+			cfg.narrate(sevWarning, "[claude] No Remote Control reply — this run stayed unwatched "+
+				"(said once a shift; the shift log notes each run)")
+		} else {
+			cfg.detailf("[claude] No Remote Control reply — this run stayed unwatched")
+		}
 	}
 	if rep.skillMissing {
 		return fmt.Errorf("%w: %s", errNoWork, missing)

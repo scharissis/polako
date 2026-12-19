@@ -174,8 +174,8 @@ func TestDrainInterruptedMidLimitWaitNamesTheResumableSession(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"issue #1: `claude --resume sess-limited` reopens what the last skill run on it did",
-		"issue #1: `polako stats -shift shift-218` reports on this shift alone",
+		"`claude --resume sess-limited` reopens #1's last run",
+		"`polako stats -shift shift-218` reports on this shift alone",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("interrupt during a limit wait dropped %q\ngot:\n%s", want, out)

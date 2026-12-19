@@ -28,7 +28,7 @@ func updateBranch(ctx context.Context, cfg config, prNumber int, head string) er
 		fmt.Sprintf("repos/{owner}/{repo}/pulls/%d/update-branch", prNumber),
 		"-f", "expected_head_sha="+head)
 	if err != nil {
-		cfg.narrate(sevWarning, "updating PR #%d's branch failed (%v) — still waiting; "+
+		cfg.narrate(sevWarning, "Updating PR #%d's branch failed (%v) — still waiting; "+
 			"click \"Update branch\" on the PR if it stays behind", prNumber, err)
 	}
 	return err

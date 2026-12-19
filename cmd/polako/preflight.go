@@ -189,7 +189,7 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	// published, not the binary against the plugin — so it runs whether or
 	// not skewErr is nil, including a dry run whose skew gate just refused.
 	if line := updateNoticeLine(ctx, polakoVersion(), *cfg); line != "" {
-		cfg.narrate(sevWarning, "%s", line)
+		cfg.narrate(sevWarning, "%s", upperFirst(line))
 	}
 	return nil
 }
@@ -205,53 +205,53 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 func preflightPairs(cfg config) [][2]string {
 	var pairs [][2]string
 	if cfg.dryRun {
-		pairs = append(pairs, [2]string{"dry-run",
+		pairs = append(pairs, [2]string{"Dry run",
 			"resolving the next issue only — no claude run, no GitHub write, no run data"})
 	}
-	pairs = append(pairs, [2]string{"model", modelRow(cfg)})
+	pairs = append(pairs, [2]string{"Model", modelRow(cfg)})
 	if cfg.claimsViewer != "" {
-		pairs = append(pairs, [2]string{"claims", "on — this shift runs as " + cfg.claimsViewer})
+		pairs = append(pairs, [2]string{"Claims", "on — this shift runs as " + cfg.claimsViewer})
 	}
 	if line := limitsRow(cfg); line != "" {
-		pairs = append(pairs, [2]string{"limits", line})
+		pairs = append(pairs, [2]string{"Limits", line})
 	}
 	if line := usageRow(cfg.usage, cfg.maxSessionUsage, cfg.maxWeekUsage); line != "" {
-		pairs = append(pairs, [2]string{"usage", line})
+		pairs = append(pairs, [2]string{"Usage", line})
 	}
 	if cfg.notifyCmd != "" {
-		pairs = append(pairs, [2]string{"notify", cfg.notifyCmd + " — on park, question, empty backlog, early stop"})
+		pairs = append(pairs, [2]string{"Notify", cfg.notifyCmd + " — on park, question, empty backlog, early stop"})
 	}
 	if cfg.postSummary {
 		// The environment can set this, so say it out loud: an operator who
 		// forgot the variable is in their profile should not have to work out
 		// where the PR comments are coming from.
-		pairs = append(pairs, [2]string{"post-summary", "on — each merged PR gets one comment of run numbers"})
+		pairs = append(pairs, [2]string{"Post summary", "on — each merged PR gets one comment of run numbers"})
 	}
 	if cfg.remote {
 		// Said every time, unprompted: this is the one thing a shift does that
 		// makes its sessions visible somewhere other than this terminal, it is
 		// on by default, and registration asks nothing — this row is the
 		// operator's only notice that runs land in their claude.ai account.
-		pairs = append(pairs, [2]string{"remote",
+		pairs = append(pairs, [2]string{"Remote",
 			"on — runs show in your claude.ai account to watch and type into (-remote=false keeps them local)"})
 	}
 	if cfg.rec.enabled() {
 		// The one place the id is ever shown. Nothing reads it back, so a
 		// report on this drain alone is unaskable unless this line is where an
 		// operator finds it — including while the drain is still running.
-		pairs = append(pairs, [2]string{"shift", fmt.Sprintf("%s — polako stats -shift %s", cfg.shiftID, cfg.shiftID)})
+		pairs = append(pairs, [2]string{"Shift", fmt.Sprintf("%s — polako stats -shift %s", cfg.shiftID, cfg.shiftID)})
 	}
 	if cfg.logPath != "" {
 		// The disclosure, said every time: unlike the run-data records this
 		// file holds transcript text, so where it lives and that it stays local
 		// is worth a line per shift.
-		pairs = append(pairs, [2]string{"log",
+		pairs = append(pairs, [2]string{"Log",
 			homeTilde(cfg.logPath) + " — full transcript, local (-log off)"})
 	}
 	if cfg.rec.enabled() {
 		// Say where the data goes, every time, unprompted: it is the whole of
 		// the answer to "what does this tool record".
-		pairs = append(pairs, [2]string{"run data",
+		pairs = append(pairs, [2]string{"Run data",
 			homeTilde(cfg.rec.dir) + " — numbers only, local (-metrics off)"})
 	}
 	return pairs

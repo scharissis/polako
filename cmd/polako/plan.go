@@ -467,28 +467,28 @@ func ensureMilestone(ctx context.Context, cfg config, title string) error {
 // leaves that repository exactly as it found it.
 func planDryRun(cfg config, opt planOptions, milestone string, hierarchical bool, out io.Writer) error {
 	if opt.design != "" {
-		cfg.logf("planning from %s", opt.design)
+		cfg.logf("Planning from %s", opt.design)
 	} else {
-		cfg.logf("planning from an inline brief (%d characters)", len(strings.TrimSpace(opt.brief)))
+		cfg.logf("Planning from an inline brief (%d characters)", len(strings.TrimSpace(opt.brief)))
 	}
 	if opt.focus != "" {
-		cfg.logf("focus: %s", opt.focus)
+		cfg.logf("Focus: %s", opt.focus)
 	}
-	cfg.logf("issue cap: %d, epics included", opt.maxIssues)
+	cfg.logf("Issue cap: %d, epics included", opt.maxIssues)
 	switch {
 	case milestone == "":
-		cfg.logf("milestone: off")
+		cfg.logf("Milestone: off")
 	case planRunNamesMilestone(&opt):
-		cfg.logf("milestone: named by the run once it has shaped the batch — %q if it names none", milestone)
+		cfg.logf("Milestone: named by the run once it has shaped the batch — %q if it names none", milestone)
 	default:
-		cfg.logf("milestone: %q — a real run would create it at preflight", milestone)
+		cfg.logf("Milestone: %q — a real run would create it at preflight", milestone)
 	}
 	if hierarchical {
-		cfg.logf("issue shape: hierarchical — epics with sub-issues")
+		cfg.logf("Issue shape: hierarchical — epics with sub-issues")
 	} else {
-		cfg.logf("issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
+		cfg.logf("Issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
 	}
-	cfg.logf("dry run — no proposed label, no milestone, no run data; the invocation follows on stdout")
+	cfg.logf("Dry run — no proposed label, no milestone, no run data; the invocation follows on stdout")
 
 	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, planArgs(cfg, opt)))
 	return err

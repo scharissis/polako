@@ -531,12 +531,12 @@ func issuePickupPolicy(ctx context.Context, cfg config, issue int) (labelChoice,
 		return out, err
 	})
 	if err != nil {
-		cfg.narrate(sevWarning, "could not read #%d's labels (%v) — model and effort fall through to the flags", issue, err)
+		cfg.narrate(sevWarning, "Could not read #%d's labels (%v) — model and effort fall through to the flags", issue, err)
 		return labelChoice{}, ""
 	}
 	var v ghIssue
 	if err := json.Unmarshal(out, &v); err != nil {
-		cfg.narrate(sevWarning, "could not parse #%d's labels (%v) — model and effort fall through to the flags", issue, err)
+		cfg.narrate(sevWarning, "Could not parse #%d's labels (%v) — model and effort fall through to the flags", issue, err)
 		return labelChoice{}, ""
 	}
 	size := sizeFromBody(v.Body)
@@ -550,13 +550,13 @@ func issuePickupPolicy(ctx context.Context, cfg config, issue int) (labelChoice,
 		return gh(ctx, cfg, "issue", "view", strconv.Itoa(parent), "--json", "labels")
 	})
 	if err != nil {
-		cfg.narrate(sevWarning, "could not read epic #%d's labels (%v) — #%d's unset model/effort fall through to the flags",
+		cfg.narrate(sevWarning, "Could not read epic #%d's labels (%v) — #%d's unset model/effort fall through to the flags",
 			parent, err, issue)
 		return child, size
 	}
 	var pv ghIssue
 	if err := json.Unmarshal(out, &pv); err != nil {
-		cfg.narrate(sevWarning, "could not parse epic #%d's labels (%v) — #%d's unset model/effort fall through to the flags",
+		cfg.narrate(sevWarning, "Could not parse epic #%d's labels (%v) — #%d's unset model/effort fall through to the flags",
 			parent, err, issue)
 		return child, size
 	}
@@ -705,7 +705,7 @@ func (c config) sayProposals(n int) {
 	if c.queue != nil && c.queue.saidProposed.Swap(true) {
 		return
 	}
-	c.narrate(sevWarning, "ignoring %d proposed issue(s) awaiting curation — remove the %s label to queue them",
+	c.narrate(sevWarning, "Ignoring %d proposed issue(s) awaiting curation — remove the %s label to queue them",
 		n, proposedLabel)
 }
 

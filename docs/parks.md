@@ -17,9 +17,9 @@ issue and close this one to start over. The process exits 0 and summarizes
 what merged, what parked, and why:
 
 ```
-summary: 3 issues merged, 1 issue parked, $18.40 spent, 6h12m of wall clock
-  merged  #14 ($4.90), #15 ($6.12), #17 ($5.11)
-  parked  #16 ($2.27) — the run completed without opening a PR
+Summary: 3 issues merged, 1 issue parked, $18.40 spent, 6h12m of wall clock
+  Merged  #14 ($4.90), #15 ($6.12), #17 ($5.11)
+  Parked  #16 ($2.27) — the run completed without opening a PR
 ```
 
 Dollars appear only when this shift spent some — a shift that only waited
@@ -36,9 +36,9 @@ question. The evidence is on the issue thread, in the comment the run
 leaves before closing, and it counts as finished in the summary:
 
 ```
-summary: 2 issues merged, 0 issues parked, 1 issue closed with no change needed, $12.10 spent, 4h02m of wall clock
-  merged  #14 ($4.90), #15 ($6.12)
-  closed  #18 ($1.10)
+Summary: 2 issues merged, 0 issues parked, 1 issue closed with no change needed, $12.10 spent, 4h02m of wall clock
+  Merged  #14 ($4.90), #15 ($6.12)
+  Closed  #18 ($1.10)
 ```
 
 **A run that ends without a PR isn't automatically a failure.** Four kinds
@@ -65,15 +65,15 @@ thread-safe entries only. A worked-around refusal (kept going, ended
 calmly) gets a hedge — issue #390's refusal was a red herring, the real
 blocker in its last words — leading with "refused N calls along the way".
 
-The exit summary's own `parked` line shortens to the entries, and — when any
+The exit summary's own `Parked` line shortens to the entries, and — when any
 park this shift made derives one — ends with the union to paste, deduped,
 plus the command per issue:
 
 ```
-  parked  #16 ($2.27) — refused `Bash(echo:*)`
-  grants  -add-tools "Bash(echo:*),Bash(curl:*)"
-  grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)
-  grants  polako unpark -apply
+  Parked  #16 ($2.27) — refused `Bash(echo:*)`
+  Grants  -add-tools "Bash(echo:*),Bash(curl:*)"
+  Grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)
+  Grants  polako unpark -apply
 ```
 
 No entries, no block. Each park's own `-notify` call carries only its own
@@ -91,7 +91,7 @@ only) — so alternating crashes and turn-endings can't outlive both caps.
 The park says which cap stopped it:
 
 ```
-  parked  #16 ($2.27) — the run completed without opening a PR;
+  Parked  #16 ($2.27) — the run completed without opening a PR;
   it has been resumed 2 times after ending a turn without opening a PR and has
   still not opened one, which needs a human; branch issue-16 has no commits and
   its worktree has uncommitted changes in 6 files — the run left work behind,

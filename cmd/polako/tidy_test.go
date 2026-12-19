@@ -123,7 +123,7 @@ func TestReclaimSurvivesAnUnreachableOrigin(t *testing.T) {
 	if r := findTidyResult(t, results, 1); !r.reclaimed {
 		t.Errorf("issue #1 was not reclaimed: %+v", r)
 	}
-	if !strings.Contains(buf.String(), "sweeping against the default branch as it is") {
+	if !strings.Contains(buf.String(), "Sweeping against the default branch as it is") {
 		t.Errorf("log does not say the refresh was skipped:\n%s", buf)
 	}
 }

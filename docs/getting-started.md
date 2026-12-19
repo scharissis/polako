@@ -39,6 +39,23 @@ polako work -dir ../my-project -notify ~/bin/tell-me
 [reference.md](reference.md#being-told-when-it-needs-you--notify) has what
 `-notify` passes to your command.
 
+## Reading the terminal
+
+A shift marks the lines that matter with the same marks `gh` uses, plus
+one of its own:
+
+| Mark | Means | For example |
+| --- | --- | --- |
+| `✓` | done | `✓ PR #61 merged — cleaning up and advancing` |
+| `X` | failed, or lost something | `X Stopping: …` |
+| `!` | needs a look, but the shift goes on | `! Parked #23 for a human: …` |
+| `→` | your turn: nothing moves until you act | `→ Your turn: review and merge PR #61 — https://…` |
+
+A line with no mark is progress. A dim line under a mark belongs to it, like
+the command that reopens a parked run. The words always say what happened,
+so a pipe, a redirect, `NO_COLOR` and Windows get the words alone, with no
+marks and no colour.
+
 ## Keeping an eye on it
 
 Ask where things stand, from any machine, even about a shift running

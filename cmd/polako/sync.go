@@ -132,7 +132,7 @@ func syncDefaultBranch(ctx context.Context, cfg config, st *issueState) error {
 		if ctx.Err() != nil {
 			return ctx.Err() // Ctrl+C, not a missing remote
 		}
-		cfg.narrate(sevWarning, "no origin remote to fetch in %s, so the default branch is left as it is "+
+		cfg.narrate(sevWarning, "No origin remote to fetch in %s, so the default branch is left as it is "+
 			"and a review may run against a stale base: %v", cfg.dir, err)
 		return nil
 	}
@@ -154,7 +154,7 @@ func syncDefaultBranch(ctx context.Context, cfg config, st *issueState) error {
 	}
 	remote, local, err := originHead(ctx, cfg)
 	if err != nil {
-		cfg.narrate(sevWarning, "could not resolve origin's default branch, so %s is left as it is "+
+		cfg.narrate(sevWarning, "Could not resolve origin's default branch, so %s is left as it is "+
 			"— run `git remote set-head origin -a` there if reviews look mis-scoped: %v", cfg.dir, err)
 		return nil
 	}
@@ -169,13 +169,13 @@ func syncDefaultBranch(ctx context.Context, cfg config, st *issueState) error {
 	}
 	before, _ := git(ctx, cfg, "rev-parse", "HEAD")
 	if _, err := git(ctx, cfg, "merge", "--ff-only", remote); err != nil {
-		cfg.narrate(sevWarning, "could not fast-forward %s to %s, so a review may run against a stale "+
+		cfg.narrate(sevWarning, "Could not fast-forward %s to %s, so a review may run against a stale "+
 			"base — commit, stash or discard whatever is in the way in %s: %v",
 			local, remote, cfg.dir, err)
 		return nil
 	}
 	if after, _ := git(ctx, cfg, "rev-parse", "HEAD"); string(after) != string(before) {
-		cfg.detailf("fast-forwarded %s to %s", local, remote)
+		cfg.detailf("Fast-forwarded %s to %s", local, remote)
 	}
 	return nil
 }

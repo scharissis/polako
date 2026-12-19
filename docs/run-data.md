@@ -85,7 +85,7 @@ isn't parked, since the work is on GitHub already. The reason goes on the
 park comment and the exit summary:
 
 ```
-  parked  #16 ($15.40) — this shift has spent $15.40 on it, the whole of its -max-cost of $15.00
+  Parked  #16 ($15.40) — this shift has spent $15.40 on it, the whole of its -max-cost of $15.00
 ```
 
 `-max-session-cost` is checked between issues, not inside one, so one issue
@@ -98,7 +98,7 @@ a `result` event, so it reports zero cost, and a shift that keeps dying
 spends more than the number admits:
 
 ```
-summary: 2 issues merged, 1 issue parked, $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
+Summary: 2 issues merged, 1 issue parked, $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
 ```
 
 ## Putting it on the PR: `-post-summary`
@@ -362,13 +362,13 @@ claude --resume 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9
 
 The two rows sharing an id above are a crash and the `--resume` that
 finished its work. A run that reported no session renders `—`: it died
-before the CLI announced itself. The id is also in the live log, on every
-run's first line and beside a park:
+before the CLI announced itself. The id is also in the shift log, on every
+run's first line, and on the terminal under a park:
 
 ```
-[claude] session started (model claude-opus-5, inherited, session 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9)
-issue #48 needs a human: claude crashed and 3 resume attempts failed — parking it and moving on
-issue #48: `claude --resume 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9` reopens what the last skill run on it did
+[claude] Session started (model claude-opus-5, inherited, session 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9)
+Parked #48 for a human: claude crashed and 3 resume attempts failed
+`claude --resume 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9` reopens #48's last run
 ```
 
 It stays local: the id goes to the terminal and the record file, never onto

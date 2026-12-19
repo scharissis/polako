@@ -228,6 +228,6 @@ func workQueueLock(ctx context.Context, cfg *config) error {
 	if errors.As(err, &overlap) {
 		return refuseOrNote(*cfg, err, cfg.dryRun)
 	}
-	cfg.narrate(sevWarning, "could not take the queue lock, so nothing stops a second shift on this queue: %v", err)
+	cfg.narrate(sevWarning, "Could not take the queue lock, so nothing stops a second shift on this queue: %v", err)
 	return nil
 }

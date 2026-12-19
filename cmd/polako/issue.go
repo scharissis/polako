@@ -417,7 +417,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	// context, so a resume interrupted before its first event looks exactly
 	// like a dead session and is not one.
 	if resumeTarget != "" && runErr != nil && ctx.Err() == nil && !rep.started {
-		cfg.narrate(sevWarning, "session %s could not be resumed — the next attempt starts a fresh run, "+
+		cfg.narrate(sevWarning, "Session %s could not be resumed — the next attempt starts a fresh run, "+
 			"which re-derives where the last one got to from the worktree", resumeTarget)
 		r.st.session = ""
 	}
@@ -437,7 +437,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 				"a skill copied into ~/.claude/skills is not",
 				runErr, cfg.skill))
 		}
-		cfg.logf("claude run ended with error (%v) — checking what it left behind", runErr)
+		cfg.logf("The run ended with an error (%v) — checking what it left behind", runErr)
 	}
 
 	pr, err := prForBranch(ctx, cfg, r.branch)
@@ -559,7 +559,9 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 	ctx, cfg, issue := r.ctx, r.cfg, r.issue
 	switch pr.State {
 	case "OPEN":
-		cfg.logf("PR #%d open — waiting for merge (%s)", pr.Number, pr.URL)
+		// The longest wait of a shift is this one, and it is on a person: say
+		// so in those words, at the one severity that means "your move".
+		cfg.narrate(sevTurn, "Your turn: review and merge PR #%d — %s", pr.Number, pr.URL)
 		// One choice for all three remediations: reasonRemediate, reasonChecks
 		// and reasonReview resolve identically (remediationReasons), so the
 		// class representative is enough.

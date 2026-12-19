@@ -533,12 +533,11 @@ func isIssueCreate(name string, input json.RawMessage) bool {
 // this invocation has already announced itself. The CLI emits a system/init
 // event for every dequeued prompt, not once per process — so a review-gate
 // subagent finishing and waking the main loop looks byte-for-byte like a
-// session starting again (issue #224). The first init is the run's milestone;
-// the rest are that wakeup, and belong in the shift log rather than on an
-// operator's glance. Per invocation, not per process: a genuine --resume is a
-// new dispatchClaude call with a new eventLog, so it still announces itself,
-// and the test assertions counting "session started" per run stay
-// exact. The stage narrator lives here for the same per-invocation reason —
+// session starting again (issue #224). The first init is the run's start;
+// the rest are that wakeup, and are worded as one in the shift log. Per
+// invocation, not per process: a genuine --resume is a new dispatchClaude
+// call with a new eventLog, so it still announces itself, and the test
+// assertions counting "Session started" per run stay exact. The stage narrator lives here for the same per-invocation reason —
 // see stages.go.
 type eventLog struct {
 	u       *ui // where each line narrates — the dispatch's config.ui
@@ -573,12 +572,14 @@ func tierMismatch(requested, model string) bool {
 	return false
 }
 
-// event renders one stream-json event as a single progress line. A run's start
-// is a milestone and its finish is another — but the finish is emitted once by
-// dispatchClaude from the whole run's standing (finishLine), because the CLI
-// sends a result event per dequeued prompt and observe sums their per-turn
-// fields into the one run total. The turns between start and finish — every
-// tool call and assistant message — are detail, save for the stage narrator's
+// event renders one stream-json event as a single progress line. A run's
+// finish is a milestone, emitted once by dispatchClaude from the whole run's
+// standing (finishLine), because the CLI sends a result event per dequeued
+// prompt and observe sums their per-turn fields into the one run total. Its
+// start is detail: the session id and model are the shift log's to keep —
+// the startup block already named the model the operator chose, and the
+// first phase line says the run is under way. The turns between — every tool
+// call and assistant message — are detail too, save for the stage narrator's
 // one milestone per phase (stages.go): a watching terminal sees a run as its
 // phases, and the shift log keeps the whole conversation.
 func (el *eventLog) event(ev streamEvent) {
@@ -598,7 +599,7 @@ func (el *eventLog) event(ev streamEvent) {
 				// A later init is the main loop waking on a finished background
 				// task, not a new session — same model, same id. To the shift
 				// log, so a heavy review gate does not read as a crash loop.
-				el.u.detailf("[claude] resumed after a background task (model %s%s)", ev.Model, session)
+				el.u.detailf("[claude] Resumed after a background task (model %s%s)", ev.Model, session)
 				return
 			}
 			el.started = true
@@ -606,9 +607,9 @@ func (el *eventLog) event(ev streamEvent) {
 			if el.requested != "" {
 				origin = "asked for " + el.requested
 			}
-			el.u.logf("[claude] session started (model %s, %s%s)", ev.Model, origin, session)
+			el.u.detailf("[claude] Session started (model %s, %s%s)", ev.Model, origin, session)
 			if tierMismatch(el.requested, ev.Model) {
-				el.u.narrate(sevWarning, "[claude] asked for %s but the session runs %s — something remaps it: "+
+				el.u.narrate(sevWarning, "[claude] Asked for %s but the session runs %s — something remaps it: "+
 					"check for an exported ANTHROPIC_DEFAULT_*_MODEL, Claude Code's settings, or a gateway", el.requested, ev.Model)
 			}
 		}
@@ -649,7 +650,7 @@ func (el *eventLog) event(ev streamEvent) {
 		}
 		switch ev.Response.Subtype {
 		case "success":
-			el.u.logf("[claude] registered with Remote Control: %s", ev.Response.Response.SessionURL)
+			el.u.logf("[claude] Registered with Remote Control: %s", ev.Response.Response.SessionURL)
 		case "error":
 			// sevWarning, not logf's plain sevProgress: a confirmed
 			// registration failure is worth more than the milder "no reply
@@ -660,32 +661,39 @@ func (el *eventLog) event(ev streamEvent) {
 }
 
 // finishLine renders a run's one finish milestone from the report observe
-// built — turns and wall summed across every result event the run streamed,
-// the same numbers the run record and the exit status carry. Its caller emits
-// it once, after the stream ends, only when a result actually arrived: a
-// crash, a stall or an interrupt is the caller's to report, not a finish.
+// built — wall time summed across every result event the run streamed, the
+// same numbers the run record and the exit status carry. Its caller emits it
+// once, after the stream ends, only when a result actually arrived: a crash,
+// a stall or an interrupt is the caller's to report, not a finish. The
+// milestone carries what an operator weighs — how long, how much — and
+// finishDetail carries the rest to the shift log.
 func finishLine(rep *runReport) (severity, string) {
-	status, sev := "ok", sevSuccess
+	status, sev := "Finished", sevSuccess
 	if rep.isError {
 		// is_error is the authority, not the subtype: the CLI reports an
 		// authentication failure as is_error with subtype "success", which
 		// rendered as the self-contradicting "ERROR: success".
-		status, sev = "ERROR", sevError
+		status, sev = "Finished with an error", sevError
 		if rep.subtype != "" && rep.subtype != "success" {
-			status += ": " + rep.subtype
+			status += " (" + rep.subtype + ")"
 		}
 	}
-	// Tokens are rep.usage, the main-loop figure stats and -post-summary
-	// report, so all three agree. Output is split out because cache reads are
-	// most of the total, and "3.1M tokens" beside "$1.70" alone reads as a
-	// runaway. A result with no usage block (an auth failure, say) drops the
-	// part rather than print "0 tokens".
-	tokens := ""
+	return sev, fmt.Sprintf("[claude] %s · %s · %s", status,
+		dur(time.Duration(rep.wallMS)*time.Millisecond), usd(rep.costUSD))
+}
+
+// finishDetail is the finish line's second half, for the shift log: turns
+// and tokens. Tokens are rep.usage, the main-loop figure stats and
+// -post-summary report, so all three agree. Output is split out because
+// cache reads are most of the total, and "3.1M tokens" beside "$1.70" alone
+// reads as a runaway. A result with no usage block (an auth failure, say)
+// drops the part rather than print "0 tokens".
+func finishDetail(rep *runReport) string {
+	line := "[claude] " + plural(rep.turns, "turn")
 	if total := rep.usage.total(); total > 0 {
-		tokens = fmt.Sprintf("%s tokens (%s out), ", count(total), count(rep.usage.Out))
+		line += fmt.Sprintf(", %s tokens (%s out)", count(total), count(rep.usage.Out))
 	}
-	return sev, fmt.Sprintf("[claude] finished (%s) — %d turns, %s, %s$%.2f", status, rep.turns,
-		(time.Duration(rep.wallMS) * time.Millisecond).Round(time.Second), tokens, rep.costUSD)
+	return line
 }
 
 // heartbeatLine is the "still working" note the heartbeat emits while the
@@ -696,9 +704,9 @@ func finishLine(rep *runReport) (severity, string) {
 // that way. Not cost and not tokens: both read zero until the result event,
 // and a number that is always $0.00 mid-run is worse than no number.
 func heartbeatLine(elapsed time.Duration, toolUses int, phase stage) string {
-	line := fmt.Sprintf("still working — %s in, %s",
+	line := fmt.Sprintf("Still working — %s in, %s",
 		dur(elapsed.Round(time.Minute)), plural(toolUses, "tool call"))
-	if s := strings.TrimSuffix(stageLine(phase), "…"); s != "" {
+	if s := stagePhrase(phase); s != "" {
 		line += ", " + s
 	}
 	return line

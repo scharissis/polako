@@ -197,8 +197,8 @@ func TestPeekReplyWakesAwaitAnswerEarly(t *testing.T) {
 		t.Error("the reply should mark the issue answered")
 	}
 	out := buf.String()
-	for _, want := range []string{"none of them from a person", "somebody replied on #1",
-		"next full check in 1h0m0s, a free one every 10ms"} {
+	for _, want := range []string{"none of them from a person", "Somebody replied on #1",
+		"next full check in 1h, a free one every 10ms"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
 		}
@@ -300,7 +300,7 @@ func TestPeekOffUnlessShorterThanPoll(t *testing.T) {
 			t.Errorf("peeking(peek %s, poll %s) = %v, want %v", c.peek, c.poll, got, c.want)
 		}
 	}
-	if got := nextCheck(config{poll: 5 * time.Minute}); got != "next check in 5m0s" {
+	if got := nextCheck(config{poll: 5 * time.Minute}); got != "next check in 5m" {
 		t.Errorf("nextCheck with peek off = %q", got)
 	}
 }

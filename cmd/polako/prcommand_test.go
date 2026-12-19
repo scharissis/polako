@@ -154,10 +154,10 @@ func TestDrainAnswersAPolakoCommentOnce(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d runs, want 1\n%s", got, out)
 	}
-	if want := "PR #9 has comment waiting"; !strings.Contains(out, want) {
+	if want := "PR #9 has a /polako comment waiting"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\n%s", want, out)
 	}
 	st := finalGhState(t, path)
@@ -207,7 +207,7 @@ func TestDrainReadsTheAuthorsEyesAsHandled(t *testing.T) {
 			if err := drain(context.Background(), cfg); err != nil {
 				t.Fatalf("drain: %v", err)
 			}
-			if got := strings.Count(buf.String(), "dispatching remediation"); got != tc.runs {
+			if got := strings.Count(buf.String(), "sending a fix run"); got != tc.runs {
 				t.Errorf("dispatched %d runs, want %d\n%s", got, tc.runs, buf.String())
 			}
 		})
@@ -231,10 +231,10 @@ func TestDrainRemembersAnAnsweredCommentWhoseReactionFailed(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d runs, want 1\n%s", got, out)
 	}
-	if !strings.Contains(out, "could not mark comment 77 on PR #9 handled") {
+	if !strings.Contains(out, "Could not mark comment 77 on PR #9 handled") {
 		t.Errorf("the failed reaction wasn't logged\n%s", out)
 	}
 	if got := finalGhState(t, path).PRs["issue-1"].Comments[0].Eyes; len(got) != 0 {
@@ -258,10 +258,10 @@ func TestDrainSkipsACommandThatLandedMidRun(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d runs, want 1 — the run's own /polako must not start another\n%s", got, out)
 	}
-	if !strings.Contains(out, "comment 78 on PR #9 landed while a run was working") {
+	if !strings.Contains(out, "Comment 78 on PR #9 landed while a run was working") {
 		t.Errorf("the skipped comment wasn't logged\n%s", out)
 	}
 	cs := finalGhState(t, path).PRs["issue-1"].Comments
@@ -285,7 +285,7 @@ func TestDrainLeavesAnOutsidersCommandAlone(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	out := buf.String()
-	if strings.Contains(out, "dispatching remediation") {
+	if strings.Contains(out, "sending a fix run") {
 		t.Errorf("an outsider's comment dispatched a run\n%s", out)
 	}
 	if !strings.Contains(out, outsiderCommandNote) {

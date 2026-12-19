@@ -1961,18 +1961,18 @@ func TestDrainParksADeadIssueAndKeepsGoing(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"issue #1 needs a human: the run completed without opening a PR",
+		"Parked #1 for a human: the run completed without opening a PR",
 		// A park is when somebody wants to read what the run actually did, so
 		// the id that reopens it goes beside the reason — in the log, never in
 		// the reason itself, which is posted to the issue thread.
-		"issue #1: `claude --resume sess-xyz` reopens what the last skill run on it did",
-		"=== issue #2 ===",
+		"`claude --resume sess-xyz` reopens #1's last run",
+		"=== Issue #2 ===",
 		// The run cost something, so the summary prices the drain and each
 		// issue in it — including the issue this drain only waited on, whose
 		// honest share of the bill is nothing.
-		"summary: 1 issue merged, 1 issue parked, $0.50 spent",
-		"merged  #2 ($0.00)",
-		"parked  #1 ($0.50) — the run completed without opening a PR",
+		"Summary: 1 issue merged, 1 issue parked, $0.50 spent",
+		"Merged  #2 ($0.00)",
+		"Parked  #1 ($0.50) — the run completed without opening a PR",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -2023,7 +2023,7 @@ func TestDrainParksAClosedUnmergedPRAndNamesTheWayOut(t *testing.T) {
 			t.Errorf("park comment is missing %q\ngot:\n%s", want, body)
 		}
 	}
-	if want := "issue #1 needs a human: PR #9 was closed without merging"; !strings.Contains(buf.String(), want) {
+	if want := "Parked #1 for a human: PR #9 was closed without merging"; !strings.Contains(buf.String(), want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, buf.String())
 	}
 }
@@ -2058,7 +2058,7 @@ func TestDrainStopsWhenOriginCannotBeFetched(t *testing.T) {
 			t.Errorf("issue %s has labels %v and %d comments, want it untouched", n, is.Labels, is.Comments)
 		}
 	}
-	if out := buf.String(); strings.Contains(out, "=== issue #2 ===") {
+	if out := buf.String(); strings.Contains(out, "=== Issue #2 ===") {
 		t.Errorf("the drain went on to issue 2 against the same dead remote:\n%s", out)
 	}
 	if got := strings.Join(told(), "\n"); !strings.Contains(got, notifyStopped) {
@@ -2089,7 +2089,7 @@ func TestDrainDoesNotCallAParkedBacklogCleared(t *testing.T) {
 	if strings.Contains(out, "backlog cleared") {
 		t.Errorf("issue 1 is still open, only parked — this is not cleared\ngot:\n%s", out)
 	}
-	if want := "nothing left to work — 1 parked issue, waiting on a human"; !strings.Contains(out, want) {
+	if want := "Nothing left to work — 1 parked issue, waiting on a human"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -2110,10 +2110,10 @@ func TestDrainStillCallsAGenuinelyEmptyBacklogCleared(t *testing.T) {
 	}
 
 	out := buf.String()
-	if !strings.Contains(out, "no open issues — backlog cleared") {
+	if !strings.Contains(out, "No open issues — backlog cleared") {
 		t.Errorf("a merged, closed issue leaves nothing open — this is cleared\ngot:\n%s", out)
 	}
-	if strings.Contains(out, "nothing left to work") {
+	if strings.Contains(out, "Nothing left to work") {
 		t.Errorf("nothing was parked, so the stuck wording must not appear\ngot:\n%s", out)
 	}
 }
@@ -2159,8 +2159,8 @@ func TestDrainClosesAnIssueThatNeedsNoCodeChange(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"summary: 0 issues merged, 0 issues parked, 1 issue closed with no change needed",
-		"closed  #1",
+		"Summary: 0 issues merged, 0 issues parked, 1 issue closed with no change needed",
+		"Closed  #1",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -2282,7 +2282,7 @@ func TestDrainParkSaysNothingExtraWhenTheRunLeftNothing(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
+	if want := "Parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	for _, unwanted := range []string{"left work behind", "branch issue-1 has", "the work it left is in"} {
@@ -2293,7 +2293,7 @@ func TestDrainParkSaysNothingExtraWhenTheRunLeftNothing(t *testing.T) {
 	// And nothing was resumed. A run with nothing on disk is the one clean exit
 	// that really did decide nothing, and paying for two more of it is exactly
 	// what the branch-state probe is there to prevent.
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — a run that left nothing must not be resumed\ngot:\n%s",
 			got, out)
 	}
@@ -2327,7 +2327,7 @@ func TestDrainParkSaysNothingExtraWhenTheRunLeftOnlyEvidence(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
+	if want := "Parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	for _, unwanted := range []string{"left work behind", "branch issue-1 has", "the work it left is in"} {
@@ -2372,15 +2372,15 @@ func TestDrainParksAPermissionRefusalWithoutResuming(t *testing.T) {
 		"-add-tools",
 		// Both identifiers useless off this machine, and both log-only — see
 		// the checks against the fake gh call log below.
-		"issue #1: `claude --resume sess-blocked` reopens what the last skill run on it did",
-		"issue #1: `polako stats -shift shift99` reports on this shift alone",
-		"issue #1: /tmp/fake-shift.log has the full transcript, including any refused tool call",
+		"`claude --resume sess-blocked` reopens #1's last run",
+		"`polako stats -shift shift99` reports on this shift alone",
+		"Full transcript, refused tool calls included: /tmp/fake-shift.log",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
 		}
 	}
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — resuming would only replay the same refusal\ngot:\n%s",
 			got, out)
 	}
@@ -2428,10 +2428,10 @@ func TestDrainHoldsAPickupWhileItsFetchCannotAuthenticate(t *testing.T) {
 	if got := strings.Count(out, "trying the pickup again"); got != 2 {
 		t.Errorf("held %d pickups, want 2\ngot:\n%s", got, out)
 	}
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — only the pickup whose fetch worked\ngot:\n%s", got, out)
 	}
-	if want := "auth    polako's own git fetch failed to authenticate at 2 pickups this shift"; strings.Count(out, want) != 1 {
+	if want := "Auth    polako's own git fetch failed to authenticate at 2 pickups this shift"; strings.Count(out, want) != 1 {
 		t.Errorf("exit summary does not total the auth failures once\ngot:\n%s", out)
 	}
 	posted, err := os.ReadFile(calls)
@@ -2472,7 +2472,7 @@ func TestDrainStopsAfterTooManyAuthFailedPickups(t *testing.T) {
 	if got := strings.Count(out, "trying the pickup again"); got != authHoldLimit-1 {
 		t.Errorf("held %d pickups before stopping, want %d\ngot:\n%s", got, authHoldLimit-1, out)
 	}
-	if strings.Contains(out, "session started") {
+	if strings.Contains(out, "Session started") {
 		t.Errorf("a run was dispatched after an auth-failed fetch\ngot:\n%s", out)
 	}
 	posted, err := os.ReadFile(calls)
@@ -2524,7 +2524,7 @@ func TestDrainParksARefusedToolResultWithoutResuming(t *testing.T) {
 	}
 	// One run, not the clean-exit resume budget: resuming would only replay
 	// the same session against the same allowlist and hit the same wall.
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1\ngot:\n%s", got, out)
 	}
 
@@ -2583,7 +2583,7 @@ func TestDrainParksARefusalNoGrantLiftsWithoutResuming(t *testing.T) {
 		t.Fatalf("terminal record = %+v, want needs_human / %s", recs, parkPermission)
 	}
 	out := buf.String()
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — a resume hits the same wall\ngot:\n%s", got, out)
 	}
 	if !strings.Contains(out, "cd /w && git status") {
@@ -2624,11 +2624,11 @@ func TestDrainEndsWithAGrantsBlockAfterTwoPermissionParks(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"parked  #1 ($0.10) — refused `Bash(curl:*)`",
-		"parked  #2 ($0.10) — refused `Bash(curl:*)`",
-		`grants  -add-tools "Bash(curl:*)"`,
-		"grants  POLAKO_ADD_TOOLS=Bash(curl:*)",
-		"grants  polako unpark -apply",
+		"Parked  #1 ($0.10) — refused `Bash(curl:*)`",
+		"Parked  #2 ($0.10) — refused `Bash(curl:*)`",
+		`Grants  -add-tools "Bash(curl:*)"`,
+		"Grants  POLAKO_ADD_TOOLS=Bash(curl:*)",
+		"Grants  polako unpark -apply",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, out)
@@ -2677,7 +2677,7 @@ func TestDrainResumesAWorkedAroundRefusalThenParksOnPermission(t *testing.T) {
 	// classification finally parks it — proof the refusal alone did not park
 	// it early the way TestDrainParksARefusedToolResultWithoutResuming's
 	// unrecovered #126 shape still does.
-	if got := strings.Count(out, "session started"); got != 3 {
+	if got := strings.Count(out, "Session started"); got != 3 {
 		t.Errorf("%d runs dispatched, want 3 (resumed twice before the ceiling)\ngot:\n%s", got, out)
 	}
 	for _, want := range []string{
@@ -2822,7 +2822,7 @@ func TestDrainMergesADeferredRefusalIntoALaterImmediatePark(t *testing.T) {
 	// from, so the immediate-park branch fires straight away rather than
 	// spending the clean-exit resume budget.
 	out := buf.String()
-	if got := strings.Count(out, "session started"); got != 2 {
+	if got := strings.Count(out, "Session started"); got != 2 {
 		t.Errorf("%d runs dispatched, want 2\ngot:\n%s", got, out)
 	}
 	for _, want := range []string{
@@ -2884,7 +2884,7 @@ func TestDrainNamesTheDeferredRefusalWhenTheResumeThenCrashes(t *testing.T) {
 	out := buf.String()
 	// The clean-exit resume, then two crashes: -retries 1 forgives one before
 	// giveUpAfterCrash takes over.
-	if got := strings.Count(out, "session started"); got != 3 {
+	if got := strings.Count(out, "Session started"); got != 3 {
 		t.Errorf("%d runs dispatched, want 3\ngot:\n%s", got, out)
 	}
 	for _, want := range []string{
@@ -2937,10 +2937,10 @@ func TestDrainClearsTheDeferredRefusalOnceAQuestionIsAnswered(t *testing.T) {
 	out := buf.String()
 	// The worked-around refusal, the question round's own run, and two more
 	// clean exits before the shared ceiling parks it.
-	if got := strings.Count(out, "session started"); got != 4 {
+	if got := strings.Count(out, "Session started"); got != 4 {
 		t.Errorf("%d runs dispatched, want 4\ngot:\n%s", got, out)
 	}
-	if want := "somebody replied on #1 — re-running to fold the answers in"; !strings.Contains(out, want) {
+	if want := "Somebody replied on #1 — re-running to fold the answers in"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	if want := "the run completed without opening a PR; it has been resumed 2 times " +
@@ -2990,7 +2990,7 @@ func TestDrainNamesAPermissionAskMadeMidRun(t *testing.T) {
 	if strings.Contains(out, "the run completed without opening a PR") {
 		t.Errorf("parked with the generic reason despite a permission ask\ngot:\n%s", out)
 	}
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1\ngot:\n%s", got, out)
 	}
 }
@@ -3024,7 +3024,7 @@ func TestDrainReclaimsALeftoverWorktreeAtShiftStart(t *testing.T) {
 		t.Errorf("branch issue-1 still exists: %q", got)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "reclaimed 1 finished issue: issue-1 (worktree removed, local branch deleted)") {
+	if !strings.Contains(out, "Reclaimed 1 finished issue: issue-1 (worktree removed, local branch deleted)") {
 		t.Errorf("no reclaim line in the log:\n%s", out)
 	}
 }
@@ -3121,7 +3121,7 @@ func TestDrainSurvivesASweepThatCannotRun(t *testing.T) {
 	if st := finalGhState(t, path); st.Issues["1"].Open {
 		t.Error("issue 1 should have been closed after its merged PR")
 	}
-	if !strings.Contains(buf.String(), "could not sweep finished worktrees") {
+	if !strings.Contains(buf.String(), "Could not sweep finished worktrees") {
 		t.Errorf("the sweep failure was not narrated:\n%s", buf.String())
 	}
 }
@@ -3157,10 +3157,10 @@ func TestDrainWaitsForAnAnswerThenFoldsItIn(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		`issue #1 is labelled "awaiting-answer" — waiting for a reply on the thread`,
-		"somebody replied on #1 — re-running to fold the answers in",
+		"Your turn: answer the question on #1 — this shift waits for your reply",
+		"Somebody replied on #1 — re-running to fold the answers in",
 		"Bash(gh issue edit 1 --add-label:*)",
-		"summary: 1 issue merged, 0 issues parked",
+		"Summary: 1 issue merged, 0 issues parked",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3202,8 +3202,8 @@ func TestDrainDoesNotWaitTwiceOnOneQuestion(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"somebody replied on #1 — re-running to fold the answers in",
-		"resuming session sess-xyz",
+		"Somebody replied on #1 — re-running to fold the answers in",
+		"Resuming session sess-xyz",
 		"claude crashed and 1 resume attempts failed",
 	} {
 		if !strings.Contains(out, want) {
@@ -3211,7 +3211,7 @@ func TestDrainDoesNotWaitTwiceOnOneQuestion(t *testing.T) {
 		}
 	}
 	// One question, one hand-off. A second would be the bug.
-	if got := strings.Count(out, "leaving it for a human"); got != 1 {
+	if got := strings.Count(out, "moving on until you reply"); got != 1 {
 		t.Errorf("put the issue down %d times, want exactly 1\ngot:\n%s", got, out)
 	}
 }
@@ -3251,16 +3251,16 @@ func TestDrainWorksALaterIssueWhileOneAwaitsAnAnswer(t *testing.T) {
 	out := buf.String()
 	// Issue 2 has to be reached *after* issue 1 is put down: reaching it first
 	// would prove nothing, and never reaching it is the bug this fixes.
-	putDown := strings.Index(out, "issue #1 is labelled \"awaiting-answer\" — leaving it for a human")
-	second := strings.Index(out, "=== issue #2 ===")
+	putDown := strings.Index(out, "Waiting on your answer on #1 — moving on until you reply")
+	second := strings.Index(out, "=== Issue #2 ===")
 	if putDown < 0 || second < 0 || second < putDown {
 		t.Errorf("want issue 2 worked after issue 1 was put down (put down at %d, issue 2 at %d)\ngot:\n%s",
 			putDown, second, out)
 	}
 	for _, want := range []string{
-		"nothing else to work — waiting for a reply on #1",
-		"somebody replied on #1 — re-running to fold the answers in",
-		"summary: 2 issues merged, 0 issues parked",
+		"Your turn: nothing else to work until you reply on #1",
+		"Somebody replied on #1 — re-running to fold the answers in",
+		"Summary: 2 issues merged, 0 issues parked",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3295,7 +3295,7 @@ func TestDrainRetriesAnIssueFlaggedBeforeItStarted(t *testing.T) {
 	if want := "was already labelled \"awaiting-answer\" when this shift reached it"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if strings.Contains(out, "nothing else to work") {
+	if strings.Contains(out, "Nothing else to work") {
 		t.Errorf("a flag this drain did not raise must be re-run, not waited on\ngot:\n%s", out)
 	}
 }
@@ -3318,10 +3318,10 @@ func TestDrainStopsCallingAnIssueWaitingOnceItIsPickedBackUp(t *testing.T) {
 	}
 
 	out := buf.String()
-	if !strings.Contains(out, "somebody replied on #1") {
+	if !strings.Contains(out, "Somebody replied on #1") {
 		t.Fatalf("the answer never landed, so this proves nothing\ngot:\n%s", out)
 	}
-	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "waiting #1") {
+	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "Waiting #1") {
 		t.Errorf("issue 1 was picked back up, so it is not waiting on a reply any more\ngot:\n%s", out)
 	}
 }
@@ -3348,15 +3348,15 @@ func TestDrainForgetsAQuestionAHumanClosedInstead(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"leaving it for a human", // it really was put down
-		"=== issue #2 ===",       // and the queue behind it really was worked
-		"no open issues — backlog cleared",
+		"moving on until you reply", // it really was put down
+		"=== Issue #2 ===",          // and the queue behind it really was worked
+		"No open issues — backlog cleared",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("log is missing %q, so this proves nothing\ngot:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "waiting #1") {
+	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "Waiting #1") {
 		t.Errorf("issue 1 is closed, so nothing is waiting on a reply\ngot:\n%s", out)
 	}
 }
@@ -3392,10 +3392,10 @@ func TestDrainOnceExitsOnAQuestion(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"summary: 0 issues merged, 0 issues parked, 1 issue awaiting an answer, $0.50 spent",
+		"Summary: 0 issues merged, 0 issues parked, 1 issue awaiting an answer, $0.50 spent",
 		// An issue put down for an answer keeps its tally, so the summary can
 		// still say what the round of questions cost.
-		"waiting #1 ($0.50) — reply on the thread and the next shift picks them up",
+		"Waiting #1 ($0.50) — reply on the thread and the next shift picks it up",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3465,7 +3465,7 @@ func TestDrainKeepsWaitingThroughABotComment(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"still awaiting a reply (1 new comment(s), none of them from a person)",
-		"somebody replied on #1 — re-running to fold the answers in",
+		"Somebody replied on #1 — re-running to fold the answers in",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3473,7 +3473,7 @@ func TestDrainKeepsWaitingThroughABotComment(t *testing.T) {
 	}
 	// Two runs: the one that asked, and the one that folded the answer in. A
 	// third would be the bot's comment paid for at full price.
-	if got := strings.Count(out, "session started"); got != 2 {
+	if got := strings.Count(out, "Session started"); got != 2 {
 		t.Errorf("dispatched %d claude runs, want 2 — a bot comment must not be one of them\ngot:\n%s",
 			got, out)
 	}
@@ -3510,9 +3510,9 @@ func TestDrainDoesNotPickAnIssueBackUpForABotComment(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"issue #1 still awaiting a reply (1 new comment(s), none of them from a person)",
-		"somebody replied on #1 — re-running to fold the answers in",
-		"summary: 2 issues merged, 0 issues parked",
+		"Issue #1 still awaiting a reply (1 new comment(s), none of them from a person)",
+		"Somebody replied on #1 — re-running to fold the answers in",
+		"Summary: 2 issues merged, 0 issues parked",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3520,7 +3520,7 @@ func TestDrainDoesNotPickAnIssueBackUpForABotComment(t *testing.T) {
 	}
 	// The bot's comment came between the two runs on issue 1; picking it back up
 	// for that would show as a third "=== issue #1 ===".
-	if got := strings.Count(out, "=== issue #1 ==="); got != 2 {
+	if got := strings.Count(out, "=== Issue #1 ==="); got != 2 {
 		t.Errorf("picked issue 1 up %d times, want 2 — a bot comment must not be one of them\ngot:\n%s",
 			got, out)
 	}
@@ -3567,10 +3567,10 @@ func TestDrainParksWhenConflictRemediationChangesNothing(t *testing.T) {
 	}
 
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want 1 before giving up\ngot:\n%s", got, out)
 	}
-	if strings.Contains(out, "remediation pushed") {
+	if strings.Contains(out, "Pushed a fix") {
 		t.Errorf("a run that pushed nothing must not be logged as having pushed\ngot:\n%s", out)
 	}
 	if want := "conflict remediation for PR #9 failed 1 times"; !strings.Contains(out, want) {
@@ -3583,7 +3583,7 @@ func TestDrainParksWhenConflictRemediationChangesNothing(t *testing.T) {
 	}
 	// And the resume hint sends the operator to that run's own session, not
 	// (only) the implement run's — issue #388.
-	if want := "reopens the remediation run that gave up"; !strings.Contains(out, want) {
+	if want := "fix run that gave up"; !strings.Contains(out, want) {
 		t.Errorf("log is missing the remediation resume hint\ngot:\n%s", out)
 	}
 }
@@ -3626,13 +3626,13 @@ func TestDrainRemediatesAFailingCheck(t *testing.T) {
 	out := buf.String()
 	// The name has to come from the node that failed, not from the rollup: a
 	// remediation told to fix "check-1" would go looking at the green one.
-	if want := "PR #9 has 1 check failing (check-2)"; !strings.Contains(out, want) {
+	if want := "Checks failed on PR #9: check-2"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want exactly 1 for one observed failure\ngot:\n%s", got, out)
 	}
-	if want := "checks: passing"; !strings.Contains(out, want) {
+	if want := "checks passing"; !strings.Contains(out, want) {
 		t.Errorf("the poll after the fix should report %q\ngot:\n%s", want, out)
 	}
 }
@@ -4012,10 +4012,10 @@ func TestDrainWarnsWhenAskedForTierRanAsAnother(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "session started (model claude-opus-5, asked for sonnet") {
+	if !strings.Contains(out, "Session started (model claude-opus-5, asked for sonnet") {
 		t.Errorf("session line should name the request\ngot:\n%s", out)
 	}
-	if got := strings.Count(out, "asked for sonnet but the session runs claude-opus-5"); got != 1 {
+	if got := strings.Count(out, "Asked for sonnet but the session runs claude-opus-5"); got != 1 {
 		t.Errorf("want one tier warning, got %d\ngot:\n%s", got, out)
 	}
 }
@@ -4106,7 +4106,7 @@ func TestDrainParentLabelReadFailureFallsThrough(t *testing.T) {
 	if finalGhState(t, path).Issues["1"].Open {
 		t.Error("issue 1 should have closed behind its merged PR")
 	}
-	if !strings.Contains(buf.String(), "could not read epic #99's labels") {
+	if !strings.Contains(buf.String(), "Could not read epic #99's labels") {
 		t.Errorf("a failed parent read should warn:\n%s", buf.String())
 	}
 	argv := getArgs()
@@ -4152,10 +4152,10 @@ func TestDrainParksWhenCIRemediationChangesNothing(t *testing.T) {
 	}
 
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want 1 before giving up\ngot:\n%s", got, out)
 	}
-	if want := "check remediation 1/1 failed (remediation run finished without pushing a commit)"; !strings.Contains(out, want) {
+	if want := "Fix run 1 of 1 for the checks failed (remediation run finished without pushing a commit)"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	if want := "CI on PR #9 is still red after 1 remediation runs — needs a human"; !strings.Contains(out, want) {
@@ -4164,7 +4164,7 @@ func TestDrainParksWhenCIRemediationChangesNothing(t *testing.T) {
 	if want := "The remediation run's comment on PR #9 may say why"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if want := "reopens the remediation run that gave up"; !strings.Contains(out, want) {
+	if want := "fix run that gave up"; !strings.Contains(out, want) {
 		t.Errorf("log is missing the remediation resume hint\ngot:\n%s", out)
 	}
 	// The park that ends this issue is raised several calls down, inside the PR
@@ -4203,10 +4203,10 @@ func TestDrainWaitsOutChecksStillRunning(t *testing.T) {
 	}
 
 	out := buf.String()
-	if strings.Contains(out, "dispatching remediation") {
+	if strings.Contains(out, "sending a fix run") {
 		t.Errorf("remediated a suite that had not finished\ngot:\n%s", out)
 	}
-	if want := "checks: pending"; !strings.Contains(out, want) {
+	if want := "checks pending"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -4247,10 +4247,10 @@ func TestDrainRemediatesARequestedChange(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "PR #9 has changes requested — dispatching remediation"; !strings.Contains(out, want) {
+	if want := "Changes requested on PR #9 — sending a fix run"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want exactly 1 for one review\ngot:\n%s", got, out)
 	}
 }
@@ -4361,10 +4361,10 @@ func TestDrainParksWhenReviewRemediationChangesNothing(t *testing.T) {
 	}
 
 	out := buf.String()
-	if got := strings.Count(out, "dispatching remediation"); got != 1 {
+	if got := strings.Count(out, "sending a fix run"); got != 1 {
 		t.Errorf("dispatched %d remediation runs, want 1 before giving up\ngot:\n%s", got, out)
 	}
-	if want := "review remediation 1/1 failed (remediation run finished without pushing a commit)"; !strings.Contains(out, want) {
+	if want := "Fix run 1 of 1 for the review failed (remediation run finished without pushing a commit)"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	if want := "changes requested on PR #9 are still outstanding after 1 remediation runs — needs a human"; !strings.Contains(out, want) {
@@ -4373,7 +4373,7 @@ func TestDrainParksWhenReviewRemediationChangesNothing(t *testing.T) {
 	if want := "The remediation run's comment on PR #9 may say why"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if want := "reopens the remediation run that gave up"; !strings.Contains(out, want) {
+	if want := "fix run that gave up"; !strings.Contains(out, want) {
 		t.Errorf("log is missing the remediation resume hint\ngot:\n%s", out)
 	}
 }
@@ -4404,7 +4404,7 @@ func TestDrainWaitsOutAnAnsweredReview(t *testing.T) {
 	}
 
 	out := buf.String()
-	if strings.Contains(out, "dispatching remediation") {
+	if strings.Contains(out, "sending a fix run") {
 		t.Errorf("remediated a review that had already been answered\ngot:\n%s", out)
 	}
 	if want := "changes requested and answered — waiting on a re-review"; !strings.Contains(out, want) {
@@ -4445,7 +4445,7 @@ func TestDrainLeavesAStrangersReviewAlone(t *testing.T) {
 	}
 
 	out := buf.String()
-	if strings.Contains(out, "dispatching remediation") {
+	if strings.Contains(out, "sending a fix run") {
 		t.Errorf("remediated a stranger's review\ngot:\n%s", out)
 	}
 	for _, argv := range getArgs() {
@@ -4453,7 +4453,7 @@ func TestDrainLeavesAStrangersReviewAlone(t *testing.T) {
 			t.Errorf("a run was dispatched at PR #9:\n%s", argv)
 		}
 	}
-	if want := "checks: passing, " + outsiderNote; !strings.Contains(out, want) {
+	if want := "checks passing, no conflicts, " + outsiderNote; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q, so the poll never says why the review sits there\ngot:\n%s", want, out)
 	}
 }
@@ -4499,7 +4499,7 @@ func TestDrainStillStopsOnAFatalError(t *testing.T) {
 	if got := st.Issues["2"].Comments; got != 0 {
 		t.Errorf("issue 2 comments = %d, want none", got)
 	}
-	if want := "summary: 1 issue merged, 0 issues parked"; !strings.Contains(buf.String(), want) {
+	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(buf.String(), want) {
 		t.Errorf("a fatal exit must still account for what finished: missing %q\ngot:\n%s",
 			want, buf.String())
 	}
@@ -4526,7 +4526,7 @@ func TestDrainNamesAnEpicItClosedEvenWhenItEndsOnAFatalError(t *testing.T) {
 	if !errors.Is(err, errAuth) {
 		t.Fatalf("drain error = %v, want it to carry %v", err, errAuth)
 	}
-	if want := "epic    #2: all 3 sub-issues closed — closed it"; !strings.Contains(buf.String(), want) {
+	if want := "Epic    #2: all 3 sub-issues closed — closed it"; !strings.Contains(buf.String(), want) {
 		t.Errorf("a fatal exit must still name the epic it closed: missing %q\ngot:\n%s",
 			want, buf.String())
 	}
@@ -4555,10 +4555,10 @@ func TestDrainNamesAnEpicThatFinishesMidShift(t *testing.T) {
 		t.Error("the finished, unheld epic should have been closed")
 	}
 	out := buf.String()
-	if want := "epic    #1: all 2 sub-issues closed — closed it"; !strings.Contains(out, want) {
+	if want := "Epic    #1: all 2 sub-issues closed — closed it"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
-	if want := "summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
+	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -4586,7 +4586,7 @@ func TestDrainDoesNotNameAFinishedEpicOutsideLabelScope(t *testing.T) {
 	if strings.Contains(out, "epic") {
 		t.Errorf("issue 1's epic is outside -label's scope and should go unmentioned\ngot:\n%s", out)
 	}
-	if want := "summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
+	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -4643,7 +4643,7 @@ func TestDrainWorksNeitherProposalsNorContainers(t *testing.T) {
 		t.Error("issue 3 should have been closed once its merged PR was seen")
 	}
 	out := buf.String()
-	want := "ignoring 1 proposed issue(s) awaiting curation — remove the proposed label to queue them"
+	want := "Ignoring 1 proposed issue(s) awaiting curation — remove the proposed label to queue them"
 	if got := strings.Count(out, want); got != 1 {
 		t.Errorf("the ignored proposals should be named exactly once, got %d\n%s", got, out)
 	}
@@ -4683,7 +4683,7 @@ func TestDrainClosesAFinishedContainer(t *testing.T) {
 	if is.Open {
 		t.Error("the finished, unheld container should have been closed")
 	}
-	if !strings.Contains(buf.String(), "epic #113: all 6 sub-issues closed — commented and closed it") {
+	if !strings.Contains(buf.String(), "Epic #113: all 6 sub-issues closed — commented and closed it") {
 		t.Errorf("log is missing the epic-finished line\ngot:\n%s", buf.String())
 	}
 }
@@ -4769,7 +4769,7 @@ func TestDrainWarnsWhenItCannotCommentOnAFinishedContainer(t *testing.T) {
 		t.Error("the container must not be closed when the comment saying why never posted")
 	}
 	out := buf.String()
-	if !strings.Contains(out, "could not comment on finished epic #113") {
+	if !strings.Contains(out, "Could not comment on finished epic #113") {
 		t.Errorf("log is missing the warning\ngot:\n%s", out)
 	}
 	if !strings.Contains(out, "backlog cleared") {
@@ -4801,7 +4801,7 @@ func TestDrainRetriesAFailedContainerCloseNextShift(t *testing.T) {
 	if !strings.Contains(is.Bodies[1], finishedContainerMarker) {
 		t.Errorf("the comment saying why should have posted before the failed close, got %v", is.Bodies)
 	}
-	if !strings.Contains(buf.String(), "could not close finished epic #113") {
+	if !strings.Contains(buf.String(), "Could not close finished epic #113") {
 		t.Errorf("first shift is missing the close warning\ngot:\n%s", buf.String())
 	}
 
@@ -4874,7 +4874,7 @@ func TestDrainNamesASingleSubIssueCorrectly(t *testing.T) {
 	if body := finalGhState(t, path).Issues["113"].Bodies[1]; !strings.Contains(body, "1 sub-issue ") {
 		t.Errorf("comment body = %q, want singular %q", body, "1 sub-issue")
 	}
-	if out := buf.String(); !strings.Contains(out, "epic #113: all 1 sub-issue closed") {
+	if out := buf.String(); !strings.Contains(out, "Epic #113: all 1 sub-issue closed") {
 		t.Errorf("log is missing the singular epic-finished line\ngot:\n%s", out)
 	}
 }
@@ -4945,7 +4945,7 @@ func TestDrainLeavesAHeldFinishedContainerAlone(t *testing.T) {
 			if !is.Open || len(is.Bodies) != 0 {
 				t.Errorf("held container #113 = open %v, bodies %v, want it untouched", is.Open, is.Bodies)
 			}
-			if want := "epic    #113: all 4 sub-issues closed — close it when the design is satisfied"; !strings.Contains(buf.String(), want) {
+			if want := "Epic    #113: all 4 sub-issues closed — close it when the design is satisfied"; !strings.Contains(buf.String(), want) {
 				t.Errorf("summary should still name the held epic: missing %q\ngot:\n%s", want, buf.String())
 			}
 			for _, line := range told() {
@@ -5015,7 +5015,7 @@ func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 	if !strings.Contains(string(argv), "issue-114") {
 		t.Errorf("the shift never looked for the retire issue's PR — it should work it\ngot:\n%s", argv)
 	}
-	want := "retire  #114: docs/designs/foo.md — every issue it proposed is closed"
+	want := "Retire  #114: docs/designs/foo.md — every issue it proposed is closed"
 	if !strings.Contains(buf.String(), want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, buf.String())
 	}
@@ -5287,7 +5287,7 @@ func TestDrainSkipsAHeldBackIssueAndWorksTheNextOne(t *testing.T) {
 	}
 
 	out := buf.String()
-	want := "issue #2 blocked by #1 — skipping this pass"
+	want := "Issue #2 blocked by #1 — skipping this pass"
 	// Once per pass, and this drain makes exactly two: the one that works
 	// issue 3, and the one after that finds nothing left and clears.
 	if got := strings.Count(out, want); got != 2 {
@@ -5337,7 +5337,7 @@ func TestDrainWorksNoDesignRequest(t *testing.T) {
 				t.Error("issue 3 should have been closed once its merged PR was seen")
 			}
 			out := buf.String()
-			if strings.Contains(out, "session started") || strings.Contains(out, "#2 is labelled") {
+			if strings.Contains(out, "Session started") || strings.Contains(out, "#2 is labelled") {
 				t.Errorf("the drain touched a design request\n%s", out)
 			}
 			// A shift that ends "backlog cleared" has already named what it left.
@@ -5364,8 +5364,8 @@ func TestResumeHintLeadsWithTheRemediationSessionWhenOneIsRecorded(t *testing.T)
 	resumeHint(config{ui: testUI(t)}, 7, st)
 
 	out := buf.String()
-	remediate := strings.Index(out, "reopens the remediation run that gave up")
-	implement := strings.Index(out, "reopens what the last skill run on it did")
+	remediate := strings.Index(out, "fix run that gave up")
+	implement := strings.Index(out, "reopens #7's last run")
 	if remediate == -1 || implement == -1 {
 		t.Fatalf("expected both hints, got:\n%s", out)
 	}
@@ -5484,11 +5484,11 @@ func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 	}, nil, nil, nil, 90*time.Minute), "\n")
 
 	for _, want := range []string{
-		"summary: 2 issues merged, 1 issue parked, 1 issue closed with no change needed, 1 issue awaiting an answer, 1h30m of wall clock",
-		"merged  #2, #5",
-		"closed  #4",
-		"waiting #3 — reply on the thread",
-		"parked  #1 — no PR and no questions",
+		"Summary: 2 issues merged, 1 issue parked, 1 issue closed with no change needed, 1 issue awaiting an answer, 1h30m of wall clock",
+		"Merged  #2, #5",
+		"Closed  #4",
+		"Waiting #3 — reply on the thread",
+		"Parked  #1 — no PR and no questions",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5501,7 +5501,7 @@ func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 func TestDrainSummaryOmitsAnEmptyWaitingBucket(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute), "\n")
-	if want := "summary: 1 issue merged, 0 issues parked, 1m of wall clock"; !strings.Contains(got, want) {
+	if want := "Summary: 1 issue merged, 0 issues parked, 1m of wall clock"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "waiting") {
@@ -5529,9 +5529,9 @@ func TestDrainSummaryPricesTheDrainAndEachIssue(t *testing.T) {
 
 	for _, want := range []string{
 		"$6.75 spent, 1h30m of wall clock",
-		"merged  #2 ($4.00)",
-		"waiting #3 ($0.25)",
-		"parked  #1 ($2.50) — no PR and no questions",
+		"Merged  #2 ($4.00)",
+		"Waiting #3 ($0.25)",
+		"Parked  #1 ($2.50) — no PR and no questions",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5571,7 +5571,7 @@ func TestDrainSummaryNamesAContainerItClosed(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil,
 		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute), "\n")
-	if want := "epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
+	if want := "Epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 }
@@ -5583,7 +5583,7 @@ func TestDrainSummaryNamesAHeldFinishedContainer(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(drainSummary([]issueResult{{issue: 2}},
 		[]containerInfo{{number: 113, total: 6, completed: 6, held: true}}, nil, nil, time.Minute), "\n")
-	if want := "epic    #113: all 6 sub-issues closed — close it when the design is satisfied"; !strings.Contains(got, want) {
+	if want := "Epic    #113: all 6 sub-issues closed — close it when the design is satisfied"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 }
@@ -5599,7 +5599,7 @@ func TestDrainSummaryNamesAJustClosedContainerOnce(t *testing.T) {
 	if n := strings.Count(got, "#113"); n != 1 {
 		t.Errorf("epic #113 named %d times, want exactly 1\ngot:\n%s", n, got)
 	}
-	if want := "epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
+	if want := "Epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 }
@@ -5621,7 +5621,7 @@ func TestDrainSummaryNamesAFinishedContainerOfOne(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil,
 		[]containerInfo{{number: 113, total: 1, completed: 1}}, nil, time.Minute), "\n")
-	if want := "epic    #113: all 1 sub-issue closed — closed it"; !strings.Contains(got, want) {
+	if want := "Epic    #113: all 1 sub-issue closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 }
@@ -5633,7 +5633,7 @@ func TestDrainSummaryReportsAClosedContainerEvenWithNoIssueResults(t *testing.T)
 	t.Parallel()
 	got := strings.Join(drainSummary(nil, nil,
 		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute), "\n")
-	if want := "epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
+	if want := "Epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "merged") || strings.Contains(got, "parked") {
@@ -5652,7 +5652,7 @@ func TestDrainSummaryShortensAParkedLineWithEntries(t *testing.T) {
 			`-add-tools "Bash(echo:*)", then remove needs-human, or fix the skill.`,
 			parkEntries: []string{"Bash(echo:*)"}},
 	}, nil, nil, nil, time.Minute), "\n")
-	if want := "parked  #16 — refused `Bash(echo:*)`"; !strings.Contains(got, want) {
+	if want := "Parked  #16 — refused `Bash(echo:*)`"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "Rerun with") {
@@ -5667,7 +5667,7 @@ func TestDrainSummaryKeepsTheFullReasonWithNoEntries(t *testing.T) {
 	got := strings.Join(drainSummary([]issueResult{
 		{issue: 16, parked: true, reason: "no PR and no questions"},
 	}, nil, nil, nil, time.Minute), "\n")
-	if want := "parked  #16 — no PR and no questions"; !strings.Contains(got, want) {
+	if want := "Parked  #16 — no PR and no questions"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "grants") {
@@ -5689,9 +5689,9 @@ func TestDrainSummaryEndsWithAGrantsBlockUnioningEntries(t *testing.T) {
 	for _, want := range []string{
 		// "Bash(curl:*)" is deliberately named once per value line, not twice —
 		// #22's own entry folded into #16's rather than appended again.
-		`grants  -add-tools "Bash(echo:*),Bash(curl:*)"`,
-		"grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)",
-		"grants  polako unpark -apply",
+		`Grants  -add-tools "Bash(echo:*),Bash(curl:*)"`,
+		"Grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)",
+		"Grants  polako unpark -apply",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5722,8 +5722,8 @@ func TestDrainParksAnIssueOverItsCostCap(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"issue #1 needs a human: this shift has spent $9.00 on it, the whole of its -max-cost of $1.00",
-		"parked  #1 ($9.00) — this shift has spent $9.00 on it",
+		"Parked #1 for a human: this shift has spent $9.00 on it, the whole of its -max-cost of $1.00",
+		"Parked  #1 ($9.00) — this shift has spent $9.00 on it",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -5731,13 +5731,13 @@ func TestDrainParksAnIssueOverItsCostCap(t *testing.T) {
 	}
 	// One run, not three: the cap has to be read before the resume budget, or
 	// it only ever fires after -retries has spent the money anyway.
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — the cap must be read before the resume", got)
 	}
 	// And the park has to be reported instead of the resume, not after it: an
 	// unattended log that announces a resume, sleeps -retry-wait for it and
 	// then parks anyway is a worse diagnosis than the park on its own.
-	if strings.Contains(out, "resuming session") || strings.Contains(out, "restarting fresh") {
+	if strings.Contains(out, "Trying again") {
 		t.Errorf("the log promises a resume the cap will refuse\ngot:\n%s", out)
 	}
 }
@@ -5765,10 +5765,10 @@ func TestDrainParksAnIssueOverItsTimeCap(t *testing.T) {
 	}
 
 	out := buf.String()
-	if !strings.Contains(out, "issue #1 needs a human:") || !strings.Contains(out, "-max-issue-time") {
+	if !strings.Contains(out, "Parked #1 for a human:") || !strings.Contains(out, "-max-issue-time") {
 		t.Errorf("log should park issue 1 and name the cap that did it\ngot:\n%s", out)
 	}
-	if got := strings.Count(out, "session started"); got != 1 {
+	if got := strings.Count(out, "Session started"); got != 1 {
 		t.Errorf("%d runs dispatched, want 1 — a run the cap killed must not be resumed", got)
 	}
 }
@@ -5803,7 +5803,7 @@ func TestDrainStopsCleanlyOnTheSessionBudget(t *testing.T) {
 	if want := "spent $0.50 of its -max-session-cost of $0.40 — stopping here"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
-	if strings.Contains(out, "=== issue #2 ===") {
+	if strings.Contains(out, "=== Issue #2 ===") {
 		t.Errorf("issue 2 was picked up after the budget was spent\ngot:\n%s", out)
 	}
 }
@@ -5839,9 +5839,9 @@ func TestDrainWaitsOutTheWeekUsageGateThenCarriesOn(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"this shift's week usage is at 95%, at or over its -max-week-usage of 50%",
+		"This shift's week usage is at 95%, at or over its -max-week-usage of 50%",
 		"re-checking every", // no reset clause in the fixture, so it polls rather than sleeping
-		"=== issue #1 ===",  // and then it actually works the queue
+		"=== Issue #1 ===",  // and then it actually works the queue
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -5875,7 +5875,7 @@ func TestDrainWaitsOutTheSessionUsageGate(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "this shift's session usage is at 95%, at or over its -max-session-usage of 40%"; !strings.Contains(out, want) {
+	if want := "This shift's session usage is at 95%, at or over its -max-session-usage of 40%"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	if strings.Contains(out, "stopping here") {
@@ -5976,7 +5976,7 @@ func TestDrainUsageGateAbstainsWhenTheProbeCannotAnswer(t *testing.T) {
 	// Once before issue 1 is picked up and once more when the loop comes back
 	// round to find the backlog empty — two gate checks, each abstaining with
 	// its own single line rather than retrying.
-	if got := strings.Count(buf.String(), "usage gate: could not read the plan's usage"); got != 2 {
+	if got := strings.Count(buf.String(), "Usage gate: could not read the plan's usage"); got != 2 {
 		t.Errorf("abstained %d times, want exactly 2 (one per gate check this drain made)\ngot:\n%s", got, buf.String())
 	}
 }
@@ -6037,10 +6037,10 @@ func TestDrainSurvivesAFlakyGh(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"transient: listing open issues failed",
-		"transient: reading #1's model/effort labels failed",
-		"transient: looking up the PR on branch issue-1 failed",
-		"transient: reading #1's state failed",
+		"Transient: listing open issues failed",
+		"Transient: reading #1's model/effort labels failed",
+		"Transient: looking up the PR on branch issue-1 failed",
+		"Transient: reading #1's state failed",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)

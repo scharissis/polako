@@ -347,7 +347,7 @@ func TestProbeUsageFailsSoftWithOneLogLineWhenTheCLIHasNoUsageCommand(t *testing
 	if len(lines) != 1 {
 		t.Errorf("log = %q, want exactly one line", buf.String())
 	}
-	if !strings.Contains(buf.String(), "usage probe") {
+	if !strings.Contains(buf.String(), "Usage probe") {
 		t.Errorf("log = %q, want it to name what failed", buf.String())
 	}
 }

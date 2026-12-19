@@ -39,7 +39,7 @@ func resolveDataDir(spec, sub, flagName, noun string) string {
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			sinks.logf("no home directory %s (%v) — continuing without it; "+
+			sinks.logf("No home directory %s (%v) — continuing without it; "+
 				"pass -%s <dir> to choose a location, or -%s off to stop asking", noun, err, flagName, flagName)
 			return ""
 		}
@@ -181,7 +181,7 @@ func (r *recorder) warn(u *ui, err error) {
 		return
 	}
 	r.warned = true
-	u.narrate(sevWarning, "run data not recorded (%v) — the shift continues; -metrics off silences this", err)
+	u.narrate(sevWarning, "Run data not recorded (%v) — the shift continues; -metrics off silences this", err)
 }
 
 // recordFile partitions records one file per repository, so deleting one

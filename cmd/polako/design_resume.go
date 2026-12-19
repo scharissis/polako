@@ -33,7 +33,7 @@ func (s *shift) resumableDesigns(ctx context.Context, q issueQueues) (ready, blo
 	if s.cfg.label != "" {
 		listed, err := listDesignRequests(ctx, s.cfg)
 		if err != nil {
-			s.cfg.narrate(sevWarning, "transient: listing design requests failed (%v) — will retry next pass", err)
+			s.cfg.narrate(sevWarning, "Transient: listing design requests failed (%v) — will retry next pass", err)
 			return nil, nil
 		}
 		designs = listed
@@ -46,7 +46,7 @@ func (s *shift) resumableDesigns(ctx context.Context, q issueQueues) (ready, blo
 			s.designs = map[int]bool{}
 		}
 		if !s.designs[d.number] {
-			s.cfg.logf("issue #%d is a design request a design run started — this shift resumes it as one", d.number)
+			s.cfg.logf("Issue #%d is a design request a design run started — this shift resumes it as one", d.number)
 			s.designs[d.number] = true
 		}
 		s.readRefresh(ctx, d.number)
@@ -97,7 +97,7 @@ func (s *shift) designStarted(ctx context.Context, issue int) bool {
 	}
 	started, err := designWasStarted(ctx, s.cfg, issue)
 	if err != nil {
-		s.cfg.narrate(sevWarning, "transient: checking whether design request #%d was started failed (%v) — will retry next pass",
+		s.cfg.narrate(sevWarning, "Transient: checking whether design request #%d was started failed (%v) — will retry next pass",
 			issue, err)
 		return false
 	}
@@ -119,7 +119,7 @@ func (s *shift) readRefresh(ctx context.Context, issue int) {
 	}
 	doc, err := refreshPathFor(ctx, s.cfg, issue, false)
 	if err != nil {
-		s.cfg.narrate(sevWarning, "transient: %v — will retry next pass", err)
+		s.cfg.narrate(sevWarning, "Transient: %v — will retry next pass", err)
 		return
 	}
 	if s.refreshes == nil {

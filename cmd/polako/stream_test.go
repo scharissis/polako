@@ -31,7 +31,7 @@ func TestLogEventRendersProgressLines(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"session started (model claude-opus-5, inherited)",
+		"Session started (model claude-opus-5, inherited)",
 		"Gathering context on issue #48. Starting now.",
 		"→ Bash: gh issue view 48",
 		"→ Write: PLAN.md",
@@ -62,7 +62,7 @@ func TestLogEventNamesTheSession(t *testing.T) {
 		t.Fatal("init event should parse")
 	}
 	(&eventLog{u: testUI(t)}).event(ev)
-	if want := "session started (model claude-opus-5, inherited, session 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9)"; !strings.Contains(buf.String(), want) {
+	if want := "Session started (model claude-opus-5, inherited, session 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9)"; !strings.Contains(buf.String(), want) {
 		t.Errorf("output missing %q\ngot:\n%s", want, buf.String())
 	}
 }
@@ -98,7 +98,7 @@ func TestLogEventSaysWhereTheModelCameFrom(t *testing.T) {
 			el.event(ev)
 			el.event(ev) // a background-task wakeup: never a second warning
 			out := buf.String()
-			if !strings.Contains(out, "session started "+tc.line) {
+			if !strings.Contains(out, "Session started "+tc.line) {
 				t.Errorf("output missing %q\ngot:\n%s", tc.line, out)
 			}
 			want := 0
@@ -144,14 +144,28 @@ func TestFinishLineRendersFromTheReport(t *testing.T) {
 	if sev != sevSuccess {
 		t.Errorf("sev = %v, want sevSuccess", sev)
 	}
-	if want := "[claude] finished (ok) — 90 turns, 20m2s, 3.1M tokens (36k out), $29.57"; line != want {
+	if want := "[claude] Finished · 20m2s · $29.57"; line != want {
 		t.Errorf("line = %q, want %q", line, want)
+	}
+	// Turns and tokens are the shift log's, on a line of their own.
+	two := feed(
+		`{"type":"result","subtype":"success","num_turns":16,"duration_ms":61000,"total_cost_usd":12.00,`+
+			`"usage":{"input_tokens":10,"output_tokens":16000,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":4000}}`,
+		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":29.57,`+
+			`"usage":{"input_tokens":20,"output_tokens":20000,"cache_read_input_tokens":2060000,"cache_creation_input_tokens":6000}}`,
+	)
+	if got, want := finishDetail(two), "[claude] 90 turns, 3.1M tokens (36k out)"; got != want {
+		t.Errorf("finishDetail = %q, want %q", got, want)
 	}
 
 	// No usage block, no token part: "0 tokens" would say nothing.
-	_, line = finishLine(feed(`{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.5}`))
-	if want := "[claude] finished (ok) — 1 turns, 1s, $0.50"; line != want {
+	one := feed(`{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.5}`)
+	_, line = finishLine(one)
+	if want := "[claude] Finished · 1s · $0.50"; line != want {
 		t.Errorf("line = %q, want %q", line, want)
+	}
+	if got, want := finishDetail(one), "[claude] 1 turn"; got != want {
+		t.Errorf("finishDetail = %q, want %q", got, want)
 	}
 
 	// An error subtype is named; is_error is the authority even when the
@@ -160,13 +174,13 @@ func TestFinishLineRendersFromTheReport(t *testing.T) {
 	if sev != sevError {
 		t.Errorf("sev = %v, want sevError", sev)
 	}
-	if !strings.Contains(line, "finished (ERROR: error_max_turns)") {
+	if !strings.Contains(line, "Finished with an error (error_max_turns)") {
 		t.Errorf("line = %q, want it to flag the error subtype", line)
 	}
 
 	sev, line = finishLine(feed(`{"type":"result","subtype":"success","is_error":true}`))
 	if sev != sevError || strings.Contains(line, "success") {
-		t.Errorf("line = %q (sev %v), want a bare ERROR with no self-contradicting subtype", line, sev)
+		t.Errorf("line = %q (sev %v), want a bare error with no self-contradicting subtype", line, sev)
 	}
 }
 
@@ -274,12 +288,12 @@ func TestHeartbeatLine(t *testing.T) {
 		phase    stage
 		want     string
 	}{
-		{6 * time.Minute, 59, stageStudy, "still working — 6m in, 59 tool calls, reading the code"},
-		{12*time.Minute + 20*time.Second, 118, stageImplement, "still working — 12m in, 118 tool calls, implementing"},
-		{5 * time.Minute, 1, stageReview, "still working — 5m in, 1 tool call, running the review gate"},
-		{2 * time.Minute, 14, stageFiling, "still working — 2m in, 14 tool calls, filing proposals"},
+		{6 * time.Minute, 59, stageStudy, "Still working — 6m in, 59 tool calls, reading the code"},
+		{12*time.Minute + 20*time.Second, 118, stageImplement, "Still working — 12m in, 118 tool calls, implementing"},
+		{5 * time.Minute, 1, stageReview, "Still working — 5m in, 1 tool call, running the review gate"},
+		{2 * time.Minute, 14, stageFiling, "Still working — 2m in, 14 tool calls, filing proposals"},
 		// No stage recognised yet: no clause, not an empty one.
-		{5 * time.Minute, 3, stageNone, "still working — 5m in, 3 tool calls"},
+		{5 * time.Minute, 3, stageNone, "Still working — 5m in, 3 tool calls"},
 	}
 	for _, c := range cases {
 		if got := heartbeatLine(c.elapsed, c.toolUses, c.phase); got != c.want {

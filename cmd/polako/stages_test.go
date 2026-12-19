@@ -61,13 +61,13 @@ func TestStageNarrationHappyPath(t *testing.T) {
 		bash(`gh pr create --head issue-214 --title "feat: x" --body-file PR_BODY.md`),
 	)
 	want := []string{
-		"reading the issue…",
-		"preparing the branch…",
-		"reading the code…",
-		"writing the plan…",
-		"implementing…",
-		"running the review gate…",
-		"opening the PR…",
+		"Reading the issue…",
+		"Preparing the branch…",
+		"Reading the code…",
+		"Writing the plan…",
+		"Implementing…",
+		"Running the review gate…",
+		"Opening the PR…",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines =\n%v\nwant\n%v", got, want)
@@ -76,7 +76,7 @@ func TestStageNarrationHappyPath(t *testing.T) {
 
 // Phase 1 writes the scratch dir's .gitignore before the run has studied or
 // planned anything. That write is housekeeping, not a change: narrated as
-// "implementing…" it would, forward only, swallow the study and plan lines.
+// "Implementing…" it would, forward only, swallow the study and plan lines.
 func TestStageNarrationIgnoresScratchDirWrites(t *testing.T) {
 	t.Parallel()
 	got := narratedStages(t,
@@ -84,7 +84,7 @@ func TestStageNarrationIgnoresScratchDirWrites(t *testing.T) {
 		toolUse("Write", `{"file_path":"/Users/x/polako/.worktrees/issue-214/`+scratchDir+`/.gitignore","content":"*\n"}`),
 		toolUse("Write", `{"file_path":"/Users/x/polako/.worktrees/issue-214/PLAN.md","content":"..."}`),
 	)
-	want := []string{"preparing the branch…", "writing the plan…"}
+	want := []string{"Preparing the branch…", "Writing the plan…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines =\n%v\nwant\n%v", got, want)
 	}
@@ -92,7 +92,7 @@ func TestStageNarrationIgnoresScratchDirWrites(t *testing.T) {
 
 // The first recognised signal names its own phase and nothing before it: a run
 // whose stream opens on the PLAN.md write does not backfill "reading the
-// issue…" and "preparing the branch…".
+// issue…" and "Preparing the branch…".
 func TestStageNarrationNeverBackfills(t *testing.T) {
 	t.Parallel()
 	got := narratedStages(t,
@@ -100,7 +100,7 @@ func TestStageNarrationNeverBackfills(t *testing.T) {
 		toolUse("Read", `{"file_path":"main.go"}`), // study < plan: silent
 		toolUse("Edit", `{"file_path":"main.go","old_string":"a","new_string":"b"}`),
 	)
-	want := []string{"writing the plan…", "implementing…"}
+	want := []string{"Writing the plan…", "Implementing…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}
@@ -115,7 +115,7 @@ func TestStageNarrationEmitsEachPhaseAtMostOnce(t *testing.T) {
 		toolUse("Read", `{"file_path":"a.go"}`),
 		toolUse("Glob", `{"pattern":"**/*.go"}`),
 	)
-	want := []string{"reading the issue…", "reading the code…"}
+	want := []string{"Reading the issue…", "Reading the code…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}
@@ -140,7 +140,7 @@ func TestStageNarrationStaysSilentOnAnUnrecognisedStream(t *testing.T) {
 
 // The review gate forks an agent that makes its own worktree and re-reads the
 // code minutes after the gate opened. Monotonicity is what keeps that from
-// reporting "preparing the branch…" on the way to a PR.
+// reporting "Preparing the branch…" on the way to a PR.
 func TestStageNarrationIgnoresThePostReviewWorktree(t *testing.T) {
 	t.Parallel()
 	got := narratedStages(t,
@@ -150,7 +150,7 @@ func TestStageNarrationIgnoresThePostReviewWorktree(t *testing.T) {
 		bash("git checkout issue-139"),
 		bash(`gh pr create --head issue-139 --title "x" --body-file PR_BODY.md`),
 	)
-	want := []string{"running the review gate…", "opening the PR…"}
+	want := []string{"Running the review gate…", "Opening the PR…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}
@@ -166,7 +166,7 @@ func TestStageNarrationAskingLine(t *testing.T) {
 		bash("gh issue comment 214 --body more"), // no repeat
 		toolUse("Read", `{"file_path":"a.go"}`),  // chain still advances
 	)
-	want := []string{"reading the issue…", "asking on the issue thread…", "reading the code…"}
+	want := []string{"Reading the issue…", "Asking on the issue thread…", "Reading the code…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}
@@ -175,7 +175,7 @@ func TestStageNarrationAskingLine(t *testing.T) {
 func TestStageNarrationAskingFromFirstPosition(t *testing.T) {
 	t.Parallel()
 	got := narratedStages(t, bash("gh issue comment 214 --body-file q.md"))
-	if !slices.Equal(got, []string{"asking on the issue thread…"}) {
+	if !slices.Equal(got, []string{"Asking on the issue thread…"}) {
 		t.Errorf("stage lines = %v", got)
 	}
 }
@@ -190,7 +190,7 @@ func TestStageNarrationHandlesParallelToolCalls(t *testing.T) {
 			`{"type":"tool_use","name":"Bash","input":{"command":"gh issue view 214 --json body"}},`+
 			`{"type":"tool_use","name":"Read","input":{"file_path":"main.go"}}]}}`,
 	)
-	want := []string{"reading the issue…", "reading the code…"}
+	want := []string{"Reading the issue…", "Reading the code…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}
@@ -216,7 +216,7 @@ func TestStageNarrationIsAMilestoneOnBothSinks(t *testing.T) {
 		name string
 		got  string
 	}{{"terminal", term.String()}, {"shift log", file.String()}} {
-		if !strings.Contains(sink.got, "[claude] reading the issue…") {
+		if !strings.Contains(sink.got, "[claude] Reading the issue…") {
 			t.Errorf("%s missing the stage milestone\ngot:\n%s", sink.name, sink.got)
 		}
 	}
@@ -260,7 +260,7 @@ func narratedIntake(t *testing.T, events ...string) []string {
 }
 
 // A plan run reads, writes a scratch issue body, and files issues. The drain's
-// map called that scratch write "implementing…"; the intake map says what the
+// map called that scratch write "Implementing…"; the intake map says what the
 // run is doing, and names each issue as gh confirms it.
 func TestIntakeStageNarration(t *testing.T) {
 	t.Parallel()
@@ -276,7 +276,7 @@ func TestIntakeStageNarration(t *testing.T) {
 		toolUseID("t2", "Bash", create),
 		toolResult("t2", "https://github.com/o/r/issues/400", false),
 	)
-	want := []string{"reading the code…", "filing proposals…", "filed #399", "filed #400"}
+	want := []string{"Reading the code…", "Filing proposals…", "Filed #399", "Filed #400"}
 	if !slices.Equal(got, want) {
 		t.Errorf("intake lines =\n%v\nwant\n%v", got, want)
 	}
@@ -297,7 +297,7 @@ func TestIntakeNarrationOnlyNamesAnIssueGhConfirmed(t *testing.T) {
 		toolUseID("t2", "Bash", create),
 		toolResult("t2", "created", false),
 	)
-	want := []string{"filing proposals…"}
+	want := []string{"Filing proposals…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("intake lines =\n%v\nwant\n%v", got, want)
 	}
@@ -312,7 +312,7 @@ func TestDrainNarrationIgnoresIssueCreates(t *testing.T) {
 		toolResult("t1", "https://github.com/o/r/issues/399", false),
 		toolUse("Edit", `{"file_path":"/x/main.go","old_string":"a","new_string":"b"}`),
 	)
-	want := []string{"implementing…"}
+	want := []string{"Implementing…"}
 	if !slices.Equal(got, want) {
 		t.Errorf("stage lines = %v, want %v", got, want)
 	}

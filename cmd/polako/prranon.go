@@ -309,7 +309,7 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 				// Already there before this call asked: nothing was written,
 				// so nothing is logged.
 				if editErr != nil {
-					cfg.detailf("noted on PR #%d which provider, model and effort ran on it", prNumber)
+					cfg.detailf("Noted on PR #%d which provider, model and effort ran on it", prNumber)
 				}
 				return
 			}
@@ -317,7 +317,7 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 				err = editErr
 			} else if _, err = ghStdin(ctx, cfg, next, "pr", "edit", n, "--body-file", "-"); err == nil {
 				st.ranOnSent = sent
-				cfg.detailf("noted on PR #%d which provider, model and effort ran on it", prNumber)
+				cfg.detailf("Noted on PR #%d which provider, model and effort ran on it", prNumber)
 				return
 			} else {
 				editErr = err
@@ -330,12 +330,12 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 		// last try never got as far as an edit.
 		last := attempt > ghReads || (attempt == ghReads && !readOK)
 		if last || ghRefused(err) {
-			cfg.narrate(sevWarning, "could not note on PR #%d which provider, model and effort ran on it (%v) — "+
+			cfg.narrate(sevWarning, "Could not note on PR #%d which provider, model and effort ran on it (%v) — "+
 				"the shift continues%s", prNumber, err, ranOnHint(err))
 			return
 		}
 		if attempt < ghReads {
-			cfg.narrate(sevWarning, "transient: noting on PR #%d what ran on it failed (%v) — will retry in %s (%d of %d)",
+			cfg.narrate(sevWarning, "Transient: noting on PR #%d what ran on it failed (%v) — will retry in %s (%d of %d)",
 				prNumber, err, dur(cfg.ghRetryWait), attempt, ghReads)
 		}
 		if sleep(ctx, cfg.ghRetryWait) != nil {

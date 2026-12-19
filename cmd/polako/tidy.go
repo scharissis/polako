@@ -118,7 +118,7 @@ func reclaim(ctx context.Context, cfg config, apply bool) ([]tidyResult, error) 
 		if ctx.Err() != nil {
 			return nil, ctx.Err() // Ctrl+C: there is no sweep to warn about
 		}
-		cfg.narrate(sevWarning, "sweeping against the default branch as it is: %v", err)
+		cfg.narrate(sevWarning, "Sweeping against the default branch as it is: %v", err)
 	}
 
 	if apply {
@@ -334,7 +334,7 @@ func shippedBy(ctx context.Context, cfg config, branch string, merged []mergedPR
 func tidySweep(ctx context.Context, cfg config, watched int) {
 	results, err := reclaim(ctx, cfg, true)
 	if err != nil {
-		cfg.narrate(sevWarning, "could not sweep finished worktrees (%v) — nothing was reclaimed; "+
+		cfg.narrate(sevWarning, "Could not sweep finished worktrees (%v) — nothing was reclaimed; "+
 			"run `polako tidy` by hand to clear them", err)
 		return
 	}
@@ -357,7 +357,7 @@ func tidySweep(ctx context.Context, cfg config, watched int) {
 			// Nothing is wrong: the operator clears the label when they are
 			// ready, and that is their cue, not something for the drain to
 			// raise an alarm about.
-			cfg.detailf("left %s%d alone: %s", cfg.branchPrefix, r.issue, r.reason)
+			cfg.detailf("Left %s%d alone: %s", cfg.branchPrefix, r.issue, r.reason)
 		case r.issue == watched:
 			// The issue whose merge just advanced the drain, and its worktree
 			// could not be reclaimed — almost always uncommitted work the merge
@@ -390,13 +390,13 @@ func tidySweep(ctx context.Context, cfg config, watched int) {
 		default:
 			// A branch that looked finished but failed a safety check: worth a
 			// line in the shift log, though it is nobody's to act on mid-drain.
-			cfg.detailf("left %s%d alone: %s", cfg.branchPrefix, r.issue, r.reason)
+			cfg.detailf("Left %s%d alone: %s", cfg.branchPrefix, r.issue, r.reason)
 		}
 	}
 	if len(reclaimed) > 0 {
 		// The branch is always deleted, the worktree only when one was there —
 		// so this counts issues, and names each by branch with what it lost.
-		cfg.logf("reclaimed %s: %s", plural(len(reclaimed), "finished issue"), strings.Join(reclaimed, ", "))
+		cfg.logf("Reclaimed %s: %s", plural(len(reclaimed), "finished issue"), strings.Join(reclaimed, ", "))
 	}
 }
 

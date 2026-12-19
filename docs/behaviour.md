@@ -251,9 +251,9 @@ nothing merges under a waiting branch. A shift that ends with issues still
 waiting says so:
 
 ```
-summary: 3 issues merged, 0 issues parked, 1 issue awaiting an answer, $12.86 spent, 4h02m of wall clock
-  merged  #14 ($4.90), #15 ($6.12), #17 ($1.20)
-  waiting #16 ($0.64) — reply on the thread and the next shift picks them up
+Summary: 3 issues merged, 0 issues parked, 1 issue awaiting an answer, $12.86 spent, 4h02m of wall clock
+  Merged  #14 ($4.90), #15 ($6.12), #17 ($1.20)
+  Waiting #16 ($0.64) — reply on the thread and the next shift picks it up
 ```
 
 One caveat: the wait's baseline lives in memory, so a restarted shift can't
@@ -315,7 +315,7 @@ the last ETag; unchanged is a 304, which costs no rate limit. A change runs
 the full check at once, so a merge or a reply shows in seconds; a bot's
 comment wakes it but the wait goes on. Red checks don't reliably change the
 PR, so they still wait for `-poll`. The log line says both: `next full check
-in 5m0s, a free one every 15s`.
+in 5m, a free one every 15s`.
 
 ## Which model and effort a run gets
 

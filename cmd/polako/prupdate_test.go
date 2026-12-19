@@ -134,7 +134,7 @@ func TestSupervisePRWaitsOnARefusedUpdate(t *testing.T) {
 	if len(updates) != 1 {
 		t.Errorf("update-branch calls = %q, want one per head, not one per poll", updates)
 	}
-	if !strings.Contains(log, "updating PR #9's branch failed") {
+	if !strings.Contains(log, "Updating PR #9's branch failed") {
 		t.Errorf("log = %q, want the refusal reported", log)
 	}
 }

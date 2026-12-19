@@ -44,7 +44,7 @@ func claimMoved(ctx context.Context, cfg config, issue int) (bool, error) {
 // safe to, say so, and record the outcome.
 func (r *issueLoop) handedOff(prNumber int) error {
 	did := stepBack(r.ctx, r.cfg, r.issue)
-	r.cfg.narrate(sevWarning, "issue #%d was handed over on GitHub — stepping back: %s", r.issue, did)
+	r.cfg.narrate(sevWarning, "Issue #%d was handed over on GitHub — stepping back: %s", r.issue, did)
 	r.terminal(prNumber, issueHandedOff, "")
 	return errHandedOff
 }
@@ -168,14 +168,14 @@ func handOverWait(ctx context.Context, cfg config, issue int, branch string) err
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		cfg.detailf("issue #%d: couldn't read when it was claimed (%v) — not waiting", issue, err)
+		cfg.detailf("Issue #%d: couldn't read when it was claimed (%v) — not waiting", issue, err)
 		return nil
 	}
 	d := handOverDelay(at, time.Now(), cfg.handOverGrace)
 	if d <= 0 {
 		return nil
 	}
-	cfg.logf("issue #%d: %s is already on origin and your claim is new — waiting %s so its last holder's shift can push",
+	cfg.logf("Issue #%d: %s is already on origin and your claim is new — waiting %s so its last holder's shift can push",
 		issue, branch, dur(d))
 	return sleep(ctx, d)
 }

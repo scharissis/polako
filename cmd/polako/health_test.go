@@ -180,9 +180,9 @@ func TestHealthDryRunWritesNothingAndPrintsTheInvocation(t *testing.T) {
 
 	said := buf.String()
 	for _, want := range []string{
-		"focus: only cmd/polako",
-		"issue cap: 7",
-		"dry run — no proposed label",
+		"Focus: only cmd/polako",
+		"Issue cap: 7",
+		"Dry run — no proposed label",
 	} {
 		if !strings.Contains(said, want) {
 			t.Errorf("narration is missing %q\ngot:\n%s", want, said)

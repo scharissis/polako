@@ -68,17 +68,17 @@ func summarizeBrief(ctx context.Context, cfg config, brief string) (briefSummary
 		"--no-session-persistence",
 		"--output-format", "json")
 	if err != nil {
-		cfg.logf("titling the brief: %v — filing it under its opening words", err)
+		cfg.logf("Titling the brief: %v — filing it under its opening words", err)
 		return briefSummary{}, false
 	}
 	var res streamEvent
 	if err := json.Unmarshal(out, &res); err != nil || res.IsError {
-		cfg.logf("titling the brief: the CLI gave no usable reply — filing it under its opening words")
+		cfg.logf("Titling the brief: the CLI gave no usable reply — filing it under its opening words")
 		return briefSummary{}, false
 	}
 	s, ok := parseBriefSummary(res.Result)
 	if !ok {
-		cfg.logf("titling the brief: the reply was not a title and summary — filing it under its opening words")
+		cfg.logf("Titling the brief: the reply was not a title and summary — filing it under its opening words")
 	}
 	return s, ok
 }

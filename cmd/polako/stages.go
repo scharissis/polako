@@ -1,8 +1,7 @@
 package main
 
-// Stage narration: a `polako work` run spends most of half an hour between its
-// "session started" and "finished" milestones, and until now the terminal said
-// nothing in between. This reads the one thing already in the event stream that
+// Stage narration: a `polako work` run spends most of half an hour before its
+// "Finished" milestone, and until now the terminal said nothing on the way. This reads the one thing already in the event stream that
 // says how far an `implement-issue` run has got — its tool calls — and turns it
 // into at most one milestone per phase, so an operator glancing over sees the
 // map rather than a gap.
@@ -58,27 +57,36 @@ const (
 )
 
 // stageLine is the milestone text for a stage, without the shared "[claude] "
-// prefix its one caller adds. "" for stageNone, which is never narrated.
+// prefix its callers add. "" for stageNone, which is never narrated.
 func stageLine(s stage) string {
+	if p := stagePhrase(s); p != "" {
+		return upperFirst(p) + "…"
+	}
+	return ""
+}
+
+// stagePhrase names a stage mid-sentence, the way the heartbeat line ends on
+// it: "…, 38 tool calls, implementing".
+func stagePhrase(s stage) string {
 	switch s {
 	case stageContext:
-		return "reading the issue…"
+		return "reading the issue"
 	case stageWorkspace:
-		return "preparing the branch…"
+		return "preparing the branch"
 	case stageStudy:
-		return "reading the code…"
+		return "reading the code"
 	case stagePlan:
-		return "writing the plan…"
+		return "writing the plan"
 	case stageImplement:
-		return "implementing…"
+		return "implementing"
 	case stageReview:
-		return "running the review gate…"
+		return "running the review gate"
 	case stagePR:
-		return "opening the PR…"
+		return "opening the PR"
 	case stageFiling:
-		return "filing proposals…"
+		return "filing proposals"
 	case stageAsking:
-		return "asking on the issue thread…"
+		return "asking on the issue thread"
 	}
 	return ""
 }
@@ -172,7 +180,7 @@ func (n *stageNarrator) observeIntake(u *ui, ev streamEvent) {
 			}
 			if m := filedIssue.FindStringSubmatch(toolResultContentText(c.ResultText)); m != nil {
 				if num, err := strconv.Atoi(m[1]); err == nil {
-					u.narrate(sevProgress, "[claude] filed #%d", num)
+					u.narrate(sevProgress, "[claude] Filed #%d", num)
 				}
 			}
 		}

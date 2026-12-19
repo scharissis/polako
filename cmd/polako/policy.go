@@ -139,7 +139,7 @@ func parseLabelPolicy(labels []ghLabel) (labelChoice, []string) {
 	switch model := labelValues(labels, "model:"); {
 	case len(model) == 0:
 	case len(model) > 1:
-		warnings = append(warnings, fmt.Sprintf("issue carries %d model: labels (%s) — model falls through",
+		warnings = append(warnings, fmt.Sprintf("Issue carries %d model: labels (%s) — model falls through",
 			len(model), strings.Join(model, ", ")))
 	case strings.EqualFold(model[0], "default"):
 		lc.modelSet = true // set, but empty: the account default
@@ -152,7 +152,7 @@ func parseLabelPolicy(labels []ghLabel) (labelChoice, []string) {
 	switch effort := labelValues(labels, "effort:"); {
 	case len(effort) == 0:
 	case len(effort) > 1:
-		warnings = append(warnings, fmt.Sprintf("issue carries %d effort: labels (%s) — effort falls through",
+		warnings = append(warnings, fmt.Sprintf("Issue carries %d effort: labels (%s) — effort falls through",
 			len(effort), strings.Join(effort, ", ")))
 	case slices.Contains(effortLevels, effort[0]):
 		lc.effort, lc.effortSet = effort[0], true
@@ -280,5 +280,5 @@ func (c runChoice) dispatchLine(issue int) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("issue #%d: %s", issue, strings.Join(parts, ", "))
+	return fmt.Sprintf("Issue #%d: %s", issue, strings.Join(parts, ", "))
 }

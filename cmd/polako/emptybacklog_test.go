@@ -44,7 +44,7 @@ func TestDrainOnAnEmptyBacklogSaysHowToFillIt(t *testing.T) {
 				t.Fatalf("drain: %v", err)
 			}
 			out := buf.String()
-			if want := "no open issues — backlog cleared; " + c.want; !strings.Contains(out, want) {
+			if want := "No open issues — backlog cleared; " + c.want; !strings.Contains(out, want) {
 				t.Errorf("log is missing %q\ngot:\n%s", want, out)
 			}
 			// The notification's reason stays what it was.

@@ -102,7 +102,7 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 			// Left on by an earlier attempt whose read-back hadn't settled.
 			concede(ctx, cfg, issue, t)
 		} else {
-			cfg.logf("issue #%d: %s — leaving it alone", issue, takenRefs([]takenInfo{t}))
+			cfg.logf("Issue #%d: %s — leaving it alone", issue, takenRefs([]takenInfo{t}))
 		}
 		return errClaimLost
 	}
@@ -118,7 +118,7 @@ func claimIssue(ctx context.Context, cfg config, issue int) error {
 		return claimHeld(ctx, cfg, issue, "reading its claim back", err)
 	}
 	if after.mine() {
-		cfg.logf("issue #%d: claimed as %s", issue, cfg.claimsViewer)
+		cfg.logf("Issue #%d: claimed as %s", issue, cfg.claimsViewer)
 		return nil
 	}
 	t, ok := after.taken()
@@ -145,7 +145,7 @@ func undoHalfClaim(ctx context.Context, cfg config, issue int) {
 		return
 	}
 	if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(issue), "--remove-assignee", "@me"); err != nil {
-		cfg.narrate(sevWarning, "issue #%d: the claim half landed — you're assigned without the %s label, "+
+		cfg.narrate(sevWarning, "Issue #%d: the claim half landed — you're assigned without the %s label, "+
 			"so every polako reads it as worked by hand. Unassign yourself, or add the label, by hand (%v)",
 			issue, claimsLabel, err)
 	}
@@ -164,11 +164,11 @@ func concede(ctx context.Context, cfg config, issue int, t takenInfo) {
 	if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(issue), "--remove-assignee", "@me"); err != nil {
 		// Harmless left in place: the holder is whoever was assigned first,
 		// and that isn't this account.
-		cfg.narrate(sevWarning, "issue #%d: lost the claim to %s, and couldn't unassign %s (%v) — "+
+		cfg.narrate(sevWarning, "Issue #%d: lost the claim to %s, and couldn't unassign %s (%v) — "+
 			"unassign yourself by hand if you like; it stays theirs either way",
 			issue, takenRefs([]takenInfo{t}), cfg.claimsViewer, err)
 	}
-	cfg.logf("issue #%d: %s was assigned first — it's theirs, picking another issue", issue, takenRefs([]takenInfo{t}))
+	cfg.logf("Issue #%d: %s was assigned first — it's theirs, picking another issue", issue, takenRefs([]takenInfo{t}))
 }
 
 // claimHeld logs a claim step that failed and returns errClaimWriteHeld, or
@@ -177,7 +177,7 @@ func claimHeld(ctx context.Context, cfg config, issue int, step string, err erro
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	cfg.narrate(sevWarning, "issue #%d: claim failed %s (%v)", issue, step, err)
+	cfg.narrate(sevWarning, "Issue #%d: claim failed %s (%v)", issue, step, err)
 	return errClaimWriteHeld
 }
 
@@ -191,7 +191,7 @@ func (s *shift) claimHold(ctx context.Context, issue int) error {
 		return fmt.Errorf("claiming an issue failed at %s in a row: %w",
 			plural(s.claimStreak, "pickup"), errClaimWriteHeld)
 	}
-	s.cfg.narrate(sevWarning, "issue #%d: no run started and nothing parked, since the claim didn't land — "+
+	s.cfg.narrate(sevWarning, "Issue #%d: no run started and nothing parked, since the claim didn't land — "+
 		"trying the pickup again in %s (%d of %d before the shift stops)",
 		issue, s.cfg.poll, s.claimStreak, claimHoldLimit)
 	return sleep(ctx, s.cfg.poll)

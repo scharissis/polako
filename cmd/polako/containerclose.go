@@ -78,7 +78,7 @@ func closeFinishedContainers(ctx context.Context, cfg config, containers []conta
 				if ctx.Err() != nil {
 					return closed, ctx.Err()
 				}
-				cfg.narrate(sevWarning, "could not read #%d's thread to check for the epic-finished note (%v) — "+
+				cfg.narrate(sevWarning, "Could not read #%d's thread to check for the epic-finished note (%v) — "+
 					"will try again next pass", c.number, err)
 				continue
 			}
@@ -90,7 +90,7 @@ func closeFinishedContainers(ctx context.Context, cfg config, containers []conta
 					if ctx.Err() != nil {
 						return closed, ctx.Err()
 					}
-					cfg.narrate(sevWarning, "could not comment on finished epic #%d (%v) — will try again next pass", c.number, err)
+					cfg.narrate(sevWarning, "Could not comment on finished epic #%d (%v) — will try again next pass", c.number, err)
 					continue
 				}
 			}
@@ -101,13 +101,13 @@ func closeFinishedContainers(ctx context.Context, cfg config, containers []conta
 				return closed, ctx.Err()
 			}
 			closedThisShift[c.number] = true
-			cfg.narrate(sevWarning, "could not close finished epic #%d (%v) — the comment saying why is on the thread; "+
+			cfg.narrate(sevWarning, "Could not close finished epic #%d (%v) — the comment saying why is on the thread; "+
 				"the close is retried next shift", c.number, err)
 			continue
 		}
 		closedThisShift[c.number] = true
 		closed = append(closed, c)
-		cfg.logf("epic #%d: all %s closed — commented and closed it", c.number, plural(c.total, "sub-issue"))
+		cfg.logf("Epic #%d: all %s closed — commented and closed it", c.number, plural(c.total, "sub-issue"))
 		notify(ctx, cfg, notification{event: notifyEpicDone, issue: c.number,
 			reason: fmt.Sprintf("all %s closed — closed it", plural(c.total, "sub-issue"))})
 	}
