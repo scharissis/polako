@@ -287,3 +287,19 @@ func TestDesignSkillPRBodyNamesTheNextCommand(t *testing.T) {
 		t.Errorf("SKILL.md's PR body no longer names the next command %q", want)
 	}
 }
+
+// Issue #870: footers can't tell a done design's issues from a new doc's of
+// the same name (#869), so a new doc must never take a name done/ holds.
+func TestDesignSkillNeverReusesADoneDesignsName(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(designSkill(t)), " ")
+	for _, want := range []string{
+		"`docs/designs/done/<topic>.md` on the default branch counts as taken too",
+		"the next number free in both folders, with no question",
+		"a done plan moves to `docs/designs/done/`, unchanged",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("SKILL.md no longer says %q — a new design could take a done one's name and read as done the day it merges", want)
+		}
+	}
+}
