@@ -6,8 +6,9 @@ package main
 // docs/designs/done/plan-conventions.md for the convention this reads back,
 // and footer.go for the parser it reads bodies with.
 //
-// One gh call for the whole report: every issue, open or closed, whose body
-// carries the footer phrase. The search is a pre-filter — parsePlanFooter's
+// One gh call for the footers, plus one for issues that link a doc by path
+// (plandoclinks.go): every issue, open or closed, whose body carries the
+// footer phrase. The search is a pre-filter — parsePlanFooter's
 // own strictness is what actually decides whether a hit is a real footer, so
 // a body that merely mentions the phrase in prose is dropped here the same
 // way its own tests already prove.
@@ -111,6 +112,10 @@ type planDocsSnapshot struct {
 	// above may be derived from an incomplete set of issues, and the render
 	// says so rather than presenting them as certain.
 	truncated bool
+	// linksIncomplete is set when the link search (plandoclinks.go) failed or
+	// hit its own bound, so a doc planned by hand may still read as a draft.
+	// Kept apart from truncated, which retire.go acts on and links never feed.
+	linksIncomplete bool
 }
 
 // ghPlanIssue is one row of the plans search:
@@ -127,11 +132,23 @@ type ghPlanIssue struct {
 	} `json:"subIssuesSummary"`
 }
 
-// readPlanDocs derives the plans section. Best-effort from the caller's
-// point of view (see readStatus): a failure here is not reason enough to
-// fail the whole snapshot, the same tolerance the usage probe and the quiet
-// spans already get.
+// readPlanDocs derives the plans section, counting issues that link a doc by
+// path as well as footer ones (plandoclinks.go). Best-effort from the
+// caller's point of view (see readStatus): a failure here is not reason
+// enough to fail the whole snapshot, the same tolerance the usage probe and
+// the quiet spans already get. A failed link search only sets
+// linksIncomplete.
 func readPlanDocs(ctx context.Context, cfg config) (planDocsSnapshot, error) {
+	return readPlanDocsWith(ctx, cfg, true)
+}
+
+// readPlanFooters is readPlanDocs from footers alone, one gh call: what
+// retire.go decides on.
+func readPlanFooters(ctx context.Context, cfg config) (planDocsSnapshot, error) {
+	return readPlanDocsWith(ctx, cfg, false)
+}
+
+func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnapshot, error) {
 	local, haveLocal := localPlanDocs(cfg.dir)
 	localSet := make(map[string]bool, len(local))
 	for _, d := range local {
@@ -188,16 +205,25 @@ func readPlanDocs(ctx context.Context, cfg config) (planDocsSnapshot, error) {
 		doc := canonicalPlanDocPath(footer.doc)
 		byDoc[doc] = append(byDoc[doc], is)
 	}
+	// Links only ever describe a doc on disk: one naming a deleted doc is
+	// prose, not a footer left behind, so it never reaches the gone line.
+	var linked map[string][]ghPlanIssue
+	if links && haveLocal {
+		var complete bool
+		linked, complete = readDocLinks(ctx, cfg)
+		snap.linksIncomplete = !complete
+	}
 
 	if haveLocal {
 		committed := docCommitTimes(ctx, cfg)
 		for _, path := range local {
-			d := planDocStatusFrom(path, byDoc[path])
+			d := planDocStatusFrom(path, byDoc[path], linked[path])
 			d.committed = committed[path]
 			snap.docs = append(snap.docs, d)
 		}
 		for _, path := range localDoneDocs(cfg.dir) {
-			d := planDocStatusFrom(path, byDoc[planDocsDir+"/"+strings.TrimPrefix(path, planDocsDoneDir+"/")])
+			key := planDocsDir + "/" + strings.TrimPrefix(path, planDocsDoneDir+"/")
+			d := planDocStatusFrom(path, byDoc[key], linked[key])
 			d.state = planDone
 			snap.docs = append(snap.docs, d)
 		}
@@ -221,7 +247,7 @@ func readPlanDocs(ctx context.Context, cfg config) (planDocsSnapshot, error) {
 		// no matching checkout, most likely. Report what GitHub says without
 		// claiming to know which of these are gone.
 		for _, doc := range sortedKeys(byDoc) {
-			snap.docs = append(snap.docs, planDocStatusFrom(doc, byDoc[doc]))
+			snap.docs = append(snap.docs, planDocStatusFrom(doc, byDoc[doc], nil))
 		}
 	}
 	sortPlanDocs(snap.docs)
@@ -308,9 +334,10 @@ func planDocClauses(plans planDocsSnapshot) []string {
 // draftDocs is every design doc with nothing proposed from it yet, by path.
 // The designs README is the folder's index, never a plan. A truncated search
 // may have missed a doc's issues, and telling someone to plan it again on
-// that guess files its tickets twice, so it names none.
+// that guess files its tickets twice, so it names none — and the same for a
+// link search that failed or hit its bound.
 func draftDocs(plans planDocsSnapshot) []string {
-	if plans.truncated {
+	if plans.truncated || plans.linksIncomplete {
 		return nil
 	}
 	var drafts []planDocStatus
@@ -393,19 +420,21 @@ func localDoneDocs(dir string) []string {
 }
 
 // planDocStatusFrom derives one document's line from the issues whose
-// footer names it. See docs/designs/done/plan-conventions.md's table: no
-// issues is draft; all closed is done; any issue still open and past the
-// `proposed` gate is active; otherwise every naming issue is still
-// open-and-proposed or closed-early with nothing past the gate yet, which
-// reads as proposed.
-func planDocStatusFrom(path string, issues []ghPlanIssue) planDocStatus {
-	if len(issues) == 0 {
+// footer names it and the issues that link it (plandoclinks.go). See
+// docs/designs/done/plan-conventions.md's table: no issues is draft; all
+// closed is done; any issue still open and past the `proposed` gate is
+// active; otherwise every naming issue is still open-and-proposed or
+// closed-early with nothing past the gate yet, which reads as proposed.
+// Links feed the state only: the containers and the open, closed and retire
+// lists retire.go decides on stay footer-only.
+func planDocStatusFrom(path string, issues, linked []ghPlanIssue) planDocStatus {
+	if len(issues)+len(linked) == 0 {
 		return planDocStatus{path: path, state: planDraft}
 	}
 
 	allClosed := true
 	anyPastGate := false
-	for _, is := range issues {
+	for _, is := range slices.Concat(issues, linked) {
 		if !strings.EqualFold(is.State, "open") {
 			continue
 		}
@@ -493,6 +522,9 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 		fmt.Fprintf(w, "  (past the first %d issues carrying the plan footer — state above may be incomplete)\n",
 			planDocsLimit)
 	}
+	if plans.linksIncomplete {
+		fmt.Fprintf(w, "  (could not read every issue linking a doc by path — a draft above may be planned by hand)\n")
+	}
 }
 
 func planContainersCell(d planDocStatus) string {
@@ -513,11 +545,12 @@ func planOpenChildrenCell(d planDocStatus) string {
 
 // statusDocPlans mirrors planDocsSnapshot field for field: Docs is the text
 // report's table rows, Gone the same footers-with-no-file the "gone" note
-// lists, Truncated the same warning the note prints.
+// lists, Truncated and LinksIncomplete the same warnings the notes print.
 type statusDocPlans struct {
-	Docs      []statusDocPlan `json:"docs"`
-	Gone      []statusDocGone `json:"gone"`
-	Truncated bool            `json:"truncated"`
+	Docs            []statusDocPlan `json:"docs"`
+	Gone            []statusDocGone `json:"gone"`
+	Truncated       bool            `json:"truncated"`
+	LinksIncomplete bool            `json:"links_incomplete"`
 }
 
 // statusDocPlan is one document's line: State is planDocState's string form

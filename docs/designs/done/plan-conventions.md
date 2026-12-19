@@ -40,7 +40,16 @@ Every issue `plan` creates ends with a footer:
     Proposed by polako plan from docs/designs/foo.md @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.
 
 That footer is the pointer, running from issue to document. Reverse it and a
-document's state falls out of GitHub alone:
+document's state falls out of GitHub alone.
+
+A hand-filed issue counts too when its body links the doc by path —
+`docs/designs/foo.md`, its `done/` path, or a full GitHub URL to the file
+(issue #837). The search asks for `docs/designs` only, so a body naming
+just the old `docs/plans/` path isn't found. Three kinds of link don't count:
+an issue labelled `design` (the doc's own request), a retire issue, and
+anything not opened by an `OWNER`, `MEMBER` or `COLLABORATOR` — on a public
+repo anyone can mention a path. An issue with a footer counts only for its
+footer's doc. Links only feed the state below; retire stays footer-only.
 
 | issues naming the doc | state |
 |---|---|
@@ -63,6 +72,12 @@ and the grouping by path happens locally. Bounded by `--limit`; a repo past
 the bound prints a warning naming the bound rather than a wrong state. The
 search index lags a write by seconds to a minute, which is fine for a
 human-facing report. Nothing on the drain's per-issue path calls this.
+
+Links take one more call: a GraphQL search for `"docs/designs" in:body`,
+leaving out footer issues and `design` requests so they don't use up the
+bound, since only GraphQL says who opened each issue. One page of 100. Past that,
+or if the call fails, `status` says so and names no draft, since a missed
+link could only make a planned doc look unplanned.
 
 The footer becomes a contract, like `issue-N` branch naming: the binary
 parses it, `repo_test.go` asserts the skill still writes it, and `CLAUDE.md`
@@ -100,8 +115,8 @@ retired.
 Two cases the rule does not reach, on purpose. A container a human holds
 (`needs-human`, still `proposed`) is never auto-closed, so its doc never
 looks finished. And a plan that shipped through hand-filed issues without the
-footer is invisible to the derivation, which is the honest answer: nothing
-names it, so nothing can say it is done.
+footer never retires: those issues move its state in `status`, but retire
+reads footers alone.
 
 ## Work items
 
