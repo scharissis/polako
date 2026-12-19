@@ -30,6 +30,9 @@ type labelDef struct {
 	color       string
 	description string
 	required    bool
+	// optional puts the label's setup row under Optional: the policy labels,
+	// which only an operator who wants them asks for.
+	optional bool
 	// isGateLabel marks the one def built from -label (setupLabelDefs,
 	// applySetup's public-repo prompt) — the only one checkLabelDef compares
 	// against gateLabelDescription rather than merely checking existence.

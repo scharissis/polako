@@ -70,6 +70,9 @@ func policyLabelDefs() []labelDef {
 	for _, e := range effortLevels {
 		defs = append(defs, labelDef{name: "effort:" + e, color: color, description: "run this issue at " + e + " effort"})
 	}
+	for i := range defs {
+		defs[i].optional = true
+	}
 	return defs
 }
 
@@ -92,6 +95,12 @@ const unmarkedGateLabelDetail = "exists, not marked as the gate label"
 // marking pass exists to fix, and reading it here means setupLabelRows (the
 // read-only report) shows the same row `-apply` acts on.
 func checkLabelDef(ctx context.Context, cfg config, repoGap string, l labelDef) setupRow {
+	r := readLabelDef(ctx, cfg, repoGap, l)
+	r.isLabel, r.optional = true, l.optional && !r.required
+	return r
+}
+
+func readLabelDef(ctx context.Context, cfg config, repoGap string, l labelDef) setupRow {
 	if repoGap != "" {
 		return setupRow{name: l.name, status: setupUnknown, required: l.required, detail: repoGap}
 	}
@@ -226,7 +235,7 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 	// on. cfg.label is always "" here (the branch below only widens it), so
 	// this is exactly "public, no gate label, not -ungated".
 	if cfg.label == "" && queueGate(cfg.visibility, cfg.label, false, "") != nil {
-		gateLabel = prompt.name("this repository is public and has no gate label — name one to create", "ready")
+		gateLabel = prompt.name("This repository is public and has no gate label — name one to create", "ready")
 		def := labelDef{name: gateLabel, color: "ededed", description: gateLabelDescription, required: true, isGateLabel: true}
 		defs = append(defs, def)
 		rows = append(rows, checkLabelDef(ctx, cfg, "", def))
@@ -242,7 +251,7 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 		case rows[ri].detail == claimsNameTakenDetail:
 			continue
 		case rows[ri].status == setupMissing:
-			if !prompt.confirm(fmt.Sprintf("create the %q label?", def.name)) {
+			if !prompt.confirm(fmt.Sprintf("Create the %q label?", def.name)) {
 				continue
 			}
 			if err := ensureLabel(ctx, cfg, def.name, def.color, def.description); err != nil {
@@ -269,7 +278,7 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 			rows[ri] = setupRow{name: def.name, status: setupOK, required: def.required}
 			fmt.Fprintf(prompt.out, "  created %q\n", def.name)
 		case def.isGateLabel && rows[ri].detail == unmarkedGateLabelDetail:
-			if !prompt.confirm(fmt.Sprintf("mark %q as the gate label?", def.name)) {
+			if !prompt.confirm(fmt.Sprintf("Mark %q as the gate label?", def.name)) {
 				continue
 			}
 			if err := ensureLabelMarked(ctx, cfg, def.name); err != nil {

@@ -1,0 +1,175 @@
+package main
+
+// How `polako setup` prints its rows (issue #932). A pipe gets the table it
+// always had, for scripts and diffs. A terminal gets a checklist: the table's
+// detail cells ran to 250 characters and wrapped mid-word at 80 columns, so
+// the one missing row was hard to find. Same rows, same exit code; only the
+// layout differs.
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+func renderSetup(w io.Writer, rpt report, cfg config, rows []setupRow, next string) {
+	header := cfg.repo
+	if header == "" {
+		header = cfg.dir
+	}
+	fmt.Fprintf(w, "%s\n", rpt.bold(header))
+	if rpt.tty {
+		renderSetupChecklist(w, rpt, rows)
+	} else {
+		tableRows := make([][]string, len(rows))
+		for i, r := range rows {
+			name := r.name
+			if !r.isLabel {
+				name = capitalFirst(name)
+			}
+			tableRows[i] = []string{name, r.status, capitalFirst(r.detail)}
+		}
+		printTable(w, rpt, "setup", []string{"check", "status", "detail"}, tableRows, 3)
+	}
+	fmt.Fprintf(w, "\n%s\n", setupNextLine(rpt, next))
+}
+
+// setupNextLine is the report's last line. A pipe keeps the bare line; a
+// terminal gets the turn mark and the command in cyan.
+func setupNextLine(rpt report, next string) string {
+	if !rpt.tty {
+		return next
+	}
+	return rpt.style.wrap("\x1b[36m", markTurn) + " Next: " + setupCommands(rpt, strings.TrimPrefix(next, "Next: "))
+}
+
+var setupGroups = []string{"Required", "Recommended", "Optional"}
+
+func renderSetupChecklist(w io.Writer, rpt report, rows []setupRow) {
+	for _, group := range setupGroups {
+		var lines []string
+		for _, r := range rows {
+			if setupGroup(r) == group {
+				lines = append(lines, setupChecklistRow(rpt, r)...)
+			}
+		}
+		if len(lines) == 0 {
+			continue
+		}
+		fmt.Fprintf(w, "\n%s\n", rpt.bold(group))
+		for _, l := range lines {
+			fmt.Fprintln(w, l)
+		}
+	}
+}
+
+func setupGroup(r setupRow) string {
+	switch {
+	case r.required:
+		return "Required"
+	case r.optional:
+		return "Optional"
+	default:
+		return "Recommended"
+	}
+}
+
+// setupChecklistRow is a row's mark and label, then, unless it's ok, its fix
+// on the next line. An ok row's one-word detail (a version, "on", a login)
+// stays on its line; a longer one is a note worth its own.
+func setupChecklistRow(rpt report, r setupRow) []string {
+	label := capitalFirst(r.name)
+	if r.isLabel {
+		label = r.name + " label"
+	}
+	first := markIndent + setupMark(rpt, r) + " " + label
+	detail := capitalFirst(r.detail)
+	switch {
+	case detail == "":
+		return []string{first}
+	case r.status == setupOK && setupOff(r):
+		return []string{first + "  " + rpt.dim(detail)}
+	case r.status == setupOK && !strings.ContainsAny(detail, " \t"):
+		return []string{first + "  " + rpt.dim(detail)}
+	case r.status == setupOK:
+		return []string{first, markIndent + markIndent + rpt.dim(detail)}
+	default:
+		return []string{first, markIndent + markIndent + setupCommands(rpt, detail)}
+	}
+}
+
+// setupMark is gh's vocabulary again (see the marks in ui.go): ✓ ok, X a
+// required row missing, ! a recommended one missing or a check nobody could
+// answer, - an optional one left off.
+func setupMark(rpt report, r setupRow) string {
+	switch {
+	case r.optional && (r.status == setupMissing || setupOff(r)):
+		return rpt.dim(markAside)
+	case r.status == setupOK:
+		return rpt.style.wrap("\x1b[32m", markSuccess)
+	case r.status == setupMissing && r.required:
+		return rpt.style.wrap("\x1b[31m", markError)
+	default:
+		return rpt.style.wrap("\x1b[33m", markWarning)
+	}
+}
+
+// setupOff is the claims row reading off: ok, since a solo repo is ready,
+// but not something it has.
+func setupOff(r setupRow) bool {
+	return r.name == claimsRowName && r.status == setupOK && strings.HasPrefix(r.detail, claimsOffDetail)
+}
+
+// setupCommandWords start a detail that is itself a command to paste.
+var setupCommandWords = []string{"gh", "git", "polako", "claude", "go", "npm", "npx"}
+
+// setupCommands colours the commands in a line cyan: the whole line when it
+// is one, else each backticked span, whose backticks the colour replaces.
+// With colour off the line is left alone, backticks and all.
+func setupCommands(rpt report, s string) string {
+	if !rpt.style.on {
+		return s
+	}
+	first, _, _ := strings.Cut(s, " ")
+	for _, c := range setupCommandWords {
+		if first == c {
+			return rpt.command(s)
+		}
+	}
+	parts := strings.Split(s, "`")
+	if len(parts)%2 == 0 {
+		return s // an unpaired backtick: no telling where a command ends
+	}
+	var b strings.Builder
+	for i, p := range parts {
+		if i%2 == 1 {
+			p = rpt.command(p)
+		}
+		b.WriteString(p)
+	}
+	return b.String()
+}
+
+// capitalFirst puts a row's name or detail in sentence case for display. The rows
+// keep their lowercase words because code matches on them (claimsOffDetail,
+// unmarkedGateLabelDetail and the rest); only what prints changes. A line
+// that opens with a command, a path, a flag or a name already cased its own
+// way is left as it is.
+func capitalFirst(s string) string {
+	first, _, _ := strings.Cut(s, " ")
+	for _, c := range setupCommandWords {
+		if first == c {
+			return s
+		}
+	}
+	if strings.ContainsAny(first, "./:`\"") {
+		return s
+	}
+	r, size := utf8.DecodeRuneInString(s)
+	if !unicode.IsLower(r) {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
+}
