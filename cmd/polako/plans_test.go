@@ -212,6 +212,56 @@ func TestPlanDocsResolvesLegacyPlansFooterAgainstDesignsDone(t *testing.T) {
 	}
 }
 
+// issue #867: three footers that used to read as gone docs. A doc outside
+// docs/designs/ that's on disk has no state, a brief names no file, and
+// plans/<x>.md predates docs/plans/ — none is gone, and only the last is a
+// row, grouped with the done doc it became.
+func TestPlanDocsSkipsBriefsAndDocsOutsideDesigns(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{
+			"1": {Open: true, Body: planFooterFor("docs/VISION.md", "1a2b3c4")},
+			"2": {Open: true, Body: planFooterFor("an inline brief", "a0f2b17")},
+			"3": {Open: false, Body: planFooterFor("the operator's brief (setup)", "a0f2b17")},
+			"4": {Open: false, Body: planFooterFor("plans/backlog-fill.md", "2b3c4d5"), SubIssues: 2, SubIssuesCompleted: 2},
+			// Outside -dir: never looked up, so it stays gone.
+			"5": {Open: true, Body: planFooterFor("../outside.md", "3c4d5e6")},
+		},
+	})
+	writeDesignDoc(t, cfg.dir, "kept.md")
+	if err := os.WriteFile(filepath.Join(cfg.dir, "docs", "VISION.md"), []byte("# vision\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.dir, "docs", "outside.md"), []byte("# outside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doneDir := filepath.Join(cfg.dir, "docs", "designs", "done")
+	if err := os.MkdirAll(doneDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(doneDir, "backlog-fill.md"), []byte("# backlog-fill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	snap, err := readPlanDocs(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("readPlanDocs: %v", err)
+	}
+	if len(snap.gone) != 1 || snap.gone[0].path != "../outside.md" {
+		t.Errorf("gone = %+v, want only ../outside.md — VISION.md is on disk, briefs name no file, plans/ is an alias", snap.gone)
+	}
+	got := map[string]planDocStatus{}
+	for _, d := range snap.docs {
+		got[d.path] = d
+	}
+	if len(got) != 2 {
+		t.Errorf("docs = %+v, want kept.md and done/backlog-fill.md only", snap.docs)
+	}
+	if c := got["docs/designs/done/backlog-fill.md"].containers; len(c) != 1 || c[0].number != 4 {
+		t.Errorf("done/backlog-fill.md containers = %+v, want #4 from its plans/ footer", c)
+	}
+}
+
 // issue #620: the folder is the status. A document under done/ reads done
 // whatever its footers say — a docs/plans/ footer, a docs/designs/ footer
 // still open, or no footer at all — and is never draft or gone.
@@ -441,12 +491,12 @@ func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
 	}
 }
 
-// issue #510's own acceptance scenario: a fake repo with one closed
-// container, one gone document whose every naming issue is closed, and one
-// gone document with an open issue. The text report renders the closed
-// container as "(closed)", names only the second gone document (by its open
-// issue), and folds the first into the collapsed count — never listing a
-// document with nothing left to act on by name.
+// issue #510's acceptance scenario, as issue #867 narrowed it: a fake repo
+// with one closed container, one gone document whose every naming issue is
+// closed, and one gone document with an open issue. The text report renders
+// the closed container as "(closed)" and names only the second gone document,
+// by its open issue. The first is left out of the text altogether, and -json
+// still has both.
 func TestPlanDocsClosedContainerAndGoneCollapse(t *testing.T) {
 	t.Parallel()
 	cfg, _ := statusConfigFor(t, &ghState{
@@ -482,13 +532,13 @@ func TestPlanDocsClosedContainerAndGoneCollapse(t *testing.T) {
 		t.Errorf("report missing the closed container as #1 (closed):\n%s", printed)
 	}
 	if strings.Contains(printed, "gone-all-closed.md") {
-		t.Errorf("report names gone-all-closed.md by path — it should collapse into the count instead:\n%s", printed)
+		t.Errorf("report names gone-all-closed.md — every issue naming it is closed:\n%s", printed)
 	}
-	if !strings.Contains(printed, "docs/designs/gone-with-open.md (#3)") {
-		t.Errorf("report missing gone-with-open.md named by its open issue #3:\n%s", printed)
+	if !strings.Contains(printed, "(gone — footer names a document no longer on disk: docs/designs/gone-with-open.md (#3))") {
+		t.Errorf("report missing gone-with-open.md named by its open issue #3, alone:\n%s", printed)
 	}
-	if !strings.Contains(printed, "(1 deleted plan, every issue closed)") {
-		t.Errorf("report missing the collapsed count for the all-closed document:\n%s", printed)
+	if strings.Contains(printed, "every issue closed") {
+		t.Errorf("report still counts the all-closed documents:\n%s", printed)
 	}
 
 	var jsonOut strings.Builder
