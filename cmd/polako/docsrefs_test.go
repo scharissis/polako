@@ -387,7 +387,8 @@ func (c *docRefCheck) checkOrphans(files []string) {
 	}
 }
 
-// verbFlags is verbUsage's verbs, each with the flags its own -h prints.
+// verbFlags is every verb main dispatches, each with the flags its own -h
+// prints.
 func verbFlags(t *testing.T) map[string]map[string]bool {
 	t.Helper()
 	flagLine := regexp.MustCompile(`(?m)^  -([a-z][\w-]*)`)
@@ -410,6 +411,10 @@ func verbFlags(t *testing.T) map[string]map[string]bool {
 		}
 		verbs[v] = flags
 	}
+	// dispatchVerb answers these two outside verbUsage's table; neither
+	// takes a flag.
+	verbs["version"] = map[string]bool{}
+	verbs["help"] = map[string]bool{}
 	return verbs
 }
 
