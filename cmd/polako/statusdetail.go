@@ -101,7 +101,7 @@ func queueLine(q issueQueues) string {
 
 // heldBackLine renders the held-back row: every otherwise-ready issue this
 // pass put down for an open blockedBy dependency, and what's holding each
-// one — the same wording logHeldBack (drain.go) narrates per-issue, folded
+// one — the same wording logHeldBack (work.go) narrates per-issue, folded
 // into one row here. A semicolon, not a comma, before the labels: the blocker
 // list is itself comma-separated, and `behind #3, #4, high` reads as three.
 func heldBackLine(q issueQueues) string {

@@ -150,7 +150,7 @@ func permissionParkEntries(refusals []refusal, allowlist string) (entries, ungra
 
 // quotedEntries renders -add-tools entries backtick-quoted and comma-joined
 // — shared by permissionParkAdviceFrom's thread-facing paragraph and
-// drainSummary's shortened `parked` line (drain.go), so the two can never
+// drainSummary's shortened `parked` line (work.go), so the two can never
 // drift into two different formats for the same entries.
 func quotedEntries(entries []string) string {
 	quoted := make([]string, len(entries))

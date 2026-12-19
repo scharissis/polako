@@ -4,7 +4,7 @@ package main
 // today, clearing one is two steps in two places, by hand — edit the launch
 // line, then remove the label. This lists every parked issue with the reason
 // and the -add-tools entries its own park comment named (see parkIssue,
-// drain.go, and issue #432), asks before
+// park.go, and issue #432), asks before
 // clearing each one, then prints the exact `polako work … -add-tools "…"`
 // line to rerun with. It never grants anything, starts a drain, or stores
 // anything — the label, read back and (with -apply) removed, is the whole of
@@ -410,7 +410,7 @@ func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out
 
 // printUnparkRerunLine prints the rerun line, once anything is actually
 // approved — nothing when union is empty, the same "empty bucket is noise"
-// rule parkGrantsBlock (drain.go) follows.
+// rule parkGrantsBlock (work.go) follows.
 func printUnparkRerunLine(w io.Writer, cfg config, union []string) {
 	if len(union) == 0 {
 		return
