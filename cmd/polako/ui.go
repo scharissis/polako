@@ -57,6 +57,7 @@ type ui struct {
 	terminal io.Writer
 	stamp    stampKind // how the terminal sink stamps a line
 	style    styler    // ANSI on a capable TTY; the zero value renders plain
+	tty      bool      // the terminal is a TTY: a refusal gets its block (fixerr.go), even under NO_COLOR
 	file     io.Writer // the shift log; nil when -log is off or preflight has not opened it yet
 	verbose  bool      // -verbose: detail lines reach the terminal too
 	warned   bool      // one warning per process: a full disk must not fill the terminal too

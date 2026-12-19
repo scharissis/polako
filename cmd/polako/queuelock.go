@@ -66,6 +66,22 @@ func (e *queueOverlap) Error() string {
 		"stop that shift, or give this one a -label disjoint from it"
 }
 
+// refusalView keeps queueOverlap its own type — takeQueueLock's callers
+// match it with errors.As — while still rendering as a refusal.
+func (e *queueOverlap) refusalView() *fixError {
+	reason := "Two shifts on one queue pick the same issue."
+	if e.holder != "" {
+		reason = "Held by " + e.holder + ". " + reason
+	}
+	return &fixError{
+		plain:    e.Error(),
+		headline: "Another shift is already working this queue",
+		reason:   reason,
+		fixes:    []fixStep{{"Stop that shift, or give this one its own label", "polako work -label <other>"}},
+		docs:     "docs/reference.md",
+	}
+}
+
 // queueLock is a held lock. Close releases it; so does the process ending.
 type queueLock struct{ f *os.File }
 
