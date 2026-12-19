@@ -48,14 +48,8 @@ func (s *shift) resumableDesigns(ctx context.Context, q issueQueues) (ready, blo
 		if !s.designs[d.number] {
 			s.cfg.logf("issue #%d is a design request a design run started — this shift resumes it as one", d.number)
 			s.designs[d.number] = true
-			// Read once, like the line above: a refresh request stays one.
-			if doc := refreshPathFor(ctx, s.cfg, d.number); doc != "" {
-				if s.refreshes == nil {
-					s.refreshes = map[int]string{}
-				}
-				s.refreshes[d.number] = doc
-			}
 		}
+		s.readRefresh(ctx, d.number)
 		if d.awaiting {
 			blocked = append(blocked, d.number)
 		} else {
@@ -114,6 +108,24 @@ func (s *shift) designStarted(ctx context.Context, issue int) bool {
 		s.startedDesigns[issue] = true
 	}
 	return started
+}
+
+// readRefresh looks up a resumed design's refresh path once per shift: a
+// refresh request stays one. A read that failed is asked again next pass,
+// like designStarted's no, rather than running the shift without the path.
+func (s *shift) readRefresh(ctx context.Context, issue int) {
+	if _, done := s.refreshes[issue]; done {
+		return
+	}
+	doc, err := refreshPathFor(ctx, s.cfg, issue)
+	if err != nil {
+		s.cfg.narrate(sevWarning, "transient: %v — will retry next pass", err)
+		return
+	}
+	if s.refreshes == nil {
+		s.refreshes = map[int]string{}
+	}
+	s.refreshes[issue] = doc
 }
 
 // designWasStarted is the read behind designStarted: the issue's events for an

@@ -175,7 +175,7 @@ func TestDesignRefreshPathShape(t *testing.T) {
 }
 
 // A work shift resuming a refresh request passes the path; one a stranger
-// opened, or whose doc is no longer a draft, runs without it.
+// opened runs without it. A failed read is asked again on the next pass.
 func TestResumedRefreshPassesThePath(t *testing.T) {
 	t.Parallel()
 	captureLog(t)
@@ -184,12 +184,16 @@ func TestResumedRefreshPassesThePath(t *testing.T) {
 		"3": {Open: true, Labels: []string{designLabel}, WasAsked: true, Body: marker},
 		"4": {Open: true, Labels: []string{designLabel}, WasAsked: true, Body: marker, Association: "NONE"},
 		"5": {Open: true, Labels: []string{designLabel}, WasAsked: true},
-	}})
+	}, FailReads: map[string]int{"issue view body": 1}})
 	s := newShift(cfg)
 	q := issueQueues{design: []designInfo{{number: 3}, {number: 4}, {number: 5}}}
 	if ready, _ := s.resumableDesigns(context.Background(), q); !slices.Equal(ready, []int{3, 4, 5}) {
 		t.Fatalf("ready = %v, want all three", ready)
 	}
+	if _, ok := s.refreshes[3]; ok {
+		t.Fatal("a failed marker read was kept for the shift")
+	}
+	s.resumableDesigns(context.Background(), q) // the next pass asks again
 	for issue, want := range map[int]string{
 		3: "/" + defaultDesignSkill + " 3 docs/designs/stale.md",
 		4: "/" + defaultDesignSkill + " 4",

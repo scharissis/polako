@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -72,7 +73,7 @@ func cleanRefreshPath(p string) string {
 func refreshDraft(ctx context.Context, cfg config, doc string, drift bool) (planDocStatus, error) {
 	plans, err := readPlanDocs(ctx, cfg)
 	if err != nil {
-		return planDocStatus{}, fmt.Errorf("could not read which design docs are drafts: %w", err)
+		return planDocStatus{}, refreshReadError{fmt.Errorf("could not read which design docs are drafts: %w", err)}
 	}
 	if drift {
 		markStaleDrafts(&plans, time.Now())
@@ -230,41 +231,48 @@ func refreshRequest(ctx context.Context, cfg config, doc string) (int, error) {
 // run that names the issue rather than the doc: `design -issue N` and a work
 // shift's resume. "" when there's no marker, a stranger opened the issue, or
 // the doc is no longer a draft — each said, since the run then gets no path.
-func refreshPathFor(ctx context.Context, cfg config, issue int) string {
+// err is a read that failed, so the answer is unknown and worth asking again.
+func refreshPathFor(ctx context.Context, cfg config, issue int) (string, error) {
 	out, err := gh(ctx, cfg, "issue", "view", strconv.Itoa(issue), "--json", "body")
 	if err != nil {
-		cfg.narrate(sevWarning, "could not read #%d's body to look for a refresh marker (%v) — running it without one", issue, err)
-		return ""
+		return "", fmt.Errorf("could not read #%d's body to look for a refresh marker: %w", issue, err)
 	}
 	var v struct {
 		Body string `json:"body"`
 	}
-	if json.Unmarshal(out, &v) != nil {
-		return ""
+	if err := json.Unmarshal(out, &v); err != nil {
+		return "", fmt.Errorf("unreadable `gh issue view` reply for #%d (is gh current?): %w", issue, err)
 	}
 	doc := parseRefreshMarker(v.Body)
 	if doc == "" {
-		return ""
+		return "", nil
 	}
 	facts, err := retireFacts(ctx, cfg, []int{issue})
 	if err != nil {
-		cfg.narrate(sevWarning, "could not check who opened #%d (%v) — running it without its refresh marker", issue, err)
-		return ""
+		return "", fmt.Errorf("could not check who opened #%d: %w", issue, err)
 	}
 	if !facts[issue].trusted {
 		cfg.logf("issue #%d names %s to refresh, but its author isn't an owner, member or collaborator — ignoring the marker", issue, doc)
-		return ""
+		return "", nil
 	}
 	// Synced first: the request may come from another machine, about a doc
 	// merged since this mirror last moved, and processIssue's own pickup sync
 	// comes after this.
 	if err := syncDefaultBranch(ctx, cfg, nil); err != nil {
-		cfg.narrate(sevWarning, "could not sync %s to check #%d's refresh doc (%v) — running it without one", cfg.dir, issue, err)
-		return ""
+		return "", fmt.Errorf("could not sync %s to check #%d's refresh doc: %w", cfg.dir, issue, err)
 	}
 	if _, err := refreshDraft(ctx, cfg, doc, false); err != nil {
+		var read refreshReadError
+		if errors.As(err, &read) {
+			return "", err
+		}
 		cfg.logf("issue #%d asks to refresh %s, but not now: %v — running it without the path", issue, doc, err)
-		return ""
+		return "", nil
 	}
-	return doc
+	return doc, nil
 }
+
+// refreshReadError is refreshDraft failing to read, as opposed to refusing.
+type refreshReadError struct{ error }
+
+func (e refreshReadError) Unwrap() error { return e.error }
