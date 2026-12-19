@@ -35,8 +35,12 @@ var (
 	readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|orchestration|invariants?|halves|write\s+surfaces?)\b`)
 
 	htmlComment = regexp.MustCompile(`<!--.*?-->`)
-	bareURL     = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|dev)(?:/\S*)?`)
-	proseStop   = regexp.MustCompile(`[.?!]+(?:\s+|$)`)
+	// A URL never ends in punctuation, so a full stop after one still ends
+	// the sentence.
+	bareURL = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S*[^\s.,;:!?)"']|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|dev)(?:/\S*[^\s.,;:!?)"'])?`)
+	// Closing emphasis, brackets and quotes can sit between the stop and the
+	// space: `**Nothing merges itself.** Next`.
+	proseStop  = regexp.MustCompile(`[.?!]+[*_)"'’”]*(?:\s+|$)`)
 	blockStart  = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+\.\s|\||#|>)`)
 )
 
@@ -184,6 +188,9 @@ func TestProseProblemsSkipsCodeAndOptOuts(t *testing.T) {
 		{"jargon off the README", "Each drain picks an issue.", false},
 		{"long sentence off the README", strings.Repeat("word ", 40) + "end.", false},
 		{"short sentences", "One. Two words. " + strings.Repeat("word ", 30) + "end.", true},
+		{"stop inside bold", "- **" + strings.Repeat("word ", 20) + "end.** " + strings.Repeat("word ", 20) + "end.", true},
+		{"stop inside a bracket and a quote", "(" + strings.Repeat("word ", 20) + "end.) \"" + strings.Repeat("word ", 20) + "end.\" " + strings.Repeat("word ", 20), true},
+		{"stop after a URL", strings.Repeat("word ", 10) + "see https://example.com/x. " + strings.Repeat("word ", 30) + "end.", true},
 		{"list items are their own sentences", strings.Repeat("- "+strings.Repeat("word ", 20)+"\n", 3), true},
 	} {
 		if got := proseProblems("x.md", tc.text, tc.readme); len(got) != 0 {
