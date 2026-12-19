@@ -482,6 +482,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	// supplementary to the queue above, which already propagated its own
 	// read failures.
 	if plans, err := readPlanDocs(ctx, cfg); err == nil {
+		markStaleDrafts(&plans, now)
 		snap.plans = plans
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
