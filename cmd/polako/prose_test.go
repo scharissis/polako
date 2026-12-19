@@ -42,7 +42,10 @@ var (
 	// Closing emphasis, brackets and quotes can sit between the stop and the
 	// space: `**Nothing merges itself.** Next`.
 	proseStop  = regexp.MustCompile(`[.?!]+[*_)"'’”]*(?:\s+|$)`)
-	blockStart  = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+\.\s|\||#|>)`)
+	// A list item, table row or heading starts its own block. A wrapped line
+	// may start with `#894`, and a blockquote's lines are one paragraph.
+	blockStart   = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+\.\s|\||#{1,6}\s)`)
+	abbreviation = regexp.MustCompile(`(?i)\b(e\.g|i\.e|vs)\.`)
 )
 
 const readmeMaxSentenceWords = 35
@@ -70,11 +73,18 @@ func proseProblems(name, text string, readme bool) []string {
 		text string
 	}
 	var blocks []block
-	var cur *block
+	cur := -1 // index into blocks of the paragraph this line continues
 
+	raws := strings.Split(text, "\n")
 	for _, l := range parseMarkdown(text) {
-		if strings.Contains(l.prose, proseOptOut) || strings.TrimSpace(l.prose) == "" {
-			cur = nil
+		// A blank line or a fence ends a paragraph; a line that is all code
+		// span is still part of one.
+		if strings.TrimSpace(raws[l.n-1]) == "" || l.prose == "" {
+			cur = -1
+			continue
+		}
+		if strings.Contains(l.prose, proseOptOut) {
+			cur = -1
 			continue
 		}
 		s := proseText(l.prose)
@@ -97,18 +107,19 @@ func proseProblems(name, text string, readme bool) []string {
 		for _, m := range readmeJargon.FindAllString(s, -1) {
 			report(l.n, "%q is polako's own jargon — the README uses plain words; move the detail to the docs page that owns it, or reword", m)
 		}
-		if cur == nil || blockStart.MatchString(l.prose) || l.heading != "" {
+		if cur < 0 || blockStart.MatchString(l.prose) || l.heading != "" {
 			blocks = append(blocks, block{n: l.n})
-			cur = &blocks[len(blocks)-1]
+			cur = len(blocks) - 1
 		}
-		cur.text += " " + s
+		// A reader counts a code span as words too; one is enough.
+		blocks[cur].text += " " + s + strings.Repeat(" code", len(l.code))
 		if l.heading != "" {
-			cur = nil
+			cur = -1
 		}
 	}
 
 	for _, b := range blocks {
-		rest := b.text
+		rest := abbreviation.ReplaceAllString(b.text, "$1")
 		for rest != "" {
 			cut := len(rest)
 			next := ""
@@ -177,7 +188,11 @@ func TestProseProblemsCatchesEachRule(t *testing.T) {
 		{"README jargon", "Each drain picks an issue.", true, `"drain" is polako's own jargon`},
 		{"README jargon, two words", "Its write surface is small.", true, `"write surface"`},
 		{"README long sentence", long, true, "a 37-word sentence"},
-		{"long sentence across lines", strings.Repeat("word ", 20) + "\n" + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
+		{"long sentence across an issue ref", strings.Repeat("word ", 20) + "\n#894 " + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
+		{"long sentence across a code-only line", strings.Repeat("word ", 20) + "\n`polako work`\n" + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
+		{"long sentence in a blockquote", "> " + strings.Repeat("word ", 20) + "\n> " + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
+		{"long sentence past an abbreviation", strings.Repeat("word ", 20) + "e.g. " + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
+		{"long sentence across lines",strings.Repeat("word ", 20) + "\n" + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
 	} {
 		got := strings.Join(proseProblems("x.md", tc.text, tc.readme), "\n")
 		if !strings.Contains(got, tc.want) {
