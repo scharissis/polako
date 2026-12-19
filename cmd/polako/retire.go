@@ -92,6 +92,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	for _, d := range candidates {
 		asked = append(asked, d.open...)
 		asked = append(asked, d.closed...)
+		asked = append(asked, d.retire...)
 	}
 	trusted, err := retireTrust(ctx, cfg, asked)
 	if err != nil {
@@ -105,8 +106,11 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 
 	var retired []retiredDoc
 	for _, d := range candidates {
+		// Only a trusted author's retire issue stops another: anyone can paste
+		// the marker.
 		naming := append(slices.Clone(d.open), d.closed...)
-		if !slices.ContainsFunc(naming, func(n int) bool { return trusted[n] }) {
+		if slices.ContainsFunc(d.retire, func(n int) bool { return trusted[n] }) ||
+			!slices.ContainsFunc(naming, func(n int) bool { return trusted[n] }) {
 			continue
 		}
 		container := 0
@@ -136,11 +140,11 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 }
 
 // retireCandidate is status's done rule, read for filing: a design still in
-// docs/designs/, with no retire issue ever, at least one issue proposed from
-// it and every one of those closed.
+// docs/designs/, at least one issue proposed from it and every one of those
+// closed. Whether a retire issue already exists waits for retireTrust.
 func retireCandidate(d planDocStatus, justClosed map[int]bool, filed map[string]bool) bool {
 	if !strings.HasPrefix(d.path, planDocsDir+"/") || strings.HasPrefix(d.path, planDocsDoneDir+"/") ||
-		d.path == designsReadmePath || filed[d.path] || len(d.retire) > 0 {
+		d.path == designsReadmePath || filed[d.path] {
 		return false
 	}
 	for _, n := range d.open {

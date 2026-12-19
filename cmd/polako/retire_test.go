@@ -112,6 +112,24 @@ func TestRetireSkipsADocWithAClosedRetireIssue(t *testing.T) {
 	}
 }
 
+// Anyone can paste the retire marker. A stranger's copy doesn't stop the
+// real one.
+func TestRetireIgnoresAStrangersRetireIssue(t *testing.T) {
+	t.Parallel()
+	cfg, path := drainConfig(t, "stream", &ghState{
+		Issues: map[string]*fakeIssue{
+			"10": {Body: planFooterLine("docs/designs/foo.md")},
+			"11": {Association: "NONE", Body: retireIssueBody("docs/designs/foo.md", 0)},
+		},
+	})
+	writeDesign(t, cfg.dir, "foo.md")
+
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
+	if err != nil || len(got) != 1 || finalGhState(t, path).Issues["12"] == nil {
+		t.Errorf("retireFinishedDocs = %v, %v, want #12 filed despite the stranger's #11", got, err)
+	}
+}
+
 // A footer is anyone's to write on a public repo. Issues a stranger opened
 // can't make a design look done; one trusted footer among them still can.
 func TestRetireIgnoresUntrustedFooters(t *testing.T) {
