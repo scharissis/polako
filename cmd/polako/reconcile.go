@@ -254,8 +254,8 @@ func (r reconResult) guesses() int {
 	return n
 }
 
-// Weak guesses: a title sharing at least weakBar of an item's name words is
-// a guess; one sharing at least weakFloor is only named as the closest.
+// Weak guesses: a title whose wordOverlap with an item is at least weakBar
+// is a guess; at least weakFloor is only named as the closest.
 const (
 	weakBar   = 0.6
 	weakFloor = 0.3
@@ -405,7 +405,7 @@ func weakGuesses(res *reconResult, issues []reconIssue, claimed, guessed map[int
 		if len(res.rows[i].matches) > 0 {
 			continue
 		}
-		words := nameWords(res.rows[i].item.name)
+		words := matchWords(res.rows[i].item)
 		if len(words) == 0 {
 			continue
 		}
@@ -714,10 +714,28 @@ func nameWords(s string) []string {
 	return out
 }
 
-// wordOverlap is the share of words found in title.
+// matchWords is the words an item is matched by title on: its whole first
+// line, not just its name. A name can be a three-word label that shares two
+// common words with almost anything.
+func matchWords(it docItem) []string {
+	first, _, _ := strings.Cut(it.text, "\n")
+	if w := nameWords(first); len(w) > 0 {
+		return w
+	}
+	return nameWords(it.name)
+}
+
+// wordOverlap scores how well title fits an item's words. Two readings:
+// shared over the larger set, and, once two words are shared, shared over
+// the title's own — a title is a short summary, so a wordy entry ("Scaffold:
+// Go module, CLI skeleton and config") still fits "feat: scaffold the Go
+// module". Dividing by the item's words, as this once did, let a short name
+// match any long title holding two of them; both readings here fail that
+// case, since most of such a title isn't in the item.
 func wordOverlap(words []string, title string) float64 {
+	tw := nameWords(title)
 	have := map[string]bool{}
-	for _, w := range nameWords(title) {
+	for _, w := range tw {
 		have[w] = true
 	}
 	n := 0
@@ -726,7 +744,10 @@ func wordOverlap(words []string, title string) float64 {
 			n++
 		}
 	}
-	return float64(n) / float64(len(words))
+	if n >= 2 {
+		return float64(n) / float64(len(tw))
+	}
+	return float64(n) / float64(max(len(words), len(tw)))
 }
 
 // stubWordMin is the shortest name word that can tie a stub to an item by

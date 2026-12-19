@@ -227,7 +227,28 @@ func parseDocItems(path, content string) (planDoc, error) {
 		}
 		seen[key] = it.line
 	}
+	distinctNames(doc.items)
 	return doc, nil
+}
+
+// distinctNames gives items that would share a name their full first line
+// instead. "Auto mode: auto-merge green PRs" and "Auto mode: a fix run" both
+// cut to "Auto mode", which says nothing in a table and makes two milestones
+// look like one.
+func distinctNames(items []docItem) {
+	count := map[string]int{}
+	for _, it := range items {
+		count[strings.ToLower(it.name)]++
+	}
+	for i, it := range items {
+		if count[strings.ToLower(it.name)] < 2 {
+			continue
+		}
+		first, _, _ := strings.Cut(it.text, "\n")
+		if full := capTitle(strings.TrimSpace(plainItemText(first)), itemNameMax); full != "" {
+			items[i].name = full
+		}
+	}
 }
 
 // headingItem reports whether the heading at lines[i] opens an item: a

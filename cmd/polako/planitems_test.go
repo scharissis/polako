@@ -277,6 +277,28 @@ func TestItemName(t *testing.T) {
 	}
 }
 
+// Two items whose labels match both take their full first line, so the
+// table and their milestones tell them apart. A third with its own label
+// keeps it.
+func TestItemNamesStayDistinct(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n"+
+		"### 5. Auto mode: auto-merge green PRs\n\nBody.\n\n"+
+		"### 6. Auto mode: a fix run for red ones\n\nBody.\n\n"+
+		"### 7. Setup: the toggle\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range doc.items {
+		got = append(got, it.name)
+	}
+	want := []string{"Auto mode: auto-merge green PRs", "Auto mode: a fix run for red ones", "Setup"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("names = %q, want %q", got, want)
+	}
+}
+
 func TestItemKeyIgnoresFormatting(t *testing.T) {
 	t.Parallel()
 	same := []string{

@@ -185,6 +185,35 @@ func TestReconcileScopesMarkersByDoc(t *testing.T) {
 	}
 }
 
+// A title guess scores over the larger word set and reads the item's whole
+// heading, so a short label can't match a long unrelated title on two common
+// words.
+func TestWeakGuessesScoreByTheLargerWordSet(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n"+
+		"### 3. Run the pass in work: rebase and wait after the queue empties\n\nBody.\n\n"+
+		"### 4. HTTP fetcher with retries\n\nBody.\n\n"+
+		"### 5. Scaffold: Go module, CLI skeleton and config\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := reconInput{doc: doc, trustAll: true, branchPrefix: "issue-", issues: []reconIssue{
+		{Number: 55, State: "CLOSED", Title: "Tell the skill it gets one turn: a run that pauses for background work ends instead"},
+		{Number: 4, State: "OPEN", Title: "feat: add the http fetcher"},
+		{Number: 3, State: "CLOSED", Title: "feat: scaffold the Go module"},
+	}}
+	res := reconcile(in)
+	if got := reconIssueCell(rowByID(t, res, "T3")); got != "" {
+		t.Errorf("T3 matched %q, want nothing — two shared words in a long title aren't a match", got)
+	}
+	if got := reconIssueCell(rowByID(t, res, "T4")); got != "#4?" {
+		t.Errorf("T4 matched %q, want #4? by title", got)
+	}
+	if got := reconIssueCell(rowByID(t, res, "T5")); got != "#3?" {
+		t.Errorf("T5 matched %q, want #3? — a short title summing up a wordy entry still fits it", got)
+	}
+}
+
 func TestItemRefs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -279,13 +308,13 @@ func TestStatusDesignReadsGitHubAndTheCheckout(t *testing.T) {
 
 	res := reconcile(in)
 	var out strings.Builder
-	renderRecon(&out, report{}, cfg.repo, res)
+	renderRecon(&out, report{}, cfg.repo, res, false)
 	printed := out.String()
 	for _, want := range []string{
 		"docs/VISION.md (VISION) @ " + headSHA + " — 12 items: 1 in progress, 1 parked, 3 queued, 5 done, 1 dropped, 1 missing",
 		"M9   explain command",
 		"stub cmd/app/main.go:3",
-		"? is a guess, 5 in all",
+		"#4?, #8?, #9?, #13? are guesses: no marker ties them to their items, so plan matched them by title or by their own words.\n",
 		"markers for items the doc no longer has: #15 (M30)",
 	} {
 		if !strings.Contains(printed, want) {

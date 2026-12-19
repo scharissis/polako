@@ -16,7 +16,7 @@ docs/VISION.md (VISION) @ 1a2b3c4 — 12 items: 1 in progress, 5 done, 1 dropped
   M3   Widget importer with fixtures queued, stale     #5          edit, move
   M9   explain command               missing                       create      stub cmd/app/main.go:3
   M10  Nightly workflow              done              #10    #14  mark, move  marked M9 before the doc was renumbered
-? is a guess, 5 in all — matched by the issue's own words, not a marker
+#4?, #8?, #9?, #13? are guesses: no marker ties them to their items, so plan matched them by title or by their own words.
 ```
 
 One row per item of the doc: each numbered entry under a heading that
@@ -28,7 +28,9 @@ An issue serves an item when its body carries the item's marker,
 slash is the doc's file name, so two docs' `M1` never meet. An older issue
 with no marker is guessed instead, and shows a `?`: its plan footer names
 the doc and its body says "milestone N" or "ticket N", or its title shares
-most of the item's name. An epic is never guessed — except on a `gh` older
+most of its words with the item's first line. Most of the *title* has to
+be in the item, so a short item can't match a long title on two common
+words. An epic is never guessed — except on a `gh` older
 than 2.94.0, which can't see sub-issues: there it can be, after a warning, so
 read the guesses' titles. A marker whose text now belongs to a later item —
 the doc was renumbered — follows the text. On a public repo, a marker only
@@ -56,14 +58,17 @@ every list present.
 asks before it writes anything:
 
 ```
-The guesses, with each issue's title:
-  M2    #4     feat: add the http fetcher
+The guesses — is each issue really its item?
+  M2    HTTP fetcher with retries.
+        #4 (closed) feat: add the http fetcher
   ...
 Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N]
 
-  milestones  make sure 7 item milestones exist, named as the doc names them now
-  mark        6 issues with their items: #4 (M2), #8 (M6), #9 (M7), #9 (M8), #10 (M10), #13 (M12)
-  move        6 issues to their item's milestone
+  milestones  create or rename 7 item milestones to the doc's names, where they differ: M2, M3, M7, M9, M10, M11, M12
+  mark        5 issues with their items: #4 (M2), #8 (M6), #9 (M7), #9 (M8), #10 (M10), #13 (M12)
+  move        #4 (M2) to milestone "[VISION] M2: HTTP fetcher with retries"
+  move        #5 (M3) to milestone "[VISION] M3: Widget importer with fixtures"
+  ...
   edit        1 issue whose item changed, adding the doc's new text: #5 (M3)
   create      1 issue, one plan-backlog run capped at 11: M9
 Make these changes? [y/N]
@@ -78,7 +83,10 @@ Then, in that order:
 
 - **Milestones.** One per milestone item, `[VISION] M4: CSV importer with
   fixtures`, found again by its `[VISION] M4:` prefix and renamed when the
-  item is. A ticket doc's issues share one milestone, named for the doc.
+  item is. A ticket doc's issues share one milestone, named for the doc; its
+  line reads `milestone   create "<slug>" (if it's not there yet), for 5 new
+  issues and #55`. Two items whose names would match — `Auto mode: …` and
+  `Auto mode: …` — each take their full first line as the name instead.
 - **Issue bodies.** Each matched issue gets its marker on its own line
   above the plan footer, with `at=` naming the doc commit it now matches. A
   stale open issue gets a `## Doc update` with the item's old and new

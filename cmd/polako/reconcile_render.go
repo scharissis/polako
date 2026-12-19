@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -31,7 +32,7 @@ func statusDesign(ctx context.Context, cfg config, fs *flag.FlagSet, opt statusO
 	if opt.json {
 		return renderReconJSON(out, cfg.repo, res)
 	}
-	renderRecon(out, rpt, cfg.repo, res)
+	renderRecon(out, rpt, cfg.repo, res, false)
 	return nil
 }
 
@@ -40,7 +41,8 @@ func statusDesign(ctx context.Context, cfg config, fs *flag.FlagSet, opt statusO
 const reconNameWidth = 40
 
 // renderRecon prints the table: one row per item, then what no row can say.
-func renderRecon(w io.Writer, rpt report, repo string, res reconResult) {
+// asking is plan about to prompt for the guesses.
+func renderRecon(w io.Writer, rpt report, repo string, res reconResult, asking bool) {
 	fmt.Fprintf(w, "%s\n", rpt.bold(repo))
 	if len(res.rows) == 0 {
 		fmt.Fprintf(w, "\n%s has no items — number its entries under a \"## Milestones\" heading, or its tickets "+
@@ -54,7 +56,7 @@ func renderRecon(w io.Writer, rpt report, repo string, res reconResult) {
 	}
 	header := []string{"id", "item", "state", "issue", "pr", "action", "note"}
 	printTable(w, rpt, reconHeader(res), header, rows, len(header))
-	for _, line := range reconFooter(res) {
+	for _, line := range reconFooter(res, asking) {
 		fmt.Fprintf(w, "%s\n", line)
 	}
 }
@@ -136,11 +138,12 @@ func reconNoteCell(r reconRow) string {
 }
 
 // reconFooter is the lines under the table: what a ? means, and what no row
-// owns.
-func reconFooter(res reconResult) []string {
+// owns. asking is plan about to put the guesses to the operator; status
+// never does, so it doesn't promise a prompt.
+func reconFooter(res reconResult, asking bool) []string {
 	var lines []string
-	if n := res.guesses(); n > 0 {
-		lines = append(lines, fmt.Sprintf("? is a guess, %d in all — matched by the issue's own words, not a marker", n))
+	if l := guessFootnote(res, asking); l != "" {
+		lines = append(lines, l)
 	}
 	if len(res.loose) > 0 {
 		var paths []string
@@ -160,6 +163,50 @@ func reconFooter(res reconResult) []string {
 		lines = append(lines, fmt.Sprintf("only the first %d issues and PRs were read — rows past them may say missing when they aren't", reconListLimit))
 	}
 	return lines
+}
+
+// guessFootnote names each guessed issue and says how plan matched it, since
+// a bare "?" with a count read as a riddle. "" when nothing is a guess.
+func guessFootnote(res reconResult, asking bool) string {
+	var refs []string
+	byTitle, byWords := false, false
+	for _, r := range res.rows {
+		p, ok := r.primary()
+		if !ok || p.how.settled() {
+			continue
+		}
+		if ref := "#" + strconv.Itoa(p.issue) + "?"; !slices.Contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+		if p.how == matchWeak {
+			byTitle = true
+		} else {
+			byWords = true
+		}
+	}
+	if len(refs) == 0 {
+		return ""
+	}
+	how := "by title"
+	switch {
+	case byTitle && byWords:
+		how = "by title or by its own words"
+	case byWords:
+		how = "by its own words"
+	}
+	if len(refs) == 1 {
+		s := fmt.Sprintf("%s is a guess: no marker ties it to its item, so plan matched it %s.", refs[0], how)
+		if asking {
+			s += " You confirm it below."
+		}
+		return s
+	}
+	how = strings.ReplaceAll(how, "its own", "their own")
+	s := fmt.Sprintf("%s are guesses: no marker ties them to their items, so plan matched them %s.", strings.Join(refs, ", "), how)
+	if asking {
+		s += " You confirm them below."
+	}
+	return s
 }
 
 // clipRunes cuts s to width runes, ending in "..." when it had to.

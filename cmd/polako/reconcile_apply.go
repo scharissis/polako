@@ -41,6 +41,7 @@ type reconChanges struct {
 	// exist, created or renamed to the item's name, before anything moves.
 	milestones []docItem
 	batch      string     // the batch milestone new issues go in, when per-item ones are off
+	batchAll   bool       // batch is a typed -milestone, which every new issue goes in
 	held       []reconRow // matched only by a guess nobody confirmed: neither marked nor filed
 }
 
@@ -103,7 +104,7 @@ func planChanges(res reconResult, milestones string) reconChanges {
 		}
 	}
 	if milestones != "" && milestones != milestonesOff && len(c.creates) > 0 {
-		c.batch = milestones
+		c.batch, c.batchAll = milestones, true
 	}
 	return c
 }
@@ -125,11 +126,18 @@ func (c reconChanges) summary(res reconResult, maxIssues int) []string {
 		return strings.Join(s, ", ")
 	}
 	var lines []string
+	// Each milestone line says plan makes it, not the operator: "make sure X
+	// exists" read as a job left for them.
 	if n := len(c.milestones); n > 0 {
-		lines = append(lines, fmt.Sprintf("milestones  make sure %s exist, named as the doc names them now", plural(n, "item milestone")))
+		var s []string
+		for _, it := range c.milestones {
+			s = append(s, it.id)
+		}
+		lines = append(lines, fmt.Sprintf("milestones  create or rename %s to the doc's names, where they differ: %s",
+			plural(n, "item milestone"), strings.Join(s, ", ")))
 	}
 	if c.batch != "" {
-		lines = append(lines, fmt.Sprintf("milestones  make sure %q exists", c.batch))
+		lines = append(lines, fmt.Sprintf("milestone   create %q (if it's not there yet)%s", c.batch, c.batchFor()))
 	}
 	if len(c.marks) > 0 {
 		issues := map[int]bool{}
@@ -138,8 +146,18 @@ func (c reconChanges) summary(res reconResult, maxIssues int) []string {
 		}
 		lines = append(lines, fmt.Sprintf("mark        %s with their items: %s", plural(len(issues), "issue"), refs(c.marks)))
 	}
-	if len(c.moves) > 0 {
-		lines = append(lines, fmt.Sprintf("move        %s to their item's milestone", plural(len(c.moves), "issue")))
+	// One move line per destination, so each names its issues and where
+	// they go.
+	var dests []string
+	byDest := map[string][]reconChange{}
+	for _, m := range c.moves {
+		if _, ok := byDest[m.milestone]; !ok {
+			dests = append(dests, m.milestone)
+		}
+		byDest[m.milestone] = append(byDest[m.milestone], m)
+	}
+	for _, d := range dests {
+		lines = append(lines, fmt.Sprintf("move        %s to milestone %q", refs(byDest[d]), d))
 	}
 	if len(c.edits) > 0 {
 		lines = append(lines, fmt.Sprintf("edit        %s whose item changed, adding the doc's new text: %s", plural(len(c.edits), "issue"), refs(c.edits)))
@@ -164,6 +182,35 @@ func (c reconChanges) summary(res reconResult, maxIssues int) []string {
 		lines = append(lines, fmt.Sprintf("leave       %s matched only by a guess you didn't confirm: %s", plural(len(c.held), "item"), ids(c.held)))
 	}
 	return lines
+}
+
+// batchFor is ", for <who>" on the batch milestone's line: the new issues
+// headed there and the existing ones moving in. A typed -milestone takes
+// every new issue; the doc's own batch takes those whose item's milestone it
+// is, the ones that aren't milestone-sized.
+func (c reconChanges) batchFor() string {
+	n := 0
+	for _, r := range c.creates {
+		if c.batchAll || r.milestone == c.batch {
+			n++
+		}
+	}
+	var who []string
+	if n > 0 {
+		who = append(who, plural(n, "new issue"))
+	}
+	for _, m := range c.moves {
+		if m.milestone == c.batch {
+			who = append(who, "#"+strconv.Itoa(m.issue))
+		}
+	}
+	if len(who) == 0 {
+		return ""
+	}
+	if len(who) == 1 {
+		return ", for " + who[0]
+	}
+	return ", for " + strings.Join(who[:len(who)-1], ", ") + " and " + who[len(who)-1]
 }
 
 // reconApplied is what the writes did, and what didn't take.
@@ -510,7 +557,7 @@ func placeNewIssues(ctx context.Context, cfg config, numbers []int, res reconRes
 func soleItemFor(title string, create []reconRow) (string, bool) {
 	var hit string
 	for _, r := range create {
-		if words := nameWords(r.item.name); len(words) > 0 && wordOverlap(words, title) >= weakBar {
+		if words := matchWords(r.item); len(words) > 0 && wordOverlap(words, title) >= weakBar {
 			if hit != "" {
 				return "", false
 			}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
@@ -325,7 +326,11 @@ func TestPlanReconcileAppliesThenTheNextRunChangesNothing(t *testing.T) {
 		t.Fatalf("first run: %v\n%s", err, out)
 	}
 	for _, want := range []string{
-		"#4     feat: add the http fetcher", // the guess, shown by its title to be confirmed
+		// the guess: the item's line over the issue's state and title
+		"  M2    HTTP fetcher with retries.\n        #4 (closed) feat: add the http fetcher\n",
+		"You confirm them below.",
+		`move        #4 (M2) to milestone "[VISION] M2: HTTP fetcher with retries"`,
+		"milestones  create or rename 7 item milestones to the doc's names, where they differ: M2, M3, M7, M9, M10, M11, M12",
 		"Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N]",
 		"Make these changes? [y/N]",
 		"create      1 issue, one plan-backlog run capped at 11: M9", // one item plus the default's 10
@@ -334,7 +339,7 @@ func TestPlanReconcileAppliesThenTheNextRunChangesNothing(t *testing.T) {
 			t.Errorf("first run's output missing %q:\n%s", want, out)
 		}
 	}
-	if n := strings.Count(out, "not a marker"); n != 1 {
+	if n := strings.Count(out, "no marker ties"); n != 1 {
 		t.Errorf("what a guess is should be said once, under the table; said %d times:\n%s", n, out)
 	}
 
@@ -581,6 +586,48 @@ func TestReconSummaryCapBelowCount(t *testing.T) {
 	}
 }
 
+// The batch milestone's line says plan creates it and who goes in it; a move
+// names its issues and their milestone.
+func TestReconSummaryNamesMilestonesAndMoves(t *testing.T) {
+	t.Parallel()
+	t3 := reconRow{item: docItem{id: "T3", kind: itemTicket}, milestone: "design-x"}
+	c := reconChanges{
+		creates: []reconRow{{item: docItem{id: "T1", kind: itemTicket}, milestone: "design-x"}, {item: docItem{id: "T2", kind: itemTicket}, milestone: "design-x"}},
+		moves:   []reconChange{{row: t3, issue: 55, milestone: "design-x"}},
+		batch:   "design-x",
+	}
+	got := c.summary(reconResult{}, 20)
+	for _, want := range []string{
+		`milestone   create "design-x" (if it's not there yet), for 2 new issues and #55`,
+		`move        #55 (T3) to milestone "design-x"`,
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("summary = %q, want a line %q", got, want)
+		}
+	}
+	for _, l := range got {
+		if strings.Contains(l, "make sure") {
+			t.Errorf("a line reads like a job for the operator: %q", l)
+		}
+	}
+}
+
+// The guess list shows a long title whole, well past the 70 runes it once
+// clipped at, under the item's own line.
+func TestAskGuessesShowsLongTitles(t *testing.T) {
+	t.Parallel()
+	title := "Tell the skill it gets one turn: a run that pauses for background work ends instead of waiting on it"
+	row := reconRow{item: docItem{id: "T3", text: "Run the pass in work: rebase and wait after the queue empties\nBody."},
+		matches: []itemMatch{{issue: 55, how: matchWeak}}}
+	var out strings.Builder
+	askGuesses(&out, bufio.NewScanner(strings.NewReader("n\n")), reconResult{rows: []reconRow{row}}, []reconRow{row},
+		map[int]reconIssue{55: {Number: 55, State: "CLOSED", Title: title}})
+	want := "  T3    Run the pass in work: rebase and wait after the queue empties\n        #55 (closed) " + title + "\n"
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("guess list:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
 // -yes makes the settled changes and files what's missing, but a guess needs
 // a person: its item is neither marked nor filed, so nothing is duplicated.
 func TestPlanReconcileYesLeavesGuessesAlone(t *testing.T) {
@@ -626,7 +673,7 @@ func TestPlanReconcileOnAGhFromBeforeSubIssues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plan on an old gh: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "M2    #2     epic(feat): read the first boards end to end") {
+	if !strings.Contains(out, "#2 (closed) epic(feat): read the first boards end to end") {
 		t.Errorf("the epic should be offered as a guess, the cost the warning names:\n%s", out)
 	}
 	if n := strings.Count(logged.String(), "gh too old to see sub-issues (gh "+ghSubIssuesVersion+" has them)"); n != 1 {
