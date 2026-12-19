@@ -304,6 +304,9 @@ type fakeIssue struct {
 	// Association is the author's authorAssociation, as retireTrust's
 	// GraphQL query reads it. Empty answers OWNER.
 	Association string `json:"association"`
+	// StateReason is that query's stateReason. Empty answers COMPLETED on a
+	// closed issue.
+	StateReason string `json:"state_reason"`
 }
 
 type fakePR struct {
@@ -1349,7 +1352,16 @@ func answerAuthorQuery(st *ghState, args []string) (out string, changed bool, co
 		if assoc == "" {
 			assoc = "OWNER"
 		}
-		rows = append(rows, fmt.Sprintf(`"i%s":{"authorAssociation":%q}`, m[1], assoc))
+		reason := is.StateReason
+		if reason == "" && !is.Open {
+			reason = "COMPLETED"
+		}
+		var labels []string
+		for _, l := range is.Labels {
+			labels = append(labels, fmt.Sprintf(`{"name":%q}`, l))
+		}
+		rows = append(rows, fmt.Sprintf(`"i%s":{"authorAssociation":%q,"stateReason":%q,"labels":{"nodes":[%s]}}`,
+			m[1], assoc, reason, strings.Join(labels, ",")))
 	}
 	return `{"data":{"repository":{` + strings.Join(rows, ",") + `}}}`, false, 0
 }

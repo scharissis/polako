@@ -94,7 +94,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 		asked = append(asked, d.closed...)
 		asked = append(asked, d.retire...)
 	}
-	trusted, err := retireTrust(ctx, cfg, asked)
+	facts, err := retireFacts(ctx, cfg, asked)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -106,13 +106,10 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 
 	var retired []retiredDoc
 	for _, d := range candidates {
-		// Only a trusted author's retire issue stops another: anyone can paste
-		// the marker.
-		naming := append(slices.Clone(d.open), d.closed...)
-		if slices.ContainsFunc(d.retire, func(n int) bool { return trusted[n] }) ||
-			!slices.ContainsFunc(naming, func(n int) bool { return trusted[n] }) {
+		if !retireDecided(cfg, d, facts, justClosed) {
 			continue
 		}
+		naming := append(slices.Clone(d.open), d.closed...)
 		container := 0
 		for _, n := range naming {
 			if epics[n] && (container == 0 || n < container) {
@@ -155,18 +152,50 @@ func retireCandidate(d planDocStatus, justClosed map[int]bool, filed map[string]
 	return len(d.open)+len(d.closed) > 0
 }
 
-// retireTrust is which of issues an OWNER, MEMBER or COLLABORATOR opened —
-// trustedReviewer's three. A footer is anyone's to write on a public repo, so
-// a stranger could open and close one naming a draft and make it look done.
-// One GraphQL query for all of them; gh issue list has no author association.
-func retireTrust(ctx context.Context, cfg config, issues []int) (map[int]bool, error) {
+// retireDecided is the rest of the rule, on what retireFacts read. Only
+// trusted authors count, since anyone can paste a footer or the retire
+// marker. A trusted retire issue, open or closed, means one was filed. At
+// least one trusted issue has to have shipped — closed as completed, or
+// just finished by this shift — so a design whose tickets were all closed
+// as not planned isn't retired. With -label, at least one trusted issue
+// has to carry it: two shifts with disjoint labels then retire different
+// docs rather than racing on the same one.
+func retireDecided(cfg config, d planDocStatus, facts map[int]retireFact, justClosed map[int]bool) bool {
+	if slices.ContainsFunc(d.retire, func(n int) bool { return facts[n].trusted }) {
+		return false
+	}
+	shipped, inScope := false, cfg.label == ""
+	for _, n := range append(slices.Clone(d.open), d.closed...) {
+		f := facts[n]
+		if !f.trusted {
+			continue
+		}
+		shipped = shipped || justClosed[n] || f.completed
+		inScope = inScope || slices.Contains(f.labels, cfg.label)
+	}
+	return shipped && inScope
+}
+
+// retireFact is what retireFacts reads about one issue.
+type retireFact struct {
+	trusted   bool
+	completed bool
+	labels    []string
+}
+
+// retireFacts asks GitHub who opened each issue, how it closed and its
+// labels, in one GraphQL query: gh issue list has no author association.
+// Trusted is trustedReviewer's three, OWNER, MEMBER or COLLABORATOR.
+// Completed is a stateReason of COMPLETED, or none, which is how an issue
+// closed before GitHub had close reasons reads.
+func retireFacts(ctx context.Context, cfg config, issues []int) (map[int]retireFact, error) {
 	owner, name, ok := strings.Cut(cfg.repo, "/")
 	if !ok {
 		return nil, fmt.Errorf("no repository name to ask about (got %q)", cfg.repo)
 	}
 	var asks strings.Builder
 	for _, n := range issues {
-		fmt.Fprintf(&asks, " i%d: issue(number: %d) { authorAssociation }", n, n)
+		fmt.Fprintf(&asks, " i%d: issue(number: %d) { authorAssociation stateReason labels(first: 50) { nodes { name } } }", n, n)
 	}
 	query := "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {" +
 		asks.String() + " } }"
@@ -179,20 +208,38 @@ func retireTrust(ctx context.Context, cfg config, issues []int) (map[int]bool, e
 	var resp struct {
 		Data struct {
 			Repository map[string]*struct {
-				AuthorAssociation string `json:"authorAssociation"`
+				AuthorAssociation string    `json:"authorAssociation"`
+				StateReason       string    `json:"stateReason"`
+				Labels            ghLabelsV `json:"labels"`
 			} `json:"repository"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return nil, fmt.Errorf("parsing the author query: %w", err)
 	}
-	trusted := map[int]bool{}
+	facts := map[int]retireFact{}
 	for _, n := range issues {
-		if is := resp.Data.Repository["i"+strconv.Itoa(n)]; is != nil && trustedReviewer(is.AuthorAssociation) {
-			trusted[n] = true
+		is := resp.Data.Repository["i"+strconv.Itoa(n)]
+		if is == nil {
+			continue
 		}
+		f := retireFact{
+			trusted:   trustedReviewer(is.AuthorAssociation),
+			completed: is.StateReason == "" || is.StateReason == "COMPLETED",
+		}
+		for _, l := range is.Labels.Nodes {
+			f.labels = append(f.labels, l.Name)
+		}
+		facts[n] = f
 	}
-	return trusted, nil
+	return facts, nil
+}
+
+// ghLabelsV is a GraphQL labels connection, names only.
+type ghLabelsV struct {
+	Nodes []struct {
+		Name string `json:"name"`
+	} `json:"nodes"`
 }
 
 // fileRetireIssue creates the retire issue and returns its number. Never

@@ -70,7 +70,7 @@ func TestRetireIssueCarriesTheShiftsGateLabel(t *testing.T) {
 		t.Run("label="+label, func(t *testing.T) {
 			t.Parallel()
 			cfg, path := drainConfig(t, "stream", &ghState{
-				Issues: map[string]*fakeIssue{"10": {Body: planFooterLine("docs/designs/foo.md")}},
+				Issues: map[string]*fakeIssue{"10": {Labels: []string{"polako-ready"}, Body: planFooterLine("docs/designs/foo.md")}},
 				Labels: []string{"polako-ready", proposedLabel},
 			})
 			cfg.label = label
@@ -109,6 +109,56 @@ func TestRetireSkipsADocWithAClosedRetireIssue(t *testing.T) {
 	}
 	if len(got) != 0 || len(finalGhState(t, path).Issues) != 2 {
 		t.Errorf("filed %v, want nothing: a closed retire issue already exists", got)
+	}
+}
+
+// Tickets a human closed as not planned didn't ship: the design isn't done.
+// One completed among them is enough.
+func TestRetireSkipsADesignWhoseTicketsWereNotPlanned(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		reasons []string
+		want    int
+	}{
+		{"all not planned", []string{"NOT_PLANNED", "DUPLICATE"}, 0},
+		{"one completed", []string{"NOT_PLANNED", "COMPLETED"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			issues := map[string]*fakeIssue{}
+			for i, r := range tc.reasons {
+				issues[string(rune('1'+i))] = &fakeIssue{StateReason: r, Body: planFooterLine("docs/designs/foo.md")}
+			}
+			cfg, _ := drainConfig(t, "stream", &ghState{Issues: issues})
+			writeDesign(t, cfg.dir, "foo.md")
+
+			got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
+			if err != nil || len(got) != tc.want {
+				t.Errorf("retireFinishedDocs = %v, %v, want %d filed", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// With -label, a shift retires only designs whose tickets carried it, so a
+// second shift on a disjoint label doesn't file the same retire issue.
+func TestRetireStaysInsideTheShiftsLabel(t *testing.T) {
+	t.Parallel()
+	cfg, _ := drainConfig(t, "stream", &ghState{
+		Issues: map[string]*fakeIssue{
+			"10": {Labels: []string{"a"}, Body: planFooterLine("docs/designs/mine.md")},
+			"11": {Labels: []string{"b"}, Body: planFooterLine("docs/designs/theirs.md")},
+		},
+		Labels: []string{"a", "b"},
+	})
+	cfg.label = "a"
+	writeDesign(t, cfg.dir, "mine.md")
+	writeDesign(t, cfg.dir, "theirs.md")
+
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
+	if err != nil || len(got) != 1 || got[0].doc != "docs/designs/mine.md" {
+		t.Errorf("retireFinishedDocs = %v, %v, want mine.md alone", got, err)
 	}
 }
 
