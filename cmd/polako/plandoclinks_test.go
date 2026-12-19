@@ -27,10 +27,10 @@ func TestPlanDocsCountsHandLinkedIssues(t *testing.T) {
 			"4": {Open: true, Labels: []string{designLabel}, Body: "Wrote docs/designs/requested.md for this."},
 			// retiring.md: a retire issue with its marker but no footer.
 			"5": {Open: true, Body: "Move docs/designs/retiring.md.\n\n" + retireMarker},
-			// url.md: a full link to the file, closed — every linked issue done.
-			"6": {Open: false, Body: "https://github.com/example/repo/blob/main/docs/designs/url.md#ticket-2"},
+			// url.md: a full link to the file, open.
+			"6": {Open: true, Body: "https://github.com/example/repo/blob/main/docs/designs/url.md#ticket-2"},
 			// done/ and the old docs/plans/ alias both land on the same doc.
-			"7": {Open: false, Body: "Was docs/designs/done/archived.md, also docs/plans/alias.md."},
+			"7": {Open: true, Body: "Was docs/designs/done/archived.md, also docs/plans/alias.md."},
 			// A footer issue for footer.md that mentions another doc counts
 			// only for its footer's doc.
 			"8": {Open: true, Body: "Like docs/designs/mentioned.md.\n\n" + planFooterFor("docs/designs/footer.md", "1a2b3c4")},
@@ -65,8 +65,8 @@ func TestPlanDocsCountsHandLinkedIssues(t *testing.T) {
 		"docs/designs/stranger.md":      planDraft,
 		"docs/designs/requested.md":     planDraft,
 		"docs/designs/retiring.md":      planDraft,
-		"docs/designs/url.md":           planDone,
-		"docs/designs/alias.md":         planDone,
+		"docs/designs/url.md":           planActive,
+		"docs/designs/alias.md":         planActive,
 		"docs/designs/mentioned.md":     planDraft,
 		"docs/designs/done/archived.md": planDone,
 	} {
@@ -81,6 +81,82 @@ func TestPlanDocsCountsHandLinkedIssues(t *testing.T) {
 	if drafts := draftDocs(snap); !slices.Contains(drafts, "docs/designs/stranger.md") ||
 		slices.Contains(drafts, "docs/designs/by-hand.md") {
 		t.Errorf("draftDocs = %v, want stranger.md named and by-hand.md not", drafts)
+	}
+}
+
+// A closed mention never makes a doc done (issue #910): with no footer
+// issues the doc stays a draft and its plan ask names the mentions, a path
+// in a fence isn't a link, and footers alone decide a doc that has them.
+func TestPlanDocsClosedLinksNeverMakeADocDone(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{
+			"2": {Open: false, Body: "Same shape as docs/designs/mentioned.md."},
+			"3": {Open: false, Body: "Also see docs/designs/mentioned.md."},
+			"4": {Open: true, Body: "status says:\n\n```\n| docs/designs/quoted.md | draft |\n```\n"},
+			"5": {Open: false, Body: planFooterFor("docs/designs/footer-done.md", "1a2b3c4")},
+			"6": {Open: true, Body: "Follow-up to docs/designs/footer-done.md."},
+		},
+	})
+	for _, name := range []string{"mentioned.md", "quoted.md", "footer-done.md"} {
+		writeDesignDoc(t, cfg.dir, name)
+	}
+	snap, err := readPlanDocs(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("readPlanDocs: %v", err)
+	}
+	got := map[string]planDocStatus{}
+	for _, d := range snap.docs {
+		got[d.path] = d
+	}
+	for path, want := range map[string]planDocState{
+		"docs/designs/mentioned.md":   planDraft,
+		"docs/designs/quoted.md":      planDraft,
+		"docs/designs/footer-done.md": planDone,
+	} {
+		if got[path].state != want {
+			t.Errorf("%s state = %s, want %s", path, got[path].state, want)
+		}
+	}
+	if m := got["docs/designs/mentioned.md"].mentions; !slices.Equal(m, []int{2, 3}) {
+		t.Errorf("mentioned.md mentions = %v, want [2 3]", m)
+	}
+	if m := got["docs/designs/quoted.md"].mentions; len(m) != 0 {
+		t.Errorf("quoted.md mentions = %v, want none: a fenced path isn't a link", m)
+	}
+
+	var moves, mentionAsk []needsYouAsk
+	for _, ask := range planDocClauses(snap) {
+		switch {
+		case strings.HasPrefix(ask.say, "move "):
+			moves = append(moves, ask)
+		case strings.Contains(ask.say, "mention"):
+			mentionAsk = append(mentionAsk, ask)
+		}
+	}
+	if len(moves) != 1 || !strings.Contains(moves[0].say, "footer-done.md") {
+		t.Errorf("move asks = %+v, want just footer-done.md's", moves)
+	}
+	wantSay := "propose tickets from this draft (#2 and #3 mention it: check they didn't plan it by hand)"
+	if len(mentionAsk) != 1 || mentionAsk[0].say != wantSay ||
+		!slices.Equal(mentionAsk[0].cmds, []string{"polako plan -design docs/designs/mentioned.md"}) {
+		t.Errorf("mention asks = %+v, want one: %q", mentionAsk, wantSay)
+	}
+}
+
+func TestMentionsNote(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in   []int
+		want string
+	}{
+		{nil, ""},
+		{[]int{848}, " (#848 mentions it: check they didn't plan it by hand)"},
+		{[]int{837, 848, 864}, " (#837, #848 and #864 mention it: check they didn't plan it by hand)"},
+	} {
+		if got := mentionsNote(tc.in); got != tc.want {
+			t.Errorf("mentionsNote(%v) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
 
@@ -204,7 +280,8 @@ func TestPlanDocsLinkSearchExactlyAtTheBound(t *testing.T) {
 func TestLinkedPlanDocs(t *testing.T) {
 	t.Parallel()
 	body := "See docs/designs/a.md, (docs/designs/done/b.md) and " +
-		"https://github.com/o/r/blob/main/docs/plans/c.md#x, again docs/designs/a.md."
+		"https://github.com/o/r/blob/main/docs/plans/c.md#x, again docs/designs/a.md.\n\n" +
+		"```\nmove docs/designs/fenced.md to docs/designs/done/\n```\n\n~~~\ndocs/designs/tilde.md\n~~~\n"
 	want := []string{"docs/designs/a.md", "docs/designs/b.md", "docs/designs/c.md"}
 	if got := linkedPlanDocs(body); !slices.Equal(got, want) {
 		t.Errorf("linkedPlanDocs = %v, want %v", got, want)
