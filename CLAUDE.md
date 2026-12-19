@@ -53,7 +53,7 @@ in the PR body rather than doing it quietly.
   later, and it re-derives state from GitHub alone. Anything wanting a local
   database is the wrong design here.
 - **Write-only local artifacts are the one exception**, and two share it.
-  The run-data recorder (`metrics.go`) appends JSONL under `~/.polako`; the
+  The run-data recorder (`recorder.go`) appends JSONL under `~/.polako`; the
   drain loop never reads it back, and deleting the directory mid-drain changes
   no behavior. It has exactly three readers — `stats`, the proposal pricing
   line (`proposalPricingLine`, printed after `plan`'s and `health`'s label
