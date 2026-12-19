@@ -255,6 +255,13 @@ func refreshPathFor(ctx context.Context, cfg config, issue int) string {
 		cfg.logf("issue #%d names %s to refresh, but its author isn't an owner, member or collaborator — ignoring the marker", issue, doc)
 		return ""
 	}
+	// Synced first: the request may come from another machine, about a doc
+	// merged since this mirror last moved, and processIssue's own pickup sync
+	// comes after this.
+	if err := syncDefaultBranch(ctx, cfg, nil); err != nil {
+		cfg.narrate(sevWarning, "could not sync %s to check #%d's refresh doc (%v) — running it without one", cfg.dir, issue, err)
+		return ""
+	}
 	if _, err := refreshDraft(ctx, cfg, doc, false); err != nil {
 		cfg.logf("issue #%d asks to refresh %s, but not now: %v — running it without the path", issue, doc, err)
 		return ""
