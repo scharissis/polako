@@ -48,8 +48,7 @@ func TestDrainStepsBackWhenReassignedBetweenRuns(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"Issue #12 was handed over on GitHub — stepping back",
-		"1 issue handed off",
-		"Handed off #12",
+		"#12 — handed off: reassigned on GitHub",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -121,12 +120,12 @@ func TestDrainStepsBackFromAQuestionReassignedWhileItWaits(t *testing.T) {
 		t.Fatalf("drain = %v", err)
 	}
 	out := buf.String()
-	for _, want := range []string{"moving on until you reply", "Issue #1 was handed over on GitHub", "Handed off #1"} {
+	for _, want := range []string{"moving on until you reply", "Issue #1 was handed over on GitHub", "#1 — handed off"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "Waiting #1") {
+	if strings.Contains(out, "#1 — waiting on your answer") {
 		t.Errorf("summary still has #1 waiting on a reply\ngot:\n%s", out)
 	}
 	var handed int

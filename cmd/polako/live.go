@@ -28,6 +28,7 @@ package main
 import (
 	"context"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -284,6 +285,16 @@ func (u *ui) liveIssue(issue int, repo string, spent float64) {
 		n.pr, n.prURL = 0, ""
 		n.act = activity{}
 	})
+}
+
+// liveTitles hands the footer the latest listing's cleaned titles. A copy, so
+// the drain can go on refreshing its own.
+func (u *ui) liveTitles(titles map[int]string) {
+	if !u.liveOn.Load() {
+		return
+	}
+	c := maps.Clone(titles)
+	u.liveUpdate(func(n *shiftNow) { n.titles = c })
 }
 
 // livePR names the issue's open PR.

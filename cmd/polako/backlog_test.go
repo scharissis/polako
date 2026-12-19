@@ -127,6 +127,22 @@ func TestOpenIssuesKeepsAHeldBackIssueOutUnderStrictOrder(t *testing.T) {
 	}
 }
 
+// The listing carries each title, already cleaned, so the summary and the
+// footer never see a raw one.
+func TestSelectableIssuesKeepsACleanedTitle(t *testing.T) {
+	t.Parallel()
+	q, err := selectableIssues([]byte(`[{"number":4,"labels":[],"title":"Retry \u001b[31mwebhook\u001b[0m sends"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := q.detail[4].title; got != "Retry webhook sends" {
+		t.Errorf("title = %q, want %q", got, "Retry webhook sends")
+	}
+	if !strings.Contains(issueFields, "title") {
+		t.Errorf("issueFields = %q, want the listing to ask for title", issueFields)
+	}
+}
+
 func TestSelectableIssuesDropsParkedOnes(t *testing.T) {
 	t.Parallel()
 	raw := []byte(`[{"number":4,"labels":[{"name":"bug"}]},

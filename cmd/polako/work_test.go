@@ -1971,9 +1971,9 @@ func TestDrainParksADeadIssueAndKeepsGoing(t *testing.T) {
 		// The run cost something, so the summary prices the drain and each
 		// issue in it — including the issue this drain only waited on, whose
 		// honest share of the bill is nothing.
-		"Summary: 1 issue merged, 1 issue parked, $0.50 spent",
-		"Merged  #2 ($0.00)",
-		"Parked  #1 ($0.50) — the run completed without opening a PR",
+		"Shift over: $0.50 spent",
+		"#2 — merged ($0.00)",
+		"#1 — parked: the run completed without opening a PR",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -2160,8 +2160,7 @@ func TestDrainClosesAnIssueThatNeedsNoCodeChange(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"Summary: 0 issues merged, 0 issues parked, 1 issue closed with no change needed",
-		"Closed  #1",
+		"#1 — closed with no change needed",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -2283,7 +2282,7 @@ func TestDrainParkSaysNothingExtraWhenTheRunLeftNothing(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "Parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
+	if want := "#1 — parked: the run completed without opening a PR ($0.50)\n"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	for _, unwanted := range []string{"left work behind", "branch issue-1 has", "the work it left is in"} {
@@ -2328,7 +2327,7 @@ func TestDrainParkSaysNothingExtraWhenTheRunLeftOnlyEvidence(t *testing.T) {
 	}
 
 	out := buf.String()
-	if want := "Parked  #1 ($0.50) — the run completed without opening a PR\n"; !strings.Contains(out, want) {
+	if want := "#1 — parked: the run completed without opening a PR ($0.50)\n"; !strings.Contains(out, want) {
 		t.Errorf("log is missing %q\ngot:\n%s", want, out)
 	}
 	for _, unwanted := range []string{"left work behind", "branch issue-1 has", "the work it left is in"} {
@@ -2625,8 +2624,8 @@ func TestDrainEndsWithAGrantsBlockAfterTwoPermissionParks(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"Parked  #1 ($0.10) — refused `Bash(curl:*)`",
-		"Parked  #2 ($0.10) — refused `Bash(curl:*)`",
+		"#1 — parked: refused `Bash(curl:*)` ($0.10)",
+		"#2 — parked: refused `Bash(curl:*)` ($0.10)",
 		`Grants  -add-tools "Bash(curl:*)"`,
 		"Grants  POLAKO_ADD_TOOLS=Bash(curl:*)",
 		"Grants  polako unpark -apply",
@@ -3161,7 +3160,7 @@ func TestDrainWaitsForAnAnswerThenFoldsItIn(t *testing.T) {
 		"Your turn: answer the question on #1 — this shift waits for your reply",
 		"Somebody replied on #1 — re-running to fold the answers in",
 		"Bash(gh issue edit 1 --add-label:*)",
-		"Summary: 1 issue merged, 0 issues parked",
+		"#1 — merged",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3261,7 +3260,8 @@ func TestDrainWorksALaterIssueWhileOneAwaitsAnAnswer(t *testing.T) {
 	for _, want := range []string{
 		"Your turn: nothing else to work until you reply on #1",
 		"Somebody replied on #1 — re-running to fold the answers in",
-		"Summary: 2 issues merged, 0 issues parked",
+		"#1 — merged",
+		"#2 — merged",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3322,7 +3322,7 @@ func TestDrainStopsCallingAnIssueWaitingOnceItIsPickedBackUp(t *testing.T) {
 	if !strings.Contains(out, "Somebody replied on #1") {
 		t.Fatalf("the answer never landed, so this proves nothing\ngot:\n%s", out)
 	}
-	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "Waiting #1") {
+	if strings.Contains(out, "waiting on your answer") || strings.Contains(out, "Reply on #1") {
 		t.Errorf("issue 1 was picked back up, so it is not waiting on a reply any more\ngot:\n%s", out)
 	}
 }
@@ -3357,7 +3357,7 @@ func TestDrainForgetsAQuestionAHumanClosedInstead(t *testing.T) {
 			t.Fatalf("log is missing %q, so this proves nothing\ngot:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "awaiting an answer") || strings.Contains(out, "Waiting #1") {
+	if strings.Contains(out, "waiting on your answer") || strings.Contains(out, "Reply on #1") {
 		t.Errorf("issue 1 is closed, so nothing is waiting on a reply\ngot:\n%s", out)
 	}
 }
@@ -3393,10 +3393,12 @@ func TestDrainOnceExitsOnAQuestion(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
-		"Summary: 0 issues merged, 0 issues parked, 1 issue awaiting an answer, $0.50 spent",
+		"Shift over: $0.50 spent",
 		// An issue put down for an answer keeps its tally, so the summary can
 		// still say what the round of questions cost.
-		"Waiting #1 ($0.50) — reply on the thread and the next shift picks it up",
+		"#1 — waiting on your answer ($0.50)",
+		"Your turn",
+		"Reply on #1",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -3513,7 +3515,8 @@ func TestDrainDoesNotPickAnIssueBackUpForABotComment(t *testing.T) {
 	for _, want := range []string{
 		"Issue #1 still awaiting a reply (1 new comment(s), none of them from a person)",
 		"Somebody replied on #1 — re-running to fold the answers in",
-		"Summary: 2 issues merged, 0 issues parked",
+		"#1 — merged",
+		"#2 — merged",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -4500,7 +4503,7 @@ func TestDrainStillStopsOnAFatalError(t *testing.T) {
 	if got := st.Issues["2"].Comments; got != 0 {
 		t.Errorf("issue 2 comments = %d, want none", got)
 	}
-	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(buf.String(), want) {
+	if want := "#1 — merged"; !strings.Contains(buf.String(), want) {
 		t.Errorf("a fatal exit must still account for what finished: missing %q\ngot:\n%s",
 			want, buf.String())
 	}
@@ -4559,7 +4562,7 @@ func TestDrainNamesAnEpicThatFinishesMidShift(t *testing.T) {
 	if want := "Epic    #1: all 2 sub-issues closed — closed it"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
-	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
+	if want := "#2 — merged"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -4587,7 +4590,7 @@ func TestDrainDoesNotNameAFinishedEpicOutsideLabelScope(t *testing.T) {
 	if strings.Contains(out, "epic") {
 		t.Errorf("issue 1's epic is outside -label's scope and should go unmentioned\ngot:\n%s", out)
 	}
-	if want := "Summary: 1 issue merged, 0 issues parked"; !strings.Contains(out, want) {
+	if want := "#2 — merged"; !strings.Contains(out, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, out)
 	}
 }
@@ -5486,20 +5489,24 @@ func TestParkedErrorsSurviveWrapping(t *testing.T) {
 
 func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 1, parked: true, reason: "no PR and no questions"},
 		{issue: 2},
 		{issue: 5},
 		{issue: 3, awaiting: true},
 		{issue: 4, closedNoChange: true},
-	}, nil, nil, nil, 90*time.Minute), "\n")
+	}, nil, nil, nil, 90*time.Minute)
 
 	for _, want := range []string{
-		"Summary: 2 issues merged, 1 issue parked, 1 issue closed with no change needed, 1 issue awaiting an answer, 1h30m of wall clock",
-		"Merged  #2, #5",
-		"Closed  #4",
-		"Waiting #3 — reply on the thread",
-		"Parked  #1 — no PR and no questions",
+		"Shift over: 1h30m of wall clock",
+		"#2 — merged",
+		"#5 — merged",
+		"#4 — closed with no change needed",
+		"#3 — waiting on your answer",
+		"#1 — parked: no PR and no questions",
+		"Your turn",
+		"Reply on #3",
+		"Read the park on #1, then run polako unpark -apply 1",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5511,11 +5518,11 @@ func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 // an answer" on every ordinary run is noise in the one line anybody reads.
 func TestDrainSummaryOmitsAnEmptyWaitingBucket(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute), "\n")
-	if want := "Summary: 1 issue merged, 0 issues parked, 1m of wall clock"; !strings.Contains(got, want) {
+	got := summarize([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute)
+	if want := "Shift over: 1m of wall clock"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
-	if strings.Contains(got, "waiting") {
+	if strings.Contains(got, "waiting") || strings.Contains(got, "Your turn") {
 		t.Errorf("nothing is waiting, so the summary should not mention it\ngot:\n%s", got)
 	}
 }
@@ -5524,7 +5531,7 @@ func TestDrainSummaryOmitsAnEmptyWaitingBucket(t *testing.T) {
 // merged" on every empty backlog is noise.
 func TestDrainSummaryIsSilentWithoutResults(t *testing.T) {
 	t.Parallel()
-	if got := drainSummary(nil, nil, nil, nil, time.Minute); got != nil {
+	if got := drainSummary(nil, nil, "", nil, nil, nil, time.Minute); got != nil {
 		t.Errorf("summary = %v, want nothing", got)
 	}
 }
@@ -5532,17 +5539,17 @@ func TestDrainSummaryIsSilentWithoutResults(t *testing.T) {
 // What a drained backlog cost, in total and issue by issue.
 func TestDrainSummaryPricesTheDrainAndEachIssue(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 1, parked: true, reason: "no PR and no questions", cost: 2.5},
 		{issue: 2, cost: 4},
 		{issue: 3, awaiting: true, cost: 0.25},
-	}, nil, nil, nil, 90*time.Minute), "\n")
+	}, nil, nil, nil, 90*time.Minute)
 
 	for _, want := range []string{
-		"$6.75 spent, 1h30m of wall clock",
-		"Merged  #2 ($4.00)",
-		"Waiting #3 ($0.25)",
-		"Parked  #1 ($2.50) — no PR and no questions",
+		"Shift over: $6.75 spent, 1h30m of wall clock",
+		"#2 — merged ($4.00)",
+		"#3 — waiting on your answer ($0.25)",
+		"#1 — parked: no PR and no questions ($2.50)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5556,9 +5563,9 @@ func TestDrainSummaryPricesTheDrainAndEachIssue(t *testing.T) {
 // rather than conservative.
 func TestDrainSummarySaysWhenTheTotalUndercounts(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 1, cost: 4, approximated: 2},
-	}, nil, nil, nil, time.Minute), "\n")
+	}, nil, nil, nil, time.Minute)
 
 	if want := "$4.00 spent (2 runs reported none, so that is an undercount)"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
@@ -5569,7 +5576,7 @@ func TestDrainSummarySaysWhenTheTotalUndercounts(t *testing.T) {
 // and "$0.00" reads as a free backlog rather than as an absent number.
 func TestDrainSummaryOmitsDollarsItNeverSpent(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute)
 	if strings.Contains(got, "$") {
 		t.Errorf("an uncosted drain should print no dollars at all\ngot:\n%s", got)
 	}
@@ -5580,8 +5587,8 @@ func TestDrainSummaryOmitsDollarsItNeverSpent(t *testing.T) {
 // is gone from the next listing and can only be named from there.
 func TestDrainSummaryNamesAContainerItClosed(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil,
-		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}}, nil,
+		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute)
 	if want := "Epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
@@ -5592,8 +5599,8 @@ func TestDrainSummaryNamesAContainerItClosed(t *testing.T) {
 // older "yours to close" mood.
 func TestDrainSummaryNamesAHeldFinishedContainer(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}},
-		[]containerInfo{{number: 113, total: 6, completed: 6, held: true}}, nil, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}},
+		[]containerInfo{{number: 113, total: 6, completed: 6, held: true}}, nil, nil, time.Minute)
 	if want := "Epic    #113: all 6 sub-issues closed — close it when the design is satisfied"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
@@ -5605,8 +5612,8 @@ func TestDrainSummaryNamesAHeldFinishedContainer(t *testing.T) {
 func TestDrainSummaryNamesAJustClosedContainerOnce(t *testing.T) {
 	t.Parallel()
 	c := containerInfo{number: 113, total: 6, completed: 6}
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}},
-		[]containerInfo{c}, []containerInfo{c}, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}},
+		[]containerInfo{c}, []containerInfo{c}, nil, time.Minute)
 	if n := strings.Count(got, "#113"); n != 1 {
 		t.Errorf("epic #113 named %d times, want exactly 1\ngot:\n%s", n, got)
 	}
@@ -5619,8 +5626,8 @@ func TestDrainSummaryNamesAJustClosedContainerOnce(t *testing.T) {
 // finished in it should read exactly like no container list.
 func TestDrainSummaryOmitsContainersThatAreNotFinished(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}},
-		[]containerInfo{{number: 113, total: 6, completed: 3}}, nil, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}},
+		[]containerInfo{{number: 113, total: 6, completed: 3}}, nil, nil, time.Minute)
 	if strings.Contains(got, "epic") {
 		t.Errorf("no container finished, so the summary should not mention one\ngot:\n%s", got)
 	}
@@ -5630,8 +5637,8 @@ func TestDrainSummaryOmitsContainersThatAreNotFinished(t *testing.T) {
 // > 0 is the whole of the rule — so the singular has to read right too.
 func TestDrainSummaryNamesAFinishedContainerOfOne(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{{issue: 2}}, nil,
-		[]containerInfo{{number: 113, total: 1, completed: 1}}, nil, time.Minute), "\n")
+	got := summarize([]issueResult{{issue: 2}}, nil,
+		[]containerInfo{{number: 113, total: 1, completed: 1}}, nil, time.Minute)
 	if want := "Epic    #113: all 1 sub-issue closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
@@ -5642,8 +5649,8 @@ func TestDrainSummaryNamesAFinishedContainerOfOne(t *testing.T) {
 // "0 issues merged, 0 issues parked" header that would frame it as a no-op.
 func TestDrainSummaryReportsAClosedContainerEvenWithNoIssueResults(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary(nil, nil,
-		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute), "\n")
+	got := summarize(nil, nil,
+		[]containerInfo{{number: 113, total: 6, completed: 6}}, nil, time.Minute)
 	if want := "Epic    #113: all 6 sub-issues closed — closed it"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
@@ -5658,12 +5665,12 @@ func TestDrainSummaryReportsAClosedContainerEvenWithNoIssueResults(t *testing.T)
 // rather than repeating it.
 func TestDrainSummaryShortensAParkedLineWithEntries(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 16, parked: true, reason: "the run was refused `Bash(echo:*)`. Rerun with " +
 			`-add-tools "Bash(echo:*)", then remove needs-human, or fix the skill.`,
 			parkEntries: []string{"Bash(echo:*)"}},
-	}, nil, nil, nil, time.Minute), "\n")
-	if want := "Parked  #16 — refused `Bash(echo:*)`"; !strings.Contains(got, want) {
+	}, nil, nil, nil, time.Minute)
+	if want := "#16 — parked: refused `Bash(echo:*)`"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "Rerun with") {
@@ -5675,10 +5682,10 @@ func TestDrainSummaryShortensAParkedLineWithEntries(t *testing.T) {
 // all — keeps today's full-reason line untouched.
 func TestDrainSummaryKeepsTheFullReasonWithNoEntries(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 16, parked: true, reason: "no PR and no questions"},
-	}, nil, nil, nil, time.Minute), "\n")
-	if want := "Parked  #16 — no PR and no questions"; !strings.Contains(got, want) {
+	}, nil, nil, nil, time.Minute)
+	if want := "#16 — parked: no PR and no questions"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "grants") {
@@ -5691,11 +5698,11 @@ func TestDrainSummaryKeepsTheFullReasonWithNoEntries(t *testing.T) {
 // -apply` to clear whichever of them the operator approves (ticket 5, #434).
 func TestDrainSummaryEndsWithAGrantsBlockUnioningEntries(t *testing.T) {
 	t.Parallel()
-	got := strings.Join(drainSummary([]issueResult{
+	got := summarize([]issueResult{
 		{issue: 16, parked: true, reason: "r1", parkEntries: []string{"Bash(echo:*)", "Bash(curl:*)"}},
 		{issue: 3},
 		{issue: 22, parked: true, reason: "r2", parkEntries: []string{"Bash(curl:*)"}},
-	}, nil, nil, nil, time.Minute), "\n")
+	}, nil, nil, nil, time.Minute)
 
 	for _, want := range []string{
 		// "Bash(curl:*)" is deliberately named once per value line, not twice —
@@ -5734,7 +5741,7 @@ func TestDrainParksAnIssueOverItsCostCap(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"Parked #1 for a human: this shift has spent $9.00 on it, the whole of its -max-cost of $1.00",
-		"Parked  #1 ($9.00) — this shift has spent $9.00 on it",
+		"#1 — parked: this shift has spent $9.00 on it",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
