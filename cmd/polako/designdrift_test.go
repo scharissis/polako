@@ -143,6 +143,36 @@ func TestDriftedDraftIsStale(t *testing.T) {
 	}
 }
 
+// The table says stale only where needs you asks about it: not the designs
+// README, and not while a truncated search names no draft at all.
+func TestStaleLabelOnlyWithAnAsk(t *testing.T) {
+	t.Parallel()
+	reasons := []string{"untouched for 30d"}
+	for _, tc := range []struct {
+		name      string
+		truncated bool
+		want      []string
+	}{
+		{"complete", false, []string{"docs/designs/x.md       draft, stale\n", "docs/designs/README.md  draft\n"}},
+		{"truncated", true, []string{"docs/designs/x.md       draft\n", "docs/designs/README.md  draft\n"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			plans := planDocsSnapshot{checkout: true, truncated: tc.truncated, docs: []planDocStatus{
+				{path: designsReadmePath, state: planDraft, staleReasons: reasons},
+				{path: "docs/designs/x.md", state: planDraft, staleReasons: reasons},
+			}}
+			var out strings.Builder
+			printPlanDocs(&out, report{}, plans)
+			for _, w := range tc.want {
+				if !strings.Contains(out.String(), w) {
+					t.Errorf("table lacks %q:\n%s", w, out.String())
+				}
+			}
+		})
+	}
+}
+
 func TestSomeNames(t *testing.T) {
 	t.Parallel()
 	for n, want := range map[int]string{

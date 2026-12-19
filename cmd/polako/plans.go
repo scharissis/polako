@@ -626,12 +626,18 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 		if withContainers {
 			header = append(header, "containers", "open children")
 		}
+		// Stale only where needs you says what to do about it: never the
+		// designs README, nor any draft while the search is incomplete.
+		asked := map[string]bool{}
+		for _, p := range draftDocs(plans) {
+			asked[p] = true
+		}
 		rows := make([][]string, 0, len(shown))
 		for _, d := range shown {
 			state := string(d.state)
 			if d.nameTaken {
 				state = "name taken"
-			} else if len(d.staleReasons) > 0 {
+			} else if len(d.staleReasons) > 0 && asked[d.path] {
 				state += ", stale"
 			}
 			row := []string{d.path, state}
