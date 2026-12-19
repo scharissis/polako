@@ -86,6 +86,10 @@ type planDocStatus struct {
 	// committed is when the doc last changed on this checkout, unix seconds,
 	// 0 when git couldn't say. draftDocs orders by it, newest first.
 	committed int64
+	// open and closed are the naming issues that aren't retire issues, by
+	// state; retire is the retire issues (retire.go), either state. What the
+	// retire sweep decides on.
+	open, closed, retire []int
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -283,13 +287,12 @@ func sortedKeys[V any](m map[string]V) []string {
 func planDocClauses(plans planDocsSnapshot) []string {
 	var parts []string
 	// A done design moves to docs/designs/done/
-	// (docs/designs/done/plan-conventions.md). The container route (retire.go)
-	// files an issue for this automatically, but only when a container
-	// closes — a document whose issues were all plain, no epic among them,
-	// has nothing filing that issue on its own, so it sits done and unmoved
-	// until a person notices. This is that notice.
+	// (docs/designs/done/plan-conventions.md). A work shift files a retire
+	// issue for it (retire.go); until one exists — no shift has run since, or
+	// its filing failed — this is the notice. Once one exists it's a queue
+	// row like any other, or a human closed it and said no.
 	for _, d := range plans.docs {
-		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") {
+		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
 			parts = append(parts, fmt.Sprintf(
 				"git mv %s %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir))
 		}
@@ -436,7 +439,18 @@ func planDocStatusFrom(path string, issues []ghPlanIssue) planDocStatus {
 	}
 	slices.SortFunc(containers, func(a, b containerInfo) int { return a.number - b.number })
 
-	return planDocStatus{path: path, state: state, containers: containers, openChildren: openChildren}
+	d := planDocStatus{path: path, state: state, containers: containers, openChildren: openChildren}
+	for _, is := range issues {
+		switch {
+		case isRetireIssue(is.Body):
+			d.retire = append(d.retire, is.Number)
+		case strings.EqualFold(is.State, "open"):
+			d.open = append(d.open, is.Number)
+		default:
+			d.closed = append(d.closed, is.Number)
+		}
+	}
+	return d
 }
 
 // --- rendering ---

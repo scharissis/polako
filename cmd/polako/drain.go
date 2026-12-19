@@ -199,10 +199,14 @@ type shift struct {
 	// epic's closed state from GitHub like everything else.
 	closedEpics []containerInfo
 	// retiredDocs is the same shape and reasoning as closedEpics: the retire
-	// issues this shift filed off a container close, accumulated across
-	// passes for the exit summary. Not state — a restart re-derives whether a
-	// retire issue is needed from GitHub alone, same as everything else here.
-	retiredDocs []retiredDoc
+	// issues this shift filed, accumulated across passes for the exit
+	// summary. retiredPaths is the same set by document, the memo that keeps
+	// a lagging search from filing twice. retireDue asks pick to sweep: at
+	// the start of the shift and after each issue it finished. Not state — a
+	// restart re-derives whether a retire issue is needed from GitHub alone.
+	retiredDocs  []retiredDoc
+	retiredPaths map[string]bool
+	retireDue    bool
 	// lastContainers is the containers the most recent successful listing
 	// found — carried across passes so the exit summary can name one that
 	// finished mid-shift without an extra `gh` call or a merge-moment hook:
@@ -242,7 +246,17 @@ func newShift(cfg config) *shift {
 		states:              map[int]*issueState{},
 		commentedContainers: map[int]bool{},
 		closedContainers:    map[int]bool{},
+		retiredPaths:        map[string]bool{},
+		retireDue:           true,
 	}
+}
+
+// retire runs the retire sweep (retire.go) and keeps what it filed.
+func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bool, err error) {
+	s.retireDue = false
+	got, err := retireFinishedDocs(ctx, s.cfg, closedNow, s.retiredPaths)
+	s.retiredDocs = append(s.retiredDocs, got...)
+	return len(got) > 0, err
 }
 
 // finish runs on every exit from drain, fatal ones included: a session that
@@ -326,6 +340,12 @@ func (s *shift) usageGate(ctx context.Context) (wait bool, err error) {
 // was waiting on an answer; the caller re-derives the queue rather than
 // working a stale pick.
 func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
+	// Ahead of the listing, so a retire issue filed here is in it.
+	if s.retireDue {
+		if _, err := s.retire(ctx, nil); err != nil {
+			return 0, false, err
+		}
+	}
 	q, err := openIssues(ctx, s.cfg)
 	if err != nil {
 		return 0, false, err
@@ -333,15 +353,25 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	s.lastContainers = q.containers
 	s.stepBackFromPutDown(ctx, q.taken)
 	logHeldBack(s.cfg, q.heldBack, s.skip)
-	closedNow, retiredNow, err := closeFinishedContainers(ctx, s.cfg, q.containers, s.commentedContainers, s.closedContainers)
+	closedNow, err := closeFinishedContainers(ctx, s.cfg, q.containers, s.commentedContainers, s.closedContainers)
 	s.closedEpics = append(s.closedEpics, closedNow...)
-	s.retiredDocs = append(s.retiredDocs, retiredNow...)
 	if err != nil {
 		return 0, false, err
+	}
+	// An epic closing can finish its design. The issue that sweep files
+	// missed this listing, so with nothing else to pick, list again.
+	retiredNow := false
+	if len(closedNow) > 0 {
+		if retiredNow, err = s.retire(ctx, closedNow); err != nil {
+			return 0, false, err
+		}
 	}
 	ready, blocked := s.withDesigns(ctx, q)
 	if issue = pickNext(ready, q.mine, s.pickSkip(q.mine)); issue != 0 {
 		return issue, false, nil
+	}
+	if retiredNow {
+		return 0, false, nil
 	}
 	blocked = slices.DeleteFunc(blocked, func(n int) bool { return s.skip[n] })
 	if len(blocked) == 0 {
@@ -394,6 +424,8 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		s.results = append(s.results, spend(st, issueResult{issue: issue, closedNoChange: st.closedNoChange}))
 		delete(s.states, issue)
 		s.designDone(ctx, issue, st)
+		// It may have been a design's last open issue.
+		s.retireDue = true
 	}
 	return nil
 }
@@ -605,125 +637,6 @@ func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, r
 	notify(ctx, cfg, notification{event: notifyParked, issue: issue, reason: reason, grants: entries})
 }
 
-// finishedContainerMarker tags the comment polako leaves on a container before
-// it closes it, so a shift whose close failed can tell, next time round, that
-// the explanation is already on the thread and only the close needs retrying.
-// Matched as a substring of a comment's body, so rewording the prose around it
-// never breaks the check.
-const finishedContainerMarker = "<!-- polako: epic finished -->"
-
-// finishedContainerComment is the record of why the close that follows it
-// happened, posted first. The wording reports rather than asks: the machine is
-// not judging whether the work is done — the children decided that by closing —
-// it acts on the near-certain reading that "every child closed" means "the epic
-// is finished", which a reopen undoes for one click the rare time it is wrong.
-// It says only that the children are closed, which is all the sub-issue rollup
-// proves; whether each closed behind a merged PR is not a claim to make on a
-// permanent thread. The child issues are not named: containerInfo carries only
-// their count, and listing them by number would cost an extra `gh` call per
-// container.
-func finishedContainerComment(c containerInfo) string {
-	return fmt.Sprintf("All %s closed, so I closed this epic. If the children did not add up to "+
-		"the design recorded above, reopen it — that costs one click.\n\n%s",
-		plural(c.total, "sub-issue"), finishedContainerMarker)
-}
-
-// closeFinishedContainers closes every container in scope whose children have
-// all closed, commenting on the thread first to say why — a close with no
-// explanation on the thread is the thing that would make this feel arbitrary.
-// A container a human has held (needs-human, or still proposed) is left alone:
-// not commented, not closed, named in the exit summary as theirs to close. That
-// opt-out needs no new flag — needs-human on the container already means hands
-// off everywhere else, and exclusion beats inclusion the same way
-// selectableIssues orders it.
-//
-// The comment and the close are two different questions and one flag cannot
-// answer both. The comment is gated on the marker: the thread is read once per
-// shift (the commented memo, mirroring the drain loop's own skip map, keeps it
-// to one read) and the comment posted only if it is not already there. The
-// close is gated only on the container still being open — which every container
-// in this listing is, because the listing is --state open — so a shift that
-// commented and then failed to close retries only the close next time rather
-// than being turned away by its own marker. That retry is next *shift*, not
-// next pass: closedThisShift records every container this shift has already
-// tried to close, success or failure, so a single stale listing (GitHub's
-// issue list lags a close by seconds) does not fire epic-done twice, and a
-// close that keeps failing warns once a shift rather than once a pass.
-//
-// notifyEpicDone fires once, on the successful close: naturally once-ever, since
-// the container is gone from every later listing. A held container fires
-// nothing — with no comment there is no durable anchor to fire once against,
-// and firing it every shift is exactly the "paged every night about an epic you
-// have not closed" failure the marker gate was built to prevent.
-//
-// Best-effort like parkIssue's own comment: nothing else in the drain reads any
-// of this back, so a failed comment or a failed close is a warning and the
-// shift carries on — except a context cancellation, the operator stopping the
-// process on purpose, which propagates like every other gh call in this loop.
-// Returns the containers it closed this call, for the exit summary, and any
-// retire issue that close triggered (retire.go) — best-effort in the same
-// way, so a failure there never turns a successful container close into a
-// drain failure. Never reached on a dry run — dryRun and drain are separate
-// paths off run().
-func closeFinishedContainers(ctx context.Context, cfg config, containers []containerInfo, commented, closedThisShift map[int]bool) ([]containerInfo, []retiredDoc, error) {
-	var closed []containerInfo
-	var retired []retiredDoc
-	// The documents this call has already retired, moments ago, for an
-	// earlier container in this same loop — see retireOrphanedDoc's own
-	// comment for why the search alone cannot be trusted to catch this.
-	retiredThisCall := map[string]bool{}
-	for _, c := range containers {
-		if !c.finished() || c.held || closedThisShift[c.number] {
-			continue
-		}
-		if !commented[c.number] {
-			comments, err := issueComments(ctx, cfg, c.number)
-			if err != nil {
-				if ctx.Err() != nil {
-					return closed, retired, ctx.Err()
-				}
-				cfg.narrate(sevWarning, "could not read #%d's thread to check for the epic-finished note (%v) — "+
-					"will try again next pass", c.number, err)
-				continue
-			}
-			hasMarker := slices.ContainsFunc(comments, func(cm issueComment) bool {
-				return strings.Contains(cm.Body, finishedContainerMarker)
-			})
-			if !hasMarker {
-				if _, err := gh(ctx, cfg, "issue", "comment", strconv.Itoa(c.number), "--body", finishedContainerComment(c)); err != nil {
-					if ctx.Err() != nil {
-						return closed, retired, ctx.Err()
-					}
-					cfg.narrate(sevWarning, "could not comment on finished epic #%d (%v) — will try again next pass", c.number, err)
-					continue
-				}
-			}
-			commented[c.number] = true
-		}
-		if _, err := gh(ctx, cfg, "issue", "close", strconv.Itoa(c.number), "--reason", "completed"); err != nil {
-			if ctx.Err() != nil {
-				return closed, retired, ctx.Err()
-			}
-			closedThisShift[c.number] = true
-			cfg.narrate(sevWarning, "could not close finished epic #%d (%v) — the comment saying why is on the thread; "+
-				"the close is retried next shift", c.number, err)
-			continue
-		}
-		closedThisShift[c.number] = true
-		closed = append(closed, c)
-		cfg.logf("epic #%d: all %s closed — commented and closed it", c.number, plural(c.total, "sub-issue"))
-		notify(ctx, cfg, notification{event: notifyEpicDone, issue: c.number,
-			reason: fmt.Sprintf("all %s closed — closed it", plural(c.total, "sub-issue"))})
-		if r, ok, err := retireOrphanedDoc(ctx, cfg, c, retiredThisCall); err != nil {
-			return closed, retired, err
-		} else if ok {
-			retired = append(retired, r)
-			retiredThisCall[r.doc] = true
-		}
-	}
-	return closed, retired, nil
-}
-
 // ensureLabel declares a label on the repository, and errors if it was already
 // there — which is what makes it useful as a test as well as a create. Both
 // callers want it best-effort in their own way: preflight ignores the answer,
@@ -778,6 +691,12 @@ func drainSummary(results []issueResult, containers, closed []containerInfo, ret
 		if c.finished() && !closedNums[c.number] {
 			epics = append(epics, fmt.Sprintf("  epic    #%d: all %s closed — close it when the design is satisfied",
 				c.number, plural(c.total, "sub-issue")))
+		}
+	}
+	// The plain route: no epic closed this shift to hang the line under.
+	for _, r := range retired {
+		if !closedNums[r.container] {
+			epics = append(epics, fmt.Sprintf("  retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
 		}
 	}
 	// A shift that touched no issue has nothing to summarize in the usual

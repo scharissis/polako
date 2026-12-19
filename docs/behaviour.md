@@ -222,26 +222,20 @@ No new flag needed: `needs-human` already means "hold this" everywhere
 else. `polako status` names a held finished container in its `needs you`
 line for the same reason.
 
-**A container that just closed can be the last thing naming its design
-doc — the drain files an issue to move it to `done/` when that happens.** If the
-closed container's body carries a plan footer
-(`docs/designs/done/plan-conventions.md`) and no other open issue names the same
-document, one more `proposed` issue gets filed:
-
-    docs: move docs/designs/foo.md to done/ — every issue it proposed is closed
-
-with a footer of its own naming the same document. That's what stops a
-second container closing for the same document from filing a duplicate —
-the next search finds this issue and files nothing, so at most one retire
-issue exists per document, ever. Best-effort like the close's own comment: a
-failed search or a failed create is a warning, not a park, and the exit
-summary names what was filed, right after the epic's own line:
+**A finished design doc gets an issue to move it to `done/`.** A shift
+checks at its start, after each issue it finishes, and after it closes an
+epic. A doc still in `docs/designs/` is finished when every issue whose
+plan footer names it is closed, the rule `status` uses. Then it files
+`docs: move docs/designs/foo.md to done/ — every issue it proposed is
+closed`, ready, not `proposed`, with the shift's `-label` if it has one:
+this shift or the next works it, and you merge the PR. Any retire issue
+for a doc, open or closed, stops another, so closing one unmerged is how
+you say no. Only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR`
+opened count. Best-effort: a failed search or create is a warning. The
+exit summary names it, under the epic that triggered it if one did:
 
     epic    #113: all 6 sub-issues closed — closed it
       retire  #114: docs/designs/foo.md — every issue it proposed is closed
-
-A held container never reaches this — it's never auto-closed, so it never
-triggers a retire.
 
 **A ready issue with an open `blockedBy` dependency is put down for this
 pass**, flagged by the same listing call that flags a container. Nothing is

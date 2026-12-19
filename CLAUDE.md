@@ -183,8 +183,16 @@ in the PR body rather than doing it quietly.
   excludes it, and only a human removes it. Whatever creates issues applies it
   to everything it creates, and the supervisor enforces that too — the gate
   can't depend on a model remembering. The `-label` gate label is applied by
-  humans only, and
+  humans only — the one exception is a retire issue, below, where the
+  operator choosing `-label` for the shift is the opt-in — and
   exclusion beats inclusion: an issue carrying both labels stays out.
+  Retire issues are the second exception to `proposed`, after `design
+  -brief` (issue #834): a `work` shift files one per finished design under
+  `docs/designs/` (`retire.go`), ready, with its `-label` if it has one. The
+  body is fixed wording plus a path that exists in the checkout, never issue
+  text; only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR` opened
+  can make a design look finished; one per doc ever, open or closed; and
+  the result is still one PR a human merges.
   `plan-backlog` and `review-health` apply `proposed` today; the shared
   enforcing pass (`labelpass.go`) runs behind both `plan` and `health`.
 - **The `design` label is orchestration state**, the third hold beside
@@ -218,12 +226,14 @@ in the PR body rather than doing it quietly.
   (`labelDesignIssue`), so `work` leaves the issue alone from then on —
   naming it at the command line is the human act, the label only records
   it. And `-brief` files the request issue itself, labelled `design` and
-  never `proposed` — the only issue the binary files without `proposed`.
+  never `proposed` — one of the two issues the binary files without
+  `proposed`, the other a retire issue.
   The operator authored it at the command line, so it is opted in the way
   `-issue N` opts a thread in, and `design` already keeps `work` off it; a
   `proposed` label there would gate the operator's own request behind the
-  operator. That is the whole amendment to the previous invariant:
-  everything else that creates issues still applies `proposed`. With claims
+  operator. That and the retire issue are the whole amendment to the
+  previous invariant: everything else that creates issues still applies
+  `proposed`. With claims
   on, the run claims its issue the way `work` does, and `-brief` files its
   issue already claimed.
 - **A plan or health run creates issues and nothing else.** No commits, no

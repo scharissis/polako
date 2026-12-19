@@ -301,6 +301,9 @@ type fakeIssue struct {
 	// binary that files an issue with one of its own rather than leaving
 	// GitHub's default.
 	Title string `json:"title"`
+	// Association is the author's authorAssociation, as retireTrust's
+	// GraphQL query reads it. Empty answers OWNER.
+	Association string `json:"association"`
 }
 
 type fakePR struct {
@@ -887,6 +890,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		return fmt.Sprintf("%s\n", viewerLogin(st)), false, 0
 
 	case "api graphql":
+		if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "authorAssociation") }) {
+			return answerAuthorQuery(st, args)
+		}
 		return answerPRQuery(st, args)
 
 	case "api repo":
@@ -1323,6 +1329,31 @@ var (
 // carries only the fields the query's fragment names, so a caller that reads
 // a field it forgot to ask for reads nothing here too. A hidden repo answers
 // null for the whole repository the same way.
+// answerAuthorQuery is retireTrust's query: each `iN: issue(number: N)` alias
+// answered with that issue's Association, OWNER when unset.
+func answerAuthorQuery(st *ghState, args []string) (out string, changed bool, code int) {
+	var query string
+	for i, a := range args {
+		if a == "-f" && i+1 < len(args) && strings.HasPrefix(args[i+1], "query=") {
+			query = strings.TrimPrefix(args[i+1], "query=")
+		}
+	}
+	var rows []string
+	for _, m := range regexp.MustCompile(`i(\d+): issue\(number: \d+\)`).FindAllStringSubmatch(query, -1) {
+		is := st.Issues[m[1]]
+		if is == nil {
+			rows = append(rows, fmt.Sprintf(`"i%s":null`, m[1]))
+			continue
+		}
+		assoc := is.Association
+		if assoc == "" {
+			assoc = "OWNER"
+		}
+		rows = append(rows, fmt.Sprintf(`"i%s":{"authorAssociation":%q}`, m[1], assoc))
+	}
+	return `{"data":{"repository":{` + strings.Join(rows, ",") + `}}}`, false, 0
+}
+
 func answerPRQuery(st *ghState, args []string) (out string, changed bool, code int) {
 	vars := map[string]string{}
 	for i, a := range args {
@@ -4702,12 +4733,12 @@ func TestCloseFinishedContainersIgnoresAStaleListing(t *testing.T) {
 	commented, closedThisShift := map[int]bool{}, map[int]bool{}
 	stale := []containerInfo{{number: 113, total: 6, completed: 6}}
 
-	first, _, err := closeFinishedContainers(context.Background(), cfg, stale, commented, closedThisShift)
+	first, err := closeFinishedContainers(context.Background(), cfg, stale, commented, closedThisShift)
 	if err != nil || len(first) != 1 {
 		t.Fatalf("first call = %v, %v, want it to close #113", first, err)
 	}
 	// The same listing again, as if the close has not propagated yet.
-	second, _, err := closeFinishedContainers(context.Background(), cfg, stale, commented, closedThisShift)
+	second, err := closeFinishedContainers(context.Background(), cfg, stale, commented, closedThisShift)
 	if err != nil {
 		t.Fatalf("second call: %v", err)
 	}
@@ -4833,10 +4864,9 @@ func planFooterLine(doc string) string {
 }
 
 // A container whose body carries a plan footer, closing with no other open
-// issue naming that document, gets a retire issue filed for it — the
-// "Retire on close" step (docs/designs/done/plan-conventions.md). The retire
-// issue's own body carries the same footer, which is what a later close on
-// the same document finds (see the "already filed" case below).
+// issue naming that document, gets a retire issue filed for it — the epic
+// route of "Retire on close" (docs/designs/done/plan-conventions.md). Filed
+// ready, so the same shift works it: its PR here is already merged.
 func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
@@ -4844,8 +4874,10 @@ func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 		Issues: map[string]*fakeIssue{
 			"113": {Open: true, SubIssues: 6, SubIssuesCompleted: 6, Body: planFooterLine("docs/designs/foo.md")},
 		},
+		PRs:    map[string]*fakePR{"issue-114": {Number: 9, State: "MERGED"}},
 		Labels: []string{proposedLabel},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 	calls := filepath.Join(t.TempDir(), "gh-calls.log")
 	setFakeEnv(&cfg, fakeGhLogEnv, calls)
 
@@ -4861,8 +4893,11 @@ func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 	if retired == nil {
 		t.Fatalf("no retire issue was filed; issues = %v", st.Issues)
 	}
-	if !slices.Contains(retired.Labels, proposedLabel) {
-		t.Errorf("retire issue labels = %v, want it to carry %q", retired.Labels, proposedLabel)
+	if len(retired.Labels) != 0 {
+		t.Errorf("retire issue labels = %v, want none: filed ready, and this shift has no -label", retired.Labels)
+	}
+	if !strings.Contains(retired.Body, "#113 was the last") {
+		t.Errorf("retire issue body = %q, want it to name the epic that closed", retired.Body)
 	}
 	if !strings.Contains(retired.Body, planFooterPrefix+"docs/designs/foo.md") {
 		t.Errorf("retire issue body = %q, want it to carry the same footer", retired.Body)
@@ -4877,6 +4912,9 @@ func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 	if !strings.Contains(string(argv), "docs: move docs/designs/foo.md to done/ — every issue it proposed is closed") {
 		t.Errorf("no call carried the expected title\ngot:\n%s", argv)
 	}
+	if !strings.Contains(string(argv), "issue-114") {
+		t.Errorf("the shift never looked for the retire issue's PR — it should work it\ngot:\n%s", argv)
+	}
 	want := "retire  #114: docs/designs/foo.md — every issue it proposed is closed"
 	if !strings.Contains(buf.String(), want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, buf.String())
@@ -4884,21 +4922,22 @@ func TestDrainFilesARetireIssueWhenAContainerCloses(t *testing.T) {
 }
 
 // A retire issue already open for the same document — filed by an earlier
-// shift closing a different container naming it — is what the search inside
-// retireOrphanedDoc is supposed to find. Filing a second one would leave two
-// competing "retire this" issues for a human to sort out.
+// shift, still `proposed` from before retire issues were filed ready — is
+// what the sweep finds. Filing a second one would leave two competing
+// "retire this" issues for a human to sort out.
 func TestDrainFilesNoSecondRetireIssueForTheSameDocument(t *testing.T) {
 	t.Parallel()
 	cfg, path := drainConfig(t, "stream", &ghState{
 		Issues: map[string]*fakeIssue{
 			"113": {Open: true, SubIssues: 6, SubIssuesCompleted: 6, Body: planFooterLine("docs/designs/foo.md")},
-			// The retire issue an earlier shift already filed for this same
-			// document — still open, nobody has approved the cleanup yet.
+			// The old body shape, with no marker: known by its opening.
 			"50": {Open: true, Labels: []string{proposedLabel}, Body: "Every issue proposed from docs/designs/foo.md " +
-				"is closed. Retire the document.\n\n" + planFooterLine("docs/designs/foo.md")},
+				"is closed — #40 was the last. Move the document, unchanged: `git mv docs/designs/foo.md " +
+				"docs/designs/done/foo.md`.\n\n" + planFooterLine("docs/designs/foo.md")},
 		},
 		Labels: []string{proposedLabel},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 
 	if err := drain(context.Background(), cfg); err != nil {
 		t.Fatalf("drain: %v", err)
@@ -4925,8 +4964,10 @@ func TestDrainFilesOnlyOneRetireIssueForTwoContainersClosingTogether(t *testing.
 			"113": {Open: true, SubIssues: 6, SubIssuesCompleted: 6, Body: planFooterLine("docs/designs/foo.md")},
 			"200": {Open: true, SubIssues: 3, SubIssuesCompleted: 3, Body: planFooterLine("docs/designs/foo.md")},
 		},
+		PRs:    map[string]*fakePR{"issue-201": {Number: 9, State: "MERGED"}},
 		Labels: []string{proposedLabel},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 
 	if err := drain(context.Background(), cfg); err != nil {
 		t.Fatalf("drain: %v", err)
@@ -4950,34 +4991,33 @@ func TestDrainFilesOnlyOneRetireIssueForTwoContainersClosingTogether(t *testing.
 // The hermetic fake's `issue list --search` has no index lag at all, so it
 // alone cannot prove the previous test is exercising the fix rather than
 // coincidentally passing — the fake would find a moments-ago create either
-// way. This tests the actual guard directly: once a document is in
-// filedThisCall, retireOrphanedDoc must not touch the network at all for it,
-// which is true regardless of what any search would or wouldn't find.
-func TestRetireOrphanedDocSkipsADocumentAlreadyRetiredThisCall(t *testing.T) {
+// way. This tests the actual guard directly: a document already in the
+// shift's filed set gets no trust query and no create, whatever the search
+// says.
+func TestRetireFinishedDocsSkipsADocumentAlreadyRetiredThisShift(t *testing.T) {
 	t.Parallel()
 	cfg, _ := drainConfig(t, "stream", &ghState{
 		Issues: map[string]*fakeIssue{
-			"200": {Open: true, Body: planFooterLine("docs/designs/foo.md")},
+			"200": {Open: false, Body: planFooterLine("docs/designs/foo.md")},
 		},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 	calls := filepath.Join(t.TempDir(), "gh-calls.log")
 	setFakeEnv(&cfg, fakeGhLogEnv, calls)
 
-	filedThisCall := map[string]bool{"docs/designs/foo.md": true}
-	_, ok, err := retireOrphanedDoc(context.Background(), cfg,
-		containerInfo{number: 200, total: 3, completed: 3}, filedThisCall)
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{"docs/designs/foo.md": true})
 	if err != nil {
-		t.Fatalf("retireOrphanedDoc: %v", err)
+		t.Fatalf("retireFinishedDocs: %v", err)
 	}
-	if ok {
-		t.Error("should not have filed a second retire issue for a document this call already retired")
+	if len(got) != 0 {
+		t.Errorf("filed %v, want nothing for a document this shift already retired", got)
 	}
 	argv, err := os.ReadFile(calls)
 	if err != nil {
 		t.Fatalf("reading the gh call log: %v", err)
 	}
-	if strings.Contains(string(argv), "issue list") || strings.Contains(string(argv), "issue create") {
-		t.Errorf("the local memo should have skipped the search and the create entirely\ngot:\n%s", argv)
+	if strings.Contains(string(argv), "graphql") || strings.Contains(string(argv), "issue create") {
+		t.Errorf("the shift's memo should have skipped the trust query and the create\ngot:\n%s", argv)
 	}
 }
 
@@ -4997,6 +5037,7 @@ func TestDrainFilesNoRetireIssueWhileAnotherOpenIssueNamesTheDoc(t *testing.T) {
 		},
 		Labels: []string{proposedLabel},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 
 	if err := drain(context.Background(), cfg); err != nil {
 		t.Fatalf("drain: %v", err)
@@ -5025,6 +5066,7 @@ func TestDrainFilesNoRetireIssueWhenAnotherOpenIssueNamesTheDocByItsPreRenamePat
 		},
 		Labels: []string{proposedLabel},
 	})
+	writeDesign(t, cfg.dir, "foo.md")
 
 	if err := drain(context.Background(), cfg); err != nil {
 		t.Fatalf("drain: %v", err)
