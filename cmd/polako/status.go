@@ -493,6 +493,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	if plans, err := readPlanDocs(ctx, cfg); err == nil {
 		markStaleDrafts(&plans, now)
 		markDriftedDrafts(ctx, cfg, &plans)
+		markRetireVerdicts(ctx, cfg, &plans)
 		snap.plans = plans
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()

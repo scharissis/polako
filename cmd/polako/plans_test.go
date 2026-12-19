@@ -528,19 +528,17 @@ func TestSortPlanDocsOrdersByStateThenPath(t *testing.T) {
 	}
 }
 
-// issue #510: a done plan document moves to docs/designs/done/ (issue
-// #620) — the container route to a retire issue
-// only fires when an epic closes, so a document whose naming issues were all
-// plain gets no automatic nudge. needsYouParts is that nudge.
-func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
+// A done doc no work shift will retire gets one ask naming why, with
+// `polako plan -retire` under it — never a hand git mv.
+func TestNeedsYouNamesADoneDocumentNoShiftRetires(t *testing.T) {
 	t.Parallel()
-	snap := statusSnapshot{plans: planDocsSnapshot{checkout: true, docs: []planDocStatus{
-		{path: "docs/designs/shipped.md", state: planDone},
+	snap := statusSnapshot{plans: planDocsSnapshot{checkout: true, retireLabel: "ready", docs: []planDocStatus{
+		{path: "docs/designs/shipped.md", state: planDone, verdict: retireNotShipped},
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}
 	got := needsYou(snap)
-	if want := "needs you\n  - move docs/designs/shipped.md to docs/designs/done/ and fix inbound links (every issue closed):\n" +
-		"      git mv docs/designs/shipped.md docs/designs/done/"; got != want {
+	if want := "needs you\n  - every issue on docs/designs/shipped.md closed as not planned: retire it if it's dropped:\n" +
+		"      polako plan -retire docs/designs/shipped.md"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 }

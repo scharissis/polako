@@ -310,19 +310,94 @@ func TestRetireSkipsUnfinishedAndArchivedDocs(t *testing.T) {
 	}
 }
 
-// status stops telling a person to git mv a design once a retire issue
-// exists for it: that issue is the queue's to work, or a human closed it.
-func TestPlanDocClausesSkipADocWithARetireIssue(t *testing.T) {
+// status reads the sweep's own verdict for each done doc, in text and -json.
+// A doc the next shift retires, or one with a retire issue already, needs
+// nobody; each other reason is one ask with `polako plan -retire` under it.
+func TestStatusRetireVerdicts(t *testing.T) {
 	t.Parallel()
-	snap := planDocsSnapshot{checkout: true, docs: []planDocStatus{
-		{path: "docs/designs/a.md", state: planDone, closed: []int{1}},
-		{path: "docs/designs/b.md", state: planDone, closed: []int{2}, retire: []int{3}},
-	}}
-	got := strings.Join(needsYouFlat(planDocClauses(snap)), "\n")
-	if !strings.Contains(got, "git mv docs/designs/a.md") {
-		t.Errorf("clauses = %q, want a.md's git mv line", got)
+	for _, tc := range []struct {
+		name    string
+		issues  map[string]*fakeIssue
+		verdict retireVerdict
+		row     string
+		ask     string
+	}{
+		{"files", map[string]*fakeIssue{"1": {Labels: []string{"ready"}, Body: planFooterLine("docs/designs/foo.md")}},
+			retireFiles, "done, retires next shift", ""},
+		{"filed", map[string]*fakeIssue{
+			"1": {Labels: []string{"ready"}, Body: planFooterLine("docs/designs/foo.md")},
+			// Closed: an open one keeps the doc active until it merges.
+			"2": {Labels: []string{"ready"}, StateReason: "NOT_PLANNED", Body: retireIssueBody("docs/designs/foo.md", 0)},
+		}, retireFiled, "done", ""},
+		{"not shipped", map[string]*fakeIssue{"1": {Labels: []string{"ready"}, StateReason: "NOT_PLANNED", Body: planFooterLine("docs/designs/foo.md")}},
+			retireNotShipped, "done", "every issue on docs/designs/foo.md closed as not planned: retire it if it's dropped"},
+		{"no gate label", map[string]*fakeIssue{"1": {Body: planFooterLine("docs/designs/foo.md")}},
+			retireNoGateLabel, "done", "no issue on docs/designs/foo.md carries ready, so no work shift retires it: retire it if it shipped"},
+		{"untrusted only", map[string]*fakeIssue{"1": {Association: "NONE", Labels: []string{"ready"}, Body: planFooterLine("docs/designs/foo.md")}},
+			retireUntrusted, "done", "only outside contributors' issues name docs/designs/foo.md, so no work shift retires it: retire it if it shipped"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg, _ := statusConfigFor(t, &ghState{Issues: tc.issues, Labels: []string{"ready"}})
+			cfg.label = "ready"
+			writeDesign(t, cfg.dir, "foo.md")
+
+			snap, err := readStatus(context.Background(), cfg, statusNow)
+			if err != nil {
+				t.Fatalf("readStatus: %v", err)
+			}
+			var foo *planDocStatus
+			for i := range snap.plans.docs {
+				if snap.plans.docs[i].path == "docs/designs/foo.md" {
+					foo = &snap.plans.docs[i]
+				}
+			}
+			if foo == nil || foo.verdict != tc.verdict {
+				t.Fatalf("foo.md = %+v, want verdict %q", foo, tc.verdict)
+			}
+
+			var out strings.Builder
+			printPlanDocs(&out, report{}, snap.plans)
+			if !strings.Contains(out.String(), "docs/designs/foo.md  "+tc.row+"\n") {
+				t.Errorf("row for foo.md isn't %q:\n%s", tc.row, out.String())
+			}
+			asks := needsYouFlat(planDocClauses(snap.plans))
+			if tc.ask == "" {
+				if len(asks) != 0 {
+					t.Errorf("asks = %q, want none", asks)
+				}
+			} else if want := []string{tc.ask + ": `polako plan -retire docs/designs/foo.md`"}; !slices.Equal(asks, want) {
+				t.Errorf("asks = %q, want %q", asks, want)
+			}
+			if got := strings.Join(asks, "\n"); strings.Contains(got, "git mv") {
+				t.Errorf("asks = %q, want no git mv", got)
+			}
+
+			docs := statusDocFrom(cfg, snap).Plans.Docs
+			if len(docs) != 1 || docs[0].Retire != string(tc.verdict) {
+				t.Errorf("-json docs = %+v, want retire %q", docs, tc.verdict)
+			}
+		})
 	}
-	if strings.Contains(got, "docs/designs/b.md") {
-		t.Errorf("clauses = %q, want no line for b.md: it has a retire issue", got)
+}
+
+// With nothing done, status asks GitHub nothing more; a query that fails
+// leaves the verdict unknown and still asks, rather than dropping the doc.
+func TestStatusRetireVerdictsQueryOnlyWhenDone(t *testing.T) {
+	t.Parallel()
+	plans := planDocsSnapshot{checkout: true, docs: []planDocStatus{{path: "docs/designs/a.md", state: planActive, open: []int{1}}}}
+	markRetireVerdicts(context.Background(), config{}, &plans)
+	if plans.docs[0].verdict != "" {
+		t.Errorf("verdict = %q, want none for an active doc", plans.docs[0].verdict)
+	}
+
+	plans = planDocsSnapshot{checkout: true, docs: []planDocStatus{{path: "docs/designs/a.md", state: planDone, closed: []int{1}}}}
+	markRetireVerdicts(context.Background(), config{}, &plans) // no repo: retireFacts errors
+	if plans.docs[0].verdict != retireUnknown {
+		t.Fatalf("verdict = %q, want unknown", plans.docs[0].verdict)
+	}
+	ask, ok := retireAsk(plans.docs[0], "")
+	if !ok || !slices.Equal(ask.cmds, []string{"polako plan -retire docs/designs/a.md"}) {
+		t.Errorf("ask = %+v, want a plan -retire ask", ask)
 	}
 }
