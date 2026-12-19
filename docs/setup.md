@@ -10,7 +10,8 @@ polako setup -dir ../my-project
 
 On a terminal it prints a checklist. Rows sit under Required, Recommended
 and Optional, one line each: `✓` ok, `X` missing and required, `!` missing
-and recommended (or a check nobody could answer), `-` optional and off. A
+and recommended, ok with a warning, or a check nobody could answer, `-`
+optional and off. A
 row that isn't ok gets its fix on the next line, the command in cyan:
 
 ```
@@ -20,7 +21,7 @@ Required
   ✓ claude
   ✓ gh
   ✓ git
-  ✓ gh repo view
+  ! gh repo view
     PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
   ✓ Issues enabled
   ✓ origin/HEAD

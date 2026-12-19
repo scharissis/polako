@@ -89,11 +89,9 @@ func setupChecklistRow(rpt report, r setupRow) []string {
 	switch {
 	case detail == "":
 		return []string{first}
-	case r.status == setupOK && setupOff(r):
+	case r.status == setupOK && !r.warn && !strings.ContainsAny(detail, " \t"):
 		return []string{first + "  " + rpt.dim(detail)}
-	case r.status == setupOK && !strings.ContainsAny(detail, " \t"):
-		return []string{first + "  " + rpt.dim(detail)}
-	case r.status == setupOK:
+	case r.status == setupOK && !r.warn:
 		return []string{first, markIndent + markIndent + rpt.dim(detail)}
 	default:
 		return []string{first, markIndent + markIndent + setupCommands(rpt, detail)}
@@ -101,13 +99,13 @@ func setupChecklistRow(rpt report, r setupRow) []string {
 }
 
 // setupMark is gh's vocabulary again (see the marks in ui.go): ✓ ok, X a
-// required row missing, ! a recommended one missing or a check nobody could
-// answer, - an optional one left off.
+// required row missing, ! a recommended one missing, an ok row with a
+// warning, or a check nobody could answer, - an optional one left off.
 func setupMark(rpt report, r setupRow) string {
 	switch {
 	case r.optional && (r.status == setupMissing || setupOff(r)):
 		return rpt.dim(markAside)
-	case r.status == setupOK:
+	case r.status == setupOK && !r.warn:
 		return rpt.style.wrap("\x1b[32m", markSuccess)
 	case r.status == setupMissing && r.required:
 		return rpt.style.wrap("\x1b[31m", markError)
@@ -116,10 +114,11 @@ func setupMark(rpt report, r setupRow) string {
 	}
 }
 
-// setupOff is the claims row reading off: ok, since a solo repo is ready,
-// but not something it has.
+// setupOff is the claims row reading plain off: ok, since a solo repo is
+// ready, but not something it has. An off with a hint or a warning after it
+// is a warn row instead.
 func setupOff(r setupRow) bool {
-	return r.name == claimsRowName && r.status == setupOK && strings.HasPrefix(r.detail, claimsOffDetail)
+	return r.name == claimsRowName && r.status == setupOK && r.detail == claimsOffDetail
 }
 
 // setupCommandWords start a detail that is itself a command to paste.

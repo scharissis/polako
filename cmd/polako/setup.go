@@ -184,7 +184,9 @@ func setupConfig(opt setupOptions) (config, error) {
 // a row whose "missing" state fails the whole report — see setupFailed.
 // optional marks one a ready repo can go without on purpose; the rest are
 // recommended. Both only pick the checklist group (setup_render.go). isLabel
-// marks a label's row, whose name is the label itself.
+// marks a label's row, whose name is the label itself. warn marks an ok row
+// whose detail still needs acting on, so the checklist marks it ! rather
+// than ✓.
 type setupRow struct {
 	name     string
 	status   string
@@ -192,6 +194,7 @@ type setupRow struct {
 	required bool
 	optional bool
 	isLabel  bool
+	warn     bool
 }
 
 const (
@@ -393,10 +396,11 @@ func readSetupRepoView(ctx context.Context, cfg config) (setupRepoViewResult, er
 // never refuses anything itself.
 func setupRepoOKRow(view setupRepoView, label string) setupRow {
 	detail := view.Visibility
-	if err := queueGate(view.Visibility, label, false, ""); err != nil {
+	err := queueGate(view.Visibility, label, false, "")
+	if err != nil {
 		detail += " — " + err.Error()
 	}
-	return setupRow{name: "gh repo view", status: setupOK, detail: detail}
+	return setupRow{name: "gh repo view", status: setupOK, detail: detail, warn: err != nil}
 }
 
 func setupIssuesEnabledRow(result setupRepoViewResult) setupRow {

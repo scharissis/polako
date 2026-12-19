@@ -121,7 +121,7 @@ func readLabelDef(ctx context.Context, cfg config, repoGap string, l labelDef) s
 		return setupRow{name: l.name, status: setupMissing, required: l.required,
 			detail: fmt.Sprintf("gh label create %s --color %s --description %q", l.name, l.color, l.description)}
 	case l.isGateLabel && desc != gateLabelDescription:
-		return setupRow{name: l.name, status: setupOK, required: l.required, detail: unmarkedGateLabelDetail}
+		return setupRow{name: l.name, status: setupOK, required: l.required, detail: unmarkedGateLabelDetail, warn: true}
 	default:
 		return setupRow{name: l.name, status: setupOK, required: l.required}
 	}

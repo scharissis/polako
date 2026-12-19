@@ -34,16 +34,17 @@ func setupClaimsRows(ctx context.Context, cfg config, repoGap string, permission
 	}
 	switch mode {
 	case claimsGateNamed:
-		return []setupRow{{name: claimsRowName, status: setupOK,
+		return []setupRow{{name: claimsRowName, status: setupOK, warn: true,
 			detail: "off — the " + claimsLabel + " label is the gate label; rename it to turn claims on"}}
 	case claimsUnmarked:
-		return []setupRow{{name: claimsRowName, status: setupOK, detail: claimsUnmarkedDetail}}
+		return []setupRow{{name: claimsRowName, status: setupOK, detail: claimsUnmarkedDetail, warn: true}}
 	case claimsOff:
-		detail := claimsOffDetail
+		row := setupRow{name: claimsRowName, status: setupOK, detail: claimsOffDetail}
 		if prs, err := listPolakoPRs(ctx, cfg); err == nil && someoneElseRunsPolako(ctx, cfg, prs) {
-			detail += " — " + claimsOffHint
+			row.detail += " — " + claimsOffHint
+			row.warn = true
 		}
-		return []setupRow{{name: claimsRowName, status: setupOK, detail: detail}}
+		return []setupRow{row}
 	}
 	const assign = "can assign issues"
 	login, why := claimsAccount(ctx, cfg, permission)

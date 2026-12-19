@@ -91,6 +91,30 @@ Optional
 	}
 }
 
+// An ok row that still needs acting on — the public-repo gate, an unmarked
+// gate label, claims off with a hint — is marked ! with its detail in full,
+// never ✓ or a dimmed - .
+func TestSetupChecklistMarksOkRowsThatWarn(t *testing.T) {
+	t.Parallel()
+	rows := []setupRow{
+		{name: "gh repo view", status: setupOK, required: true, warn: true, detail: "PUBLIC — pass -label"},
+		{name: claimsRowName, status: setupOK, optional: true, warn: true,
+			detail: claimsOffDetail + " — turn on claims with `polako setup -apply`"},
+	}
+	var out strings.Builder
+	rpt := report{tty: true, style: styler{on: true}}
+	renderSetup(&out, rpt, config{repo: "example/repo"}, rows, "polako work -dir /x -dry-run")
+	got := out.String()
+	for _, want := range []string{
+		"\x1b[33m!\x1b[0m gh repo view\n    PUBLIC — pass -label\n",
+		"\x1b[33m!\x1b[0m Claims\n    Off — turn on claims with \x1b[36mpolako setup -apply\x1b[0m\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("checklist lacks %q:\n%q", want, got)
+		}
+	}
+}
+
 // With colour on, the marks take their colours and every command is cyan:
 // a whole-command fix, a backticked span, and the next line.
 func TestSetupChecklistColoursCommands(t *testing.T) {
