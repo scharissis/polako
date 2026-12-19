@@ -320,7 +320,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		PRs:           prs,
 		UndetailedPRs: nonNilSlice(snap.undetailed),
 		Unattended:    unattended,
-		NeedsYou:      nonNilSlice(needsYouParts(snap)),
+		NeedsYou:      nonNilSlice(needsYouFlat(needsYouParts(snap))),
 		Notes:         nonNilSlice(snap.notes),
 		Plans: statusDocPlans{
 			Docs: nonNilSlice(planDocs), Gone: nonNilSlice(gone), Truncated: snap.plans.truncated,

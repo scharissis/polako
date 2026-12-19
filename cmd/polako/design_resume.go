@@ -180,6 +180,7 @@ func mergeQueue(a, b []int) []int {
 
 // designResumeHint is status's needs-you clause for a design request waiting
 // on an answer: who picks it up once you reply.
-func designResumeHint(issue int) string {
-	return fmt.Sprintf("reply on #%d — the next polako work shift picks it up, or run polako design -issue %d", issue, issue)
+func designResumeHint(issue int) needsYouAsk {
+	return needsYouAsk{say: fmt.Sprintf("reply on #%d — the next polako work shift picks it up, or resume it now", issue),
+		cmds: []string{designRunCommand(issue)}}
 }

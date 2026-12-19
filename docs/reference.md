@@ -249,22 +249,27 @@ open prs on issue branches
 needs you
   - reply on #9
   - review and merge PR #58
-  - grant Bash(echo:*) or fix the skill, then polako unpark #5
+  - grant Bash(echo:*) or fix the skill, then clear the park:
+      polako unpark -apply 5
   - curate #27, #28 (drop proposed to queue them)
-  - run polako design -issue 31 to write its design doc
+  - write #31's design doc:
+      polako design -issue 31
 ```
 
-`held back` names an otherwise-ready issue behind an open `blockedBy`
-dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `run polako design -issue N to write its design doc`, or `reply on #N — the next polako work shift picks it up, or run polako design -issue N` when it's awaiting an answer. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out. With [claims](teams.md) on, a `taken` row lists issues someone else holds, with their assignees: `#12 (alice), #13 (carol, by hand)`; `next` puts your own claims first, a teammate's question still shows in `reply on`, and a teammate's broken PR gets the unattended clause with the hand-over: ``PR #61 (alice's #12) has failed checks for 3h, nothing pushed — `gh issue edit 12 --remove-assignee alice --add-assignee @me` hands it to your shift``.
+A command sits on its own line under its ask, indented with spaces only, so
+the whole line pastes into a shell as printed. On a terminal it's cyan.
 
-Below that table, `design docs` adds one row per file under `docs/designs/`: state derived from the naming issues (`docs/designs/done/plan-conventions.md`'s table), their `(completed/total closed)` container epics and open children (shape in the JSON example below), and a `gone` line for a footer naming a deleted document. A file under `docs/designs/done/` is always `done`. Rows sort `active`, `proposed`, `draft`, `done`, then path. A closed container renders `#321 (closed)`, not the open-container wording. The `gone` line names only a deleted document with an open issue still naming it, by that issue; the rest collapse into `(N deleted plans, every issue closed)` — `-json` always keeps the full issue list plus a per-document `open` count. A hand-filed issue that links the doc by path counts too, unless it's labelled `design`, is a retire issue, or wasn't opened by an `OWNER`, `MEMBER` or `COLLABORATOR`. One capped `gh issue list` call for the footers and one GraphQL search for the links; a link search that fails or passes 100 issues prints a note and names no draft (`links_incomplete` in `-json`). A `done` document not yet under `done/` gets a `needs you` clause: `git mv docs/designs/foo.md docs/designs/done/ and fix inbound links (every issue closed)`. A `draft` gets one naming `polako plan -design <doc>`, newest draft first by last commit. With no open issue at all, `next` and `work`'s last line say how to fill it, naming the newest draft.
+`held back` names an otherwise-ready issue behind an open `blockedBy`
+dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `write #N's design doc`, or `reply on #N — the next polako work shift picks it up, or resume it now` when it's awaiting an answer, each with `polako design -issue N` under it. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out. With [claims](teams.md) on, a `taken` row lists issues someone else holds, with their assignees: `#12 (alice), #13 (carol, by hand)`; `next` puts your own claims first, a teammate's question still shows in `reply on`, and a teammate's broken PR gets the unattended clause with the hand-over: `PR #61 (alice's #12) has failed checks for 3h, nothing pushed — hand it to your shift`, with `gh issue edit 12 --remove-assignee alice --add-assignee @me` under it.
+
+Below that table, `design docs` adds one row per file under `docs/designs/`: state derived from the naming issues (`docs/designs/done/plan-conventions.md`'s table), their `(completed/total closed)` container epics and open children (shape in the JSON example below), and a `gone` line for a footer naming a deleted document. A file under `docs/designs/done/` is always `done`. Rows sort `active`, `proposed`, `draft`, `done`, then path. A closed container renders `#321 (closed)`, not the open-container wording. The `gone` line names only a deleted document with an open issue still naming it, by that issue; the rest collapse into `(N deleted plans, every issue closed)` — `-json` always keeps the full issue list plus a per-document `open` count. A hand-filed issue that links the doc by path counts too, unless it's labelled `design`, is a retire issue, or wasn't opened by an `OWNER`, `MEMBER` or `COLLABORATOR`. One capped `gh issue list` call for the footers and one GraphQL search for the links; a link search that fails or passes 100 issues prints a note and names no draft (`links_incomplete` in `-json`). A `done` document not yet under `done/` gets a `needs you` clause: `move docs/designs/foo.md to docs/designs/done/ and fix inbound links (every issue closed)`, with `git mv docs/designs/foo.md docs/designs/done/` under it. Drafts share one clause, with a `polako plan -design <doc>` line per draft, newest first by last commit. With no open issue at all, `next` and `work`'s last line say how to fill it, naming the newest draft.
 
 What it prints is what a shift starting right now would do next, the same
 thing a running shift is already doing. It reports **state, not liveness** —
 never asking whether a shift is running — so it's useful from a laptop about
 a shift running on a server. The closing `needs you` block, one ask per line, is the point of
 the whole thing — items only a person can move. A PR polako would remediate
-itself (conflicting, red, or an unanswered review) is deliberately not on it: that's still polako's job — until it has sat broken over an hour with nothing pushed and its issue isn't parked. A running shift would have fixed or parked it by then (`-max-issue-time` caps a fix run too), so it gets a clause: ``PR #61 has failed checks for 3h, nothing pushed — `polako work` would fix it``, or ``gets to it after #N`` when a shift would take #N first and wait on it. Broken-since is the failing check's finish time (the last commit's when GitHub gives none), the review's, or for a conflict the last commit's — the earliest it could have started, so a conflict's age can read high. A parked issue's comment naming a category gets its own clause instead of the batched one; a hand-labelled park keeps today's line. `polako unpark`'s own read, reused.
+itself (conflicting, red, or an unanswered review) is deliberately not on it: that's still polako's job — until it has sat broken over an hour with nothing pushed and its issue isn't parked. A running shift would have fixed or parked it by then (`-max-issue-time` caps a fix run too), so it gets a clause: `PR #61 has failed checks for 3h, nothing pushed — a shift would fix it`, with `polako work` under it, or `a shift gets to it after #N` when a shift would take #N first and wait on it. Broken-since is the failing check's finish time (the last commit's when GitHub gives none), the review's, or for a conflict the last commit's — the earliest it could have started, so a conflict's age can read high. A parked issue's comment naming a category gets its own clause instead of the batched one; a hand-labelled park keeps today's line. `polako unpark`'s own read, reused.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -326,8 +331,8 @@ polako status -json | jq .
   "needs_you": [
     "reply on #9",
     "review and merge PR #58",
-    "grant Bash(echo:*) or fix the skill, then polako unpark #5",
-    "curate #27, #28 (drop proposed to queue them)", "run polako design -issue 31"
+    "grant Bash(echo:*) or fix the skill, then clear the park: `polako unpark -apply 5`",
+    "curate #27, #28 (drop proposed to queue them)", "write #31's design doc: `polako design -issue 31`"
   ], "notes": [],
   "plans": { "docs": [{ "path": "docs/designs/backlog-fill.md", "state": "active", "open_children": 4, "containers": [{ "issue": 101, "total": 6, "completed": 2, "finished": false, "held": false, "closed": false }] }, { "path": "docs/designs/epic.md", "state": "done", "open_children": 0, "containers": [{ "issue": 202, "total": 3, "completed": 3, "finished": true, "held": false, "closed": true }] }], "gone": [{ "path": "docs/designs/dropped.md", "issues": [88, 91], "open": 1 }], "truncated": false, "links_incomplete": false },
   "plan": "plan: session 42%, week 52% (resets Sep 2, 6pm) — polako was 29% of the last 24h", "published": "0.24.0", "last_shift": { "shift": "3f9a1c20", "started": "2026-09-21T02:10:00Z", "span_seconds": 22320, "merged": 4, "parked": 1, "cost_usd": 31.2, "models": ["claude-sonnet-5"] }
@@ -339,7 +344,7 @@ you:` line — the same snapshot the text report renders, field for field:
 `queue` holds the same lists, `next` names the issue a shift would pick
 up and why, `prs` matches the text columns exactly (`not read` for a PR past
 the twenty-PR cap; `unknown` means gh doesn't know), and `needs_you` is the
-closing line's clauses as an array; `notes` names a missing `-label`, or [claims](setup.md#claims-several-people-one-backlog) off while another account's polako PR is open.
+closing block's asks as an array, one line each, its commands in backticks after a colon; `notes` names a missing `-label`, or [claims](setup.md#claims-several-people-one-backlog) off while another account's polako PR is open.
 `unattended` is `{ "pr", "issue", "reason", "broken_seconds" }` per PR broken over an hour with nothing pushed — `reason` is `"checks"`, `"conflict"`, `"review"` or `"comment"` — plus `holder` when a teammate's claim holds the issue. `queue.taken` is `{ "issue", "holder", "assignees", "by_hand", "awaiting_answer" }`, the `taken` row's issues; `holder` is `""` when `by_hand`; `[]` with claims off.
 `scope.source` is `"flag"`, `"env"` or `"github"` — where `scope.label` came
 from, the last one meaning `status` found it itself via `setup`'s
@@ -453,8 +458,8 @@ commits` (pushed, no PR), or `starts over — nothing was pushed`. A
 `checks_remediation` park still red warns it will likely park again, so fix
 the branch first. Each names a next step per category, `read the thread`
 with none. A parked `design` request names the verb that works it, `polako
-design -issue 7 resumes issue-7 from its 2 commits`; `status` ends `polako
-unpark 7, then polako design -issue 7`.
+design -issue 7 resumes issue-7 from its 2 commits`; `status` lists `polako
+unpark -apply 7` and `polako design -issue 7` under it.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |

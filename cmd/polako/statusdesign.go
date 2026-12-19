@@ -18,13 +18,14 @@ func designLine(design []designInfo) string {
 // starts one, so a fresh request is the operator's to start; one a design run
 // stopped to ask about needs only the answer, since a work shift resumes it
 // (design_resume.go).
-func designClauses(design []designInfo) []string {
-	parts := make([]string, 0, len(design))
+func designClauses(design []designInfo) []needsYouAsk {
+	parts := make([]needsYouAsk, 0, len(design))
 	for _, d := range design {
 		if d.awaiting {
 			parts = append(parts, designResumeHint(d.number))
 		} else {
-			parts = append(parts, fmt.Sprintf("run polako design -issue %d to write its design doc", d.number))
+			parts = append(parts, needsYouAsk{say: fmt.Sprintf("write #%d's design doc", d.number),
+				cmds: []string{designRunCommand(d.number)}})
 		}
 	}
 	return parts
@@ -35,14 +36,14 @@ func designClauses(design []designInfo) []string {
 // out — so every form ends with designRunCommand, the same verb unpark's
 // next-shift line names (parkNextShift). It never joins the batched "drop
 // needs-human to requeue" clause, since there is no queue to go back to.
-func parkedDesignClause(it parkListItem) string {
-	then := fmt.Sprintf("polako unpark %d, then %s", it.issue, designRunCommand(it.issue))
+func parkedDesignClause(it parkListItem) needsYouAsk {
+	cmds := []string{unparkCommand(it.issue), designRunCommand(it.issue)}
 	if len(it.entries) > 0 {
-		return fmt.Sprintf("%s, then %s", it.grantClause(), then)
+		return needsYouAsk{say: it.grantClause() + ", then clear the park and rerun it", cmds: cmds}
 	}
 	clause, ok := parkNeedsYouClause[it.category]
 	if !ok {
 		clause = "is a parked design request"
 	}
-	return fmt.Sprintf("#%d %s — %s", it.issue, clause, then)
+	return needsYouAsk{say: fmt.Sprintf("#%d %s — clear the park and rerun it", it.issue, clause), cmds: cmds}
 }

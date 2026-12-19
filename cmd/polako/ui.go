@@ -320,6 +320,10 @@ func (r report) bold(s string) string { return r.style.wrap("\x1b[1m", s) }
 // lines: present, but not what the eye should land on first.
 func (r report) dim(s string) string { return r.style.dim(s) }
 
+// command marks a line meant to be pasted into a shell: cyan, a colour the
+// palette gives no other meaning, so it can't read as a warning or a win.
+func (r report) command(s string) string { return r.style.wrap("\x1b[36m", s) }
+
 // attentionMarkers are the cell contents worth an eye: a failing check, a
 // review still blocking, a park, an unreviewed proposal, or a state nobody
 // looked up. Substring match because a cell can carry more than the marker

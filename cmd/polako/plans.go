@@ -310,8 +310,8 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 // planDocClauses is status's `needs you` clauses for design docs.
-func planDocClauses(plans planDocsSnapshot) []string {
-	var parts []string
+func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
+	var parts []needsYouAsk
 	// A done design moves to docs/designs/done/
 	// (docs/designs/done/plan-conventions.md). A work shift files a retire
 	// issue for it (retire.go); until one exists — no shift has run since, or
@@ -319,16 +319,28 @@ func planDocClauses(plans planDocsSnapshot) []string {
 	// row like any other, or a human closed it and said no.
 	for _, d := range plans.docs {
 		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
-			parts = append(parts, fmt.Sprintf(
-				"git mv %s %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir))
+			parts = append(parts, needsYouAsk{
+				say:  fmt.Sprintf("move %s to %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir),
+				cmds: []string{fmt.Sprintf("git mv %s %s/", d.path, planDocsDoneDir)},
+			})
 		}
 	}
 	// A draft is a design merged into the checkout with nothing proposed from
-	// it yet (issue #736). Only a person starts that `plan` run.
-	for _, d := range draftDocs(plans) {
-		parts = append(parts, fmt.Sprintf("run polako plan -design %s to propose tickets from this draft", d))
+	// it yet (issue #736). Only a person starts that `plan` run. One ask for
+	// them all: the sentence is the same for every draft, and only the
+	// commands differ.
+	drafts := draftDocs(plans)
+	if len(drafts) == 0 {
+		return parts
 	}
-	return parts
+	ask := needsYouAsk{say: "propose tickets from this draft"}
+	if len(drafts) > 1 {
+		ask.say = "propose tickets from these drafts, one run each, newest first"
+	}
+	for _, d := range drafts {
+		ask.cmds = append(ask.cmds, "polako plan -design "+d)
+	}
+	return append(parts, ask)
 }
 
 // draftDocs is every design doc with nothing proposed from it yet, by path.

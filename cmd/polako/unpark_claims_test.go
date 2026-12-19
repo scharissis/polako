@@ -145,7 +145,7 @@ func TestStatusTrustsTheClaimHoldersParkComment(t *testing.T) {
 			t.Fatalf("readStatus: %v", err)
 		}
 		got := needsYou(snap)
-		clause := fmt.Sprintf("#12 %s — polako unpark 12", parkNeedsYouClause[parkBudget])
+		clause := fmt.Sprintf("#12 %s:\n      polako unpark -apply 12", parkNeedsYouClause[parkBudget])
 		if strings.Contains(got, clause) != c.want {
 			t.Errorf("park by %s: needsYou = %q, want clause %q: %v", c.author, got, clause, c.want)
 		}

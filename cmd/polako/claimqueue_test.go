@@ -94,8 +94,8 @@ func TestUnattendedHandOverRemovesEveryAssignee(t *testing.T) {
 	t.Parallel()
 	u := unattendedPR{number: 61, issue: 12, reason: brokenChecks, broken: 3 * time.Hour,
 		holder: "alice", assignees: []string{"alice", "carol"}}
-	want := "`gh issue edit 12 --remove-assignee alice,carol --add-assignee @me`"
-	if got := unattendedClause(u, 0); !strings.Contains(got, want) {
+	want := "gh issue edit 12 --remove-assignee alice,carol --add-assignee @me"
+	if got := unattendedClause(u, 0).cmds; !slices.Contains(got, want) {
 		t.Errorf("clause = %q, want it to contain %q", got, want)
 	}
 }
@@ -274,7 +274,7 @@ func TestStatusShowsTakenIssues(t *testing.T) {
 		"taken", "2 issues — #12 (alice), #13 (carol, by hand)",
 		"reply on #13",
 		"PR #61 (alice's #12) has failed checks for 2h",
-		"`gh issue edit 12 --remove-assignee alice --add-assignee @me` hands it to your shift",
+		"hand it to your shift:\n      gh issue edit 12 --remove-assignee alice --add-assignee @me",
 		"fix PR #62 (worked by hand, so no polako will)",
 	} {
 		if !strings.Contains(text, want) {
