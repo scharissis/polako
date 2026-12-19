@@ -32,6 +32,12 @@
 # Matches are tested with here-strings rather than `... | grep -q`, because
 # under pipefail a grep that matches early leaves the producer with SIGPIPE and
 # the pipeline reporting 141 - a passing check read as a failing one.
+#
+# A match against the binary's own prose ignores case (grep -i), the way
+# smoke.ps1's -match does: the binary says its lines in sentence case, and a
+# capital letter is a style change, not a broken release. smoke_test.go holds
+# each phrase to what the binary prints, so a reworded line fails its own PR's
+# tests instead of a publish.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -307,7 +313,7 @@ fi
 
 if [ -n "$drain" ]; then
   mkdir -p "$tmp/metrics"
-  if out=$("$drain" stats -metrics "$tmp/metrics" 2>&1) && grep -q "no run data" <<<"$out"; then
+  if out=$("$drain" stats -metrics "$tmp/metrics" 2>&1) && grep -qi "no run data" <<<"$out"; then
     ok "\`stats\` reads an empty run-data directory"
   else
     bad "\`stats\` failed on an empty run-data directory" "$(head -1 <<<"$out")"
@@ -438,12 +444,12 @@ else
   # -metrics off keeps smoke runs out of the real run data.
   smokeLabel="__${name}-smoke__"
   if out=$("$drain" work -dir . -label "$smokeLabel" -dry-run -metrics off 2>&1); then
-    refusals=$(grep 'a real run would refuse' <<<"$out" | grep -vF "$smokeLabel")
+    refusals=$(grep -i 'a real run would refuse' <<<"$out" | grep -vF "$smokeLabel")
     if [ -n "$refusals" ]; then
       bad "preflight would refuse a real run" "$(head -1 <<<"$refusals")"
-    elif grep -q "version skew" <<<"$out"; then
+    elif grep -qi "version skew" <<<"$out"; then
       bad "the binary and the plugin disagree on a version" \
-        "$(grep -m1 'version skew' <<<"$out")"
+        "$(grep -m1 -i 'version skew' <<<"$out")"
     else
       ok "binary $version and plugin $version agree - no skew warning"
     fi
