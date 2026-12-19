@@ -41,6 +41,45 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The About text isn't a file, so nothing else notices when it drifts
+      # from the README. Warn only: editing the description needs a token
+      # with admin rights this workflow doesn't hold, and a stale sidebar is
+      # no reason to hold back a release. The first sentence is the README's
+      # first prose paragraph up to its first period —
+      # readmeFirstSentence in readme_test.go reads it the same way.
+      - name: check the About text
+        continue-on-error: true
+        run: |
+          readme=$(awk '/^$/ { if (p != "") exit; next }
+                        /^[#[<!]/ { if (p == "") next }
+                        { p = p (p == "" ? "" : " ") $0 }
+                        END { print p }' README.md)
+          want=${readme%%.*}.
+          if ! got=$(gh api "repos/$GITHUB_REPOSITORY" --jq .description); then
+            echo "::warning::couldn't read the repo's About text; check it by hand against README.md's first sentence"
+            exit 0
+          fi
+          if [ "$got" != "$want" ]; then
+            echo "::warning::the About text doesn't match README.md's first sentence — the job summary has the fix"
+            # Single-quoted, with any ' escaped, so the pasted command sets
+            # the sentence as written: a ", $ or backtick in the README
+            # can't split it or run anything.
+            quoted=${want//\'/\'\\\'\'}
+            {
+              echo "### The About text is stale"
+              echo
+              echo "It reads: $got"
+              echo
+              echo "README.md starts: $want"
+              echo
+              echo "To match it:"
+              echo
+              echo '```bash'
+              echo "gh repo edit $GITHUB_REPOSITORY --description '$quoted'"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: pick the next version
         id: version
         env:
