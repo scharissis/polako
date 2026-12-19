@@ -142,6 +142,11 @@ func TestPlanDocsClosedLinksNeverMakeADocDone(t *testing.T) {
 		!slices.Equal(mentionAsk[0].cmds, []string{"polako plan -design docs/designs/mentioned.md"}) {
 		t.Errorf("mention asks = %+v, want one: %q", mentionAsk, wantSay)
 	}
+	// The empty-backlog hint has no room for the warning, so it names the
+	// draft nobody mentions instead.
+	if hint := fillBacklogHint(cfg.dir, snap); hint != "fill it with `polako plan -design docs/designs/quoted.md`" {
+		t.Errorf("fillBacklogHint = %q, want quoted.md, never mentioned.md", hint)
+	}
 }
 
 func TestMentionsNote(t *testing.T) {
