@@ -219,6 +219,11 @@ type shift struct {
 	// knew and no more, same as any other "ends before it re-lists" exit;
 	// the next shift's own first pass says the rest.
 	lastContainers []containerInfo
+	// titles is every issue's cleaned title (cleanTitle) as the listings
+	// found it, for the exit summary and the footer. Kept across passes, so a
+	// merged issue gone from the latest listing is still named. Never written
+	// to run data.
+	titles map[int]string
 	// authFailures counts pickups whose own fetch couldn't authenticate, for
 	// the exit summary's one auth line. authStreak is the same, in a row: any
 	// pickup whose fetch worked resets it, and authHold stops the shift when
@@ -256,6 +261,20 @@ func newShift(cfg config) *shift {
 	}
 }
 
+// noteTitles keeps what a listing said each issue is called, and tells the
+// footer.
+func (s *shift) noteTitles(detail map[int]issueDetail) {
+	if s.titles == nil {
+		s.titles = make(map[int]string, len(detail))
+	}
+	for n, d := range detail {
+		if d.title != "" {
+			s.titles[n] = d.title
+		}
+	}
+	s.cfg.sink().liveTitles(s.titles)
+}
+
 // retire runs the retire sweep (retire.go) and keeps what it filed.
 func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bool, err error) {
 	s.retireDue = false
@@ -271,18 +290,15 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 func (s *shift) finish(ctx context.Context, err error) error {
 	s.cfg.sink().liveIssue(0, s.cfg.repo, 0) // the summary is history; nothing is happening now
 	results := append(s.results, stillWaiting(s.states)...)
-	lines := drainSummary(results, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
+	lines := drainSummary(results, s.titles, s.cfg.repo, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
 	// results. A shift that only ever held stops on an error that says the
 	// same thing, so it needs no line of its own.
 	if s.authFailures > 0 && len(results) > 0 {
-		lines = slices.Insert(lines, 1, authSummaryLine(s.authFailures))
+		lines = slices.Insert(lines, 1, summaryLine{sevProgress, authSummaryLine(s.authFailures)})
 	}
-	if len(lines) > 0 {
-		s.cfg.narrate(sevSection, "%s", lines[0]) // the shift's own closing heading
-		for _, line := range lines[1:] {
-			s.cfg.logf("%s", line)
-		}
+	for _, l := range lines {
+		s.cfg.narrate(l.sev, "%s", l.text)
 	}
 	// A drain that ended before the backlog did needs somebody. Ctrl+C is
 	// the exception rather than an oversight: whoever pressed it is at the
@@ -357,6 +373,7 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 		return 0, false, err
 	}
 	s.lastContainers = q.containers
+	s.noteTitles(q.detail)
 	s.stepBackFromPutDown(ctx, q.taken)
 	// Log only: every pass lists the same held-back issues again, and most
 	// passes pick something anyway, often the blocker itself. The terminal
@@ -556,197 +573,6 @@ func sessionSpend(results []issueResult, states map[int]*issueState) float64 {
 		total += st.tally.costUSD
 	}
 	return total
-}
-
-// stillWaiting is what the summary owes an operator about the issues this drain
-// put down: each one is flagged on GitHub and waiting on them, and an exit that
-// does not name them reads as though they were never reached.
-func stillWaiting(states map[int]*issueState) []issueResult {
-	var out []issueResult
-	for issue, st := range states {
-		if st.awaiting {
-			out = append(out, spend(st, issueResult{issue: issue, awaiting: true}))
-		}
-	}
-	slices.SortFunc(out, func(a, b issueResult) int { return a.issue - b.issue })
-	return out
-}
-
-// drainSummary is what the process says on its way out: what merged, what is
-// still waiting on an answer, what was parked and why, and how long it all
-// took. Returned as lines rather than one blob so each carries the log's own
-// timestamp.
-//
-// The waiting clause appears only when there is something in it. Most drains
-// have nothing waiting, and a bucket that is empty on every ordinary run is
-// noise in the one line an operator actually reads. Dollars come and go the
-// same way: a drain that spent nothing — one that only waited on a PR an
-// earlier process opened — would otherwise report "$0.00 spent", which reads
-// as a free backlog rather than as an absent number.
-//
-// closed is the containers this shift closed itself; containers is the most
-// recent listing the drain made. An epic earns a line either way, but a
-// different one: "closed it" for one polako closed, and the older "close it
-// when the design is satisfied" for one still open at the last look — which,
-// now that a finished unheld container is closed on sight, means one a human
-// held with needs-human or proposed (or, rarely, one whose close failed and
-// was already warned about). Scope is decided upstream: a container outside
-// `-label` was in neither set to begin with. A container closed just before a
-// stop that skips the re-list is in both — named once, from closed.
-//
-// retired is the retire issues (retire.go) any of those closes triggered —
-// keyed by the container that triggered it, so its line prints right after
-// that container's own "closed it".
-func drainSummary(results []issueResult, containers, closed []containerInfo, retired []retiredDoc, elapsed time.Duration) []string {
-	var epics []string
-	retiredByContainer := make(map[int]retiredDoc, len(retired))
-	for _, r := range retired {
-		retiredByContainer[r.container] = r
-	}
-	closedNums := make(map[int]bool, len(closed))
-	for _, c := range closed {
-		closedNums[c.number] = true
-		epics = append(epics, fmt.Sprintf("  Epic    #%d: all %s closed — closed it",
-			c.number, plural(c.total, "sub-issue")))
-		if r, ok := retiredByContainer[c.number]; ok {
-			epics = append(epics, fmt.Sprintf("  Retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
-		}
-	}
-	for _, c := range containers {
-		if c.finished() && !closedNums[c.number] {
-			epics = append(epics, fmt.Sprintf("  Epic    #%d: all %s closed — close it when the design is satisfied",
-				c.number, plural(c.total, "sub-issue")))
-		}
-	}
-	// The plain route: no epic closed this shift to hang the line under.
-	for _, r := range retired {
-		if !closedNums[r.container] {
-			epics = append(epics, fmt.Sprintf("  Retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc))
-		}
-	}
-	// A shift that touched no issue has nothing to summarize in the usual
-	// sense, but a container the queue already shows finished is still worth
-	// naming on its own — printing "0 issues merged, 0 issues parked" over it
-	// would be exactly the noise this early return exists to avoid.
-	if len(results) == 0 {
-		return epics
-	}
-	total, approximated := 0.0, 0
-	for _, r := range results {
-		total += r.cost
-		approximated += r.approximated
-	}
-	// Per issue only once there is a total to break down, so an uncosted drain
-	// prints exactly what it always printed.
-	price := func(c float64) string {
-		if total <= 0 {
-			return ""
-		}
-		return " (" + usd(c) + ")"
-	}
-	var merged []string
-	var closedNoChange []string
-	var handedOff []string
-	var waiting []string
-	var parked []string
-	for _, r := range results {
-		switch {
-		case r.awaiting:
-			waiting = append(waiting, "#"+strconv.Itoa(r.issue)+price(r.cost))
-		case r.parked:
-			// A permission park's reason paragraph already ran once — narrated
-			// when it happened, and posted to the issue thread — so this line
-			// shortens to naming the entries rather than repeating it; the
-			// grants block below carries the paste-ready form. Every other park
-			// keeps its full reason, the only place it appears.
-			if len(r.parkEntries) > 0 {
-				parked = append(parked, fmt.Sprintf("  Parked  #%d%s — refused %s",
-					r.issue, price(r.cost), quotedEntries(r.parkEntries)))
-			} else {
-				parked = append(parked, fmt.Sprintf("  Parked  #%d%s — %s", r.issue, price(r.cost), r.reason))
-			}
-		case r.closedNoChange:
-			closedNoChange = append(closedNoChange, "#"+strconv.Itoa(r.issue)+price(r.cost))
-		case r.handedOff:
-			handedOff = append(handedOff, "#"+strconv.Itoa(r.issue)+price(r.cost))
-		default:
-			merged = append(merged, "#"+strconv.Itoa(r.issue)+price(r.cost))
-		}
-	}
-	head := fmt.Sprintf("Summary: %s merged, %s parked",
-		plural(len(merged), "issue"), plural(len(parked), "issue"))
-	if len(closedNoChange) > 0 {
-		head += ", " + plural(len(closedNoChange), "issue") + " closed with no change needed"
-	}
-	if len(handedOff) > 0 {
-		head += ", " + plural(len(handedOff), "issue") + " handed off"
-	}
-	if len(waiting) > 0 {
-		head += ", " + plural(len(waiting), "issue") + " awaiting an answer"
-	}
-	if total > 0 {
-		head += ", " + usd(total) + " spent"
-		// A run that crashed, stalled or was interrupted never emitted a result
-		// event, and pricing belongs to the CLI rather than to this binary — so
-		// it contributed nothing to the figure above. Unqualified, the total
-		// would read as the whole bill, and the caps that read the same number
-		// would look broken rather than conservative.
-		if approximated > 0 {
-			head += fmt.Sprintf(" (%s reported none, so that is an undercount)",
-				plural(approximated, "run"))
-		}
-	}
-	lines := []string{head + ", " + dur(elapsed) + " of wall clock"}
-	if len(merged) > 0 {
-		lines = append(lines, "  Merged  "+strings.Join(merged, ", "))
-	}
-	if len(closedNoChange) > 0 {
-		lines = append(lines, "  Closed  "+strings.Join(closedNoChange, ", "))
-	}
-	if len(handedOff) > 0 {
-		lines = append(lines, "  Handed off "+strings.Join(handedOff, ", ")+
-			" — reassigned on GitHub, so this shift stepped back")
-	}
-	if len(waiting) > 0 {
-		them := "them"
-		if len(waiting) == 1 {
-			them = "it"
-		}
-		lines = append(lines, "  Waiting "+strings.Join(waiting, ", ")+
-			" — reply on the thread and the next shift picks "+them+" up")
-	}
-	lines = append(lines, parked...)
-	lines = append(lines, parkGrantsBlock(results)...)
-	return append(lines, epics...)
-}
-
-// parkGrantsBlock is the exit summary's paste-ready line for every permission
-// park this shift made: the union of every entry across every parked issue
-// (deduped, first-seen order), as both the -add-tools flag and the
-// POLAKO_ADD_TOOLS form, then `polako unpark` to clear whichever of them the
-// operator approves. Nil when no parked result carried an entry — most
-// drains, which print nothing here, the same "empty bucket is noise" rule
-// the rest of this function follows.
-func parkGrantsBlock(results []issueResult) []string {
-	seen := make(map[string]bool)
-	var union []string
-	for _, r := range results {
-		for _, e := range r.parkEntries {
-			if !seen[e] {
-				seen[e] = true
-				union = append(union, e)
-			}
-		}
-	}
-	if len(union) == 0 {
-		return nil
-	}
-	value := strings.Join(union, ",")
-	return []string{
-		fmt.Sprintf("  Grants  -add-tools %q", value),
-		fmt.Sprintf("  Grants  POLAKO_ADD_TOOLS=%s", value),
-		"  Grants  polako unpark -apply",
-	}
 }
 
 // pickLowest returns the smallest number not in skip, or 0 if none remain.

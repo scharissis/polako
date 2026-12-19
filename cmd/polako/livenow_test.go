@@ -92,6 +92,39 @@ func TestFooterRowsGolden(t *testing.T) {
 	}
 }
 
+// With a title in hand, the run and wait rows name the issue by it, after
+// the number. The tab title stays numbers only.
+func TestFooterRowsNameTheIssueByTitle(t *testing.T) {
+	t.Parallel()
+	titled := func(act activity) shiftNow {
+		n := liveModel(act)
+		n.titles = map[int]string{14: "Retry webhook sends on 5xx", 19: "Pick a cache size"}
+		return n
+	}
+	cases := []struct {
+		name string
+		n    shiftNow
+		want string
+	}{
+		{"working", titled(footerWorkingFixture()),
+			"⠼ #14 Retry webhook sends on 5xx · implementing · 18m · 41 tool calls · active 3s ago"},
+		{"your merge", titled(footerMergeFixture()),
+			"→ Your turn: review and merge PR #61 Retry webhook sends on 5xx · checks passing, no conflicts · waiting 41m"},
+		{"your answer", titled(activity{kind: liveAnswer, issues: []int{19}, since: ago(14 * time.Minute)}),
+			"→ Your turn: answer the question on #19 Pick a cache size · waiting 14m"},
+		{"your answers", titled(activity{kind: liveAnswer, issues: []int{14, 19}, since: ago(2 * time.Minute)}),
+			"→ Your turn: reply on #14, #19 · waiting 2m"},
+	}
+	for _, c := range cases {
+		if got := footerRows(c.n, liveNow, styler{})[1]; got != c.want {
+			t.Errorf("%s:\ngot  %s\nwant %s", c.name, got, c.want)
+		}
+		if title := liveTitle(c.n, liveNow); strings.Contains(title, "Retry") || strings.Contains(title, "cache") {
+			t.Errorf("%s: tab title %q carries an issue title", c.name, title)
+		}
+	}
+}
+
 // Colour carries the same meaning it does in the history: → cyan, a quiet
 // run yellow, the stepper's ✓ green. The words never depend on it.
 func TestFooterRowsStyled(t *testing.T) {

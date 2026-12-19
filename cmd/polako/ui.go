@@ -118,6 +118,9 @@ const (
 	sevSection
 	sevTurn
 	sevHint
+	// sevAside is an ending that needs nobody and moved nothing forward: an
+	// issue closed with no change, or handed off. Only the exit summary uses it.
+	sevAside
 )
 
 // narrate emits one milestone line at the severity its caller declares.
@@ -299,6 +302,7 @@ const (
 	markError   = "X"
 	markWarning = "!"
 	markTurn    = "→"
+	markAside   = "-"
 	markIndent  = "  "
 )
 
@@ -327,6 +331,8 @@ func (s styler) render(line string, milestone bool, sev severity) string {
 		text = s.mark("\x1b[33m", markWarning, text) // yellow: needs an eye, not a stop
 	case sevTurn:
 		text = s.mark("\x1b[36m", markTurn, text) // cyan: the commands colour, since what follows is yours to do
+	case sevAside:
+		text = s.dim(markAside) + " " + text // dim: done, but nothing shipped
 	case sevSettings:
 		text = s.dim(text) // dim: the startup preference recap, which brings its own indent
 	case sevHint:

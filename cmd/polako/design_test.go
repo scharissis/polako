@@ -378,7 +378,8 @@ func TestDesignRunsALabelledIssueToMerge(t *testing.T) {
 		"Could not sweep finished worktrees", // the sweep ran (against a non-checkout)
 		"Issue #1: PR #42 merged",
 		"polako plan -design",
-		"Summary: 1 issue merged, 0 issues parked, $0.50 spent",
+		"Shift over: $0.50 spent",
+		"#1 — merged ($0.50)",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
@@ -602,7 +603,7 @@ func TestDesignExitsZeroOnAQuestion(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"Your turn: answer the question on #1 — the next polako work shift picks it up, or rerun polako design -issue 1",
-		"1 issue awaiting an answer",
+		"#1 — waiting on your answer",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)

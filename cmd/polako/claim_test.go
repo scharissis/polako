@@ -183,7 +183,7 @@ func TestDrainLosesAClaimRaceAndMovesOn(t *testing.T) {
 	for _, want := range []string{
 		"Issue #1: #1 (alice, bob) was assigned first — it's theirs, picking another issue",
 		"Issue #2: claimed as bob",
-		"Summary: 1 issue merged, 0 issues parked",
+		"#2 — merged",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log is missing %q\ngot:\n%s", want, out)
