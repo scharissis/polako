@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"fmt"
 	"html"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -342,6 +343,13 @@ func (c *docRefCheck) checkLink(file string, line int, link string) {
 	}
 	target, frag, _ := strings.Cut(link, "#")
 	target, _, _ = strings.Cut(target, "?")
+	// GitHub decodes %20 and friends before it resolves either half.
+	if t, err := url.PathUnescape(target); err == nil {
+		target = t
+	}
+	if f, err := url.PathUnescape(frag); err == nil {
+		frag = f
+	}
 	resolved := file
 	if target != "" {
 		resolved = path.Clean(path.Join(path.Dir(file), target))
@@ -483,6 +491,10 @@ func TestCheckDocRefsCatchesEachFailure(t *testing.T) {
 		{"prose in an output block", map[string]string{
 			"docs/guide.md": guide + "\n```\nsetup   a repo → what polako still needs\n" +
 				"reply; the next polako work shift picks it up, or rerun polako plan -dir x\n```\n",
+		}, ""},
+		{"percent-encoded link", map[string]string{
+			"docs/my notes.md": "# Café notes\n",
+			"docs/guide.md":    guide + "\nSee [notes](my%20notes.md#caf%C3%A9-notes).\n",
 		}, ""},
 		{"setext heading", map[string]string{
 			"docs/guide.md": guide + "\nParks\n=====\n\nSee [parks](#parks).\n",
