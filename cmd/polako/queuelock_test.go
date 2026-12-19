@@ -72,7 +72,9 @@ func assertOverlap(t *testing.T, err error, what string) {
 // shift killed with SIGKILL holds nothing.
 func TestQueueLockAcrossProcesses(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	// A glob character class in the path, as a checkout's path may carry
+	// (`*` and `?` aren't legal on Windows).
+	dir := filepath.Join(t.TempDir(), "[client]")
 	holder := startLockHolder(t, dir, "ready")
 
 	_, err := takeQueueLock(dir, "Ready", "me", false)
@@ -131,6 +133,10 @@ func TestQueueLockUnfilteredHolderBlocksLabels(t *testing.T) {
 	startLockHolder(t, dir, "")
 	_, err := takeQueueLock(dir, "ready", "me", false)
 	assertOverlap(t, err, "labelled beside an unfiltered shift")
+	// A dry run in a checkout nobody locked yet finds nothing to refuse.
+	if _, err := takeQueueLock(filepath.Join(dir, "never"), "", "me", true); err != nil {
+		t.Fatalf("dry run with no lock dir: %v", err)
+	}
 	own := filepath.Join(dir, queueLockName("ready"))
 	if _, err := os.Stat(own); err != nil {
 		t.Fatalf("own lock file should exist after the refusal: %v", err)

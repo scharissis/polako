@@ -155,13 +155,20 @@ func overlappingLocks(dir, label, own string) ([]string, error) {
 	if label != "" {
 		return []string{filepath.Join(dir, queueLockAllName)}, nil
 	}
-	paths, err := filepath.Glob(filepath.Join(dir, queueLockPrefix+"*.lock"))
+	// ReadDir, not Glob: a checkout path holding `[` or `*` would turn a glob
+	// pattern into something that matches none of these files.
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil // a dry run in a checkout no shift ever locked
+	}
 	if err != nil {
 		return nil, err
 	}
 	var others []string
-	for _, p := range paths {
-		if p != own {
+	for _, e := range entries {
+		name := e.Name()
+		p := filepath.Join(dir, name)
+		if strings.HasPrefix(name, queueLockPrefix) && strings.HasSuffix(name, ".lock") && p != own {
 			others = append(others, p)
 		}
 	}
