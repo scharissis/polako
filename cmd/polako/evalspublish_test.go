@@ -23,7 +23,9 @@ func runPublishPy(t *testing.T, args ...string) string {
 	if err != nil {
 		t.Fatalf("publish.py %s: %v", strings.Join(args, " "), err)
 	}
-	return string(out)
+	// Python on Windows writes text-mode stdout as CRLF; the workflow runs
+	// it on Linux, where the body it writes has plain newlines.
+	return strings.ReplaceAll(string(out), "\r\n", "\n")
 }
 
 // A release that changes a skill with no case gets no evals on its publish
