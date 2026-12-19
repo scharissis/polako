@@ -209,6 +209,9 @@ func TestDesignRefusesABriefThatIsAFilePath(t *testing.T) {
 		{"-brief", file},
 		{"-brief", "~/brief.txt"},
 		{"-brief", spaced},
+		{"-brief", "~/breif.txt"},               // a typo: nothing there, still a path
+		{"-brief", filepath.Join(home, "gone")}, // moved away
+		{"-brief", "./notes.md"},
 		{file},
 		{"~/brief.txt"},
 	} {
@@ -217,7 +220,7 @@ func TestDesignRefusesABriefThatIsAFilePath(t *testing.T) {
 			t.Errorf("parseDesignFlags(%q) = %v, want the $(cat …) refusal", args, err)
 		}
 	}
-	for _, brief := range []string{"dependabot", "~/nothing-here.txt", home} {
+	for _, brief := range []string{"dependabot", "and/or", "/ for search, like vim"} {
 		_, opt, err := parseDesignFlags([]string{"-brief", brief, "-metrics", "off", "-log", "off"}, io.Discard)
 		if err != nil || opt.brief != brief {
 			t.Errorf("-brief %q: err %v, brief %q — want it filed as is", brief, err, opt.brief)
