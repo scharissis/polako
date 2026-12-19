@@ -298,3 +298,87 @@ func skillScratch(p string) bool {
 		strings.HasPrefix(p, evidenceDir+"/") ||
 		strings.HasPrefix(p, scratchDir+"/")
 }
+
+// parkCommentPrefix opens every comment parkIssue posts — shared with
+// unpark.go, which reads it back to tell polako's own park comment apart
+// from the rest of the thread and to find where the reason clause ends.
+const parkCommentPrefix = "**polako parked this issue.** "
+
+// parkCommentBody is the comment parkIssue posts — pulled out so unpark_test.go
+// can build the exact same shape a real park would have left, rather than a
+// second, driftable copy of the template. category always gets its own
+// `Park: <category>` line, after the `Refused:` one when entries names any.
+func parkCommentBody(issue int, reason string, entries []string, category string) string {
+	n := strconv.Itoa(issue)
+	body := fmt.Sprintf(parkCommentPrefix+"%s\n\n"+
+		"Nothing will run on it again until the `%s` label is removed — "+
+		"`gh issue edit %s --remove-label %s`.", reason, needsHumanLabel, n, needsHumanLabel)
+	footer := parkCategoryFooter(category)
+	if refused := parkFooter(entries); refused != "" {
+		footer = refused + "\n" + footer
+	}
+	body += "\n\n" + footer
+	return body
+}
+
+// parkIssue hands one issue back to a person: the label that takes it out of
+// the queue, and a comment saying what happened. Both are best-effort — a
+// GitHub call that fails must not end a drain that is otherwise healthy — but
+// a label that did not take means the next drain retries this issue, so that
+// one says so out loud rather than failing quietly. entries, when non-empty,
+// is a permission park's own -add-tools entries — issue #432 — appended
+// as a `Refused: ...`
+// footer parseParkFooter reads back. category is the park's own identifier
+// (metrics.go) — issue #530 — appended as a
+// `Park: ...` footer parseParkCategory reads back.
+func parkIssue(ctx context.Context, cfg config, issue int, reason string, entries []string, category string) {
+	n := strconv.Itoa(issue)
+	_, err := gh(ctx, cfg, "issue", "edit", n, "--add-label", needsHumanLabel)
+	if err != nil {
+		// Far the likeliest cause is a repository that has never used the
+		// label: GitHub refuses to add one that does not exist yet. A create
+		// that fails means the label was already there, so the first failure
+		// was something else and retrying the edit would only repeat it.
+		l := labelByName(needsHumanLabel)
+		if cerr := ensureLabel(ctx, cfg, l.name, l.color, l.description); cerr == nil {
+			_, err = gh(ctx, cfg, "issue", "edit", n, "--add-label", needsHumanLabel)
+		}
+	}
+	if err != nil {
+		cfg.narrate(sevWarning, "could not label issue #%d %q (%v) — the next shift will pick it up again "+
+			"unless you label it yourself or close it", issue, needsHumanLabel, err)
+	}
+	// Parking supersedes any question still flagged on the issue: what it now
+	// waits on is a decision, not a reply. Left up, the flag would also outlive
+	// the park — the drain that follows an operator removing needs-human would
+	// read it as a question of its own and sit waiting for a comment nobody
+	// owes it. Best-effort and silent: the issue is already parked either way.
+	_, _ = gh(ctx, cfg, "issue", "edit", n, "--remove-label", awaitingAnswerLabel)
+	body := parkCommentBody(issue, reason, entries, category)
+	if _, cerr := gh(ctx, cfg, "issue", "comment", n, "--body", body); cerr != nil {
+		cfg.narrate(sevWarning, "could not comment on issue #%d (%v) — the reason is in this log and in the exit summary",
+			issue, cerr)
+	}
+}
+
+// parkAndMoveOn is the GitHub-facing half of a park: the narration, the label
+// and comment, and the notify. The drain loop has already dropped the issue
+// from this shift's queue by the time this runs — split out so the loop body
+// reads as one step per line.
+func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, reason string, err error) {
+	cfg.narrate(sevWarning, "issue #%d needs a human: %s — parking it and moving on", issue, reason)
+	// Whatever the park had to say that the issue thread must not carry. Today
+	// that is where on this disk the work it left is sitting.
+	if aside := parkAsideOf(err); aside != "" {
+		cfg.logf("issue #%d: %s", issue, aside)
+	}
+	// A park is exactly when somebody wants to read what the run actually did,
+	// and the session is the whole transcript of it.
+	resumeHint(cfg, issue, st)
+	entries := parkEntriesOf(err)
+	parkIssue(ctx, cfg, issue, reason, entries, parkCategoryOf(err))
+	// After the park, not before: by now the label and the comment saying why
+	// are on the issue, so somebody following the notification finds the whole
+	// story there.
+	notify(ctx, cfg, notification{event: notifyParked, issue: issue, reason: reason, grants: entries})
+}
