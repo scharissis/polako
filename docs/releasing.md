@@ -91,8 +91,9 @@ workflow says so in a comment on the PR and leaves it to you.
    GitHub's release notes for the range: every merged PR as a linked bullet
    with its author and the issues it closed, capped by a compare link, with
    the previous cycle's release and publish PRs filtered out as plumbing. The
-   PR body repeats those bullets, so the notes read without opening the
-   diff. The same PR written by hand works identically; the workflow is a
+   PR body repeats those bullets, grouped by the PR title's type — Breaking
+   changes, Features, Fixes, Docs, Refactors, then Other, empty ones left
+   out — so the notes read without opening the diff. The same PR written by hand works identically; the workflow is a
    convenience, the PR is the contract.
 
 2. **Read the notes, add what only a person can, then merge.** The linked
