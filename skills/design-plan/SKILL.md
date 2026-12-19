@@ -37,8 +37,9 @@ else:
 This travels with the skill into any repo it runs in, not just this one:
 `docs/VISION.md` is the long-range document, one plan per file under
 `docs/designs/`, no `Status:` or `Tracking:` line, `polako status` is the
-index, a done plan leaves once its durable content moves into `docs/`
-proper. The document this run writes is one of those plans.
+index, a done plan moves to `docs/designs/done/`, unchanged, once its
+durable content is in `docs/` proper — nothing is deleted. The document
+this run writes is one of those plans.
 
 ## This run gets one turn
 Ending your turn ends the process. There is no later turn to come back to and
@@ -327,6 +328,12 @@ that file in place; "separate" means `<topic>` gets a `-2` suffix (or the
 next free number). With neither decided yet, ask which, the way Phase 3
 batches questions, and stop. If the file exists only on `issue-$issue`, an
 earlier run of this issue wrote it — resume from it.
+
+A done design keeps its name under `docs/designs/done/`, and nothing can
+tell its issues from a new doc's of the same name. So
+`docs/designs/done/<topic>.md` on the default branch counts as taken too:
+take the `-2` suffix, or the next number free in both folders, with no
+question. A done design is never edited in place.
 
 The template, in full. Every heading here is required; a design with
 something extra to say may add a section after `## Considered and not
