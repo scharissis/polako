@@ -150,7 +150,7 @@ func useWorkSinks(cfg config) {
 		sinks.style = styleFor(true)
 	}
 	if liveWanted(cfg.live, tty, os.Getenv("TERM")) {
-		sinks.enableLive(cfg.heartbeat, cfg.stall)
+		sinks.enableLive(cfg.heartbeat, cfg.stall, os.Getenv)
 	}
 }
 

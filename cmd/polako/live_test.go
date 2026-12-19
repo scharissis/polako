@@ -17,9 +17,15 @@ import (
 // exactly the words narrated.
 func liveTestUI(t *testing.T) (*ui, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
+	return liveTestUIOn(t, map[string]string{})
+}
+
+// liveTestUIOn is liveTestUI on the terminal env describes.
+func liveTestUIOn(t *testing.T, env map[string]string) (*ui, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
 	var term, file bytes.Buffer
 	u := &ui{terminal: &term, file: &file, stamp: stampOff, style: styler{on: true}}
-	u.enableLive(5*time.Minute, 15*time.Minute)
+	u.enableLive(5*time.Minute, 15*time.Minute, func(k string) string { return env[k] })
 	t.Cleanup(u.closeLive)
 	return u, &term, &file
 }
@@ -191,10 +197,13 @@ func TestLiveCallsAreNoOpsWithoutAFooter(t *testing.T) {
 	u.liveEvent(1, stageStudy)
 	u.livePR(2, "u")
 	u.liveSpent(1)
+	u.liveParked()
+	u.liveBase("https://github.com/o/r/issues/1")
+	u.logf("Parked #1")
 	u.closeLive()
 	u.closeLive()
-	if term.Len() != 0 {
-		t.Errorf("no footer, yet %q reached the terminal", term.String())
+	if got := term.String(); !strings.HasSuffix(got, "Parked #1\n") || strings.Contains(got, "\x1b]") {
+		t.Errorf("no footer, yet %q reached the terminal; want the history line alone, unlinked", got)
 	}
 }
 
