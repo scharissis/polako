@@ -262,6 +262,31 @@ func TestPlanDocsSkipsBriefsAndDocsOutsideDesigns(t *testing.T) {
 	}
 }
 
+// A fresh repo plans from docs/VISION.md before it has any docs/designs/. The
+// vision is still on disk, so it's still not a row.
+func TestPlanDocsVisionIsNoRowWithoutDesignsDir(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{
+			"1": {Open: true, Body: planFooterFor("docs/VISION.md", "1a2b3c4")},
+		},
+	})
+	if err := os.MkdirAll(filepath.Join(cfg.dir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.dir, "docs", "VISION.md"), []byte("# vision\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	snap, err := readPlanDocs(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("readPlanDocs: %v", err)
+	}
+	if len(snap.docs) != 0 || len(snap.gone) != 0 {
+		t.Errorf("docs = %+v, gone = %+v, want neither — VISION.md is on disk", snap.docs, snap.gone)
+	}
+}
+
 // The plans/ alias is polako's own old layout. In another repo a plans/<x>.md
 // still on disk is a live doc outside docs/designs/: not a row, not gone.
 func TestPlanDocsLivePlansDocIsNotAliased(t *testing.T) {

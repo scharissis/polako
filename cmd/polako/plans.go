@@ -210,7 +210,7 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		// state to show. Not a row, and never gone while it's on disk. The
 		// raw path is checked before the aliases: in another repo a live
 		// plans/<x>.md is just a doc, not polako's own old layout.
-		if haveLocal && !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, footer.doc) {
+		if !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, footer.doc) {
 			continue
 		}
 		doc := canonicalPlanDocPath(footer.doc)
