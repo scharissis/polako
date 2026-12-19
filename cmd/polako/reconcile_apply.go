@@ -510,7 +510,7 @@ func placeNewIssues(ctx context.Context, cfg config, numbers []int, res reconRes
 func soleItemFor(title string, create []reconRow) (string, bool) {
 	var hit string
 	for _, r := range create {
-		if words := nameWords(r.item.name); len(words) > 0 && wordOverlap(words, title) >= weakBar {
+		if words := matchWords(r.item); len(words) > 0 && wordOverlap(words, title) >= weakBar {
 			if hit != "" {
 				return "", false
 			}

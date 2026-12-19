@@ -185,6 +185,30 @@ func TestReconcileScopesMarkersByDoc(t *testing.T) {
 	}
 }
 
+// A title guess scores over the larger word set and reads the item's whole
+// heading, so a short label can't match a long unrelated title on two common
+// words.
+func TestWeakGuessesScoreByTheLargerWordSet(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n"+
+		"### 3. Run the pass in work: rebase and wait after the queue empties\n\nBody.\n\n"+
+		"### 4. HTTP fetcher with retries\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := reconInput{doc: doc, trustAll: true, branchPrefix: "issue-", issues: []reconIssue{
+		{Number: 55, State: "CLOSED", Title: "Tell the skill it gets one turn: a run that pauses for background work ends instead"},
+		{Number: 4, State: "OPEN", Title: "feat: add the http fetcher"},
+	}}
+	res := reconcile(in)
+	if got := reconIssueCell(rowByID(t, res, "T3")); got != "" {
+		t.Errorf("T3 matched %q, want nothing — two shared words in a long title aren't a match", got)
+	}
+	if got := reconIssueCell(rowByID(t, res, "T4")); got != "#4?" {
+		t.Errorf("T4 matched %q, want #4? by title", got)
+	}
+}
+
 func TestItemRefs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
