@@ -59,7 +59,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	if docs, ok := localPlanDocs(cfg.dir); !ok || len(docs) == 0 {
 		return nil, nil
 	}
-	plans, err := readPlanDocs(ctx, cfg)
+	plans, err := readPlanFooters(ctx, cfg)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -192,7 +192,7 @@ func docPlanStatus(ctx context.Context, cfg config, doc string) (planDocStatus, 
 		f, ok := parsePlanFooter(is.Body)
 		return !ok || canonicalPlanDocPath(f.doc) != doc
 	})
-	return planDocStatusFrom(doc, issues), nil
+	return planDocStatusFrom(doc, issues, nil), nil
 }
 
 // retireDecided is the rest of the rule, on what retireFacts read. Only

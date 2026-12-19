@@ -324,6 +324,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		Notes:         nonNilSlice(snap.notes),
 		Plans: statusDocPlans{
 			Docs: nonNilSlice(planDocs), Gone: nonNilSlice(gone), Truncated: snap.plans.truncated,
+			LinksIncomplete: snap.plans.linksIncomplete,
 		},
 		LastShift: toStatusDocLastShift(snap.runData.lastShift),
 	}
