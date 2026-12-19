@@ -67,6 +67,12 @@ the same way the script does. Today's offenders sit in an allowlist whose
 entries only ever come off: as debt is paid an entry is removed, nothing new
 goes on, and a fresh violation is split rather than listed.
 
+## Writing the docs
+
+[docs/writing.md](docs/writing.md) has the house style for README.md and
+`docs/`, and which test checks what. `prose_test.go` holds the part a word
+list can see.
+
 ## Output samples and pictures
 
 What the docs show polako printing is printed by polako. Output samples sit

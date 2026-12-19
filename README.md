@@ -117,9 +117,9 @@ full numbers are in [docs/cost.md](docs/cost.md).
 - Tell a good issue from a vague one. A vague one costs a question or a park.
 - Stand still. It's pre-1.0, and flags still change.
 
-A few things leave your machine: runs show up in Remote Control on your
-claude.ai account, a run that changes a page pushes screenshots to a branch
-in your repo, and each PR names the model that wrote it.
+A few things leave your machine. Runs show up in Remote Control on your
+claude.ai account. A run that changes a page pushes screenshots to a branch
+in your repo. Each PR names the model that wrote it.
 [docs/security.md](docs/security.md) lists them all and how to turn them
 off. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

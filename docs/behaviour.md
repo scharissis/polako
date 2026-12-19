@@ -47,7 +47,7 @@ the local branch, touching nothing on GitHub, and the shift log says which:
 `reclaimed 1 finished issue: issue-7 (worktree removed, local branch
 deleted)`. A tip that is exactly its merged PR's head skips the ancestor
 check, so a squash merge or a stale mirror still reclaims.
-A sweep that can't run at all, and the just-merged worktree failing to
+A sweep that can't run at all, and the newly merged worktree failing to
 reclaim (usually uncommitted work), are both named in the shift log;
 neither ends a shift, since a tidy-up must not take a backlog down. A
 put-down issue's worktree stays put (see `-strict-order` below).
@@ -264,7 +264,7 @@ then on.
 
 ## Keeping an open PR green
 
-**An open PR that goes red is repaired, not just watched.** Each poll
+**An open PR that goes red is repaired, not only watched.** Each poll
 reads the PR's check rollup, reviews, and mergeability. A conflict gets a
 rebase; a failing check gets a run that reads the failing job logs, fixes
 the cause, runs the suite locally, and pushes. All three are bounded by
@@ -339,7 +339,7 @@ Six levels can set them, most specific first:
 
 Size and run reason never compete — an implementation run can hit a size
 cell, a remediation run can hit the run-reason cell, never both — so despite
-size's row sitting above run reason here, both simply outrank level 5, the
+size's row sitting above run reason here, both outrank level 5, the
 command flags they're a size- or reason-keyed override of. The body only
 picks *which* cell applies; the cell's value is still the operator's own,
 same trust level as every other flag. The intended use is `-model` naming
@@ -401,7 +401,7 @@ label that fails to read falls through too — it is a preference, not a gate.
 ## Account-level stops
 
 **Refused credentials stop the shift immediately.** A resume can't mint a
-new token, so retrying would just spend `-retries` × several minutes
+new token, so retrying would only spend `-retries` × several minutes
 reaching the same 401 as a crash. Instead the run ends the shift with the
 fix in the last line: check `claude auth status`, then `claude auth login`
 — or `claude setup-token` on an unattended host. State lives in GitHub, so
@@ -434,7 +434,7 @@ set, for that pass.
 
 ## A visual change shows itself
 
-**A PR for a visual change carries a screenshot, not just a claim.** Once a
+**A PR for a visual change carries a screenshot, not only a claim.** Once a
 run's diff touches browser-rendered files and a script serves them, it
 shoots up to four routes from the repo's routing code, before the first
 edit and at the end, pushes them to `polako-evidence` on your origin, and
@@ -446,12 +446,12 @@ comment. `-visual-evidence=false` on `work` turns it all off.
 
 ## Human touchpoints
 
-Deliberately just two, both on GitHub:
+Two, on purpose, both on GitHub:
 
 1. Answering clarification questions the skill posts on an issue thread.
 2. Merging the PR. Nothing merges itself.
 
-Neither is on a clock: an unanswered question or an unmerged PR simply
+Neither is on a clock: an unanswered question or an unmerged PR
 waits. A question is set aside like a parked issue and the queue moves on;
 an open PR is waited on before the next issue is picked up.
 

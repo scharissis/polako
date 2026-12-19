@@ -124,7 +124,7 @@ To hand an issue over, reassign it. Removing the `polako` label hands it
 back to people: polako steps back the same way.
 
 The old shift notices before its next run, or before its next fix run on an
-open PR. A shift just waiting on a PR checks at every `-poll`. Then it:
+open PR. A shift that's only waiting on a PR checks at every `-poll`. Then it:
 
 - pushes any commits it hasn't,
 - removes the issue's worktree and local branch, if nothing in them would

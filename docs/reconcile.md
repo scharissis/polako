@@ -91,7 +91,7 @@ Then, in that order:
   above the plan footer, with `at=` naming the doc commit it now matches. A
   stale open issue gets a `## Doc update` with the item's old and new
   text; a stale closed or running one gets that as a comment instead. Each
-  body is re-read just before the edit and only added to.
+  body is re-read right before the edit and only added to.
 - **Moves.** Off no milestone or the doc's own, never off one you picked.
 - **Missing items.** One plan-backlog run handed `.polako-scratch/plan-items.md`,
   which lists them with the marker each issue must carry. After it, every
@@ -102,7 +102,7 @@ Then, in that order:
   item count, the `create` line says the run files items in order up to
   the cap, epics included, and to rerun plan for any left over.
 
-An item the run finds already built gets no issue, just a `built:` line in
+An item the run finds already built gets no issue, only a `built:` line in
 its report. Add that item's marker line to the issue that built it, and the
 next run counts it.
 

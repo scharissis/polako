@@ -290,7 +290,7 @@ plan, as a percentage of a week:
 ```
 
 **Stated as the upper bound it is** — the delta counts everything the
-account did during that span, not just this issue. The parenthetical is a
+account did during that span, not only this issue. The parenthetical is a
 cross-check: the usage probe's own attribution figure ("polako was N% of
 the last 24h"), shown beside the mean/median but never folded into it.
 Absent when no terminal issue in scope has a usable sample; a mid-issue
