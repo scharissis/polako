@@ -186,24 +186,61 @@ jobs:
           git commit -am "chore: publish $version — move the marketplace ref to $ref"
           git push origin "$branch"
 
-          # Whether any skill files changed, so the body can say whether the
-          # one check no workflow makes — a real issue driven through the
-          # release — is owed. Said as "skill files", not "the skill half":
-          # a reader meeting the phrase cold in a PR body takes it for a
-          # change only half made. Measured from what installs resolve to now,
-          # not the previous tag: a release tagged but never published moved
-          # nobody. Two tagged trees diff without the history between them,
-          # so one shallow fetch of the old tag is enough. Test files are left
-          # out, the same line TestShippingFixesDoNotSitUnreleased draws. Best
-          # effort: a failed lookup leaves the body asking the question
-          # instead of failing the publish over a note.
+          # Whether any skill files changed, so the body can name each one,
+          # the PR that changed it and the verb that runs it — the one check
+          # no workflow makes. Said as "skill files", not "the skill half": a
+          # reader meeting the phrase cold in a PR body takes it for a change
+          # only half made. Measured from what installs resolve to now, not
+          # the previous tag: a release tagged but never published moved
+          # nobody. Test files are left out, the same line
+          # TestShippingFixesDoNotSitUnreleased draws. The checkout is
+          # shallow, and naming the PRs needs the history between the two
+          # tags, so it is unshallowed here. Best effort: a failed lookup
+          # leaves the body asking the question instead of failing the
+          # publish over a note.
           skills=""
           known=false
-          if git fetch -q --depth=1 origin "refs/tags/$current:refs/tags/$current" 2>/dev/null &&
+          deepen=--depth=1
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            deepen=--unshallow
+          fi
+          if git fetch -q "$deepen" origin "refs/tags/$current:refs/tags/$current" 2>/dev/null &&
             skills=$(git diff --name-only "refs/tags/$current" "$GITHUB_SHA" -- skills ':(exclude)*_test.go'); then
             known=true
           fi
           skillDoc="https://github.com/$GITHUB_REPOSITORY/blob/main/docs/releasing.md#smoke-testing-the-skill"
+
+          # prrefs turns `git log --format='%h %s'` lines into "#12, #15": a
+          # merge commit's PR number, a squash merge's trailing (#N), or the
+          # short sha of a commit that came in without a PR. GitHub links
+          # each one in the body. release_body_test.go runs this copy.
+          prrefs() {
+            while read -r sha subject; do
+              case "$subject" in
+              "Merge pull request #"*)
+                n=${subject#Merge pull request #}
+                echo "#${n%% *}"
+                ;;
+              *"(#"*")")
+                n=${subject##*(#}
+                echo "#${n%)}"
+                ;;
+              *) echo "$sha" ;;
+              esac
+            done | paste -sd, - | sed 's/,/, /g'
+          }
+
+          # tryverb names the command that runs a skill, so the body points
+          # at the right one: `work` never runs review-health. Empty for a
+          # file outside a known skill. release_body_test.go runs this copy.
+          tryverb() {
+            case "$1" in
+            skills/implement-issue/*) echo 'polako work -once' ;;
+            skills/design-plan/*) echo 'polako design' ;;
+            skills/plan-backlog/*) echo 'polako plan' ;;
+            skills/review-health/*) echo 'polako health' ;;
+            esac
+          }
 
           # Auto-merge is gated on smoke being a required check on main: a
           # PR with no required checks would merge the moment it opened,
@@ -222,32 +259,68 @@ jobs:
           fi
 
           # Short on purpose: what merging does, what to wait for, and the
-          # one thing a person may still owe. The why of each step is in
-          # docs/releasing.md.
+          # one thing a person may still owe. One line per paragraph: GitHub
+          # keeps a PR body's line breaks, so a hard wrap breaks a sentence
+          # mid-line. The why of each step is in docs/releasing.md.
           release="https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          prev=${current#polako--v}
           {
-            echo "Publishes [$version]($release): moves the marketplace ref to \`$ref\`."
-            echo "Plugin installs and \`polako update\` move to $version when this merges;"
-            echo "\`go install ...@latest\` and the GitHub release already have it."
-            echo "To undo, ship a fix release. Reverting this only stops new pickups."
+            echo "Publishes [$version]($release) by moving the marketplace ref to \`$ref\`. When this merges, plugin installs and \`polako update\` move to $version. \`go install ...@latest\` and the GitHub release have it already."
             echo
             if [ "$smokeRequired" = true ] && [ -z "$skills" ] && [ "$known" = true ]; then
               echo "It merges itself once **smoke** and CI are green."
+            elif [ "$smokeRequired" = true ] && [ "$known" = true ]; then
+              echo "**Merge when smoke is green.** It won't merge itself, because skill files changed."
+            elif [ "$smokeRequired" = true ]; then
+              echo "**Merge when smoke is green.** It won't merge itself, because it couldn't tell what changed."
             else
-              echo "Merge once **smoke** is green."
+              echo "**Merge when smoke is green.**"
             fi
             if [ "$known" != true ]; then
               echo
-              echo "Couldn't tell whether skill files changed since $current. If they"
-              echo "did, drive one real issue through $version first and say which"
-              echo "([how]($skillDoc))."
+              echo "Couldn't tell whether skill files changed since $prev. If they did, try the changed skill on a real repo before you merge ([how]($skillDoc))."
             elif [ -n "$skills" ]; then
-              count=$(printf '%s\n' "$skills" | wc -l)
               echo
-              echo "**$count skill file(s) changed** since $current. Drive one real issue"
-              echo "through $version first and say which here, or that the backlog was"
-              echo "empty ([how]($skillDoc))."
+              echo "**Skill files changed since $prev.** Try each on a real repo before you merge ([how]($skillDoc)):"
+              echo
+              while read -r f; do
+                line="- \`$f\`"
+                prs=$(git log --first-parent --reverse --format='%h %s' "refs/tags/$current..$GITHUB_SHA" -- "$f" 2>/dev/null | prrefs) || prs=""
+                if [ -n "$prs" ]; then
+                  line="$line, changed in $prs"
+                fi
+                verb=$(tryverb "$f")
+                if [ -n "$verb" ]; then
+                  line="$line. Run \`$verb\`."
+                fi
+                echo "$line"
+              done <<< "$skills"
             fi
+            # The changelog section, folded, so the reader sees what they are
+            # publishing without leaving the PR. Best effort, like the rest.
+            notes=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2>/dev/null) || notes=""
+            if [ -n "$notes" ]; then
+              count=$(grep -c '^\* ' <<< "$notes") || count=0
+              summary="What's in $version"
+              if [ "$count" -eq 1 ]; then
+                summary="$summary (1 PR)"
+              elif [ "$count" -gt 1 ]; then
+                summary="$summary ($count PRs)"
+              fi
+              echo
+              echo "<details><summary>$summary</summary>"
+              echo
+              # Authors dropped, as the release PR's body drops them: an @
+              # in a PR body pings that person on every publish. "closes #N"
+              # becomes "issue #N": in a PR body it is a closing keyword, and
+              # merging this would close again any issue reopened since.
+              sed -e "/^### What's Changed/d" -e '/./,$!d' -e 's/ by @[^ ]* in / /' \
+                -e 's/(closes #/(issue #/g' <<< "$notes"
+              echo
+              echo "</details>"
+            fi
+            echo
+            echo "To undo, ship a fix release. Reverting this PR only stops new installs picking it up."
             if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
               echo
               echo "Opened by the bot, so this workflow dispatched CI and smoke onto the branch."

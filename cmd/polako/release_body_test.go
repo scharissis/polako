@@ -1,28 +1,109 @@
 package main
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 )
 
-// releaseGroupFunc lifts group() out of start-release.yml as it stands, so
-// the test runs the workflow's own awk rather than a copy that can drift.
-func releaseGroupFunc(t *testing.T) string {
+// workflowFunc lifts one shell function out of a workflow as it stands, so a
+// test runs the workflow's own code rather than a copy that can drift. what
+// says what the function is for, for the failure message.
+func workflowFunc(t *testing.T, file, name, what string) string {
 	t.Helper()
-	content := readRepoFile(t, ".github", "workflows", "start-release.yml")
+	content := readRepoFile(t, ".github", "workflows", file)
 	const indent = "          "
-	start := strings.Index(content, "\n"+indent+"group() {\n")
+	start := strings.Index(content, "\n"+indent+name+"() {\n")
 	if start < 0 {
-		t.Fatal(".github/workflows/start-release.yml has no group() function any more — the release PR body's sections come from it")
+		t.Fatalf(".github/workflows/%s has no %s() function any more — %s", file, name, what)
 	}
 	rest := content[start+1:]
 	end := strings.Index(rest, "\n"+indent+"}\n")
 	if end < 0 {
-		t.Fatal("group() in .github/workflows/start-release.yml has no closing brace at its own indent")
+		t.Fatalf("%s() in .github/workflows/%s has no closing brace at its own indent", name, file)
 	}
 	return rest[:end+len("\n"+indent+"}")]
+}
+
+// releaseGroupFunc lifts group() out of start-release.yml.
+func releaseGroupFunc(t *testing.T) string {
+	t.Helper()
+	return workflowFunc(t, "start-release.yml", "group", "the release PR body's sections come from it")
+}
+
+// runShell runs script under bash with stdin, skipping where the release
+// runner's bash and awk have no stand-in.
+func runShell(t *testing.T, script, stdin string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("no stock bash on Windows; the Linux and macOS jobs run this")
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash on PATH")
+	}
+	cmd := exec.Command(bash, "-c", script)
+	cmd.Stdin = strings.NewReader(stdin)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("running %q: %v", script, err)
+	}
+	return string(out)
+}
+
+// The publish PR names the PRs that changed each skill file, from the
+// first-parent log between the two tags. Every shape of commit main gets
+// has to come out as something GitHub links.
+func TestPublishPRBodyNamesSkillPRs(t *testing.T) {
+	t.Parallel()
+	fn := workflowFunc(t, "release.yml", "prrefs", "the publish PR body names skill PRs with it")
+	cases := []struct{ name, in, want string }{
+		{"none", "", ""},
+		{"merge commit", "da7696e Merge pull request #923 from scharissis/issue-896\n", "#923"},
+		{
+			"merges, a squash and a direct push, in order",
+			"32742fb Merge pull request #915 from scharissis/issue-880\n" +
+				"aaaaaaa feat: squash it (#930)\n" +
+				"bbbbbbb fix: pushed straight to main\n" +
+				"d34e7b3 Merge pull request #920 from scharissis/issue-895\n",
+			"#915, #930, bbbbbbb, #920",
+		},
+	}
+	for _, c := range cases {
+		// Trimmed, as the workflow's $(...) trims it: GNU and BSD paste
+		// differ on what empty input prints.
+		if got := strings.TrimSpace(runShell(t, fn+"\nprrefs", c.in)); got != c.want {
+			t.Errorf("%s: prrefs gave %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Every shipped skill needs a verb in the publish PR body, or a release that
+// changes it tells the reader nothing about how to try it. A new skill
+// without one fails here, not on its first publish.
+func TestPublishPRBodyNamesAVerbForEverySkill(t *testing.T) {
+	t.Parallel()
+	fn := workflowFunc(t, "release.yml", "tryverb", "the publish PR body names the verb to try each skill with")
+	dirs, err := os.ReadDir(filepath.Join(repoRoot(), "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		file := "skills/" + d.Name() + "/SKILL.md"
+		got := strings.TrimSpace(runShell(t, fn+"\ntryverb "+file, ""))
+		if !strings.HasPrefix(got, "polako ") {
+			t.Errorf("tryverb %s gave %q; add the verb that runs %s to tryverb() in .github/workflows/release.yml", file, got, d.Name())
+		}
+	}
+	if got := runShell(t, fn+"\ntryverb skills/nope/SKILL.md", ""); got != "" {
+		t.Errorf("tryverb on an unknown skill gave %q, want nothing", got)
+	}
 }
 
 // The grouping runs on the release runner's bash and awk, not in Go, so this
