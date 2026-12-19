@@ -27,12 +27,14 @@ func markStaleDrafts(plans *planDocsSnapshot, now time.Time) {
 	}
 }
 
-// staleDraftAsk is one stale draft's own ask: why it's stale, and both ways
-// out of the list.
+// staleDraftAsk is one stale draft's own ask: why it's stale, and the three
+// ways out of the list. Refresh comes first whatever the reason: it keeps the
+// design and fixes what moved under it.
 func staleDraftAsk(path string, reasons []string) needsYouAsk {
 	return needsYouAsk{
-		say: fmt.Sprintf("%s is stale: %s. Plan it, or move it to %s/ if it shipped another way or you dropped it",
+		say: fmt.Sprintf("%s is stale: %s. Refresh it, plan it as is, or move it to %s/ if it shipped",
 			path, strings.Join(reasons, "; "), planDocsDoneDir),
-		cmds: []string{"polako plan -design " + path, fmt.Sprintf("git mv %s %s/", path, planDocsDoneDir)},
+		cmds: []string{"polako design -refresh " + path, "polako plan -design " + path,
+			fmt.Sprintf("git mv %s %s/", path, planDocsDoneDir)},
 	}
 }

@@ -47,7 +47,7 @@ func TestDesignRegistersOnlyPerIssueFlags(t *testing.T) {
 
 	for name, def := range map[string]string{
 		"skill": defaultDesignSkill, "tools": designTools, "model": "opus",
-		"issue": "0", "brief": "", "wait": "false", "max-issue-time": defaultMaxIssueTime.String(),
+		"issue": "0", "brief": "", "refresh": "", "wait": "false", "max-issue-time": defaultMaxIssueTime.String(),
 	} {
 		f := fs.Lookup(name)
 		if f == nil {

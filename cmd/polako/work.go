@@ -232,9 +232,10 @@ type shift struct {
 	// yourself leaves an issue free, and without this the next pick would
 	// claim it straight back. Assigned to you again, it's yours to work.
 	handedOff map[int]bool
-	// designs and startedDesigns: design_resume.go. In-process only.
+	// designs, startedDesigns and refreshes: design_resume.go. In-process only.
 	designs        map[int]bool
 	startedDesigns map[int]bool
+	refreshes      map[int]string
 }
 
 func newShift(cfg config) *shift {

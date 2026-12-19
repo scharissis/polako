@@ -1738,6 +1738,10 @@ func listIssues(st *ghState, label, author, fields string) (out string, changed 
 			labels = append(labels, fmt.Sprintf(`{"name":%q}`, l))
 		}
 		row := fmt.Sprintf(`{"number":%d,"labels":[%s]`, n, strings.Join(labels, ","))
+		if strings.Contains(fields, "body") {
+			// findRefreshIssue's read: the marker is in the body.
+			row += fmt.Sprintf(`,"body":%q`, is.Body)
+		}
 		if strings.Contains(fields, "updatedAt") && is.UpdatedAt != "" {
 			row += fmt.Sprintf(`,"updatedAt":%q`, is.UpdatedAt)
 		}

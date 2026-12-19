@@ -48,6 +48,13 @@ func (s *shift) resumableDesigns(ctx context.Context, q issueQueues) (ready, blo
 		if !s.designs[d.number] {
 			s.cfg.logf("issue #%d is a design request a design run started — this shift resumes it as one", d.number)
 			s.designs[d.number] = true
+			// Read once, like the line above: a refresh request stays one.
+			if doc := refreshPathFor(ctx, s.cfg, d.number); doc != "" {
+				if s.refreshes == nil {
+					s.refreshes = map[int]string{}
+				}
+				s.refreshes[d.number] = doc
+			}
 		}
 		if d.awaiting {
 			blocked = append(blocked, d.number)
@@ -149,6 +156,7 @@ func (s *shift) issueConfig(issue int) config {
 	// design-plan declares no evidence argument; true keeps the prompt bare,
 	// as designConfig does.
 	cfg.visualEvidence = true
+	cfg.designRefresh = s.refreshes[issue]
 	return cfg
 }
 

@@ -8,7 +8,8 @@ import (
 )
 
 const staleLine = "plan: docs/designs/stale.md is stale: 1 file it proposes exists now (cmd/built.go). " +
-	"The run reads the code fresh, but the design's decisions don't."
+	"The run reads the code fresh, but the design's decisions don't. " +
+	"To refresh it first: polako design -refresh docs/designs/stale.md"
 
 // commitDrafts adds two drafts measured at checkout's HEAD in one commit:
 // stale.md proposes a file that commit also builds, fresh.md one nobody has.
