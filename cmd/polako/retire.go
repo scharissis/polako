@@ -1,187 +1,300 @@
 package main
 
-// Garbage-collecting a finished plan: closeFinishedContainers calls into this
-// once a container's own close has actually succeeded. If the container's
-// body carries a plan footer (footer.go) and no other open issue names the
-// same document, file one `proposed` issue asking a human to move it to
-// docs/designs/done/ — the "Retire on close" step in
-// docs/designs/done/plan-conventions.md.
+// Garbage-collecting a finished design: once every issue proposed from a
+// document under docs/designs/ is closed, file one issue asking for it to move
+// to docs/designs/done/ — the "Retire on close" step in
+// docs/designs/done/plan-conventions.md. The shift sweeps once at its start,
+// again after each merge it sees, and again right after it closes an epic.
 //
-// Best-effort like the close's own comment: nothing here can turn a
-// container close into a drain failure. A read, a search or a create that
-// fails is a warning, and the shift carries on — worst case nobody sees a
-// stale plan document flagged, which is exactly the status quo before this
-// feature existed.
+// The issue is filed ready: no `proposed`, and the shift's own -label when it
+// has one, so this shift or the next works it and the human step is merging
+// the PR. That's safe because the body is fixed wording plus a path that
+// exists in this checkout, never issue text, and because only footers a
+// trusted author wrote can make a document look done (retireTrust).
+//
+// Best-effort: nothing here can turn a shift into a failure. A read, a query
+// or a create that fails is a warning and the shift carries on — worst case a
+// finished design sits unmoved, which status still points out.
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
 
+// retireMarker marks a retire issue's body, so a later sweep knows the
+// document already had one — open or closed. A closed, unmerged one is a
+// human saying no, and refiling every shift would argue with them.
+const retireMarker = "<!-- polako:retire -->"
+
 // retiredDoc is one retire issue this shift filed, for the exit summary.
+// container is the epic whose close triggered it, 0 on the plain route.
 type retiredDoc struct {
 	container int
 	doc       string
 	issue     int
 }
 
-// retireOrphanedDoc is the whole step. ok is true only when a retire issue
-// was actually filed. err is non-nil only for a real context cancellation —
-// every other failure is narrated here and swallowed, matching how the
-// comment and close steps around it in closeFinishedContainers behave.
-//
-// filedThisCall is the set of documents this same closeFinishedContainers
-// call has already retired, moments ago, for a different container. It has
-// to be checked ahead of the GitHub search below: two containers naming the
-// same document can both be finished in the same pass, and the search alone
-// cannot be trusted to see the first container's create in time for the
-// second — GitHub's search index lags a write by seconds to a minute (the
-// same lag docs/designs/done/plan-conventions.md already accepts across
-// shifts), which is far longer than the gap between two loop iterations in
-// one call. This local set closes that gap for free — it costs no extra
-// call, since closeFinishedContainers already holds the equivalent
-// information in the `retired` slice it is accumulating.
-func retireOrphanedDoc(ctx context.Context, cfg config, c containerInfo, filedThisCall map[string]bool) (rd retiredDoc, ok bool, err error) {
-	body, err := containerBody(ctx, cfg, c.number)
-	if err != nil {
-		if ctx.Err() != nil {
-			return retiredDoc{}, false, ctx.Err()
-		}
-		cfg.narrate(sevWarning, "could not read #%d's body to check for a plan footer (%v) — no retire issue filed",
-			c.number, err)
-		return retiredDoc{}, false, nil
-	}
-	footer, ok := parsePlanFooter(body)
-	if !ok {
-		return retiredDoc{}, false, nil
-	}
-	// A container closed long after it was filed can still carry a
-	// docs/plans/<x>.md footer from before issue #554's rename — canonicalize
-	// it the same way readPlanDocs (plans.go) does, so this step's own search
-	// and its retire issue both name today's docs/designs/<x>.md.
-	footer.doc = canonicalPlanDocPath(footer.doc)
-	// Only a design has a done/ to move to. A footer naming anything else —
-	// docs/VISION.md, which is never done — gets no issue.
-	if !strings.HasPrefix(footer.doc, planDocsDir+"/") || filedThisCall[footer.doc] {
-		return retiredDoc{}, false, nil
-	}
-
-	other, err := anyOtherOpenIssueNamesDoc(ctx, cfg, footer.doc)
-	if err != nil {
-		if ctx.Err() != nil {
-			return retiredDoc{}, false, ctx.Err()
-		}
-		cfg.narrate(sevWarning, "could not search for other open issues naming %s (%v) — no retire issue filed",
-			footer.doc, err)
-		return retiredDoc{}, false, nil
-	}
-	if other {
-		return retiredDoc{}, false, nil
-	}
-
-	issue, err := fileRetireIssue(ctx, cfg, c, footer)
-	if err != nil {
-		if ctx.Err() != nil {
-			return retiredDoc{}, false, ctx.Err()
-		}
-		cfg.narrate(sevWarning, "could not file a retire issue for %s (%v) — file one by hand, or wait for "+
-			"the next epic close on this document", footer.doc, err)
-		return retiredDoc{}, false, nil
-	}
-	cfg.logf("epic #%d: filed #%d to retire %s", c.number, issue, footer.doc)
-	return retiredDoc{container: c.number, doc: footer.doc, issue: issue}, true, nil
+// isRetireIssue reports whether body is a retire issue's. Bodies filed before
+// the marker existed are known by their fixed opening.
+func isRetireIssue(body string) bool {
+	return strings.Contains(body, retireMarker) ||
+		(strings.HasPrefix(body, "Every issue proposed from ") && strings.Contains(body, "Move the document, unchanged"))
 }
 
-// containerBody reads back the one field this step needs off a container
-// that just closed — nothing upstream of here ever had reason to fetch it.
-// Through retryRead like every other read-only gh lookup on this same code
-// path (issueComments, called moments earlier in closeFinishedContainers) —
-// a transient failure here should not read as "no footer" any more than one
-// there should read as "no marker".
-func containerBody(ctx context.Context, cfg config, issue int) (string, error) {
-	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading #%d's body", issue), func() ([]byte, error) {
-		return gh(ctx, cfg, "issue", "view", strconv.Itoa(issue), "--json", "body")
-	})
+// retireFinishedDocs files a retire issue for every finished design that has
+// none. closedNow is the epics this pass just closed and finished every issue
+// this shift merged or closed: the search may still show them open for a
+// minute, so they count as closed here. filed is every document this shift
+// already retired — checked first, for the same index-lag reason: the search
+// can't be trusted to see a create from seconds ago. err is non-nil only for
+// a context cancellation.
+func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerInfo, finished map[int]bool, filed map[string]bool) ([]retiredDoc, error) {
+	// No designs in this checkout means nothing to retire, and no reason to
+	// spend a search finding that out — most repos never have the folder.
+	if docs, ok := localPlanDocs(cfg.dir); !ok || len(docs) == 0 {
+		return nil, nil
+	}
+	plans, err := readPlanDocs(ctx, cfg)
 	if err != nil {
-		return "", err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		cfg.narrate(sevWarning, "could not list plan-stamped issues to look for finished designs (%v) — "+
+			"none retired this pass", err)
+		return nil, nil
 	}
-	var v struct {
-		Body string `json:"body"`
+	epics := map[int]bool{}
+	for _, c := range closedNow {
+		epics[c.number] = true
 	}
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return "", fmt.Errorf("parsing #%d's body: %w", issue, err)
-	}
-	return v.Body, nil
-}
-
-// anyOtherOpenIssueNamesDoc runs the same search readPlanDocs (plans.go)
-// makes, scoped to open issues: whether any of them, once parsed, names doc.
-// This is the whole backstop against filing a second retire issue for the
-// same document — the retire issue's own body carries the same footer
-// (fileRetireIssue), so once it exists this search finds it and a later
-// container closing for the same document files nothing.
-//
-// --state open is requested, but state is also read back and checked
-// per-row rather than trusted: gh's --search results are not guaranteed to
-// respect --state server-side on every version, and relying on that alone
-// would silently reintroduce the container's own now-closed issue as a false
-// positive on a lagging index.
-//
-// Through retryRead, the same as containerBody above and every other
-// read-only gh lookup on this code path — a transient failure here should
-// not read as "nothing else names this document" any more than one there
-// should read as "no footer".
-func anyOtherOpenIssueNamesDoc(ctx context.Context, cfg config, doc string) (bool, error) {
-	raw, err := retryRead(ctx, cfg, "searching for other open issues naming "+doc, func() ([]byte, error) {
-		return gh(ctx, cfg, "issue", "list", "--state", "open",
-			"--search", `"`+planFooterSearchPhrase+`" in:body`,
-			"--json", "number,state,body", "--limit", strconv.Itoa(planDocsLimit+1))
-	})
-	if err != nil {
-		return false, err
-	}
-	var issues []struct {
-		Number int    `json:"number"`
-		State  string `json:"state"`
-		Body   string `json:"body"`
-	}
-	if err := json.Unmarshal(raw, &issues); err != nil {
-		return false, fmt.Errorf("parsing plan-stamped issue list: %w", err)
-	}
-	for _, is := range issues {
-		if !strings.EqualFold(is.State, "open") {
+	justClosed := maps.Clone(epics)
+	maps.Copy(justClosed, finished)
+	var candidates []planDocStatus
+	for _, d := range plans.docs {
+		if !retireEligible(d, justClosed, filed) {
 			continue
 		}
-		// doc is already canonical (retireOrphanedDoc resolves it before
-		// calling in); a candidate issue may still carry a pre-#554
-		// docs/plans/<x>.md footer, so it gets the same resolution before
-		// the comparison.
-		if footer, ok := parsePlanFooter(is.Body); ok && canonicalPlanDocPath(footer.doc) == doc {
-			return true, nil
+		// Past planDocsLimit the repo-wide search may have missed some or all
+		// of this doc's issues — the oldest drop off first — and a doc that
+		// only looks done gets a bogus PR. Ask again for this doc alone.
+		if plans.truncated {
+			var err error
+			if d, err = docPlanStatus(ctx, cfg, d.path); err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				cfg.narrate(sevWarning, "could not list the issues naming %s (%v) — not retired this pass", d.path, err)
+				continue
+			}
+			if !retireEligible(d, justClosed, filed) {
+				continue
+			}
+		}
+		if len(d.open)+len(d.closed) > 0 {
+			candidates = append(candidates, d)
 		}
 	}
-	return false, nil
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	var asked []int
+	for _, d := range candidates {
+		asked = append(asked, d.open...)
+		asked = append(asked, d.closed...)
+		asked = append(asked, d.retire...)
+	}
+	facts, err := retireFacts(ctx, cfg, asked)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		cfg.narrate(sevWarning, "could not check who wrote the issues naming a finished design (%v) — "+
+			"none retired this pass", err)
+		return nil, nil
+	}
+
+	var retired []retiredDoc
+	for _, d := range candidates {
+		if !retireDecided(cfg, d, facts, justClosed) {
+			continue
+		}
+		naming := append(slices.Clone(d.open), d.closed...)
+		container := 0
+		for _, n := range naming {
+			if epics[n] && (container == 0 || n < container) {
+				container = n
+			}
+		}
+		issue, err := fileRetireIssue(ctx, cfg, d.path, container)
+		if err != nil {
+			if ctx.Err() != nil {
+				return retired, ctx.Err()
+			}
+			cfg.narrate(sevWarning, "could not file a retire issue for %s (%v) — file one by hand, or wait for "+
+				"the next shift to try again", d.path, err)
+			continue
+		}
+		filed[d.path] = true
+		if container != 0 {
+			cfg.logf("epic #%d: filed #%d to retire %s", container, issue, d.path)
+		} else {
+			cfg.logf("filed #%d to retire %s — every issue it proposed is closed", issue, d.path)
+		}
+		retired = append(retired, retiredDoc{container: container, doc: d.path, issue: issue})
+	}
+	return retired, nil
 }
 
-// fileRetireIssue creates the retire issue and returns its number, parsed
-// off the URL a successful `gh issue create` prints.
-func fileRetireIssue(ctx context.Context, cfg config, c containerInfo, footer planFooter) (int, error) {
-	title := fmt.Sprintf("docs: move %s to done/ — every issue it proposed is closed", footer.doc)
-	body := retireIssueBody(c, footer)
-	raw, err := gh(ctx, cfg, "issue", "create", "--title", title, "--body", body, "--label", proposedLabel)
-	if err != nil {
-		// Far the likeliest cause is a repository that has never used the
-		// `proposed` label — GitHub refuses to attach one that doesn't exist
-		// yet. Same recovery parkIssue makes for needs-human: create it, then
-		// retry the one call that actually failed.
-		l := labelByName(proposedLabel)
-		if cerr := ensureLabel(ctx, cfg, l.name, l.color, l.description); cerr == nil {
-			raw, err = gh(ctx, cfg, "issue", "create", "--title", title, "--body", body, "--label", proposedLabel)
+// retireEligible is status's done rule, read for filing: a design still in
+// docs/designs/ with every issue proposed from it closed. The caller also
+// wants at least one such issue, and whether a retire issue already exists
+// waits for retireFacts.
+func retireEligible(d planDocStatus, justClosed map[int]bool, filed map[string]bool) bool {
+	if !strings.HasPrefix(d.path, planDocsDir+"/") || strings.HasPrefix(d.path, planDocsDoneDir+"/") ||
+		d.path == designsReadmePath || filed[d.path] {
+		return false
+	}
+	for _, n := range d.open {
+		if !justClosed[n] {
+			return false
 		}
 	}
+	return true
+}
+
+// docPlanStatus is readPlanDocs for one doc: the issues whose footer names
+// it, from a search narrowed by its file name, which also finds footers
+// still on the pre-#554 docs/plans/ path. Still truncated means still
+// unsure, so it errors rather than guess.
+func docPlanStatus(ctx context.Context, cfg config, doc string) (planDocStatus, error) {
+	base := doc[strings.LastIndexByte(doc, '/')+1:]
+	raw, err := retryRead(ctx, cfg, "listing the issues naming "+doc, func() ([]byte, error) {
+		return gh(ctx, cfg, "issue", "list", "--state", "all",
+			"--search", `"`+planFooterSearchPhrase+`" "`+base+`" in:body`,
+			"--json", "number,state,labels,body", "--limit", strconv.Itoa(planDocsLimit+1))
+	})
+	if err != nil {
+		return planDocStatus{path: doc}, err
+	}
+	var issues []ghPlanIssue
+	if err := json.Unmarshal(raw, &issues); err != nil {
+		return planDocStatus{path: doc}, fmt.Errorf("parsing the issue list: %w", err)
+	}
+	if len(issues) > planDocsLimit {
+		return planDocStatus{path: doc}, fmt.Errorf("more than %d issues name it", planDocsLimit)
+	}
+	issues = slices.DeleteFunc(issues, func(is ghPlanIssue) bool {
+		f, ok := parsePlanFooter(is.Body)
+		return !ok || canonicalPlanDocPath(f.doc) != doc
+	})
+	return planDocStatusFrom(doc, issues), nil
+}
+
+// retireDecided is the rest of the rule, on what retireFacts read. Only
+// trusted authors count, since anyone can paste a footer or the retire
+// marker. A trusted retire issue, open or closed, means one was filed. At
+// least one trusted issue has to have shipped — closed as completed, or
+// just finished by this shift — so a design whose tickets were all closed
+// as not planned isn't retired. With -label, at least one trusted issue
+// has to carry it: two shifts with disjoint labels then retire different
+// docs rather than racing on the same one.
+func retireDecided(cfg config, d planDocStatus, facts map[int]retireFact, justClosed map[int]bool) bool {
+	if slices.ContainsFunc(d.retire, func(n int) bool { return facts[n].trusted }) {
+		return false
+	}
+	shipped, inScope := false, cfg.label == ""
+	for _, n := range append(slices.Clone(d.open), d.closed...) {
+		f := facts[n]
+		if !f.trusted {
+			continue
+		}
+		shipped = shipped || justClosed[n] || f.completed
+		inScope = inScope || slices.Contains(f.labels, cfg.label)
+	}
+	return shipped && inScope
+}
+
+// retireFact is what retireFacts reads about one issue.
+type retireFact struct {
+	trusted   bool
+	completed bool
+	labels    []string
+}
+
+// retireFacts asks GitHub who opened each issue, how it closed and its
+// labels, in one GraphQL query: gh issue list has no author association.
+// Trusted is trustedReviewer's three, OWNER, MEMBER or COLLABORATOR.
+// Completed is a stateReason of COMPLETED, or none, which is how an issue
+// closed before GitHub had close reasons reads.
+func retireFacts(ctx context.Context, cfg config, issues []int) (map[int]retireFact, error) {
+	owner, name, ok := strings.Cut(cfg.repo, "/")
+	if !ok {
+		return nil, fmt.Errorf("no repository name to ask about (got %q)", cfg.repo)
+	}
+	var asks strings.Builder
+	for _, n := range issues {
+		fmt.Fprintf(&asks, " i%d: issue(number: %d) { authorAssociation stateReason labels(first: 50) { nodes { name } } }", n, n)
+	}
+	query := "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {" +
+		asks.String() + " } }"
+	raw, err := retryRead(ctx, cfg, "checking who opened the issues naming a finished design", func() ([]byte, error) {
+		return gh(ctx, cfg, "api", "graphql", "-f", "query="+query, "-f", "owner="+owner, "-f", "name="+name)
+	})
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		Data struct {
+			Repository map[string]*struct {
+				AuthorAssociation string    `json:"authorAssociation"`
+				StateReason       string    `json:"stateReason"`
+				Labels            ghLabelsV `json:"labels"`
+			} `json:"repository"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return nil, fmt.Errorf("parsing the author query: %w", err)
+	}
+	facts := map[int]retireFact{}
+	for _, n := range issues {
+		is := resp.Data.Repository["i"+strconv.Itoa(n)]
+		if is == nil {
+			continue
+		}
+		f := retireFact{
+			trusted:   trustedReviewer(is.AuthorAssociation),
+			completed: is.StateReason == "" || is.StateReason == "COMPLETED",
+		}
+		for _, l := range is.Labels.Nodes {
+			f.labels = append(f.labels, l.Name)
+		}
+		facts[n] = f
+	}
+	return facts, nil
+}
+
+// ghLabelsV is a GraphQL labels connection, names only.
+type ghLabelsV struct {
+	Nodes []struct {
+		Name string `json:"name"`
+	} `json:"nodes"`
+}
+
+// fileRetireIssue creates the retire issue and returns its number. Never
+// `proposed`: the shift's own -label, when it has one, is the operator's
+// opt-in, and the PR is still one a human merges.
+func fileRetireIssue(ctx context.Context, cfg config, doc string, container int) (int, error) {
+	title := fmt.Sprintf("docs: move %s to done/ — every issue it proposed is closed", doc)
+	args := []string{"issue", "create", "--title", title, "--body", retireIssueBody(doc, container)}
+	if cfg.label != "" {
+		args = append(args, "--label", cfg.label)
+	}
+	raw, err := gh(ctx, cfg, args...)
 	if err != nil {
 		return 0, err
 	}
@@ -203,19 +316,18 @@ func issueNumberFromCreateOutput(raw []byte) (int, error) {
 	return n, nil
 }
 
-// retireIssueBody names the container that closed, the document, and the
-// rule from docs/designs/done/plan-conventions.md's "Retire on close" section
-// — then ends with the same footer the document's own proposals carry, so a
-// later container closing for this document finds this issue in the search
-// above and files nothing.
-func retireIssueBody(c containerInfo, footer planFooter) string {
-	line := planFooterPrefix + footer.doc
-	if footer.sha != "" {
-		line += " @ " + footer.sha
+// retireIssueBody is fixed wording built from the document's path alone, plus
+// the epic that closed when there was one. It ends with the marker and the
+// same footer the document's proposals carry, so the next sweep groups it
+// with the document and files nothing.
+func retireIssueBody(doc string, container int) string {
+	done := planDocsDoneDir + "/" + strings.TrimPrefix(doc, planDocsDir+"/")
+	why := ""
+	if container != 0 {
+		why = fmt.Sprintf(" — #%d was the last", container)
 	}
-	done := planDocsDoneDir + "/" + strings.TrimPrefix(footer.doc, planDocsDir+"/")
-	return fmt.Sprintf("Every issue proposed from %s is closed — #%d was the last. Move the document, "+
+	return fmt.Sprintf("Every issue proposed from %s is closed%s. Move the document, "+
 		"unchanged: `git mv %s %s`, then fix any inbound links. Behaviour it describes that is now "+
-		"true belongs in `docs/` proper. Nothing is deleted.\n\n%s — filed after #%d closed; edit freely.",
-		footer.doc, c.number, footer.doc, done, line, c.number)
+		"true belongs in `docs/` proper. Nothing is deleted.\n\n%s\n%s%s — filed by polako work; edit freely.",
+		doc, why, doc, done, retireMarker, planFooterPrefix, doc)
 }

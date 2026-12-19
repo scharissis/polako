@@ -64,6 +64,9 @@ func TestDrainFillHintSkipsADoneDesign(t *testing.T) {
 	cfg, _ := drainConfig(t, "stream", &ghState{
 		Issues: map[string]*fakeIssue{
 			"1": {Open: false, Body: planFooterFor("docs/designs/widgets.md", "abc1234")},
+			// Closed unmerged, so the shift files no new one and the queue
+			// stays empty.
+			"2": {Open: false, Body: retireIssueBody("docs/designs/widgets.md", 0)},
 		},
 	})
 	writeTestFile(t, cfg.dir, "docs/designs/widgets.md")

@@ -72,30 +72,34 @@ issues that were manual already.
 
 ## Retire on close: garbage collection
 
-The drain already closes a container whose children have all closed and
-comments on the thread first (`closeFinishedContainers`). Extend that step:
-after the close, if the container's footer names a document and no other open
-issue names it, file one issue:
+A `work` shift looks for finished designs at its start, after each issue it
+finishes, and right after it closes an epic (`retire.go`). A document in
+`docs/designs/` whose naming issues are all closed — the `done` row of the
+table above — gets one issue:
 
     docs: move docs/designs/foo.md to done/ — every issue it proposed is closed
 
-Labelled `proposed`, like everything a machine creates. Its body names the
-container that just closed, the document, and the rule: `git mv` it to
-`docs/designs/done/`, fix inbound links, move behaviour that is now true into
-`docs/`. The human lifts the
-gate with one label removal and `implement-issue` does the work. That is
-cleanup through the same gate as everything else. No commit lands on the
-default branch by the drain's hand, and a human still decides.
+Filed ready, not `proposed` (issue #834): the shift's `-label` when it has
+one, nothing otherwise, so the same shift or the next works it. Its body is
+fixed wording built from the path, plus the epic that closed when there was
+one: `git mv` it to `docs/designs/done/`, fix inbound links, move behaviour
+that is now true into `docs/`. The human step is merging the PR. That's
+safe without the gate because nothing in the body comes from issue text,
+and the result is still one PR a human merges.
 
-The "no other open issue" check is one search call, made only when a
-container closes, so it costs nothing on the hot path. If the search index
-lags and the check is wrong, the outcome is one `proposed` issue a human
-closes. Filed at most once per document: the footer of the retire issue
-itself names the document, so a second close finds it and files nothing.
+Filed at most once per document, ever: the body carries a `<!--
+polako:retire -->` marker and the doc's footer, and any retire issue naming
+a doc, open or closed, stops another. Closing one unmerged is how a human
+says no. Within a shift a memo covers the search index's lag.
+
+Only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR` opened count
+toward "all closed". Anyone can write a footer on a public repo; without
+this a stranger could open and close one naming a draft and get it
+retired.
 
 Two cases the rule does not reach, on purpose. A container a human holds
-(`needs-human`, still `proposed`) is never auto-closed, so it never triggers
-a retire. And a plan that shipped through hand-filed issues without the
+(`needs-human`, still `proposed`) is never auto-closed, so its doc never
+looks finished. And a plan that shipped through hand-filed issues without the
 footer is invisible to the derivation, which is the honest answer: nothing
 names it, so nothing can say it is done.
 
