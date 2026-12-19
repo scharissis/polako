@@ -23,7 +23,7 @@ func writeDriftFile(t *testing.T, dir, rel, body string) {
 // driftPointers names one pointer per case the classifier has.
 const driftPointers = "- `cmd/moved.go` is renamed: moved, not stale.\n" +
 	"- `deleted.go` is deleted: gone.\n" +
-	"- `old.go:dropped` loses its function: gone. `old.go:keep` keeps it.\n" +
+	"- `old.go:dropped` loses its function: gone. `old.go:keep` and `old.go:(*T).method` keep theirs.\n" +
 	"- `old.go:fresh` was never there: proposed, not judged.\n" +
 	"- `proposed.go` appears: new.\n" +
 	"- `lookalike.go` is deleted and `twin.go` added, alike but no rename: gone and new.\n" +
@@ -48,7 +48,7 @@ func driftRepo(t *testing.T) (dir, base string) {
 	writeDriftFile(t, dir, "cmd/moved.go", "package cmd\n\n// moved keeps its whole body across the rename.\nfunc moved() {}\n")
 	writeDriftFile(t, dir, "cmd/deleted.go", "package cmd\n\nfunc deleted() {}\n")
 	writeDriftFile(t, dir, "cmd/gone2.go", "package cmd\n\nfunc gone2() {}\n")
-	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n\nfunc dropped() {}\n")
+	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\ntype T struct{}\n\nfunc (t *T) method() {}\n\nfunc keep() {}\n\nfunc dropped() {}\n")
 	writeDriftFile(t, dir, "cmd/src.go", "package cmd\n\n// src becomes target, unchanged.\nfunc src() {}\n")
 	writeDriftFile(t, dir, "skills/old/SKILL.md", "# Old skill\n")
 	writeDriftFile(t, dir, "cmd/lookalike.go", lookalikeHead+"func lookalike() {}\n")
@@ -64,7 +64,9 @@ func driftRepo(t *testing.T) (dir, base string) {
 	gitAt(t, dir, "mv", "cmd/src.go", "cmd/target.go")
 	gitAt(t, dir, "rm", "-q", "cmd/deleted.go", "cmd/gone2.go", "cmd/lookalike.go")
 	writeDriftFile(t, dir, "cmd/twin.go", lookalikeHead+"func twin() {}\n")
-	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n")
+	// dropped's name outlives it in a comment and a call: still gone.
+	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\ntype T struct{}\n\nfunc (t *T) method() {}\n\n"+
+		"func keep() {\n\t// dropped used to sit below.\n\tdropped()\n}\n")
 	writeDriftFile(t, dir, "cmd/proposed.go", "package cmd\n\nfunc proposed() {}\n")
 	writeDriftFile(t, dir, "skills/new/SKILL.md", "# New skill, nothing like the old one\n")
 	measured := "Measured on this worktree at `" + base[:7] + "`, 2026-12-19.\n\n"

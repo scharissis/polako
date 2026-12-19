@@ -265,9 +265,8 @@ func readDesignDrift(ctx context.Context, cfg config, doc, text string, head git
 		return designDrift{}, false
 	}
 	anyHas := func(rev string, files []string, symbol string) bool {
-		word := regexp.MustCompile(`\b` + regexp.QuoteMeta(symbol) + `\b`)
 		for _, f := range files {
-			if word.Match(blobs[rev+":"+f]) {
+			if symbolPattern(f, symbol).Match(blobs[rev+":"+f]) {
 				return true
 			}
 		}
@@ -305,6 +304,19 @@ func readDesignDrift(ctx context.Context, cfg config, doc, text string, head git
 		}
 	}
 	return d, true
+}
+
+// symbolPattern is what counts as file still having symbol. In Go it's a
+// declaration — func, method, type, var, const, or a name opening a line in
+// a grouped block or struct — since a comment or a caller still naming a
+// deleted function would otherwise keep it alive. Elsewhere, a whole word.
+func symbolPattern(file, symbol string) *regexp.Regexp {
+	name := regexp.QuoteMeta(symbol)
+	if !strings.HasSuffix(file, ".go") {
+		return regexp.MustCompile(`\b` + name + `\b`)
+	}
+	return regexp.MustCompile(`(?m)^\s*(?:func\s+(?:\([^)]*\)\s*)?` + name + `\b|(?:type|var|const)\s+` + name +
+		`\b|` + name + `(?:\s*=|\s+[A-Za-z*\[]))`)
 }
 
 // reasons is why this drift makes a draft stale. A move alone doesn't: the
