@@ -130,7 +130,8 @@ log line, never a failed shift.
 
 `stats` is one of three readers. The pricing line after `plan` and `health`
 is another; [`status`](reference.md#where-the-backlog-stands-polako-status)'s
-last-shift line and row details, read after GitHub, are the third.
+last-shift line and row details, read after GitHub, are the third. A line
+another file already held counts once: `read` says `(N duplicate lines skipped)`, `-json` `source.duplicates`.
 
 ```bash
 polako stats

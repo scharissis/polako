@@ -83,8 +83,15 @@ func scopeSuffix(opt statsOptions, ds dataset) string {
 
 func sourcePairs(s sourceSummary) [][2]string {
 	files := fmt.Sprintf("%s, %s", plural(s.files, "file"), plural(s.records, "record"))
+	var skips []string
 	if s.skipped > 0 {
-		files += fmt.Sprintf(" (%s skipped)", plural(s.skipped, "unreadable line"))
+		skips = append(skips, plural(s.skipped, "unreadable line")+" skipped")
+	}
+	if s.duplicates > 0 {
+		skips = append(skips, plural(s.duplicates, "duplicate line")+" skipped")
+	}
+	if len(skips) > 0 {
+		files += " (" + strings.Join(skips, ", ") + ")"
 	}
 	pairs := [][2]string{{"read", files}}
 	if len(s.unread) > 0 {

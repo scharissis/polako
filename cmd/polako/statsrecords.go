@@ -9,7 +9,8 @@ package main
 // stats.go; nothing there had to change, since this is the same package.
 //
 // Reader rules, all of them deliberate: skip a line that will not parse (a
-// hard kill can leave the last one torn), ignore fields and record kinds this
+// hard kill can leave the last one torn), skip a line an earlier
+// file already held (the same history copied in twice), ignore fields and record kinds this
 // version does not know (the schema grows by adding, never by migrating),
 // dedupe issue records latest-wins, and order runs by timestamp — never by
 // attempt, which resets whenever the supervisor restarts.
@@ -18,6 +19,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -174,7 +176,15 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 	// dedupe below is what would otherwise decide between two drains' records
 	// before either was filtered out.
 	var terminal []issueRecord
-	for _, path := range paths {
+	// A line an earlier file already held is the same record read twice: a
+	// file copied into a team folder twice, or an old copy that is a prefix
+	// of a newer one. Issue records would dedupe anyway; run records would
+	// count twice. Only across files, never within one: copies are whole
+	// files, and two real runs can write identical bytes — ts keeps whole
+	// seconds, older records have no shift id, and an instant start failure
+	// has no session, cost or turns. A hash keeps the set small.
+	seen := map[[sha256.Size]byte]int{} // line hash → index of the first file holding it
+	for fileIdx, path := range paths {
 		f, err := os.Open(path)
 		if err != nil {
 			// One file nobody can read is not a reason to report nothing.
@@ -196,6 +206,13 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 			}
 			if json.Unmarshal(line, &head) != nil {
 				ds.skipped++
+				continue
+			}
+			sum := sha256.Sum256(line)
+			if first, ok := seen[sum]; !ok {
+				seen[sum] = fileIdx
+			} else if first != fileIdx {
+				ds.duplicates++
 				continue
 			}
 			switch head.Kind {
