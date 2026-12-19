@@ -13,7 +13,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -97,9 +96,8 @@ func designPointers(text string) []designPointer {
 
 // gitTree is one commit's file list, indexed for designPointer resolution.
 type gitTree struct {
-	files  []string
-	has    map[string]bool
-	byBase map[string][]string
+	files []string
+	has   map[string]bool
 }
 
 func readGitTree(ctx context.Context, cfg config, rev string) (gitTree, error) {
@@ -107,21 +105,22 @@ func readGitTree(ctx context.Context, cfg config, rev string) (gitTree, error) {
 	if err != nil {
 		return gitTree{}, err
 	}
-	t := gitTree{has: map[string]bool{}, byBase: map[string][]string{}}
+	t := gitTree{has: map[string]bool{}}
 	for _, f := range strings.Split(string(out), "\x00") {
 		if f == "" {
 			continue
 		}
 		t.files = append(t.files, f)
 		t.has[f] = true
-		t.byBase[path.Base(f)] = append(t.byBase[path.Base(f)], f)
 	}
 	return t, nil
 }
 
 // resolve is every file p names in t: the exact path, else every path ending
-// in it, else every file with its base name. Docs write `stats.go` as often
-// as `cmd/polako/stats.go`, so a bare name has to find its file.
+// in it. Docs write `stats.go` as often as `cmd/polako/stats.go`, so a bare
+// name finds its file that way. A pointer with a directory never falls back
+// to its base name alone: a proposed `skills/new/SKILL.md` would find every
+// existing SKILL.md, and then never read as new.
 func (t gitTree) resolve(p string) []string {
 	if t.has[p] {
 		return []string{p}
@@ -132,10 +131,7 @@ func (t gitTree) resolve(p string) []string {
 			out = append(out, f)
 		}
 	}
-	if len(out) > 0 {
-		return out
-	}
-	return t.byBase[path.Base(p)]
+	return out
 }
 
 // driftBaseline is the commit a draft was measured on: its Measured sha if

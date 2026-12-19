@@ -26,6 +26,7 @@ const driftPointers = "- `cmd/moved.go` is renamed: moved, not stale.\n" +
 	"- `old.go:dropped` loses its function: gone. `old.go:keep` keeps it.\n" +
 	"- `old.go:fresh` was never there: proposed, not judged.\n" +
 	"- `proposed.go` appears: new.\n" +
+	"- `skills/new/SKILL.md` appears beside an older SKILL.md: new, not that one.\n" +
 	"- `cmd/target.go` is a rename target: not new.\n" +
 	"- `neither.go` is nowhere: ignored.\n" +
 	"- `gone2.go:42` is a line: not judged, though gone2.go is deleted.\n" +
@@ -44,6 +45,7 @@ func driftRepo(t *testing.T) (dir, base string) {
 	writeDriftFile(t, dir, "cmd/gone2.go", "package cmd\n\nfunc gone2() {}\n")
 	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n\nfunc dropped() {}\n")
 	writeDriftFile(t, dir, "cmd/src.go", "package cmd\n\n// src becomes target, unchanged.\nfunc src() {}\n")
+	writeDriftFile(t, dir, "skills/old/SKILL.md", "# Old skill\n")
 	writeDriftFile(t, dir, "docs/designs/nomeasure.md", "# No measure\n\n"+driftPointers)
 	gitAt(t, dir, "add", ".")
 	gitAt(t, dir, "commit", "-q", "-m", "base")
@@ -57,6 +59,7 @@ func driftRepo(t *testing.T) (dir, base string) {
 	gitAt(t, dir, "rm", "-q", "cmd/deleted.go", "cmd/gone2.go")
 	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n")
 	writeDriftFile(t, dir, "cmd/proposed.go", "package cmd\n\nfunc proposed() {}\n")
+	writeDriftFile(t, dir, "skills/new/SKILL.md", "# New skill, nothing like the old one\n")
 	measured := "Measured on this worktree at `" + base[:7] + "`, 2026-12-19.\n\n"
 	writeDriftFile(t, dir, "docs/designs/measured.md", "# Measured\n\n"+measured+driftPointers)
 	writeDriftFile(t, dir, "docs/designs/moveonly.md", "# Move only\n\n"+measured+"- `cmd/moved.go`\n")
@@ -94,7 +97,7 @@ func TestDesignDriftClassifiesPointers(t *testing.T) {
 			if want := []string{"deleted.go", "old.go:dropped"}; !slices.Equal(d.gone, want) {
 				t.Errorf("gone = %q, want %q", d.gone, want)
 			}
-			if want := []string{"proposed.go"}; !slices.Equal(d.new, want) {
+			if want := []string{"proposed.go", "skills/new/SKILL.md"}; !slices.Equal(d.new, want) {
 				t.Errorf("new = %q, want %q", d.new, want)
 			}
 		})
@@ -113,7 +116,7 @@ func TestDriftedDraftIsStale(t *testing.T) {
 	markDriftedDrafts(context.Background(), config{dir: dir}, &plans)
 
 	want := []string{"untouched for 26d", "2 things it points at are gone (deleted.go and old.go:dropped)",
-		"1 file it proposes exists now (proposed.go)"}
+		"2 files it proposes exist now (proposed.go and skills/new/SKILL.md)"}
 	if got := plans.docs[0].staleReasons; !slices.Equal(got, want) {
 		t.Errorf("measured.md staleReasons = %q, want %q", got, want)
 	}
@@ -135,8 +138,8 @@ func TestDriftedDraftIsStale(t *testing.T) {
 	if d := docs[1].Drift; d == nil || d.Baseline != base || !slices.Equal(d.Moved, []string{"cmd/moved.go"}) || len(d.Gone)+len(d.New) != 0 {
 		t.Errorf("moveonly.md drift = %+v, want moved only, from %s", d, base)
 	}
-	if d := docs[0].Drift; d == nil || len(d.Gone) != 2 || len(d.New) != 1 {
-		t.Errorf("measured.md drift = %+v, want 2 gone and 1 new", d)
+	if d := docs[0].Drift; d == nil || len(d.Gone) != 2 || len(d.New) != 2 {
+		t.Errorf("measured.md drift = %+v, want 2 gone and 2 new", d)
 	}
 }
 
