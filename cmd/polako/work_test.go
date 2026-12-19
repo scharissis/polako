@@ -327,12 +327,17 @@ type fakePR struct {
 	FlakyUpdate    int    `json:"flaky_update"`
 
 	// Head is the commit `pr view` reports, and Checks the conclusions of its
-	// rollup — "PENDING" for one that has not finished yet. A remediation run
+	// rollup — "PENDING" for one that has not finished yet. A check is named
+	// check-N by its place, or "name:CONCLUSION" names it. A remediation run
 	// that pushes moves Head and turns Checks green; see the "fixci" fake CLI.
 	Head   string   `json:"head"`
 	Checks []string `json:"checks"`
 	// Base is the branch the PR targets; see prListJSON for its default.
 	Base string `json:"base"`
+	// URL is what the listing says the PR lives at; empty is
+	// https://example.invalid/pr/<number>. Set only where the URL is shown to
+	// a reader: docsgen_test.go's fixtures render into the README.
+	URL string `json:"url"`
 
 	// The review half of `pr view`: the latest verdict per reviewer, and when
 	// the newest commit on the branch was made. Timestamps are literals rather
@@ -1557,8 +1562,9 @@ func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 	if author == "" {
 		author = viewer
 	}
+	url := cmp.Or(pr.URL, fmt.Sprintf("https://example.invalid/pr/%d", pr.Number))
 	all := map[string]any{"number": pr.Number, "state": pr.State, "headRefName": branch, "headRefOid": pr.Head,
-		"baseRefName": base, "url": fmt.Sprintf("https://example.invalid/pr/%d", pr.Number),
+		"baseRefName": base, "url": url,
 		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt,
 		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo}
 	row := map[string]any{}
@@ -1578,13 +1584,17 @@ func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 func rollupJSON(checks []string) string {
 	nodes := make([]string, 0, len(checks))
 	for i, c := range checks {
+		name, c, named := strings.Cut(c, ":")
+		if !named {
+			name, c = fmt.Sprintf("check-%d", i+1), name
+		}
 		status, conclusion := "COMPLETED", c
 		if c == "PENDING" {
 			status, conclusion = "IN_PROGRESS", ""
 		}
 		nodes = append(nodes, fmt.Sprintf(
-			`{"__typename":"CheckRun","name":"check-%d","status":%q,"conclusion":%q}`,
-			i+1, status, conclusion))
+			`{"__typename":"CheckRun","name":%q,"status":%q,"conclusion":%q}`,
+			name, status, conclusion))
 	}
 	return "[" + strings.Join(nodes, ",") + "]"
 }

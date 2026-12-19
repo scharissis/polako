@@ -362,7 +362,14 @@ in the PR body rather than doing it quietly.
 - Every flag is part of the interface, so every flag is documented under
   `docs/` — `work`'s and `status`'s in `docs/reference.md`, `stats`'s beside
   the report it describes in `docs/run-data.md`. A test enforces it. The
-  README is the landing page and carries no flag tables.
+  README is the landing page and carries no flag tables; its sections and
+  length are pinned (`readme_test.go`), so new detail goes on the docs page
+  that owns it, linked from the README's "Learn more" table.
+- Output the docs show is generated, never typed: blocks between
+  `<!-- polako:gen NAME -->` markers and the terminal pictures under
+  `docs/assets/` (`docsgen_test.go`). After changing what a renderer prints,
+  run `go test ./cmd/polako -run TestDocsGenerated -update` and commit what
+  it rewrote.
 - Tests are hermetic: no network, no `gh`, no real `claude`. A test needing a
   Claude process spawns a fake CLI — this test package, built once without
   the race detector, re-entering `TestMain` to impersonate `claude`, `gh` or
@@ -436,5 +443,5 @@ times (`--runs 3` on the CLI, three `run.sh` invocations by hand): a flaky
 grader is worse than no grader, since it teaches the habit of ignoring
 red. Skill wording is a tagged change too, so the next batch runs under a
 fresh `-run-tag` and earns a row in `docs/experiments.md` — see
-`docs/continuous-improvement.md` for the full ritual, linked from the
-README's "Improving polako" section.
+`docs/continuous-improvement.md` for the full ritual, linked from
+CONTRIBUTING.md's "Improving polako" section.

@@ -67,20 +67,21 @@ the same way the script does. Today's offenders sit in an allowlist whose
 entries only ever come off: as debt is paid an entry is removed, nothing new
 goes on, and a fresh violation is split rather than listed.
 
-## Re-recording the demo
+## Output samples and pictures
 
-The GIF at the top of the README is rendered from
-[docs/demo.tape](docs/demo.tape) by [vhs](https://github.com/charmbracelet/vhs):
+What the docs show polako printing is printed by polako. Output samples sit
+between `<!-- polako:gen NAME -->` markers, and the terminal pictures under
+`docs/assets/` come from the same fixtures, through the real renderers
+(`cmd/polako/docsgen_test.go`). After changing what a renderer prints:
 
 ```bash
-brew install vhs   # once
-./scripts/demo.sh
+go test ./cmd/polako -run TestDocsGenerated -update
 ```
 
-The script builds the binary from your working tree and puts it on `PATH`, so
-the recording shows this tree rather than whatever is installed. Both commands
-in the tape are real and read-only, which means the GIF shows whatever your
-backlog actually said when you rendered it — look at it before you commit it.
+Commit what it rewrote. Without `-update` the suite fails on a stale block or
+picture, so a renderer change can't leave the docs behind. The loop diagram,
+`docs/assets/loop-light.svg` and `loop-dark.svg`, is drawn by hand: change
+both, and `readme_test.go` checks they still say the same words.
 
 ## Evaluating the skill
 
@@ -186,3 +187,11 @@ Which path when:
 | `claude plugin install polako@scharissis` | the tagged release | Smoke-testing a release, and normal use — see [Smoke-testing the skill](docs/releasing.md#smoke-testing-the-skill). |
 | [Hand install](docs/install.md#by-hand) | a copy you made | Not involving the plugin system at all. Remember `-skill implement-issue`. |
 
+## Improving polako
+
+Every run records what it did, and those records are only worth keeping if
+something reads them, on a cadence: measure, review, change one thing, tag the
+next batch. That loop runs through you and the backlog, never through the
+supervisor reading its own telemetry.
+[docs/continuous-improvement.md](docs/continuous-improvement.md) has the retro
+checklist, the tagging rule, and the recipes for reading run data back.
