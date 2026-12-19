@@ -15,8 +15,9 @@
 # to the same tags, and the workflow then finds them and stands down. Tagging
 # is step 2 of three. Step 1 is the release commit; step 3 is merging the
 # publish PR that moves the marketplace entry's `ref` to the tag this creates
-# — the Release workflow opens that PR, and merging it is the act of
-# publishing: nobody is exposed to a release until it lands. Keeping the steps
+# — the Release workflow opens that PR, and merging it is what moves plugin
+# installs and `polako update`. The tags this pushes are public at once, so
+# `go install ...@latest` gets the release before that. Keeping the steps
 # apart is what stops main from ever advertising a tag that does not exist
 # yet.
 set -euo pipefail
