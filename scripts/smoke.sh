@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Smoke-test a tagged release, before the publish PR moves anybody onto it.
+# Smoke-test a tagged release, before the publish PR moves plugin installs onto it.
 #
 # This is step 2.5 of three. The gap between tagging and publishing exists so
-# the built artefacts can be checked while nobody is exposed to them yet, and
+# the built artefacts can be checked before plugin installs move onto them, and
 # this is what fills it. Separate from check.sh because every check here needs
 # the network, `gh` and a real `claude` — the three things the Go suite is
 # hermetic against — and because none of it can run before the tags exist.
@@ -492,8 +492,9 @@ if [ "$failed" -gt 0 ]; then
   echo "failed:"
   printf '%s' "$failures"
   echo
-  echo "Nobody is on $version yet, which is the point of checking here: fix what is"
-  echo "listed above before the publish PR moves the marketplace ref onto it."
+  echo "Plugin installs and polako update aren't on $version yet, but go install"
+  echo "...@latest and the GitHub release already are. Hold the publish PR, and fix"
+  echo "what is listed above in a fix release."
   exit 1
 fi
 

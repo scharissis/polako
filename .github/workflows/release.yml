@@ -173,10 +173,12 @@ jobs:
           fi
 
           # The one-line ref move, branched from main rather than from the tag
-          # so it carries nothing but the publish. Merging it is the moment
-          # anybody is exposed to the release. It merges itself only behind a
-          # required smoke check (below), so nobody is exposed to a release
-          # smoke hasn't passed.
+          # so it carries nothing but the publish. Merging it moves plugin
+          # installs and `polako update`; the tag and GitHub release are
+          # already public, so `go install ...@latest` has the release first.
+          # It merges itself only behind a required smoke check (below), so
+          # no plugin install or `polako update` lands on a release smoke
+          # hasn't passed.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch" FETCH_HEAD
@@ -225,12 +227,14 @@ jobs:
           release="https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
           {
             echo "Publishes [$version]($release): moves the marketplace ref to \`$ref\`."
+            echo "Plugin installs and \`polako update\` move to $version when this merges;"
+            echo "\`go install ...@latest\` and the GitHub release already have it."
+            echo "To undo, ship a fix release. Reverting this only stops new pickups."
+            echo
             if [ "$smokeRequired" = true ] && [ -z "$skills" ] && [ "$known" = true ]; then
-              echo "Nobody gets $version until this merges. It merges itself once"
-              echo "**smoke** and CI are green; roll back by reverting this commit."
+              echo "It merges itself once **smoke** and CI are green."
             else
-              echo "Nobody gets $version until this merges. Merge once **smoke** is green;"
-              echo "roll back by reverting this commit."
+              echo "Merge once **smoke** is green."
             fi
             if [ "$known" != true ]; then
               echo

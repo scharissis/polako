@@ -115,9 +115,12 @@ workflow says so in a comment on the PR and leaves it to you.
    when auto-merge is on and no skill files changed (see above), by your
    hand otherwise. It moves the
    `ref` in [`marketplace.json`](../.claude-plugin/marketplace.json) to the
-   new tag, and merging that one line is the moment anybody is exposed to the
+   new tag, and merging that one line is what moves plugin installs onto the
    release — `polako update` too, which reads that `ref` and reports the
-   previous release as `published:` until this merges. The check is the
+   previous release as `published:` until this merges. It doesn't gate
+   everything: the `vX.Y.Z` tag and GitHub release went public in step 2, so
+   `go install ...@latest` and the Releases page already serve X.Y.Z. The
+   check is the
    *Smoke* workflow, run on the PR itself: every check CI can't make before
    the tags exist, from the five attached binaries' sizes, the downloaded
    one's `checksums.txt` sum and `-ldflags` version stamp, through
@@ -133,12 +136,19 @@ workflow says so in a comment on the PR and leaves it to you.
    `skills/` is no proof on its own, since a binary change can break a run
    too.
 
-**Rolling back** is reverting the publish commit; tags never move. Tagging and
-publishing are separate on purpose: a `ref` moved in the release commit would
-have `main` advertising a tag that doesn't exist from the moment it merges
-until the tag is pushed, and every install in that window fails. The gap is
-also what gives the smoke run something to prove while nobody is on the
-release yet.
+**To undo a release, ship a fix release.** Tags never move, so `go install
+...@latest` and the GitHub release keep serving X.Y.Z whatever happens to the
+`ref`. Reverting the publish commit only stops new pickups: fresh plugin
+installs and `polako update` (which moves on any mismatch, not only when
+behind) go back to the old version, but a machine already on X.Y.Z stays there
+until someone runs `update`, and its update notice stays quiet, since it fires
+only when behind.
+
+Tagging and publishing are separate on purpose: a `ref` moved in the release
+commit would have `main` advertising a tag that doesn't exist from the moment
+it merges until the tag is pushed, and every install in that window fails. The
+gap is also what gives the smoke run something to prove before any plugin
+install moves onto the release.
 
 **Every workflow in the chain is re-runnable.** Each re-derives where things
 stand from GitHub — which tags, release and PR already exist — finishes what's

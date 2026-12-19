@@ -54,7 +54,8 @@ if ($ref -eq "polako--v$version") {
   Write-Host "the marketplace entry already pins polako--v$version: $version is published"
 } else {
   Write-Host ''
-  Write-Host "STEP 3 - nobody is on $version yet. The marketplace entry still pins $ref."
+  Write-Host "STEP 3 - plugin installs and polako update aren't on $version yet; go install"
+  Write-Host "...@latest already is. The marketplace entry still pins $ref."
   Write-Host "The Release workflow opens a publish PR that moves it to polako--v$version."
   Write-Host 'Merge that once its smoke check is green. To smoke-test locally as well:'
   Write-Host ''

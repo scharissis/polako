@@ -241,7 +241,8 @@ jobs:
           }
           {
             echo "Releases $NEXT. Merging this cuts it: the tags, binaries and GitHub"
-            echo "release follow, then a publish PR. Nobody gets $NEXT until that merges."
+            echo "release follow, then a publish PR. Plugin installs and \`polako update\`"
+            echo "wait for that one; \`go install ...@latest\` gets $NEXT once this merges."
             echo
             if [ -n "$changes" ]; then
               echo "Since v$CURRENT:"

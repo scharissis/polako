@@ -1,7 +1,7 @@
-# Smoke-test a tagged release, before the publish PR moves anybody onto it.
+# Smoke-test a tagged release, before the publish PR moves plugin installs onto it.
 #
 # This is step 2.5 of three. The gap between tagging and publishing exists so
-# the built artefacts can be checked while nobody is exposed to them yet, and
+# the built artefacts can be checked before plugin installs move onto them, and
 # this is what fills it. Separate from check.ps1 because every check here needs
 # the network, `gh` and a real `claude` - the three things the Go suite is
 # hermetic against - and because none of it can run before the tags exist.
@@ -494,8 +494,9 @@ try {
         Write-Host 'failed:'
         foreach ($f in $script:failures) { Write-Host "  - $f" }
         Write-Host ''
-        Write-Host "Nobody is on $Version yet, which is the point of checking here: fix what is"
-        Write-Host 'listed above before the publish PR moves the marketplace ref onto it.'
+        Write-Host "Plugin installs and polako update aren't on $Version yet, but go install"
+        Write-Host '...@latest and the GitHub release already are. Hold the publish PR, and fix'
+        Write-Host 'what is listed above in a fix release.'
         exit 1
     }
 
