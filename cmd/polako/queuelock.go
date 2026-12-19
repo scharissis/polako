@@ -110,6 +110,12 @@ func takeQueueLock(dir, label, holder string, probeOnly bool) (*queueLock, error
 			return nil, &queueOverlap{holder: info}
 		}
 		lock = &queueLock{f: f}
+		// Written before the overlap checks, not after: a shift refused in
+		// that gap would otherwise read the last, long-gone holder's line.
+		// Only for the message a refused shift prints; nothing decides on it.
+		if err := f.Truncate(0); err == nil {
+			_, _ = f.WriteAt([]byte(holder), 0)
+		}
 	}
 	others, err := overlappingLocks(dir, label, own)
 	if err != nil {
@@ -125,12 +131,6 @@ func takeQueueLock(dir, label, holder string, probeOnly bool) (*queueLock, error
 		if held {
 			lock.Close()
 			return nil, &queueOverlap{holder: info}
-		}
-	}
-	if lock != nil {
-		// Only for the message a refused shift prints; nothing decides on it.
-		if err := lock.f.Truncate(0); err == nil {
-			_, _ = lock.f.WriteAt([]byte(holder), 0)
 		}
 	}
 	return lock, nil
