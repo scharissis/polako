@@ -78,10 +78,18 @@ func setupPlanDoc(dir string) string {
 // docs/designs/ not yet moved to done/, and planning it again files its
 // tickets twice. A vision is never done, so it needs no such check. A draft
 // goes first, the newest one, the same doc status's needs-you line names
-// first: it's the newer, narrower plan.
+// first: it's the newer, narrower plan. A draft with mentions is skipped:
+// closed issues name it, so it may have shipped by hand, and this one line
+// has no room for needs-you's warning (issue #910).
 func fillBacklogHint(dir string, plans planDocsSnapshot) string {
-	if drafts := draftDocs(plans); len(drafts) > 0 {
-		return "fill it with `polako plan -design " + drafts[0] + "`"
+	mentioned := map[string]bool{}
+	for _, d := range plans.docs {
+		mentioned[d.path] = len(d.mentions) > 0
+	}
+	for _, d := range draftDocs(plans) {
+		if !mentioned[d] {
+			return "fill it with `polako plan -design " + d + "`"
+		}
 	}
 	for _, rel := range []string{visionMdPath, rootVisionPath} {
 		if fileExistsIn(dir, filepath.FromSlash(rel)) {

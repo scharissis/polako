@@ -103,6 +103,10 @@ type planDocStatus struct {
 	// drift is what moved under a draft since it was measured
 	// (designdrift.go), nil when git couldn't say or it isn't a draft.
 	drift *designDrift
+	// mentions is a draft's closed links (plandoclinks.go): issues that name
+	// it by path but can't say whether it was planned by hand, so its plan
+	// ask names them for a person to check.
+	mentions []int
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -406,18 +410,27 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	// them all: the sentence is the same for every draft, and only the
 	// commands differ. A stale draft gets its own ask, since its reasons are
 	// its own.
-	stale := map[string][]string{}
+	// A draft with mentions gets its own ask too: the issues that name it are
+	// its own, and a person should look before a second plan files twice.
+	byPath := map[string]planDocStatus{}
 	for _, d := range plans.docs {
-		if len(d.staleReasons) > 0 {
-			stale[d.path] = d.staleReasons
-		}
+		byPath[d.path] = d
 	}
 	var drafts []string
-	for _, d := range draftDocs(plans) {
-		if reasons, ok := stale[d]; ok {
-			parts = append(parts, staleDraftAsk(d, reasons))
-		} else {
-			drafts = append(drafts, d)
+	for _, path := range draftDocs(plans) {
+		d := byPath[path]
+		switch {
+		case len(d.staleReasons) > 0:
+			ask := staleDraftAsk(path, d.staleReasons)
+			ask.say += mentionsNote(d.mentions)
+			parts = append(parts, ask)
+		case len(d.mentions) > 0:
+			parts = append(parts, needsYouAsk{
+				say:  "propose tickets from this draft" + mentionsNote(d.mentions),
+				cmds: []string{"polako plan -design " + path},
+			})
+		default:
+			drafts = append(drafts, path)
 		}
 	}
 	if len(drafts) == 0 {
@@ -431,6 +444,23 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 		ask.cmds = append(ask.cmds, "polako plan -design "+d)
 	}
 	return append(parts, ask)
+}
+
+// mentionsNote is the clause a draft's closed links add to its plan ask,
+// empty when it has none.
+func mentionsNote(mentions []int) string {
+	if len(mentions) == 0 {
+		return ""
+	}
+	refs := make([]string, len(mentions))
+	for i, n := range mentions {
+		refs[i] = "#" + strconv.Itoa(n)
+	}
+	verb := "mention"
+	if len(refs) == 1 {
+		verb = "mentions"
+	}
+	return fmt.Sprintf(" (%s %s it: check they didn't plan it by hand)", andList(refs), verb)
 }
 
 // draftDocs is every design doc with nothing proposed from it yet, by path.
@@ -530,16 +560,36 @@ func localDoneDocs(dir string) []string {
 // closed is done; any issue still open and past the `proposed` gate is
 // active; otherwise every naming issue is still open-and-proposed or
 // closed-early with nothing past the gate yet, which reads as proposed.
-// Links feed the state only: the containers and the open, closed and retire
-// lists retire.go decides on stay footer-only.
+//
+// Links never make a doc done (issue #910): a closed issue that mentions a
+// path may only have quoted a status table, so with footer issues the
+// footers alone decide, the same set retire.go reads. With none, an open
+// link lifts the doc out of draft, so it isn't planned twice (#837); once
+// every link is closed it's a draft again, with the links kept as mentions
+// for its plan ask to name. The containers and the open, closed and retire
+// lists stay footer-only.
 func planDocStatusFrom(path string, issues, linked []ghPlanIssue) planDocStatus {
-	if len(issues)+len(linked) == 0 {
-		return planDocStatus{path: path, state: planDraft}
+	counted := issues
+	if len(issues) == 0 {
+		for _, is := range linked {
+			if strings.EqualFold(is.State, "open") {
+				counted = linked
+				break
+			}
+		}
+	}
+	if len(counted) == 0 {
+		d := planDocStatus{path: path, state: planDraft}
+		for _, is := range linked {
+			d.mentions = append(d.mentions, is.Number)
+		}
+		slices.Sort(d.mentions)
+		return d
 	}
 
 	allClosed := true
 	anyPastGate := false
-	for _, is := range slices.Concat(issues, linked) {
+	for _, is := range counted {
 		if !strings.EqualFold(is.State, "open") {
 			continue
 		}

@@ -3,9 +3,10 @@ package main
 // A design planned by hand has tickets with no plan footer, so the footer
 // derivation (plans.go) reads it as a draft forever, and status keeps telling
 // someone to run `polako plan` on it — which files its tickets twice (issue
-// #837). So an issue that links the doc by path counts too, the same as a
-// footer issue, for the doc's state only. retire.go stays footer-only: it
-// reads readPlanFooters and never sees these.
+// #837). So an open issue that links the doc by path lifts a doc with no
+// footer issues out of draft. A link never makes a doc done, though: a
+// closed mention may only have quoted it (issue #910, planDocStatusFrom).
+// retire.go stays footer-only: it reads readPlanFooters and never sees these.
 //
 // Only some linking issues count. A design request (`design`) links the doc
 // it asked for but isn't a ticket for it. A retire issue has its own column.
@@ -42,13 +43,19 @@ var planDocLinkPattern = regexp.MustCompile(`docs/(?:designs|plans)/(?:done/)?([
 
 // linkedPlanDocs is every doc body links, by its canonical
 // docs/designs/<name>.md key — the one a done/ doc's footers already group
-// under — once each, in order of first mention.
+// under — once each, in order of first mention. A path inside a code fence
+// is quoted output, such as a pasted status table, not a link (issue #910).
 func linkedPlanDocs(body string) []string {
 	var docs []string
-	for _, m := range planDocLinkPattern.FindAllStringSubmatch(body, -1) {
-		doc := planDocsDir + "/" + m[1]
-		if !slices.Contains(docs, doc) {
-			docs = append(docs, doc)
+	for _, line := range scanMarkdown(body) {
+		if line.fenced {
+			continue
+		}
+		for _, m := range planDocLinkPattern.FindAllStringSubmatch(line.text, -1) {
+			doc := planDocsDir + "/" + m[1]
+			if !slices.Contains(docs, doc) {
+				docs = append(docs, doc)
+			}
 		}
 	}
 	return docs

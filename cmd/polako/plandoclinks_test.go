@@ -27,10 +27,10 @@ func TestPlanDocsCountsHandLinkedIssues(t *testing.T) {
 			"4": {Open: true, Labels: []string{designLabel}, Body: "Wrote docs/designs/requested.md for this."},
 			// retiring.md: a retire issue with its marker but no footer.
 			"5": {Open: true, Body: "Move docs/designs/retiring.md.\n\n" + retireMarker},
-			// url.md: a full link to the file, closed — every linked issue done.
-			"6": {Open: false, Body: "https://github.com/example/repo/blob/main/docs/designs/url.md#ticket-2"},
+			// url.md: a full link to the file, open.
+			"6": {Open: true, Body: "https://github.com/example/repo/blob/main/docs/designs/url.md#ticket-2"},
 			// done/ and the old docs/plans/ alias both land on the same doc.
-			"7": {Open: false, Body: "Was docs/designs/done/archived.md, also docs/plans/alias.md."},
+			"7": {Open: true, Body: "Was docs/designs/done/archived.md, also docs/plans/alias.md."},
 			// A footer issue for footer.md that mentions another doc counts
 			// only for its footer's doc.
 			"8": {Open: true, Body: "Like docs/designs/mentioned.md.\n\n" + planFooterFor("docs/designs/footer.md", "1a2b3c4")},
@@ -65,8 +65,8 @@ func TestPlanDocsCountsHandLinkedIssues(t *testing.T) {
 		"docs/designs/stranger.md":      planDraft,
 		"docs/designs/requested.md":     planDraft,
 		"docs/designs/retiring.md":      planDraft,
-		"docs/designs/url.md":           planDone,
-		"docs/designs/alias.md":         planDone,
+		"docs/designs/url.md":           planActive,
+		"docs/designs/alias.md":         planActive,
 		"docs/designs/mentioned.md":     planDraft,
 		"docs/designs/done/archived.md": planDone,
 	} {
@@ -204,7 +204,8 @@ func TestPlanDocsLinkSearchExactlyAtTheBound(t *testing.T) {
 func TestLinkedPlanDocs(t *testing.T) {
 	t.Parallel()
 	body := "See docs/designs/a.md, (docs/designs/done/b.md) and " +
-		"https://github.com/o/r/blob/main/docs/plans/c.md#x, again docs/designs/a.md."
+		"https://github.com/o/r/blob/main/docs/plans/c.md#x, again docs/designs/a.md.\n\n" +
+		"```\nmove docs/designs/fenced.md to docs/designs/done/\n```\n\n~~~\ndocs/designs/tilde.md\n~~~\n"
 	want := []string{"docs/designs/a.md", "docs/designs/b.md", "docs/designs/c.md"}
 	if got := linkedPlanDocs(body); !slices.Equal(got, want) {
 		t.Errorf("linkedPlanDocs = %v, want %v", got, want)
