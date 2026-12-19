@@ -44,23 +44,41 @@ func TestDesignSkillDefaultNamesAShippedSkill(t *testing.T) {
 	}
 }
 
-// Mirrors TestHealthSkillDeclaresItsArguments. The supervisor will pass the
-// issue number as the sole argument, so `issue` is the whole convention.
+// Mirrors TestHealthSkillDeclaresItsArguments. The supervisor passes the
+// issue number first; a second argument names a draft to refresh in place
+// (issue #880), and with none the run is a new design as before.
 func TestDesignSkillDeclaresItsArguments(t *testing.T) {
 	t.Parallel()
 	skill := designSkill(t)
 
 	front, body := skillFrontmatter(t, "skills/"+designSkillDir+"/SKILL.md", skill)
-	for _, key := range []string{"description:", "argument-hint:", "arguments:", "disable-model-invocation: true"} {
+	for _, key := range []string{"description:", "argument-hint: [issue-number] [design-doc]", "arguments:", "disable-model-invocation: true"} {
 		if !strings.Contains(front, key) {
 			t.Errorf("SKILL.md frontmatter is missing %q\ngot:\n%s", key, front)
 		}
 	}
-	if declared := declaredArguments(t, front); !slices.Equal(declared, []string{"issue"}) {
-		t.Errorf("frontmatter declares %v; want exactly [issue] — a design run takes one issue and nothing else", declared)
+	if declared := declaredArguments(t, front); !slices.Equal(declared, []string{"issue", "refresh"}) {
+		t.Errorf("frontmatter declares %v; want exactly [issue, refresh] — the issue, then an optional draft to refresh", declared)
 	}
-	if !strings.Contains(body, "$issue") {
-		t.Error("frontmatter declares `issue` but the body never interpolates $issue")
+	for _, arg := range []string{"$issue", "$refresh"} {
+		if !strings.Contains(body, arg) {
+			t.Errorf("frontmatter declares it but the body never interpolates %s", arg)
+		}
+	}
+}
+
+// A refresh keeps every sha on the measured line, newest last, because
+// measuredBaseline (designdrift.go) takes the last one: a refreshed draft is
+// judged against the sha it was re-measured at, not the one it was born at.
+func TestDesignSkillRefreshKeepsBothShasNewestLast(t *testing.T) {
+	t.Parallel()
+	const template = "Measured on this worktree at `<old sha7>`, <date>; re-measured at `<new sha7>`, <date>."
+	if !strings.Contains(designSkill(t), template) {
+		t.Fatalf("skills/design-plan/SKILL.md no longer writes %q on a refresh", template)
+	}
+	line := strings.NewReplacer("<old sha7>", "abc1234", "<new sha7>", "def5678").Replace(template)
+	if got := measuredBaseline("# Doc\n\n" + line + "\n"); got != "def5678" {
+		t.Errorf("measuredBaseline = %q, want def5678 — the re-measured sha", got)
 	}
 }
 
