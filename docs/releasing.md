@@ -65,6 +65,16 @@ skipped, which GitHub counts as passing, so nothing else waits on it. Keep
 `RELEASE_TOKEN` set if you do: a bot-opened release PR runs no `pull_request`
 workflows on its own, so a required check can sit unreported there.
 
+**And turn on auto-merge** (*Settings → General → Allow auto-merge*) to let
+the publish PR merge itself. *Release* switches it on for the publish PR only
+when `smoke` is a required check on `main` and no skill files changed since
+the release installs resolve to now. Required checks are what auto-merge
+waits on, so without the first a publish PR would merge untested, and with
+skill files changed a person still owes the check in
+[Smoke-testing the skill](#smoke-testing-the-skill). Either way the PR stays
+open for you, the old default. If auto-merge is off for the repo, the
+workflow says so in a comment on the PR and leaves it to you.
+
 | Tag | Who needs it |
 | --- | --- |
 | `polako--v0.4.0` | The Claude plugin tooling. `claude plugin tag` creates it, and refuses if `plugin.json` and the marketplace entry disagree. It is also what the marketplace entry's `ref` pins to, and what a `dependencies` range would resolve against. |
@@ -100,7 +110,9 @@ workflows on its own, so a required check can sit unreported there.
    changelog section as its body and all six assets attached, and opens the
    publish PR.
 
-3. **Merge the publish PR once its `smoke` check is green.** It moves the
+3. **The publish PR merges once its `smoke` check is green** — by itself
+   when auto-merge is on and no skill files changed (see above), by your
+   hand otherwise. It moves the
    `ref` in [`marketplace.json`](../.claude-plugin/marketplace.json) to the
    new tag, and merging that one line is the moment anybody is exposed to the
    release — `polako update` too, which reads that `ref` and reports the
