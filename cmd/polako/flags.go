@@ -672,7 +672,7 @@ func envUsage(example string) string {
 // step worse: a bare `polako design` would file a new issue every time.
 // POLAKO_REFRESH is POLAKO_ISSUE again, by path.
 var envExempt = map[string]bool{"version": true, "dry-run": true, "apply": true, "yes": true, "issue": true, "brief": true,
-	"refresh": true}
+	"refresh": true, "retire": true}
 
 // applyEnvDefaults lets an operator set a per-machine default for any flag, so
 // a preference they always want lives in a shell profile instead of being
