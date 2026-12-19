@@ -233,6 +233,9 @@ that says what the code no longer does. This pass reads for that.
    `file:line`. For a misplaced README section: its `file:line` range and
    the docs page it belongs on. Wording you'd have put differently is never
    a finding.
+6. **Check for pinned text.** Grep the repo's tests for each sentence or
+   section a finding would change or move. A pinned one either stays, or its
+   issue names the test that has to change with it.
 
 Findings are proposals, never rewrites: this run edits no doc, and the fix
 goes in the issue body for a later run. In Phase 2, cut doc findings one
