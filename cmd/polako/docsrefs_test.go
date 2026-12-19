@@ -327,6 +327,10 @@ func (c *docRefCheck) checkLink(file string, line int, link string) {
 	resolved := file
 	if target != "" {
 		resolved = path.Clean(path.Join(path.Dir(file), target))
+		if strings.HasPrefix(target, "/") {
+			// GitHub resolves a leading slash from the repository root.
+			resolved = path.Clean(strings.TrimPrefix(target, "/"))
+		}
 		if strings.HasPrefix(resolved, "../") || resolved == ".." {
 			c.report(file, line, "link %q leaves the repository — point it inside, or use a full URL", link)
 			return
@@ -444,6 +448,9 @@ func TestCheckDocRefsCatchesEachFailure(t *testing.T) {
 		want  string // "" = no problems
 	}{
 		{"clean tree", map[string]string{}, ""},
+		{"root-relative link", map[string]string{
+			"docs/guide.md": guide + "\nBack to [the README](/README.md#learn-more).\n",
+		}, ""},
 		{"unknown verb", map[string]string{
 			"docs/guide.md": guide + "\nRun `polako drain -label ready`.\n",
 		}, "docs/guide.md:9: `polako drain` names no verb"},
