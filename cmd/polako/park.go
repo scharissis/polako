@@ -367,6 +367,7 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 // reads as one step per line.
 func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, reason string, err error) {
 	cfg.narrate(sevWarning, "Parked #%d for a human: %s", issue, reason)
+	cfg.sink().liveParked()
 	// Whatever the park had to say that the issue thread must not carry. Today
 	// that is where on this disk the work it left is sitting.
 	if aside := parkAsideOf(err); aside != "" {

@@ -224,6 +224,9 @@ type shift struct {
 	// merged issue gone from the latest listing is still named. Never written
 	// to run data.
 	titles map[int]string
+	// baseSaid is whether the footer has heard the repo's web address, for
+	// the history's links.
+	baseSaid bool
 	// authFailures counts pickups whose own fetch couldn't authenticate, for
 	// the exit summary's one auth line. authStreak is the same, in a row: any
 	// pickup whose fetch worked resets it, and authHold stops the shift when
@@ -270,6 +273,10 @@ func (s *shift) noteTitles(detail map[int]issueDetail) {
 	for n, d := range detail {
 		if d.title != "" {
 			s.titles[n] = d.title
+		}
+		if d.url != "" && !s.baseSaid {
+			s.baseSaid = true
+			s.cfg.sink().liveBase(d.url)
 		}
 	}
 	s.cfg.sink().liveTitles(s.titles)

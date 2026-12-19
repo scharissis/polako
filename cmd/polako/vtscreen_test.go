@@ -4,7 +4,8 @@ package main
 // ui writes to a TTY and say what a person would see, scrollback included.
 // It knows the moves the live footer makes (live.go) — CR, LF, cursor up,
 // clear to the end of the screen, autowrap on and off, cursor show and
-// hide, synchronized output, the title and its stack — and ignores colour.
+// hide, synchronized output, the title and its stack, tab progress and
+// links — and ignores colour.
 // Anything else it meets fails the test, so a new escape sequence can't
 // slip past the replay unexamined.
 
@@ -27,6 +28,8 @@ type vtScreen struct {
 	sync       int
 	title      string
 	titles     []string
+	progress   []string // each OSC 9;4 state sent, "3", "4;100", "0"
+	links      []string // each OSC 8 link opened, by URL
 }
 
 func newVTScreen(t *testing.T, cols, rows int) *vtScreen {
@@ -108,17 +111,29 @@ func (v *vtScreen) escape(b string, i int) int {
 		v.csi(b[i+2:j], b[j])
 		return j + 1
 	case ']':
-		end := strings.IndexByte(b[i:], '\a')
+		// BEL ends the title and progress sequences, ST (ESC \) a link.
+		end, next := strings.IndexByte(b[i:], '\a'), 1
+		if st := strings.Index(b[i:], "\x1b\\"); st >= 0 && (end < 0 || st < end) {
+			end, next = st, 2
+		}
 		if end < 0 {
-			v.t.Fatalf("OSC with no BEL: %q", b[i:])
+			v.t.Fatalf("OSC with no terminator: %q", b[i:])
 		}
 		body := b[i+2 : i+end]
 		num, text, _ := strings.Cut(body, ";")
-		if num != "2" {
+		switch {
+		case num == "2" && next == 1:
+			v.title = text
+		case num == "9" && next == 1 && strings.HasPrefix(text, "4;"):
+			v.progress = append(v.progress, strings.TrimPrefix(text, "4;"))
+		case num == "8" && next == 2:
+			if _, url, _ := strings.Cut(text, ";"); url != "" {
+				v.links = append(v.links, url)
+			}
+		default:
 			v.t.Fatalf("unexpected OSC %q", body)
 		}
-		v.title = text
-		return i + end + 1
+		return i + end + next
 	}
 	v.t.Fatalf("unexpected escape %q", b[i:min(i+4, len(b))])
 	return len(b)

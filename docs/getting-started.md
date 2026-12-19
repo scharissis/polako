@@ -90,9 +90,15 @@ footer says so and gives you the link:
 
 It also shows a fix run on your PR, a question waiting on your reply, and a
 pause for a usage limit, and the tab title follows along, so a background
-tab still says when it's your turn. The footer never reaches the shift log
-or a pipe. It's off by itself when stderr isn't a terminal, with `TERM=dumb`
-and on Windows, and `-live=false` turns it off. `NO_COLOR` keeps it, uncoloured.
+tab still says when it's your turn. On Windows Terminal (a WSL shell, since
+the footer is off on native Windows) the tab's progress ring says it too:
+spinning while a run works, yellow while it's your turn, red after a park
+until the next run starts, and cleared when the shift ends. On a terminal
+that renders links, `#14` and `PR #61` in the history open on a click.
+The footer never reaches the shift log or a pipe, and nor do the progress
+and links. It's off by itself when stderr isn't a terminal, with `TERM=dumb`
+and on Windows, and `-live=false` turns it off with both. `NO_COLOR` keeps
+it, uncoloured.
 
 ## Keeping an eye on it
 

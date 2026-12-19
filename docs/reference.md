@@ -46,7 +46,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-metrics` | `~/.polako/metrics` | Directory for run-data records, or `off` to write nothing. |
 | `-log` | `~/.polako/logs` | Directory for the full per-shift log, or `off` to write none — see [The shift log](#the-shift-log--log). |
 | `-verbose` | `false` | Mirror the full `[claude]` event stream to the terminal as well as the shift log. The default terminal shows milestones only. |
-| `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
+| `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you, with tab progress and history links where the terminal shows them — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
 | `-post-summary` | `false` | Comment one line of run numbers on each merged PR. The only thing that shows run data to anybody but you — see [Run data & cost tracking](run-data.md). |
 | `-version` | `false` | Print which release this binary is, then exit. Use it when startup warns that the binary and the skill disagree — see [Update](install.md#update). |
 

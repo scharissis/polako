@@ -60,6 +60,14 @@ type liveFooter struct {
 	lastDraw time.Time
 	stop     chan struct{}
 	stopped  chan struct{}
+
+	// Tab progress and history links (termprogress.go), each only on a
+	// terminal known to show it.
+	progress     bool
+	sentProgress string    // the state last sent; "" before the first
+	progressAt   time.Time // when it was sent
+	links        bool
+	base         string // the repo's web address, from the listing; "" until there is one
 }
 
 // liveWanted decides whether a work shift gets the footer: the -live flag,
@@ -71,9 +79,11 @@ func liveWanted(flag, tty bool, term string) bool {
 }
 
 // enableLive turns the footer on. heartbeat and stall are the two limits
-// the quiet note names. Nothing is drawn until there is something to say.
-func (u *ui) enableLive(heartbeat, stall time.Duration) {
-	f := &liveFooter{stop: make(chan struct{}), stopped: make(chan struct{})}
+// the quiet note names; getenv says which terminal this is, for tab
+// progress and links. Nothing is drawn until there is something to say.
+func (u *ui) enableLive(heartbeat, stall time.Duration, getenv func(string) string) {
+	f := &liveFooter{stop: make(chan struct{}), stopped: make(chan struct{}),
+		progress: termProgress(getenv), links: termLinks(getenv)}
 	f.now.heartbeat, f.now.stall = heartbeat, stall
 	u.mu.Lock()
 	u.live = f
@@ -117,6 +127,9 @@ func (u *ui) closeLive() {
 	u.liveOn.Store(false)
 	var b strings.Builder
 	f.erase(&b)
+	if f.sentProgress != "" && f.sentProgress != "0" {
+		b.WriteString(oscProgress("0"))
+	}
 	if f.shown {
 		// A terminal with no title stack keeps the last title set, so set
 		// one that stays true.
@@ -132,6 +145,9 @@ func (u *ui) closeLive() {
 // Called with u.mu held.
 func (u *ui) liveWrite(s string) {
 	f := u.live
+	if f != nil && f.links {
+		s = linkRefs(f.base, s)
+	}
 	if f == nil || f.drawn == 0 {
 		io.WriteString(u.terminal, s)
 		return
@@ -151,7 +167,15 @@ func (u *ui) liveRedraw(f *liveFooter, now time.Time) {
 	f.lastDraw = now
 	rows := footerRows(f.now, now, u.style)
 	title := liveTitle(f.now, now)
+	progress := progressState(f.now)
 	if slices.Equal(rows, f.rows) && (title == f.title || !f.shown) {
+		// The footer is as it was, but a progress state still goes out when
+		// it changed or is due again.
+		if f.progressDue(progress, now) {
+			var b strings.Builder
+			f.writeProgress(&b, progress, now)
+			io.WriteString(u.terminal, b.String())
+		}
 		return
 	}
 	var b strings.Builder
@@ -162,6 +186,7 @@ func (u *ui) liveRedraw(f *liveFooter, now time.Time) {
 		b.WriteString(oscTitle(title))
 		f.title = title
 	}
+	f.writeProgress(&b, progress, now)
 	b.WriteString(csiSyncOff)
 	io.WriteString(u.terminal, b.String())
 }
@@ -240,6 +265,7 @@ func (u *ui) liveRunStart(design bool) (restore func()) {
 	u.liveUpdate(func(n *shiftNow) {
 		old = n.act
 		now := time.Now()
+		n.parked = false // the tab's park error gives way to the next run
 		a := activity{kind: liveRun, start: now, last: now, stepper: !design}
 		if old.kind == liveFix {
 			a.fix, a.stepper = old.fix, false
@@ -295,6 +321,24 @@ func (u *ui) liveTitles(titles map[int]string) {
 	}
 	c := maps.Clone(titles)
 	u.liveUpdate(func(n *shiftNow) { n.titles = c })
+}
+
+// liveBase hands the history links the repo's web address, taken from a URL
+// GitHub listed for one of its issues. The first one that parses sticks.
+func (u *ui) liveBase(issueURL string) {
+	if !u.liveOn.Load() {
+		return
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if f := u.live; f != nil && f.base == "" {
+		f.base = repoBase(issueURL)
+	}
+}
+
+// liveParked marks a park, for the tab's error state.
+func (u *ui) liveParked() {
+	u.liveUpdate(func(n *shiftNow) { n.parked = true })
 }
 
 // livePR names the issue's open PR.
