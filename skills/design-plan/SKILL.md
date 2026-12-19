@@ -46,19 +46,21 @@ this run writes is one of those plans.
 
 This run's optional second argument is `$refresh`. Empty, with no
 `Refresh:` line in PLAN.md (below), nothing changes: every phase runs as
-written. Set, it names a draft the operator
-wants brought up to date, and the request is already decided — no
-"extend or separate" round trip. It must be a path under `docs/designs/`,
-not under `docs/designs/done/`, that exists on the default branch. Anything
-else — another folder, a done design, a missing file — is a question for
-the thread: ask the way "Asking a question" describes, and stop. A done
-design is never edited in place.
+written. Set, it names a draft the operator wants brought up to date, and
+the request is already decided — no "extend or separate" round trip. It
+must be a plain `docs/designs/<name>.md` — `<name>` only letters, digits,
+`-`, `_` and `.`, no `/`, so never under `docs/designs/done/` — that
+exists on the default branch. It goes into commands as typed, so anything
+else — another folder, a done design, a missing file, a space or shell
+character — is a question for the thread: ask the way "Asking a question"
+describes, and stop. A done design is never edited in place.
 
 Only the first run of this issue gets the argument: a rerun after a
 question, a park or a `work` resume passes the issue alone. So once the
 path checks out, write it into PLAN.md as its own line, `Refresh: <path>`,
 before Phase 2 starts. A run whose `$refresh` is empty reads PLAN.md for
-that line and, if it's there, is a refresh of that path too.
+that line and, if it's there, is a refresh of that path too. Below,
+`$refresh` means that path either way.
 
 On a refresh, the phases below change where they say "on a refresh":
 Phase 2 re-checks the doc's claims, Phase 3 re-checks its decisions, Phase
