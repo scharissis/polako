@@ -226,10 +226,13 @@ that says what the code no longer does. This pass reads for that.
    - the same fact explained on two pages, where one copy will drift;
    - a README section that belongs on a docs page — reference detail on a
      landing page.
-5. **Cite both sides.** Every finding names `file:line` in the doc and
-   `file:line` in the code (or the other doc) that shows it wrong. A claim you
-   can't pin to code that contradicts it isn't a finding. Neither is wording
-   you'd have put differently.
+5. **Cite both sides.** Every finding names two places. For a contradicted
+   claim or a dead output sample: `file:line` in the doc and `file:line` in
+   the code that shows it wrong — a claim you can't pin to code that
+   contradicts it isn't a finding. For a repeated fact: both pages'
+   `file:line`. For a misplaced README section: its `file:line` range and
+   the docs page it belongs on. Wording you'd have put differently is never
+   a finding.
 
 Findings are proposals, never rewrites: this run edits no doc, and the fix
 goes in the issue body for a later run. In Phase 2, cut doc findings one
@@ -304,8 +307,7 @@ set against the repo and against the backlog you read in Phase 0:
 - **Findings challenged.** For each one, name the measurement or the location
   behind it. If you cannot, it is a vibe, and it is cut. For a prompt finding,
   the measurement is the quoted text and the recipe pattern it matches. For a
-  doc finding, it is the doc's `file:line` and the code's `file:line` beside
-  it.
+  doc finding, it is the two places Phase 1c step 5 names.
 - **Sizes challenged.** For each one, ask concretely what the PR would contain.
   If you cannot say, it is an `L` that needs splitting or a decision that needs
   a curator.
