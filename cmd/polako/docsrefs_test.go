@@ -64,7 +64,9 @@ type docLine struct {
 var (
 	fenceOpen   = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	headingLine = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$`)
+	setextLine  = regexp.MustCompile(`^ {0,3}(?:=+|-+)\s*$`)
 	codeSpan    = regexp.MustCompile("(`+)(.+?)(`+)")
+	underscores = regexp.MustCompile(`(^|[^\pL\pN])_+|_+([^\pL\pN]|$)`)
 	svgText     = regexp.MustCompile(`(?s)<text\b[^>]*>(.*?)</text>`)
 	xmlTag      = regexp.MustCompile(`<[^>]*>`)
 )
@@ -72,7 +74,8 @@ var (
 func parseMarkdown(text string) []docLine {
 	var lines []docLine
 	fence := ""
-	for i, raw := range strings.Split(text, "\n") {
+	raws := strings.Split(text, "\n")
+	for i, raw := range raws {
 		l := docLine{n: i + 1}
 		if fence != "" {
 			if strings.HasPrefix(strings.TrimSpace(raw), fence) {
@@ -98,6 +101,13 @@ func parseMarkdown(text string) []docLine {
 		})
 		if m := headingLine.FindStringSubmatch(raw); m != nil {
 			l.heading = m[1]
+		}
+		// A setext underline makes the paragraph line above it a heading.
+		// Fenced lines keep an empty prose, so they never qualify.
+		if i > 0 && setextLine.MatchString(raw) {
+			if p := &lines[i-1]; p.heading == "" && p.prose != "" && strings.TrimSpace(raws[i-1]) != "" {
+				p.heading = strings.TrimSpace(raws[i-1])
+			}
 		}
 		lines = append(lines, l)
 	}
@@ -177,7 +187,13 @@ func docCommands(code string) []docCommand {
 func githubSlug(heading string) string {
 	s := markdownLink.ReplaceAllString(heading, "$1")
 	s = xmlTag.ReplaceAllString(s, "")
-	s = strings.NewReplacer("`", "", "*", "").Replace(s)
+	// Underscores at a word's edge are emphasis, gone once rendered; inside a
+	// word, or inside a code span, they are text and stay.
+	parts := strings.Split(s, "`")
+	for i := 0; i < len(parts); i += 2 {
+		parts[i] = strings.ReplaceAll(underscores.ReplaceAllString(parts[i], "$1$2"), "*", "")
+	}
+	s = strings.Join(parts, "")
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(s)) {
 		switch {
@@ -468,6 +484,9 @@ func TestCheckDocRefsCatchesEachFailure(t *testing.T) {
 			"docs/guide.md": guide + "\n```\nsetup   a repo → what polako still needs\n" +
 				"reply; the next polako work shift picks it up, or rerun polako plan -dir x\n```\n",
 		}, ""},
+		{"setext heading", map[string]string{
+			"docs/guide.md": guide + "\nParks\n=====\n\nSee [parks](#parks).\n",
+		}, ""},
 		{"polako inside a quoted argument", map[string]string{
 			"docs/guide.md": guide + "\nRun `polako work -label \"say -v Alex polako done; -x\"`.\n",
 		}, ""},
@@ -532,6 +551,8 @@ func TestGithubSlug(t *testing.T) {
 		"Parks — why and how":         "parks--why-and-how",
 		"See [the guide](x.md) first": "see-the-guide-first",
 		"**Bold** move_on":            "bold-move_on",
+		"_Why_ parks":                 "why-parks",
+		"`_scratch_` files":           "_scratch_-files",
 	} {
 		if got := githubSlug(heading); got != want {
 			t.Errorf("githubSlug(%q) = %q, want %q", heading, got, want)
