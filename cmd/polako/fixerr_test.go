@@ -205,6 +205,15 @@ func TestRefusalKeepsTheCallersHint(t *testing.T) {
 	}
 }
 
+// A marked label with a space pastes back as one argument.
+func TestPublicRepoFixQuotesTheLabel(t *testing.T) {
+	t.Parallel()
+	fe, _ := asRefusal(queueGate("PUBLIC", "", false, "good first issue"))
+	if got, want := fe.fixes[0].cmd, "polako work -label 'good first issue'"; got != want {
+		t.Errorf("fix = %q, want %q", got, want)
+	}
+}
+
 // An error with no fixError in it reads the way it always has, TTY or not.
 func TestRefusePlainErrorOnATTY(t *testing.T) {
 	t.Parallel()

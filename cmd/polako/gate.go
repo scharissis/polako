@@ -33,9 +33,10 @@ func queueGate(visibility, label string, ungated bool, markedLabel string) error
 	if !strings.EqualFold(visibility, "PUBLIC") || label != "" || ungated {
 		return nil
 	}
-	suggestion := "-label <name>"
+	suggestion, labelCmd := "-label <name>", "polako work -label <name>"
 	if markedLabel != "" {
 		suggestion = "-label " + markedLabel
+		labelCmd = "polako work -label " + shellQuote(markedLabel)
 	}
 	return &fixError{
 		plain: fmt.Sprintf("this repository is public, so anyone who can open an issue can queue work for an unattended agent. "+
@@ -44,7 +45,7 @@ func queueGate(visibility, label string, ungated bool, markedLabel string) error
 		headline: "Refusing to work a public repo's whole queue",
 		reason:   "Anyone who can open an issue here could queue work for an unattended agent.",
 		fixes: []fixStep{
-			{"Work only issues a maintainer labelled", "polako work " + suggestion},
+			{"Work only issues a maintainer labelled", labelCmd},
 			{"Or work every open issue anyway", "polako work -ungated"},
 		},
 		docs: "docs/security.md",
