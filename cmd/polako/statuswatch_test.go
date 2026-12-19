@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,19 @@ func TestStatusWatchRestoresOnPanic(t *testing.T) {
 	}()
 	if got := out.String(); !strings.HasSuffix(got, csiCursorShow+csiAltOff) {
 		t.Errorf("after a panic the screen wasn't restored: %q", got)
+	}
+}
+
+// POLAKO_WATCH and POLAKO_POLL don't reach status: a plain report from a
+// profile that exports them gets past the watch check. -metrics naming a
+// file is the next refusal, before any GitHub read, so it marks the spot.
+func TestStatusWatchIgnoresTheEnvironment(t *testing.T) {
+	t.Setenv(envVarName("watch"), "true")
+	t.Setenv(envVarName("poll"), "1s")
+	file := filepath.Join(writePricingFixture(t, map[string]string{"example--repo.jsonl": lastShiftFixture}), "example--repo.jsonl")
+	err := runStatus(context.Background(), []string{"-metrics", file}, &strings.Builder{}, statusNow, report{})
+	if err == nil || !strings.Contains(err.Error(), "is a file, not a directory") {
+		t.Errorf("err = %v, want the -metrics refusal, not a watch one", err)
 	}
 }
 

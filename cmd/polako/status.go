@@ -98,14 +98,18 @@ func runStatusWith(ctx context.Context, args []string, out io.Writer, rpt report
 		`directory holding the run-data records the last-shift line reads, or "off" (default ~/.polako/metrics)`)
 	fs.StringVar(&opt.design, "design", "",
 		"print the reconciliation table for this plan doc instead (a path under -dir, e.g. docs/VISION.md)")
-	fs.BoolVar(&opt.watch, "watch", false, "redraw the report every -poll until Ctrl+C (needs a terminal)")
-	fs.DurationVar(&opt.poll, "poll", watchEvery, "how often -watch refreshes (15s or more)")
 	fs.Usage = verbUsageFunc(fs, "status")
 	// The same environment defaults the drain honours, so a POLAKO_LABEL
 	// that scopes the drain scopes the report of it too.
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
+	// Defined after applyEnvDefaults, so the environment can't set them. A
+	// POLAKO_WATCH left in a profile would turn every `status | grep` into a
+	// refusal, and POLAKO_POLL is work's PR wait (no floor, often minutes),
+	// not how often a watch should redraw.
+	fs.BoolVar(&opt.watch, "watch", false, "redraw the report every -poll until Ctrl+C (needs a terminal)")
+	fs.DurationVar(&opt.poll, "poll", watchEvery, "how often -watch refreshes (15s or more)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil // -h is how a person finds the flags, not a failure
