@@ -96,8 +96,8 @@ type planDocStatus struct {
 // goneDoc is a footer naming a document that no longer exists on disk, with
 // the issue numbers that name it — a deleted plan's leftovers, kept visible
 // rather than silently dropped. issues is every naming issue, open or
-// closed; openIssues is the subset still open — what the text report
-// actually names, since a closed one is nothing left for anyone to act on.
+// closed; openIssues is the subset still open. The text report names only a
+// doc with an open issue, by those issues; -json keeps every one.
 type goneDoc struct {
 	path       string
 	issues     []int
@@ -202,6 +202,17 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		if !ok {
 			continue
 		}
+		if planFooterIsBrief(footer.doc) {
+			continue
+		}
+		// A plan run on a doc outside docs/designs/ — docs/VISION.md, the
+		// README's first plan, or any -design path — names a file with no
+		// state to show. Not a row, and never gone while it's on disk. The
+		// raw path is checked before the aliases: in another repo a live
+		// plans/<x>.md is just a doc, not polako's own old layout.
+		if !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, footer.doc) {
+			continue
+		}
 		doc := canonicalPlanDocPath(footer.doc)
 		byDoc[doc] = append(byDoc[doc], is)
 	}
@@ -277,13 +288,36 @@ func sortPlanDocs(docs []planDocStatus) {
 // canonicalPlanDocPath resolves the docs/plans → docs/designs alias: a
 // footer filed before issue #554's rename still says docs/plans/<x>.md, and
 // footers are never edited after the fact, so the alias lives here instead.
-// A path already under docs/designs/ — or naming neither — passes through
-// unchanged.
+// Older still, plans/<x>.md predates docs/plans/ (#101–106) and maps the same
+// way. A path already under docs/designs/ — or naming none of these — passes
+// through unchanged.
 func canonicalPlanDocPath(doc string) string {
-	if rest, ok := strings.CutPrefix(doc, planDocsDirAlias+"/"); ok {
-		return planDocsDir + "/" + rest
+	for _, alias := range []string{planDocsDirAlias + "/", "plans/"} {
+		if rest, ok := strings.CutPrefix(doc, alias); ok {
+			return planDocsDir + "/" + rest
+		}
 	}
 	return doc
+}
+
+// planFooterIsBrief reports whether a footer's source is a `plan -brief`
+// rather than a file. The skill writes that footer itself and the wording
+// varies ("an inline brief", "the operator's brief"), so parsePlanFooter's
+// first field is a bare word like "an". A path has a / or a dot; a word
+// has neither.
+func planFooterIsBrief(doc string) bool {
+	return !strings.ContainsAny(doc, "/.")
+}
+
+// planDocOnDisk reports whether doc, a forward-slash path, is a file under
+// dir. The path comes from an issue body, so one reaching outside dir is
+// never looked up.
+func planDocOnDisk(dir, doc string) bool {
+	if !filepath.IsLocal(filepath.FromSlash(doc)) {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(doc)))
+	return err == nil && !info.IsDir()
 }
 
 // planDocArchived reports whether doc — already canonicalized to
@@ -502,7 +536,16 @@ func planDocStatusFrom(path string, issues, linked []ghPlanIssue) planDocStatus 
 // nothing to say — no local docs/designs and no gone footer either — the same
 // "no line on a healthy backlog" rule needsYou (statusrender.go) follows.
 func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
-	if len(plans.docs) == 0 && len(plans.gone) == 0 {
+	// Only a gone doc an open issue still names is worth a line: one whose
+	// issues are all closed is a plan that ran its course and was deleted.
+	// -json keeps every one.
+	var gone []string
+	for _, g := range plans.gone {
+		if len(g.openIssues) > 0 {
+			gone = append(gone, fmt.Sprintf("%s (%s)", g.path, issueRefs(g.openIssues)))
+		}
+	}
+	if len(plans.docs) == 0 && len(gone) == 0 {
 		return
 	}
 	if len(plans.docs) > 0 {
@@ -515,20 +558,8 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	} else {
 		fmt.Fprintf(w, "\n%s\n", rpt.bold("design docs"))
 	}
-	if len(plans.gone) > 0 {
-		var items []string
-		allClosed := 0
-		for _, g := range plans.gone {
-			if len(g.openIssues) == 0 {
-				allClosed++
-				continue
-			}
-			items = append(items, fmt.Sprintf("%s (%s)", g.path, issueRefs(g.openIssues)))
-		}
-		if allClosed > 0 {
-			items = append(items, fmt.Sprintf("(%s, every issue closed)", plural(allClosed, "deleted plan")))
-		}
-		fmt.Fprintf(w, "  (gone — footer names a document no longer on disk: %s)\n", strings.Join(items, ", "))
+	if len(gone) > 0 {
+		fmt.Fprintf(w, "  (gone — footer names a document no longer on disk: %s)\n", strings.Join(gone, ", "))
 	}
 	if plans.truncated {
 		fmt.Fprintf(w, "  (past the first %d issues carrying the plan footer — state above may be incomplete)\n",
