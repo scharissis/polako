@@ -9,7 +9,8 @@ package main
 // its own issue-N worktree, behind a PR a human merges.
 //
 // No claude run. The write surface is one `gh issue create`: fixed wording
-// and a path that exists in the checkout, the same body the sweep files.
+// and a path that exists on origin's default branch, the same body the sweep
+// files.
 // Never `proposed` — naming the doc at the command line is the opt-in, the
 // way `design -brief` is — and the sweep's trust rule doesn't apply, since
 // no footer decides anything here: the operator picked the doc.
@@ -22,6 +23,7 @@ import (
 	"os/exec"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -114,39 +116,111 @@ func retirePreflight(ctx context.Context, cfg *config) error {
 		return fmt.Errorf("unreadable `gh repo view` reply (is gh current?): %w", err)
 	}
 	cfg.repo, cfg.ghRepo = v.NameWithOwner, v.NameWithOwner
-	return nil
+	// The retire run branches from origin, so the doc has to be there, not
+	// just in whatever -dir has checked out. Fetched first, so a doc moved
+	// to done/ since the mirror last synced is seen.
+	return syncDefaultBranch(ctx, *cfg, nil)
 }
+
+// recentRetireLimit is how many of the newest issues recentRetireIssues reads.
+// A rerun seconds after a create is the case it's for, so a handful does.
+const recentRetireLimit = 30
 
 // retireRefusal is why doc can't get a retire issue now, nil when it can.
 // Only a trusted author's retire issue counts, as in the sweep, so a
-// stranger's copy can't block the operator's. Any open footer issue refuses,
-// trusted or not: it's one close away, and naming it is the fix.
+// stranger's copy can't block the operator's. Any open issue naming the doc
+// refuses, by footer (trusted or not: it's one close away, and naming it is
+// the fix) or by link, as does an open refresh request for it.
 func retireRefusal(ctx context.Context, cfg config, doc string) error {
-	if !planDocOnDisk(cfg.dir, doc) {
-		return fmt.Errorf("%s isn't in the checkout at %s — check the path, or merge its design PR first", doc, cfg.dir)
+	where, onDefault := defaultBranchHas(ctx, cfg)
+	if !onDefault(doc) {
+		return fmt.Errorf("%s isn't on %s — check the path, or merge its design PR first", doc, where)
 	}
-	if planDocArchived(cfg.dir, doc) {
+	if onDefault(planDocsDoneDir + "/" + path.Base(doc)) {
 		return fmt.Errorf("%s/ already has %s, so the move would overwrite it — rename this one first", planDocsDoneDir, path.Base(doc))
 	}
 	d, err := docPlanStatus(ctx, cfg, doc)
 	if err != nil {
 		return fmt.Errorf("could not list the issues naming %s: %w — try again, or check gh can read %s", doc, err, cfg.repo)
 	}
-	if len(d.retire) > 0 {
-		facts, err := retireFacts(ctx, cfg, d.retire)
+	recent, err := recentRetireIssues(ctx, cfg, doc)
+	if err != nil {
+		return fmt.Errorf("could not list the newest issues to look for a retire issue for %s: %w — try again", doc, err)
+	}
+	retire := slices.Compact(slices.Sorted(slices.Values(append(d.retire, recent...))))
+	if len(retire) > 0 {
+		facts, err := retireFacts(ctx, cfg, retire)
 		if err != nil {
 			return fmt.Errorf("could not check who opened the retire issues for %s: %w — try again", doc, err)
 		}
-		for _, n := range d.retire {
+		for _, n := range retire {
 			if facts[n].trusted {
 				return fmt.Errorf("#%d already asks to retire %s — a closed one is someone saying no; reopen it rather than file another", n, doc)
 			}
 		}
 	}
-	if len(d.open) > 0 {
-		slices.Sort(d.open)
+	open := slices.Clone(d.open)
+	linked, complete := readDocLinks(ctx, cfg)
+	for _, is := range linked[doc] {
+		if strings.EqualFold(is.State, "open") {
+			open = append(open, is.Number)
+		}
+	}
+	if len(open) > 0 {
+		open = slices.Compact(slices.Sorted(slices.Values(open)))
 		return fmt.Errorf("%s still has open issues naming it (%s) — close them first, or let the work shift retire it once they're done",
-			doc, issueRefs(d.open))
+			doc, issueRefs(open))
+	}
+	if !complete {
+		cfg.narrate(sevWarning, "Could not read every issue that links %s (the search failed or hit its bound) — "+
+			"check none is still open before you merge the move", doc)
+	}
+	n, err := findRefreshIssue(ctx, cfg, doc)
+	if err != nil {
+		return fmt.Errorf("could not look for an open refresh request for %s: %w — try again", doc, err)
+	}
+	if n != 0 {
+		return fmt.Errorf("#%d asks to refresh %s — finish or close it first", n, doc)
 	}
 	return nil
+}
+
+// defaultBranchHas answers whether a path is on origin's default branch, the
+// tree the retire run will branch from, and names that branch for an error.
+// With no origin to ask it falls back to -dir's working tree.
+func defaultBranchHas(ctx context.Context, cfg config) (where string, has func(string) bool) {
+	remote, _, err := originHead(ctx, cfg)
+	if err != nil {
+		return "the checkout at " + cfg.dir, func(p string) bool { return planDocOnDisk(cfg.dir, p) }
+	}
+	return remote, func(p string) bool {
+		_, err := git(ctx, cfg, "cat-file", "-e", remote+":"+p)
+		return err == nil
+	}
+}
+
+// recentRetireIssues is the retire issues for doc among the newest issues,
+// read without the search index: a create from seconds ago may not be in
+// search yet, and a quick rerun would otherwise file a second one.
+func recentRetireIssues(ctx context.Context, cfg config, doc string) ([]int, error) {
+	raw, err := retryRead(ctx, cfg, "listing the newest issues", func() ([]byte, error) {
+		return gh(ctx, cfg, "issue", "list", "--state", "all", "--limit", strconv.Itoa(recentRetireLimit), "--json", "number,body")
+	})
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Number int    `json:"number"`
+		Body   string `json:"body"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, fmt.Errorf("unreadable `gh issue list` reply (is gh current?): %w", err)
+	}
+	var found []int
+	for _, r := range rows {
+		if f, ok := parsePlanFooter(r.Body); ok && isRetireIssue(r.Body) && canonicalPlanDocPath(f.doc) == doc {
+			found = append(found, r.Number)
+		}
+	}
+	return found, nil
 }

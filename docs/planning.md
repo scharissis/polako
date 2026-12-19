@@ -97,9 +97,11 @@ It files the same issue the sweep would, labelled with the repo's marked
 gate label, and the next `polako work` shift does the move behind a PR you
 merge. No claude run, no `proposed`: naming the doc is the opt-in. It
 refuses, saying why, when the doc isn't directly under `docs/designs/`, is
-the README, is already in `done/`, isn't in the checkout, shares its name
-with a doc in `done/`, already has a retire issue (open or closed: a closed
-one is someone saying no), or still has an open issue naming it by footer.
+the README, is already in `done/`, isn't on origin's default branch (it
+fetches first, and reads origin, not whatever `-dir` has checked out),
+shares its name with a doc in `done/`, already has a retire issue (open or
+closed: a closed one is someone saying no), still has an open issue naming
+it by footer or by link, or has an open `design -refresh` request.
 Two marked gate labels refuse too; none files it unlabelled and says to add
 one.
 

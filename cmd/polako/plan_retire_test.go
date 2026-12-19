@@ -4,17 +4,32 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// retireTestConfig is a plan config on a checkout holding docs/designs/foo.md.
-func retireTestConfig(t *testing.T, st *ghState) (config, string) {
+// retireTestConfig is a plan config whose origin has docs/designs/foo.md and
+// whose mirror doesn't yet: planRetire's own sync has to bring it in. work is
+// the clone that pushes to origin.
+func retireTestConfig(t *testing.T, st *ghState) (cfg config, statePath, work string) {
 	t.Helper()
-	cfg, path, checkout := planTestConfig(t, st)
-	writeDesign(t, checkout, "foo.md")
-	return cfg, path
+	cfg, statePath, checkout := planTestConfig(t, st)
+	work = filepath.Join(filepath.Dir(checkout), "work") // upstream's layout
+	pushDesign(t, work, "foo.md")
+	return cfg, statePath, work
+}
+
+// pushDesign commits docs/designs/<name> in work and pushes it to origin.
+func pushDesign(t *testing.T, work, name string) {
+	t.Helper()
+	gitAt(t, work, "pull", "-q", "--ff-only")
+	writeDesign(t, work, name)
+	gitAt(t, work, "add", ".")
+	gitAt(t, work, "commit", "-q", "-m", "design "+name)
+	gitAt(t, work, "push", "-q", "origin", "main")
 }
 
 // gated is a repo whose marked gate label is ready.
@@ -29,7 +44,7 @@ func gated(st *ghState) *ghState {
 func TestPlanRetireFilesWithTheGateLabel(t *testing.T) {
 	t.Parallel()
 	captureLog(t)
-	cfg, path := retireTestConfig(t, gated(&ghState{Issues: map[string]*fakeIssue{
+	cfg, path, _ := retireTestConfig(t, gated(&ghState{Issues: map[string]*fakeIssue{
 		"10": {StateReason: "NOT_PLANNED", Body: planFooterLine("docs/designs/foo.md")},
 	}}))
 
@@ -79,7 +94,7 @@ func TestPlanRetireGateLabel(t *testing.T) {
 	t.Run("none", func(t *testing.T) {
 		t.Parallel()
 		captureLog(t)
-		cfg, path := retireTestConfig(t, &ghState{})
+		cfg, path, _ := retireTestConfig(t, &ghState{})
 		var out bytes.Buffer
 		if err := planRetire(context.Background(), cfg, "docs/designs/foo.md", &out); err != nil {
 			t.Fatalf("planRetire: %v", err)
@@ -94,7 +109,7 @@ func TestPlanRetireGateLabel(t *testing.T) {
 	t.Run("two", func(t *testing.T) {
 		t.Parallel()
 		captureLog(t)
-		cfg, path := retireTestConfig(t, &ghState{
+		cfg, path, _ := retireTestConfig(t, &ghState{
 			Labels:            []string{"ready", "go"},
 			LabelDescriptions: map[string]string{"ready": gateLabelDescription, "go": gateLabelDescription},
 		})
@@ -112,7 +127,7 @@ func TestPlanRetireGateLabel(t *testing.T) {
 func TestPlanRetireDryRun(t *testing.T) {
 	t.Parallel()
 	captureLog(t)
-	cfg, path := retireTestConfig(t, gated(&ghState{}))
+	cfg, path, _ := retireTestConfig(t, gated(&ghState{}))
 	cfg.dryRun = true
 	var out bytes.Buffer
 	if err := planRetire(context.Background(), cfg, "docs/designs/foo.md", &out); err != nil {
@@ -133,8 +148,8 @@ func TestPlanRetireDryRun(t *testing.T) {
 	}
 }
 
-// Each refusal on GitHub's or the checkout's side says why, and files nothing.
-// A stranger's retire issue doesn't block; a trusted closed one does.
+// Each refusal on GitHub's or origin's side says why, and files nothing. A
+// stranger's retire issue doesn't block; a trusted closed one does.
 func TestPlanRetireRefusals(t *testing.T) {
 	t.Parallel()
 	footer := planFooterLine("docs/designs/foo.md")
@@ -142,13 +157,22 @@ func TestPlanRetireRefusals(t *testing.T) {
 		name   string
 		doc    string
 		issues map[string]*fakeIssue
-		done   bool
+		done   bool // origin also has done/foo.md
+		local  bool // -dir has the doc, origin doesn't
 		want   string
 	}{
-		{name: "not in the checkout", doc: "docs/designs/gone.md",
-			want: "docs/designs/gone.md isn't in the checkout"},
+		{name: "not on origin", doc: "docs/designs/gone.md",
+			want: "docs/designs/gone.md isn't on origin/main"},
+		{name: "only in -dir", doc: "docs/designs/local.md", local: true,
+			want: "docs/designs/local.md isn't on origin/main"},
 		{name: "done twin", doc: "docs/designs/foo.md", done: true,
 			want: "docs/designs/done/ already has foo.md"},
+		{name: "open link issue", doc: "docs/designs/foo.md",
+			issues: map[string]*fakeIssue{"6": {Open: true, Body: "Build what docs/designs/foo.md says."}},
+			want:   "still has open issues naming it (#6)"},
+		{name: "open refresh request", doc: "docs/designs/foo.md",
+			issues: map[string]*fakeIssue{"7": {Open: true, Labels: []string{designLabel}, Body: refreshMarker("docs/designs/foo.md")}},
+			want:   "#7 asks to refresh docs/designs/foo.md"},
 		{name: "open retire issue", doc: "docs/designs/foo.md",
 			issues: map[string]*fakeIssue{"4": {Open: true, Body: retireIssueBody("docs/designs/foo.md", 0)}},
 			want:   "#4 already asks to retire"},
@@ -164,9 +188,12 @@ func TestPlanRetireRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			captureLog(t)
-			cfg, path := retireTestConfig(t, &ghState{Issues: tc.issues})
+			cfg, path, work := retireTestConfig(t, &ghState{Issues: tc.issues})
 			if tc.done {
-				writeDesign(t, cfg.dir, "done/foo.md")
+				pushDesign(t, work, "done/foo.md")
+			}
+			if tc.local {
+				writeDesign(t, cfg.dir, "local.md")
 			}
 			err := planRetire(context.Background(), cfg, tc.doc, io.Discard)
 			filed := len(finalGhState(t, path).Issues) - len(tc.issues)
@@ -183,6 +210,31 @@ func TestPlanRetireRefusals(t *testing.T) {
 				t.Errorf("filed %d, want nothing", filed)
 			}
 		})
+	}
+}
+
+// A rerun seconds after a create can't trust search to show it yet, so the
+// newest issues are read plainly too: no --search on that call, and it finds
+// the doc's retire issue and nothing else.
+func TestRecentRetireIssuesReadsWithoutSearch(t *testing.T) {
+	t.Parallel()
+	cfg, _, _ := planTestConfig(t, &ghState{Issues: map[string]*fakeIssue{
+		"3": {Open: true, Body: retireIssueBodyBy("docs/designs/foo.md", 0, "plan")},
+		"4": {Open: true, Body: retireIssueBody("docs/designs/bar.md", 0)},
+		"5": {Open: true, Body: planFooterLine("docs/designs/foo.md")},
+	}})
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+	got, err := recentRetireIssues(context.Background(), cfg, "docs/designs/foo.md")
+	if err != nil || !slices.Equal(got, []int{3}) {
+		t.Errorf("recentRetireIssues = %v, %v, want [3]", got, err)
+	}
+	log, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(log), "--search") {
+		t.Errorf("gh calls = %q, want no search", log)
 	}
 }
 
