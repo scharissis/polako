@@ -312,10 +312,10 @@ func TestStatsJSONHTMLConfirmationGoesToStderr(t *testing.T) {
 	if !json.Valid([]byte(out)) {
 		t.Fatalf("stdout is not valid JSON once -html is added:\n%s", out)
 	}
-	if strings.Contains(out, "wrote the HTML report") {
+	if strings.Contains(out, "Wrote the HTML report") {
 		t.Errorf("the -html confirmation leaked into the JSON document:\n%s", out)
 	}
-	if !strings.Contains(errOut, "wrote the HTML report to "+path) {
+	if !strings.Contains(errOut, "Wrote the HTML report to "+path) {
 		t.Errorf("errOut = %q, want the confirmation there instead", errOut)
 	}
 	if _, err := os.Stat(path); err != nil {

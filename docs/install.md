@@ -98,7 +98,7 @@ citing an unidentified developer, clear the quarantine attribute yourself:
 By hand, that's the same two commands as always — `update` wants the full
 `plugin@marketplace` id; the bare name it reports as not found, even
 installed — followed by the binary, pinned to the published version rather
-than `@latest`. `polako update -check` prints that version as `published:`:
+than `@latest`. `polako update -check` prints that version as `Published:`:
 
 ```bash
 claude plugin marketplace update scharissis && claude plugin update polako@scharissis

@@ -180,10 +180,10 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 		}
 	}
 	rep.Sections = []htmlSection{
-		{"issues", issuePairs(summary.issues, summary.plan)},
-		{"runs", runPairs(summary.runs)},
-		{"cost", costPairs(summary.cost)},
-		{"human latency", latencyPairs(summary.latency)},
+		{"Issues", issuePairs(summary.issues, summary.plan)},
+		{"Runs", runPairs(summary.runs)},
+		{"Cost", costPairs(summary.cost)},
+		{"Human latency", latencyPairs(summary.latency)},
 	}
 
 	// By shift and by issue always: they are the two breakdowns this page
@@ -210,7 +210,7 @@ func headlineCards(summary statsSummary) []htmlCard {
 	if days := cost.windowTo.Sub(cost.windowFrom).Hours() / 24; days >= 1.0/24 {
 		perDay = usd(cost.totalUSD/days) + "/day over " + dur(cost.windowTo.Sub(cost.windowFrom))
 	}
-	rate, rateNote := noValue, "nothing terminal yet"
+	rate, rateNote := noValue, "Nothing terminal yet"
 	if iss.done > 0 {
 		merged := iss.terminal[issueMerged]
 		rate = percent(merged, iss.done)
@@ -225,18 +225,18 @@ func headlineCards(summary statsSummary) []htmlCard {
 	// cost.merged is the same denominator costPairs uses: an issue whose runs
 	// a window clipped away contributed nothing to the spend above, so
 	// counting it here would price the tool below what it cost.
-	perMerge, perMergeNote := noValue, "nothing merged in this window"
+	perMerge, perMergeNote := noValue, "Nothing merged in this window"
 	if cost.merged > 0 {
 		perMerge = usd(cost.totalUSD / float64(cost.merged))
 		perMergeNote = "across " + plural(cost.merged, "merge")
 	}
 	return []htmlCard{
-		{"total spend", usd(cost.totalUSD), perDay},
-		{"merge rate", rate, rateNote},
-		{"per merged PR", perMerge, perMergeNote},
-		{"runs", strconv.Itoa(runs.total), fmt.Sprintf("%s, %s", plural(runs.turns, "turn"), plural(runs.tools, "tool use"))},
-		{"tokens", count(cost.tokens.total()), "in, out and cache"},
-		{"in flight", strconv.Itoa(iss.inFlight), "no terminal record yet"},
+		{"Total spend", usd(cost.totalUSD), perDay},
+		{"Merge rate", rate, rateNote},
+		{"Per merged PR", perMerge, perMergeNote},
+		{"Runs", strconv.Itoa(runs.total), fmt.Sprintf("%s, %s", plural(runs.turns, "turn"), plural(runs.tools, "tool use"))},
+		{"Tokens", count(cost.tokens.total()), "In, out and cache"},
+		{"In flight", strconv.Itoa(iss.inFlight), "No terminal record yet"},
 	}
 }
 
@@ -247,14 +247,14 @@ func planCostCard(p planCostSummary) (htmlCard, bool) {
 	if p.n == 0 {
 		return htmlCard{}, false
 	}
-	note := "of a week, median — upper bound"
+	note := "Of a week, median — upper bound"
 	if p.median > 0 {
-		note = fmt.Sprintf("median, about %d issues to a full week", int(math.Round(100/p.median)))
+		note = fmt.Sprintf("Median, about %d issues to a full week", int(math.Round(100/p.median)))
 	}
 	if p.hasCrossCheck {
 		note += fmt.Sprintf(" — polako %d%% of last %s", p.crossCheckPercent, crossCheckWindowLabel(p))
 	}
-	return htmlCard{"plan cost per issue", pct1(p.median), note}, true
+	return htmlCard{"Plan cost per issue", pct1(p.median), note}, true
 }
 
 // --- proportion bars ---
@@ -304,9 +304,9 @@ func proportionBars(counts map[string]int, order []string) []htmlBar {
 
 	bars := make([]htmlBar, 0, len(keys))
 	for _, k := range keys {
-		name := label(k)
+		name := sentence(label(k))
 		if k == "" {
-			name = "unrecorded"
+			name = "Unrecorded"
 		}
 		bars = append(bars, htmlBar{
 			Label: name,
@@ -413,7 +413,7 @@ func costChart(ds dataset) htmlChart {
 		}
 	}
 	if first.IsZero() {
-		c.Empty = "no runs with a usable timestamp in this window"
+		c.Empty = "No runs with a usable timestamp in this window"
 		return c
 	}
 
@@ -551,8 +551,8 @@ func round2(f float64) float64 { return math.Round(f*100) / 100 }
 // --- tables ---
 
 func perIssueTable(issues []*issueStats) htmlTable {
-	t := htmlTableOf("by issue", issueHeader, issueRows(issues), issueLeft,
-		"no issues in this window")
+	t := htmlTableOf("By issue", issueHeader, issueRows(issues), issueLeft,
+		"No issues in this window")
 	hrefs := make([]string, 0, len(issues))
 	for _, is := range issues {
 		hrefs = append(hrefs, issueURL(is.key.repo, is.key.issue))
@@ -563,8 +563,8 @@ func perIssueTable(issues []*issueStats) htmlTable {
 
 func groupTable(ds dataset, issues []*issueStats, by string) htmlTable {
 	rows, spanning := groupRows(ds, issues, by)
-	t := htmlTableOf("by "+by, groupHeader(by), rows, groupLeft,
-		"no runs in this window to break down")
+	t := htmlTableOf("By "+by, groupHeader(by), rows, groupLeft,
+		"No runs in this window to break down")
 	t.Note = spanningNote(spanning, by)
 	if by == byTag {
 		if moved := movedNote(movedTags(ds)); moved != "" {
@@ -575,7 +575,7 @@ func groupTable(ds dataset, issues []*issueStats, by string) htmlTable {
 }
 
 func runLogTable(ds dataset) htmlTable {
-	t := htmlTableOf("run log", runHeader, runRows(ds), runLeft, "no runs in this window")
+	t := htmlTableOf("Run log", runHeader, runRows(ds), runLeft, "No runs in this window")
 	hrefs := make([]string, 0, len(ds.runs))
 	for _, r := range ds.runs {
 		hrefs = append(hrefs, issueURL(r.Repo, r.Issue))
@@ -745,7 +745,7 @@ footer p { margin: .3rem 0; }
 {{- end}}
 </div>
 
-<h2>cost over time</h2>
+<h2>Cost over time</h2>
 <div class="panel">
 {{- with .Chart}}
 {{- if .Empty}}<p class="empty">{{.Empty}}</p>{{else}}
@@ -761,13 +761,13 @@ footer p { margin: .3rem 0; }
   <text x="{{.X}}" y="{{.Y}}" dy="18" text-anchor="{{.Anchor}}">{{.Label}}</text>
   {{- end}}
 </svg>
-<p class="note">one bar per {{.Unit}}, by the {{.Unit}} each run started</p>
+<p class="note">One bar per {{.Unit}}, by the {{.Unit}} each run started</p>
 {{- end}}
 {{- end}}
 </div>
 
 {{if .Breakdowns}}
-<h2>how they ended</h2>
+<h2>How they ended</h2>
 <div class="split">
 {{- range .Breakdowns}}
 <div class="panel">

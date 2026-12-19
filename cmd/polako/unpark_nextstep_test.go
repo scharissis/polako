@@ -81,13 +81,13 @@ func TestUnparkOneIssueViewPrintsBudgetNextStep(t *testing.T) {
 
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, []parkListItem{it}, true)
-	if !strings.Contains(one.String(), parkNextStepTable[parkBudget]) {
+	if !strings.Contains(one.String(), sentence(parkNextStepTable[parkBudget])) {
 		t.Errorf("one-issue view missing the budget next step:\n%s", one.String())
 	}
 
 	var footer strings.Builder
 	printUnparkNextStep(&footer, []parkListItem{it}, true)
-	if !strings.Contains(footer.String(), parkNextStepTable[parkBudget]) {
+	if !strings.Contains(footer.String(), sentence(parkNextStepTable[parkBudget])) {
 		t.Errorf("footer missing the budget next step:\n%s", footer.String())
 	}
 }
@@ -123,7 +123,7 @@ func TestUnparkPermissionWithEntriesPointsAtAddTools(t *testing.T) {
 
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader("n\n"), &out, false)
-	applyUnpark(context.Background(), prompt, false, &out, cfg, []parkListItem{it})
+	applyUnpark(context.Background(), prompt, false, &out, report{}, cfg, []parkListItem{it})
 	if !strings.Contains(out.String(), "-add-tools") {
 		t.Errorf("-apply question missing the -add-tools next step:\n%s", out.String())
 	}
@@ -191,7 +191,7 @@ func TestUnparkClosedPRNamesAWayOutThatWorks(t *testing.T) {
 
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, []parkListItem{it}, true)
-	for _, want := range []string{"parks again — PR #90 is still closed", "file a fresh issue and close this one"} {
+	for _, want := range []string{"Parks again — PR #90 is still closed", "file a fresh issue and close this one"} {
 		if !strings.Contains(one.String(), want) {
 			t.Errorf("one-issue view missing %q:\n%s", want, one.String())
 		}

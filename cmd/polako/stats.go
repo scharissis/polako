@@ -223,7 +223,7 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 	if err := writeHTMLReport(opt.html, ds, issues, summary, opt, now); err != nil {
 		return err
 	}
-	fmt.Fprintf(confirm, "\nwrote the HTML report to %s\n", opt.html)
+	fmt.Fprintf(confirm, "\nWrote the HTML report to %s\n", opt.html)
 	return nil
 }
 

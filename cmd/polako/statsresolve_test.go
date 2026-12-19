@@ -92,14 +92,14 @@ func TestStatsResolvesInFlightIssuesFromGitHub(t *testing.T) {
 	}
 	got := out.String()
 	for _, want := range []string{
-		"terminal 2 — merged 1 (50%), closed unmerged 1 (2 from GitHub)",
-		"in flight 3",
-		"note GitHub didn't answer for example/two — their in-flight and parked issues stay as they are; rerun to retry",
+		"Terminal 2 — merged 1 (50%), closed unmerged 1 (2 from GitHub)",
+		"In flight 3",
+		"Note GitHub didn't answer for example/two — their in-flight and parked issues stay as they are; rerun to retry",
 		// $7.50 over the one merge GitHub supplied.
-		"per merged PR $7.50 across 1 merge",
+		"Per merged PR $7.50 across 1 merge",
 		// Sizes for the two it settled, and no review figure: stats'
 		// query doesn't ask GitHub for one.
-		"change per issue +70 -7 across 2 files (medians over 2 issues with PR data)",
+		"Change per issue +70 -7 across 2 files (medians over 2 issues with PR data)",
 	} {
 		if !hasLine(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -193,8 +193,8 @@ func TestStatsResolvesAPROlderThanTheNewest1000(t *testing.T) {
 		t.Fatalf("stats: %v", err)
 	}
 	for _, want := range []string{
-		"terminal 1 — merged 1 (100%) (1 from GitHub)",
-		"change per issue +100 -10 across 3 files (medians over 1 issue with PR data)",
+		"Terminal 1 — merged 1 (100%) (1 from GitHub)",
+		"Change per issue +100 -10 across 3 files (medians over 1 issue with PR data)",
 	} {
 		if !hasLine(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
@@ -230,7 +230,7 @@ func TestStatsResolvedPRsCountTowardTheChangeLine(t *testing.T) {
 	if err := runStatsWith(offlineStats, []string{"-metrics", dir}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats offline: %v", err)
 	}
-	if want := "change per issue +412 -38 across 7 files, 2 reviews (medians over 1 issue with PR data)"; !hasLine(out.String(), want) {
+	if want := "Change per issue +412 -38 across 7 files, 2 reviews (medians over 1 issue with PR data)"; !hasLine(out.String(), want) {
 		t.Errorf("missing %q offline in:\n%s", want, out.String())
 	}
 
@@ -240,7 +240,7 @@ func TestStatsResolvedPRsCountTowardTheChangeLine(t *testing.T) {
 	if err := runStatsWith(cfg, []string{"-metrics", dir}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats: %v", err)
 	}
-	if want := "change per issue +100 -10 across 3 files, 2 reviews (medians over 3 issues with PR data, reviews over 1)"; !hasLine(out.String(), want) {
+	if want := "Change per issue +100 -10 across 3 files, 2 reviews (medians over 3 issues with PR data, reviews over 1)"; !hasLine(out.String(), want) {
 		t.Errorf("missing %q in:\n%s", want, out.String())
 	}
 
@@ -354,8 +354,8 @@ func TestStatsLostQueryIsAskedAgain(t *testing.T) {
 		fails          int
 		terminal, note string
 	}{
-		{fails: 1, terminal: "terminal 2 — merged 1 (50%), closed unmerged 1 (2 from GitHub)"},
-		{fails: 2, terminal: "in flight 4", note: unreached},
+		{fails: 1, terminal: "Terminal 2 — merged 1 (50%), closed unmerged 1 (2 from GitHub)"},
+		{fails: 2, terminal: "In flight 4", note: unreached},
 	} {
 		t.Run(fmt.Sprintf("%d lost", tc.fails), func(t *testing.T) {
 			t.Parallel()
@@ -372,16 +372,16 @@ func TestStatsLostQueryIsAskedAgain(t *testing.T) {
 			if !hasLine(got, tc.terminal) {
 				t.Errorf("missing %q in:\n%s", tc.terminal, got)
 			}
-			if change := "change per issue +70 -7 across 2 files (medians over 2 issues with PR data)"; tc.note == "" && !hasLine(got, change) {
+			if change := "Change per issue +70 -7 across 2 files (medians over 2 issues with PR data)"; tc.note == "" && !hasLine(got, change) {
 				t.Errorf("missing %q — the second try should have sized both:\n%s", change, got)
 			}
-			if tc.note == "" && strings.Contains(got, "note ") {
+			if tc.note == "" && strings.Contains(got, "Note ") {
 				t.Errorf("a query that recovered left a note:\n%s", got)
 			}
 			if tc.note == "" {
 				return
 			}
-			if !hasLine(got, "note "+tc.note) {
+			if !hasLine(got, "Note "+tc.note) {
 				t.Errorf("missing note %q in:\n%s", tc.note, got)
 			}
 			out.Reset()
@@ -540,8 +540,8 @@ func TestStatsSizesOnlyWhatNoDrainSized(t *testing.T) {
 	}
 	got := out.String()
 	for _, want := range []string{
-		"terminal 3 — merged 3 (100%, 2 after a park) (3 from GitHub)",
-		"change per issue +200 -20 across 5 files, 2 reviews (medians over 3 issues with PR data, reviews over 1)",
+		"Terminal 3 — merged 3 (100%, 2 after a park) (3 from GitHub)",
+		"Change per issue +200 -20 across 5 files, 2 reviews (medians over 3 issues with PR data, reviews over 1)",
 	} {
 		if !hasLine(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -635,7 +635,7 @@ func TestStatsShiftFilterLeavesResolutionOff(t *testing.T) {
 	if err := runStatsWith(cfg, []string{"-metrics", dir, "-shift", noneGroup}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats -shift: %v", err)
 	}
-	if got := out.String(); strings.Contains(got, "from GitHub") || !hasLine(got, "in flight 5") {
+	if got := out.String(); strings.Contains(got, "from GitHub") || !hasLine(got, "In flight 5") {
 		t.Errorf("-shift should leave every issue in flight, unresolved:\n%s", got)
 	}
 }
@@ -652,8 +652,8 @@ func TestStatsUnreachableGitHubNeverFailsTheReport(t *testing.T) {
 	}
 	got := out.String()
 	for _, want := range []string{
-		"none yet — every issue in this window is still in flight",
-		"in flight 5",
+		"None yet — every issue in this window is still in flight",
+		"In flight 5",
 		"GitHub didn't answer for example/one and example/two",
 	} {
 		if !hasLine(got, want) {
@@ -730,11 +730,11 @@ func TestStatsResolvesParkedIssuesMergedSince(t *testing.T) {
 	got := out.String()
 	for _, want := range []string{
 		// #5 and #7 merged after their parks, #9 from in flight.
-		"terminal 5 — merged 3 (60%, 2 after a park), needs human 2 (3 from GitHub)",
+		"Terminal 5 — merged 3 (60%, 2 after a park), needs human 2 (3 from GitHub)",
 		// Every park still counts, merged since or not.
-		"park reasons budget 1, produced nothing 2, checks remediation 1",
-		"in flight 1",
-		"per merged PR $2.67 across 3 merges",
+		"Park reasons budget 1, produced nothing 2, checks remediation 1",
+		"In flight 1",
+		"Per merged PR $2.67 across 3 merges",
 	} {
 		if !hasLine(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

@@ -28,7 +28,7 @@ func TestStatsByTagNotesAModelThatMovedUnderABatch(t *testing.T) {
 {"v":1,"kind":"run","ts":"2026-09-23T09:00:00Z","repo":"r/r","issue":2,"reason":"implement","status":"ok","tag":"baseline","model":"claude-opus-5-5[1m]"}
 {"v":1,"kind":"run","ts":"2026-09-23T10:00:00Z","repo":"r/r","issue":2,"reason":"remediate","status":"ok","tag":"baseline","model":"claude-sonnet-5","requested_model":"sonnet"}
 `)
-	want := "(model moved under baseline: inherit ran on claude-sonnet-5 and claude-opus-5-5[1m])"
+	want := "(Model moved under baseline: inherit ran on claude-sonnet-5 and claude-opus-5-5[1m])"
 	if out := stats(t, "-metrics", dir, "-by", "tag"); !hasLine(out, want) {
 		t.Errorf("want %q under the table in:\n%s", want, out)
 	}

@@ -63,7 +63,7 @@ func movedNote(moves []tagMove) string {
 	for _, m := range moves {
 		parts = append(parts, "under "+m.tag+": "+requestName(m.requested)+" ran on "+andList(m.models))
 	}
-	return "(model moved " + strings.Join(parts, "; ") + ")"
+	return "(Model moved " + strings.Join(parts, "; ") + ")"
 }
 
 func andList(items []string) string {

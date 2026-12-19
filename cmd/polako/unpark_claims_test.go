@@ -172,7 +172,7 @@ func TestUnparkApplyLeavesATeammatesGrantsOffOurRerunLine(t *testing.T) {
 		t.Errorf("grantClause = %q, want %q", it.grantClause(), want)
 	}
 	var out strings.Builder
-	union := applyUnpark(context.Background(), nil, true, &out, cfg, items)
+	union := applyUnpark(context.Background(), nil, true, &out, report{}, cfg, items)
 	if len(union) != 0 {
 		t.Errorf("rerun union = %v, want alice's entries left off", union)
 	}
