@@ -10,7 +10,7 @@ are in [reference.md](reference.md#flags).
 the way `polako work` runs `implement-issue`: point it at a design doc (a
 vision doc counts) and it proposes a backlog — epics and one-PR issues —
 behind the `proposed` label a human lifts to queue. The layout travels:
-`docs/VISION.md` the long-range doc, one design doc per file in `docs/designs/`,
+[`docs/VISION.md`](VISION.md) the long-range doc, one design doc per file in `docs/designs/`,
 no `Status:`/`Tracking:` line, `polako status` the index, done docs leave.
 
 One `claude` invocation, bracketed by two mechanisms that keep the curation
