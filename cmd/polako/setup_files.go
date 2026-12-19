@@ -117,17 +117,17 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 
 	var want setupFileWants
 	if gitignoreIdx >= 0 && rows[gitignoreIdx].status == setupMissing {
-		want.gitignore = prompt.confirm(fmt.Sprintf("propose the missing .gitignore lines through a PR on %q?", setupBranch))
+		want.gitignore = prompt.confirm(fmt.Sprintf("Propose the missing .gitignore lines through a PR on %q?", setupBranch))
 	}
 	if claudeIdx >= 0 && rows[claudeIdx].status == setupMissing {
-		want.claudeMd = prompt.confirm(fmt.Sprintf("propose the CLAUDE.md polako block through a PR on %q?", setupBranch))
+		want.claudeMd = prompt.confirm(fmt.Sprintf("Propose the CLAUDE.md polako block through a PR on %q?", setupBranch))
 	}
 	// The vision row can read ok and still leave a page to scaffold, so the
 	// question keys off scaffoldOffered; the status check keeps a "couldn't
 	// tell" row (no repo to push to) from asking at all.
 	if visionIdx >= 0 && rows[visionIdx].status != setupUnknown && scaffoldOffered(cfg.dir) {
 		want.scaffold = prompt.confirmDefault(
-			"also scaffold "+strings.Join(missingScaffoldPages(cfg.dir), " and ")+" through the same PR?", false)
+			"Also scaffold "+strings.Join(missingScaffoldPages(cfg.dir), " and ")+" through the same PR?", false)
 	}
 	if !want.any() {
 		return rows

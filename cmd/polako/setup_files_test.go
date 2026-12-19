@@ -231,7 +231,7 @@ func TestApplySetupFilesOffersTheReadmeBesideAnExistingVision(t *testing.T) {
 	// In order: decline .gitignore, decline CLAUDE.md, accept the scaffold.
 	rows = applySetupFiles(context.Background(), newSetupPrompt(strings.NewReader("n\nn\ny\n"), &out, false), cfg, rows)
 
-	if !strings.Contains(out.String(), "also scaffold "+designsReadmePath+" through") {
+	if !strings.Contains(out.String(), "Also scaffold "+designsReadmePath+" through") {
 		t.Errorf("output = %q, want the question to name only %s", out.String(), designsReadmePath)
 	}
 	r := findSetupRow(t, rows, visionMdPath)
