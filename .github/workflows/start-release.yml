@@ -200,12 +200,45 @@ jobs:
           git commit -m "chore(release): $NEXT"
           git push origin "release-$NEXT"
 
-          # The body is the changelog's bullets, so the notes read without
-          # opening the diff, and two short lines on what merging does. The
-          # pipeline's own story lives in docs/releasing.md, not in every PR.
-          # The author stays in the changelog and is dropped here: an @ in a
-          # PR body notifies every contributor on every release.
+          # The body is the changelog's bullets, grouped by the PR title's
+          # conventional-commit type, most impactful first, so a breaking
+          # change doesn't read like a docs tweak; plus two short lines on
+          # what merging does. The pipeline's own story lives in
+          # docs/releasing.md, not in every PR. The author stays in the
+          # changelog and is dropped here: an @ in a PR body notifies every
+          # contributor on every release.
           changes=$(grep '^\* ' /tmp/section.md | sed 's/ by @[^ ]* in / /') || changes=""
+
+          # Classified on the PR title, not commit subjects: the bullets are
+          # PR titles, and merge commits carry no type. Breaking uses the
+          # auto bump's own `!:` pattern and wins over its type; it keeps its
+          # prefix, since that heading doesn't name the type, and so does
+          # Other, where the prefix is the only hint. The rest drop the type
+          # and keep a scope as a lead-in. Plain POSIX awk (match, RSTART,
+          # no intervals), so the runner's mawk runs it as well as gawk.
+          group() {
+            awk '
+              {
+                t = substr($0, 3); s = 6
+                if (match(t, /^[a-z]+(\([^)]*\))?!:/)) {
+                  s = 1
+                } else if (match(t, /^(feat|fix|docs|refactor)(\([^)]*\))?:/)) {
+                  p = substr(t, 1, RLENGTH)
+                  s = (p ~ /^feat/) ? 2 : (p ~ /^fix/) ? 3 : (p ~ /^docs/) ? 4 : 5
+                  t = substr(t, RLENGTH + 1)
+                  sub(/^ +/, "", t)
+                  if (match(p, /\(.*\)/)) t = substr(p, RSTART + 1, RLENGTH - 2) ": " t
+                }
+                out[s] = out[s] "* " t "\n"
+              }
+              END {
+                split("Breaking changes|Features|Fixes|Docs|Refactors|Other", h, "|")
+                sep = ""
+                for (i = 1; i <= 6; i++) {
+                  if (out[i] != "") { printf "%s### %s\n\n%s", sep, h[i], out[i]; sep = "\n" }
+                }
+              }'
+          }
           {
             echo "Releases $NEXT. Merging this cuts it: the tags, binaries and GitHub"
             echo "release follow, then a publish PR. Nobody gets $NEXT until that merges."
@@ -213,7 +246,7 @@ jobs:
             if [ -n "$changes" ]; then
               echo "Since v$CURRENT:"
               echo
-              printf '%s\n' "$changes"
+              printf '%s\n' "$changes" | group
             else
               echo "No PRs merged since v$CURRENT."
             fi
