@@ -13,6 +13,15 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.47.0]
+
+### What's Changed
+* docs: make Dependabot support a per-repo switch, on by default by @scharissis in https://github.com/scharissis/polako/pull/833
+* feat: retire finished design docs with no human step by @scharissis in https://github.com/scharissis/polako/pull/835 (closes #834)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.46.0...v0.47.0
+
 ## [0.46.0]
 
 ### What's Changed
