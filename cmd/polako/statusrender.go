@@ -22,7 +22,7 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	for _, note := range snap.notes {
 		fmt.Fprintf(w, "%s\n", note)
 	}
-	text := newStatusText(rpt, cfg, snap)
+	text := newStatusText(rpt, snap)
 	printPairsWith(w, rpt, "", sentencePairs(queuePairs(snap)), text.refs)
 	printStatusPRs(w, rpt, text, snap)
 	printPlanDocs(w, rpt, snap.plans)
@@ -248,7 +248,7 @@ func printStatusPRs(w io.Writer, rpt report, text statusText, snap statusSnapsho
 		case 0:
 			return text.link(snap.prs[r].url, cell)
 		case 2:
-			return text.link(text.issueBase+strconv.Itoa(snap.prs[r].issue), cell)
+			return text.link(text.issues[snap.prs[r].issue], cell)
 		}
 		return cell
 	}
@@ -354,7 +354,7 @@ func needsYouFlat(asks []needsYouAsk) []string {
 // there are none, because "needs you: nothing" on every healthy backlog is
 // one an operator learns to skip past. Plain text; renderStatus styles it.
 func needsYou(snap statusSnapshot) string {
-	return formatNeedsYouText(needsYouParts(snap), newStatusText(report{}, config{}, snap))
+	return formatNeedsYouText(needsYouParts(snap), newStatusText(report{}, snap))
 }
 
 // formatNeedsYou is formatNeedsYouText with no titles or links to add.

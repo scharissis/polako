@@ -88,9 +88,10 @@ func TestStatusOnALinkingTerminal(t *testing.T) {
 	got, _ := titledStatus(t, report{style: styler{on: true}, tty: true, links: true}, "Retry webhook sends on 5xx")
 	for _, want := range []string{
 		oscLink("https://github.com/you/your-repo/pull/61", "#61"),
-		oscLink("https://github.com/you/your-repo/issues/14", "#14"),
+		// The issue's own URL from the listing, never a host polako guessed.
+		oscLink("https://example.invalid/issues/14", "#14"),
 		// In the rows and the needs-you block too, title outside the link.
-		oscLink("https://github.com/you/your-repo/issues/7", "#7") + " Dark mode",
+		oscLink("https://example.invalid/issues/7", "#7") + " Dark mode",
 		"\x1b[36m→\x1b[0m Reply on ",
 		"✓ passing",
 	} {
@@ -136,7 +137,8 @@ func TestGatedStatusTitlesWhatReachesPastTheGate(t *testing.T) {
 
 func TestStatusTextRefs(t *testing.T) {
 	t.Parallel()
-	text := statusText{titles: map[int]string{3: "Fix it", 5: "Five", 9: "Nine #5"}, prs: map[int]string{40: "u"}}
+	text := statusText{titles: map[int]string{3: "Fix it", 5: "Five", 9: "Nine #5"}, issues: map[int]string{},
+		prs: map[int]string{40: "u"}}
 	for in, want := range map[string]string{
 		"reply on #3, #9":     "reply on #3 Fix it, #9 Nine #5",
 		"write #3's doc":      "write #3's doc",

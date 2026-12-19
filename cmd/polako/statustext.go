@@ -15,37 +15,26 @@ import (
 )
 
 // statusText decorates the text report. titles are the open issues' titles,
-// already cleanTitle'd by the listing; prs are the PR URLs by number.
+// already cleanTitle'd by the listing; issues and prs are the URLs GitHub
+// gave for each, by number — its own, so the host is right on an Enterprise
+// server too, and nothing here guesses one.
 type statusText struct {
 	rpt    report
 	titles map[int]string
+	issues map[int]string
 	prs    map[int]string
-	// issueBase is where an issue number links to, "…/owner/name/issues/".
-	issueBase string
 }
 
-func newStatusText(rpt report, cfg config, snap statusSnapshot) statusText {
-	t := statusText{rpt: rpt, titles: map[int]string{}, prs: map[int]string{}}
+func newStatusText(rpt report, snap statusSnapshot) statusText {
+	t := statusText{rpt: rpt, titles: map[int]string{}, issues: map[int]string{}, prs: map[int]string{}}
 	for _, n := range snap.queues.open() {
 		t.titles[n] = snap.queues.detail[n].title
+		t.issues[n] = snap.queues.detail[n].url
 	}
 	for _, p := range snap.prs {
 		t.prs[p.number] = p.url
 	}
-	t.issueBase = issueWebBase(cfg.repo, snap.prs)
 	return t
-}
-
-// issueWebBase is the repo's issues URL. A PR URL carries GitHub's own host,
-// which is right on an Enterprise server too; with no PR to read it off,
-// github.com.
-func issueWebBase(repo string, prs []statusPR) string {
-	for _, p := range prs {
-		if i := strings.LastIndex(p.url, "/pull/"); i > 0 {
-			return p.url[:i] + "/issues/"
-		}
-	}
-	return "https://github.com/" + repo + "/issues/"
 }
 
 var issueRefPattern = regexp.MustCompile(`#[0-9]+`)
@@ -66,7 +55,7 @@ func (t statusText) refs(s string) string {
 		url, isPR := t.prs[n]
 		switch {
 		case isIssue:
-			b.WriteString(t.link(t.issueBase+strconv.Itoa(n), ref))
+			b.WriteString(t.link(t.issues[n], ref))
 			if title != "" && !inPhrase(s, m[0], m[1]) {
 				b.WriteString(" " + title)
 			}
