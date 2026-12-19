@@ -90,7 +90,8 @@ if [ "$ref" = "polako--v$version" ]; then
   echo "the marketplace entry already pins polako--v$version: $version is published"
 else
   echo
-  echo "STEP 3 - nobody is on $version yet. The marketplace entry still pins $ref."
+  echo "STEP 3 - plugin installs and polako update aren't on $version yet; go install"
+  echo "...@latest already is. The marketplace entry still pins $ref."
   echo "The Release workflow opens a publish PR that moves it to polako--v$version."
   echo "Merge that once its smoke check is green. To smoke-test locally as well:"
   echo
