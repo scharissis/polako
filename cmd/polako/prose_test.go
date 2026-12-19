@@ -41,7 +41,7 @@ var (
 	bareURL = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S*[^\s.,;:!?)"']|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|dev)(?:/\S*[^\s.,;:!?)"'])?`)
 	// Closing emphasis, brackets and quotes can sit between the stop and the
 	// space: `**Nothing merges itself.** Next`.
-	proseStop  = regexp.MustCompile(`[.?!]+[*_)"'’”]*(?:\s+|$)`)
+	proseStop = regexp.MustCompile(`[.?!]+[*_)"'’”]*(?:\s+|$)`)
 	// A list item, table row or heading starts its own block. A wrapped line
 	// may start with `#894`, and a blockquote's lines are one paragraph.
 	blockStart   = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+\.\s|\||#{1,6}\s)`)
@@ -192,7 +192,7 @@ func TestProseProblemsCatchesEachRule(t *testing.T) {
 		{"long sentence across a code-only line", strings.Repeat("word ", 20) + "\n`polako work`\n" + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
 		{"long sentence in a blockquote", "> " + strings.Repeat("word ", 20) + "\n> " + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
 		{"long sentence past an abbreviation", strings.Repeat("word ", 20) + "e.g. " + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
-		{"long sentence across lines",strings.Repeat("word ", 20) + "\n" + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
+		{"long sentence across lines", strings.Repeat("word ", 20) + "\n" + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
 	} {
 		got := strings.Join(proseProblems("x.md", tc.text, tc.readme), "\n")
 		if !strings.Contains(got, tc.want) {
