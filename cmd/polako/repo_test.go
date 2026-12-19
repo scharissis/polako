@@ -1805,8 +1805,7 @@ func TestReleaseWorkflowsStayCoupled(t *testing.T) {
 		// README; ci.yml is dispatched onto the PR branch it opens. The
 		// headings are the PR body's sections, in the order
 		// docs/releasing.md promises.
-		"start-release.yml": {"ci.yml", "chore(release):",
-			`"Breaking changes|Features|Fixes|Docs|Refactors|Other"`},
+		"start-release.yml": {"ci.yml", "chore(release):", `"Breaking changes|Features|Fixes|Docs|Refactors|Other"`},
 		"ci.yml":            {"workflow_dispatch"},
 	}
 	for file, wants := range couplings {
