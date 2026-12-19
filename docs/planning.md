@@ -117,7 +117,8 @@ polako health -dir ~/code/some-repo            # the real thing
 ## Writing a design doc: `polako design`
 
 `polako design -issue N` runs the `design-plan` skill on one design request
-and waits for its PR — one new file under `docs/designs/` — to merge. It is
+and waits for its PR — one new file under `docs/designs/`, or an edit to one
+on a refresh — to merge. It is
 `polako work`'s per-issue path on one named issue: restart safety, parks, PR
 supervision, the worktree sweep. No queue, so no `-label` gate, even on a
 public repo: naming the issue, or writing it in `-brief`, is the opt-in.
@@ -143,8 +144,9 @@ polako design "a dating app for horses"   # files the issue, then works it; same
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-issue` | *(none)* | The design request: an open issue number. Exactly one of `-issue`, `-brief` or a bare idea is required. `POLAKO_ISSUE` and `POLAKO_BRIEF` are ignored — a request left in a profile would start runs nobody typed. |
+| `-issue` | *(none)* | The design request: an open issue number. Exactly one of `-issue`, `-brief`, `-refresh` or a bare idea is required. `POLAKO_ISSUE`, `POLAKO_BRIEF` and `POLAKO_REFRESH` are ignored — a request left in a profile would start runs nobody typed. |
 | `-brief` | *(none)* | Inline request text in place of `-issue`: files it as a new `design` issue, then writes a design doc from it, e.g. `-brief "a dating app for horses"`. A bare quoted argument means the same. Past ~2000 characters, put it in an issue. A dry run says what it would file and files nothing. |
+| `-refresh` | *(none)* | A draft to redo, `docs/designs/<name>.md`, e.g. one `status` calls stale. Files `design: refresh <name>` — labelled `design`, never `proposed`, with what drifted and a `<!-- polako:refresh=… -->` marker — or reuses the open one, then runs the skill with the path as its second argument, editing the doc in place. A proposed or active doc is refused (edit it by hand, then `polako plan -design <doc>`), and so is a done one (start a new design). A `work` shift that resumes the request passes the path too; only a marker on an issue an `OWNER`, `MEMBER` or `COLLABORATOR` opened counts. |
 | `-wait` | `false` | When the run asks a question, wait on the thread for a reply instead of exiting 0. |
 | `-model` / `-effort` | `opus` / *(CLI default)* | One design steers every ticket filed from it, so `-model` defaults to a strong tier, as `plan` does. |
 | `-skill` | `polako:design-plan` | Slash command the run invokes. |
