@@ -275,6 +275,28 @@ func TestShippedSkillMatchesTheDefaultFlag(t *testing.T) {
 	}
 }
 
+// Most README drift came from runs that changed a flag or an output and left
+// the prose around it alone (issue #895). The step stays general — other repos
+// have no TestDocsGenerated — so the test pins its contract line, not a name.
+func TestShippedSkillUpdatesTheOwningDocsPage(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(readRepoFile(t, "skills", skillDir, "SKILL.md")), " ")
+	for _, want := range []string{
+		"update the docs page that owns it, in the same PR",
+		"Touch the README only to fix a line the change made false",
+		"run the update command its own instructions name and commit what it rewrote",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("SKILL.md no longer says %q — without it a run changes a flag or an output"+
+				" and leaves the docs that describe it stale", want)
+		}
+	}
+	if strings.Contains(flat, "TestDocsGenerated") {
+		t.Error("SKILL.md names TestDocsGenerated; the skill runs in repos that have no such test," +
+			" so keep the docs step's wording general")
+	}
+}
+
 // planSkillDir now lives in plan.go, beside the `plan` verb that runs it.
 
 func planSkill(t *testing.T) string {
