@@ -262,6 +262,35 @@ func TestPlanDocsSkipsBriefsAndDocsOutsideDesigns(t *testing.T) {
 	}
 }
 
+// The plans/ alias is polako's own old layout. In another repo a plans/<x>.md
+// still on disk is a live doc outside docs/designs/: not a row, not gone.
+func TestPlanDocsLivePlansDocIsNotAliased(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{
+			"1": {Open: true, Body: planFooterFor("plans/roadmap.md", "1a2b3c4")},
+		},
+	})
+	writeDesignDoc(t, cfg.dir, "kept.md")
+	if err := os.MkdirAll(filepath.Join(cfg.dir, "plans"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.dir, "plans", "roadmap.md"), []byte("# roadmap\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	snap, err := readPlanDocs(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("readPlanDocs: %v", err)
+	}
+	if len(snap.gone) != 0 {
+		t.Errorf("gone = %+v, want none — plans/roadmap.md is on disk", snap.gone)
+	}
+	if len(snap.docs) != 1 || snap.docs[0].path != "docs/designs/kept.md" {
+		t.Errorf("docs = %+v, want just kept.md", snap.docs)
+	}
+}
+
 // issue #620: the folder is the status. A document under done/ reads done
 // whatever its footers say — a docs/plans/ footer, a docs/designs/ footer
 // still open, or no footer at all — and is never draft or gone.

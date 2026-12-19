@@ -205,13 +205,15 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		if planFooterIsBrief(footer.doc) {
 			continue
 		}
-		doc := canonicalPlanDocPath(footer.doc)
 		// A plan run on a doc outside docs/designs/ — docs/VISION.md, the
 		// README's first plan, or any -design path — names a file with no
-		// state to show. Not a row, and never gone while it's on disk.
-		if haveLocal && !strings.HasPrefix(doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, doc) {
+		// state to show. Not a row, and never gone while it's on disk. The
+		// raw path is checked before the aliases: in another repo a live
+		// plans/<x>.md is just a doc, not polako's own old layout.
+		if haveLocal && !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, footer.doc) {
 			continue
 		}
+		doc := canonicalPlanDocPath(footer.doc)
 		byDoc[doc] = append(byDoc[doc], is)
 	}
 	// Links only ever describe a doc on disk: one naming a deleted doc is
