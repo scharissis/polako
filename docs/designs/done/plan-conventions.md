@@ -43,8 +43,9 @@ That footer is the pointer, running from issue to document. Reverse it and a
 document's state falls out of GitHub alone.
 
 A hand-filed issue counts too when its body links the doc by path —
-`docs/designs/foo.md`, its `done/` path, the old `docs/plans/` one, or a
-full GitHub URL to the file (issue #837). Three kinds of link don't count:
+`docs/designs/foo.md`, its `done/` path, or a full GitHub URL to the file
+(issue #837). The search asks for `docs/designs` only, so a body naming
+just the old `docs/plans/` path isn't found. Three kinds of link don't count:
 an issue labelled `design` (the doc's own request), a retire issue, and
 anything not opened by an `OWNER`, `MEMBER` or `COLLABORATOR` — on a public
 repo anyone can mention a path. An issue with a footer counts only for its
