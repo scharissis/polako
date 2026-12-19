@@ -572,6 +572,14 @@ don't post again, and stop.
    command. Step 3's `## Evidence` section quotes this file — never
    retypes or reconstructs output from memory, which is how a run ends up
    with an invented line instead of a real transcript.
+   If the change alters something a user sees or types — a flag, an output,
+   a default, an error — update the docs page that owns it, in the same PR,
+   whether or not the issue asks. The repo's own index says which page owns
+   what: a README's "Learn more" table, a docs index, its CLAUDE.md. Touch
+   the README only to fix a line the change made false. If the repo checks
+   generated docs and that check fails, run the update command its own
+   instructions name and commit what it rewrote. A change with no user-facing
+   surface skips this.
    If this run's own commits changed a shipped skill file
    (`skills/*/SKILL.md`) and the repo has an `evals/run.sh`, run the eval
    cases that change touches:
