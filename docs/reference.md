@@ -251,33 +251,33 @@ polako status
 <!-- polako:gen status -->
 ```
 you/your-repo
-  ready         3 issues — #14 (opus, high), #19, #23
-  held back     1 issue — #33 (behind #23; max)
-  awaiting you  1 issue — #9 (quiet 26h)
-  parked        1 issue — #5 (quiet 12d), labelled needs-human
-  proposed      2 issues — #27 (quiet 3d), #28 (quiet 3d), labelled proposed
-  design        1 issue — #31, labelled design
-  containers    1 issue — #12 (2/5 closed)
-  next          #14 — its branch already has PR #61, so it would wait on that rather than run the skill again
+  Ready         3 issues — #14 Retry webhook sends on 5xx (opus, high), #19 Paginate search, #23 Rate-limit login
+  Held back     1 issue — #33 Lock out after 5 tries (behind #23; max)
+  Awaiting you  1 issue — #9 Dark mode (quiet 26h)
+  Parked        1 issue — #5 Cache avatars (quiet 12d), labelled needs-human
+  Proposed      2 issues — #27 Split config.go (quiet 3d), #28 Drop Go 1.22 (quiet 3d), labelled proposed
+  Design        1 issue — #31 Plugin API, labelled design
+  Containers    1 issue — #12 Search v2 (2/5 closed)
+  Next          #14 Retry webhook sends on 5xx — its branch already has PR #61, so it would wait on that rather than run the skill again
 
-open prs on issue branches
-  pr   branch    issue  mergeable  checks              review                        url
+Open PRs on issue branches
+  PR   Branch    Issue  Mergeable  Checks              Review                        URL
   #61  issue-14  #14    mergeable  failing (test-mac)  clear                         https://github.com/you/your-repo/pull/61
   #58  issue-19  #19    mergeable  passing             answered, awaiting re-review  https://github.com/you/your-repo/pull/58
 
-needs you
-  - reply on #9
-  - review and merge PR #58
-  - grant Bash(echo:*) or fix the skill, then clear the park:
+Needs you
+  - Reply on #9 Dark mode
+  - Review and merge PR #58
+  - Grant Bash(echo:*) or fix the skill, then clear the park:
       polako unpark -apply 5
-  - curate #27, #28 (drop proposed to queue them)
-  - write #31's design doc:
+  - Curate #27 Split config.go, #28 Drop Go 1.22 (drop proposed to queue them)
+  - Write #31's design doc:
       polako design -issue 31
 ```
 <!-- /polako:gen -->
 
 A command sits on its own line under its ask, indented with spaces only, so
-the whole line pastes into a shell as printed. On a terminal it's cyan.
+the whole line pastes into a shell as printed. On a terminal it's cyan. Each open issue shows its title after its number, cleaned first: no escape sequences, control or bidi characters, cut to 50 characters. A number inside brackets, a possessive (`#31's`) or a range stays bare. On a terminal the asks start with `→`, and each PR's checks carry a mark: `✓` passing, `X` failing, `*` pending. On a terminal known to render OSC 8 links (iTerm2, WezTerm, kitty, Ghostty, VS Code, Windows Terminal, VTE 0.50 and up; not under tmux or screen), PR and issue numbers open on a click and the URL column goes. Piped, the columns stay as they are, URLs included, with no marks; only the words are sentence case. `-json` doesn't change: no titles, and its words stay lower case.
 
 `held back` names an otherwise-ready issue behind an open `blockedBy`
 dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `write #N's design doc`, or `reply on #N — the next polako work shift picks it up, or resume it now` when it's awaiting an answer, each with `polako design -issue N` under it. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out. With [claims](teams.md) on, a `taken` row lists issues someone else holds, with their assignees: `#12 (alice), #13 (carol, by hand)`; `next` puts your own claims first, a teammate's question still shows in `reply on`, and a teammate's broken PR gets the unattended clause with the hand-over: `PR #61 (alice's #12) has failed checks for 3h, nothing pushed — hand it to your shift`, with `gh issue edit 12 --remove-assignee alice --add-assignee @me` under it.
@@ -308,8 +308,9 @@ isn't one — a one-off escape hatch, not a property of the backlog.
 
 **Reads only.** Every call is a read subcommand polako itself re-derives
 state with at startup — `gh issue list`, `gh pr list`, `gh pr view`, the REST
-read of a thread's comments, plus, with no `-label`, the repository's label list and visibility — so nothing moves an issue, label or PR. It
-prints no issue, PR or comment text. Three details come from this machine's run data, the records' third reader beside `stats` and the pricing line: the `last shift here: …` line; the `ready` row's price, `about $38 at your median` — the median cost of a merged issue here times the ready issues with no open PR yet, the same median `plan` prices with; and a parked issue's reason, `#77 (budget)`, when its newest local record is a park. Nothing else in the report reads it, and which issue sits in which row stays GitHub's call. No local records, or `-metrics off`, and all three are absent.
+read of a thread's comments, plus, with no `-label`, the repository's label list and visibility — so nothing moves an issue, label or PR. The
+only text it prints from GitHub is each open issue's cleaned title — no
+body, comment or PR text, and `-json` none at all. Three details come from this machine's run data, the records' third reader beside `stats` and the pricing line: the `last shift here: …` line; the `ready` row's price, `about $38 at your median` — the median cost of a merged issue here times the ready issues with no open PR yet, the same median `plan` prices with; and a parked issue's reason, `#77 (budget)`, when its newest local record is a park. Nothing else in the report reads it, and which issue sits in which row stays GitHub's call. No local records, or `-metrics off`, and all three are absent.
 
 Two things about the numbers. **Quiet** is the age of the newest comment on
 a thread, a proxy for how long a question has waited — which comment is the
@@ -385,9 +386,9 @@ caller's. `closed` is only ever true under `plans.docs[]` — `queue.containers`
 is open issues alone — and means exactly that: already closed, nothing left
 for anyone to do. `queue.parked` is `{ "issue", "entries", "category" }` the same way — `polako unpark`'s own read; `category` is one of the fixed identifiers in `metrics.go`, or `""` for a hand-labelled park.
 Every array field is always `[]`, never `null`; `quiet_seconds`, `plan` and
-`published` can be *absent* instead of a fake zero or empty string; `last_shift` (`started` in UTC) is `null` with no local run data, and its `models` is what the shift's fresh, inherited runs reported, `stats`' models rule — the text line's `, on <model>`, absent when `[]`. Same
-rule as the text report: no issue, PR or comment text, only numbers,
-branches, labels, states and URLs.
+`published` can be *absent* instead of a fake zero or empty string; `last_shift` (`started` in UTC) is `null` with no local run data, and its `models` is what the shift's fresh, inherited runs reported, `stats`' models rule — the text line's `, on <model>`, absent when `[]`. No
+issue, PR or comment text, not even the titles the text report shows: only
+numbers, branches, labels, states and URLs.
 
 ## Reclaiming finished issues: `polako tidy`
 
