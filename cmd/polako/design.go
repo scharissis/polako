@@ -72,16 +72,7 @@ func designFlagSet(out io.Writer, cfg *config, opt *designOptions, local *localF
 	registerModelFlags(fs, cfg, designModel)
 	fs.BoolVar(&cfg.dryRun, "dry-run", false,
 		"print the claude invocation -issue would get, or the issue -brief would file, and exit without running or writing anything")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako design (\"<idea>\" | -brief \"<idea>\" | -issue N | -refresh <doc>) [flags]\n\n"+
-			"Work one design request into a design doc: run the design-plan skill on\n"+
-			"issue N unattended and wait for its PR to merge — or park it for a human.\n"+
-			"An idea, bare or as -brief, is filed as that issue first, labelled design,\n"+
-			"then worked the same way. -refresh files a request to redo a draft.\n"+
-			"A question on the thread exits 0; reply there and rerun. Nothing here merges.\n\n"+
-			envUsage("POST_SUMMARY=1")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "design")
 	return fs
 }
 

@@ -220,7 +220,7 @@ export POLAKO_POST_SUMMARY=1
 
 The name uppercases and swaps `-` for `_`: `-post-summary` reads
 `POLAKO_POST_SUMMARY`. An argument always wins — `-post-summary=false` on
-one run, or `polako work -h` to see the defaults in force. `POLAKO_METRICS`
+one run, or `polako help work` to see the defaults in force. `POLAKO_METRICS`
 covers both halves: where a shift writes, where `stats` reads.
 `-version`/`-dry-run` are deliberately not settable this way — both are
 actions, and leaving one in a profile would silently turn every shift into

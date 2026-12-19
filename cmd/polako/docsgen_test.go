@@ -192,12 +192,18 @@ func rewriteGenBlocks(page string, blocks []genBlock, bodies map[string]string) 
 
 // verbsBlock is the verb table a bare `polako` prints, from its first group
 // heading to its last verb: the lines above it repeat the README's opening,
-// and the line below it says what the README's next sentence says.
+// and the line below it says what the README's next sentence says. The
+// example under each verb stays out, to keep the README in its budget.
 func verbsBlock(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
 	verbUsage(&b)
-	lines := strings.Split(b.String(), "\n")
+	var lines []string
+	for _, l := range strings.Split(b.String(), "\n") {
+		if !strings.HasPrefix(l, "          polako ") {
+			lines = append(lines, l)
+		}
+	}
 	first, last := slices.Index(lines, "Get ready"), -1
 	for i, l := range lines {
 		if strings.HasPrefix(l, "  ") {

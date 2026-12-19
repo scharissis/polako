@@ -2,52 +2,21 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"flag"
 	"io"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// verbHelp runs each verb's -h into a buffer. work's flags live on
-// flag.CommandLine in production, so its entry builds the same set fresh.
-var verbHelp = map[string]func(out io.Writer) error{
-	"work": func(out io.Writer) error {
-		fs := flag.NewFlagSet("work", flag.ContinueOnError)
-		fs.SetOutput(out)
-		var cfg config
-		var w workFlags
-		var local localFlags
-		registerWorkFlags(fs, &cfg, &w, &local)
-		if err := fs.Parse([]string{"-h"}); err != flag.ErrHelp {
-			return err
-		}
-		return nil
-	},
-	"design": func(out io.Writer) error {
-		if _, _, err := parseDesignFlags([]string{"-h"}, out); err != flag.ErrHelp {
-			return err
-		}
-		return nil
-	},
-	"plan":   func(out io.Writer) error { return runPlan(context.Background(), []string{"-h"}, nil, false, out) },
-	"health": func(out io.Writer) error { return runHealth(context.Background(), []string{"-h"}, out) },
-	"stats": func(out io.Writer) error {
-		return runStatsWith(offlineStats, []string{"-h"}, out, io.Discard, fixtureNow, report{})
-	},
-	"status": func(out io.Writer) error {
-		return runStatus(context.Background(), []string{"-h"}, out, fixtureNow, report{})
-	},
-	"tidy": func(out io.Writer) error { return runTidy(context.Background(), []string{"-h"}, out, report{}) },
-	"unpark": func(out io.Writer) error {
-		return runUnpark(context.Background(), []string{"-h"}, strings.NewReader(""), false, out, report{})
-	},
-	"update": func(out io.Writer) error { return runUpdate(context.Background(), config{}, []string{"-h"}, out) },
-	"setup": func(out io.Writer) error {
-		return runSetup(context.Background(), []string{"-h"}, strings.NewReader(""), false, out, report{})
-	},
-}
+// verbHelp prints each verb's help in full, as `polako help <verb>` does —
+// every flag with its text, so the flag-line parses below see them all.
+var verbHelp = func() map[string]func(out io.Writer) error {
+	m := map[string]func(out io.Writer) error{}
+	for verb, help := range verbHelpers {
+		m[verb] = func(out io.Writer) error { return help(fullHelpWriter{out}) }
+	}
+	return m
+}()
 
 // typeNames are the value names flag.UnquoteUsage prints when no backquote
 // overrides them, plus the ones this binary backquotes on purpose (stats

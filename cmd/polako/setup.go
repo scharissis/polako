@@ -56,14 +56,7 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 	fs.BoolVar(&opt.policyLabels, "policy-labels", false,
 		"show the model:/effort: policy labels in the report too, and, with -apply, offer to create them "+
 			"(tier aliases only) — see docs/behaviour.md")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako setup [flags]\n\n"+
-			"Prints a read-only readiness report: what this repository has for polako\n"+
-			"and what it's missing, ending with the command to run next: the fix, then\n"+
-			"`polako work`, or `polako plan` on a repo with no issues yet.\n"+
-			"-apply is the one thing that writes — see docs/setup.md.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "setup")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}

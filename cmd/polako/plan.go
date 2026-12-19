@@ -132,18 +132,7 @@ func runPlan(ctx context.Context, args []string, in io.Reader, isTTY bool, out i
 	fs.BoolVar(&opt.yes, "yes", false,
 		"for a doc with items, make the reconciliation's changes without asking — guesses stay unconfirmed, so their items are neither marked nor filed")
 	registerIntakeFlags(fs, &opt.intakeOptions, planVerb)
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako plan (-design <doc> | -brief \"<text>\" | -retire <doc>) [flags]\n\n"+
-			"Propose a curated backlog from a design doc: run the plan-backlog skill\n"+
-			"unattended, filing epics and one-PR issues behind the `proposed` label a human\n"+
-			"lifts to queue the work. Every issue the run creates is normalised to carry\n"+
-			"exactly that label before this exits, and the run is capped at -max-issues.\n\n"+
-			"Already have a doc (a vision doc counts)? Run plan. Only an idea? Run\n"+
-			"`polako design` first. A design that's done but won't retire on its own?\n"+
-			"`polako plan -retire <doc>` files the issue that moves it.\n\n"+
-			"`polako plan -dry-run` prints the invocation a run would make and touches nothing.\n\n"+envUsage("MAX_ISSUES=5")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "plan")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}

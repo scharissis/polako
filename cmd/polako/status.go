@@ -88,15 +88,7 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 		`directory holding the run-data records the last-shift line reads, or "off" (default ~/.polako/metrics)`)
 	fs.StringVar(&opt.design, "design", "",
 		"print the reconciliation table for this plan doc instead (a path under -dir, e.g. docs/VISION.md)")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako status [flags]\n\n"+
-			"Prints where the backlog stands, derived from GitHub: the queue in the\n"+
-			"order `polako work` would take it, what is waiting on you, and any open PR on\n"+
-			"a branch the skill named. Reads only — nothing here changes anything,\n"+
-			"and it says the same thing whether or not a shift is running. One line,\n"+
-			"the last shift here, comes from this machine's run data instead.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "status")
 	// The same environment defaults the drain honours, so a POLAKO_LABEL
 	// that scopes the drain scopes the report of it too.
 	if err := applyEnvDefaults(fs); err != nil {

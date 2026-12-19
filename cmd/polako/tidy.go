@@ -48,14 +48,7 @@ func runTidy(ctx context.Context, args []string, out io.Writer, rpt report) erro
 	fs.StringVar(&opt.branchPrefix, "branch-prefix", "issue-", "branch name prefix the skill uses")
 	fs.BoolVar(&opt.apply, "apply", false,
 		"remove worktrees and delete branches, rather than only reporting what would happen")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako tidy [flags]\n\n"+
-			"Reclaims the worktrees and local branches of issues that are finished:\n"+
-			"closed, or merged with the PR gone. Proves each one safe before touching it,\n"+
-			"and reports what it skipped as loudly as what it reclaimed.\n\n"+
-			"-dry-run by default — the one verb here whose actions cannot be undone.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "tidy")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
