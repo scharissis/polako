@@ -219,3 +219,13 @@ func isPlanGatedError(err error) bool {
 func isAlreadyExistsError(err error) bool {
 	return err != nil && strings.Contains(strings.ToLower(err.Error()), "already exists")
 }
+
+// ensureLabel declares a label on the repository, and errors if it was already
+// there — which is what makes it useful as a test as well as a create. Both
+// callers want it best-effort in their own way: preflight ignores the answer,
+// and a park reads it to tell "the label did not exist" apart from "the edit
+// failed for some other reason".
+func ensureLabel(ctx context.Context, cfg config, name, color, description string) error {
+	_, err := gh(ctx, cfg, "label", "create", name, "--color", color, "--description", description)
+	return err
+}
