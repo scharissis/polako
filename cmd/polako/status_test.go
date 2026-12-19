@@ -1395,24 +1395,27 @@ func TestResolveStatusScopeExplicitlyEmptyLabelStaysUnscoped(t *testing.T) {
 
 // More than one label carrying the marker is ambiguous — scoping to a guess
 // would be worse than not scoping at all, so status stays unscoped and says
-// why.
+// why. On a public repo too: the no-gate-label note would contradict it.
 func TestResolveStatusScopeAmbiguousMarkerStaysUnscoped(t *testing.T) {
 	t.Parallel()
-	cfg, _ := statusConfigFor(t, &ghState{
-		Labels: []string{"ready", "ready-2"},
-		LabelDescriptions: map[string]string{
-			"ready":   gateLabelDescription,
-			"ready-2": gateLabelDescription,
-		},
-	})
+	for _, vis := range []string{"", "PUBLIC"} {
+		cfg, _ := statusConfigFor(t, &ghState{
+			Visibility: vis,
+			Labels:     []string{"ready", "ready-2"},
+			LabelDescriptions: map[string]string{
+				"ready":   gateLabelDescription,
+				"ready-2": gateLabelDescription,
+			},
+		})
 
-	got, source, notes := resolveStatusScope(context.Background(), cfg, false, false)
+		got, source, notes := resolveStatusScope(context.Background(), cfg, false, false)
 
-	if got.label != "" || source != "" {
-		t.Errorf("resolveStatusScope() = (label %q, source %q), want both empty on an ambiguous marker", got.label, source)
-	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "more than one label") {
-		t.Errorf("notes = %v, want one note about the ambiguous marker", notes)
+		if got.label != "" || source != "" {
+			t.Errorf("visibility %q: resolveStatusScope() = (label %q, source %q), want both empty on an ambiguous marker", vis, got.label, source)
+		}
+		if len(notes) != 1 || !strings.Contains(notes[0], "more than one label") {
+			t.Errorf("visibility %q: notes = %v, want one note about the ambiguous marker", vis, notes)
+		}
 	}
 }
 

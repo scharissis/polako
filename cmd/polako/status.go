@@ -185,6 +185,7 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 	}
 
 	var notes []string
+	ambiguousMarker := false
 	if cfg.label == "" {
 		// No -label and no POLAKO_LABEL: the one case status tries to scope
 		// itself, from the same marker setup -apply stamps. Best-effort like
@@ -195,17 +196,20 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 			cfg.label = found
 			labelSource = "github"
 		case mErr == nil && ambiguous:
+			ambiguousMarker = true
 			notes = append(notes, "note: more than one label carries setup's gate-label marker, "+
 				"so status can't scope itself to one — pass -label, or see `polako setup`")
 		}
 	}
 	switch {
-	case cfg.label == "":
+	case cfg.label == "" && !ambiguousMarker:
 		// Still unscoped on a public repository. queueGate decides, so the
 		// condition can't drift from what `work` refuses, but status words
 		// its own note: it only reads, so it needs the lasting fix, not
 		// work's whole refusal. One extra best-effort `gh repo view` read,
-		// made only here — a label-scoped report never pays for it.
+		// made only here — a label-scoped report never pays for it. An
+		// ambiguous marker already got its note: "no gate label" would
+		// contradict it, and marking one more label wouldn't fix it.
 		if vis, vErr := repoVisibility(ctx, cfg); vErr == nil {
 			if queueGate(vis, "", false, "") != nil {
 				notes = append(notes, statusUngatedNote)
