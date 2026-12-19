@@ -97,6 +97,9 @@ type planDocStatus struct {
 	// never a draft and never retired, only asked to be renamed, to renameTo.
 	nameTaken bool
 	renameTo  string
+	// staleReasons is why a draft wants a look rather than a plan run, set by
+	// markStaleDrafts against status's now. Empty for a fresh draft.
+	staleReasons []string
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -398,8 +401,22 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	// A draft is a design merged into the checkout with nothing proposed from
 	// it yet (issue #736). Only a person starts that `plan` run. One ask for
 	// them all: the sentence is the same for every draft, and only the
-	// commands differ.
-	drafts := draftDocs(plans)
+	// commands differ. A stale draft gets its own ask, since its reasons are
+	// its own.
+	stale := map[string][]string{}
+	for _, d := range plans.docs {
+		if len(d.staleReasons) > 0 {
+			stale[d.path] = d.staleReasons
+		}
+	}
+	var drafts []string
+	for _, d := range draftDocs(plans) {
+		if reasons, ok := stale[d]; ok {
+			parts = append(parts, staleDraftAsk(d, reasons))
+		} else {
+			drafts = append(drafts, d)
+		}
+	}
 	if len(drafts) == 0 {
 		return parts
 	}
@@ -440,9 +457,12 @@ func draftDocs(plans planDocsSnapshot) []string {
 
 // docCommitTimes is when each file under docs/designs last changed, from one
 // `git log` over the folder. Best-effort: an empty map leaves every draft at
-// 0, so they keep their folder order.
+// 0, so they keep their folder order. First-parent with -m dates a doc by
+// the merge that brought it in, not the branch commit that wrote it: a design
+// PR can wait weeks on answers, and its own commit date would call it stale
+// the day it lands.
 func docCommitTimes(ctx context.Context, cfg config) map[string]int64 {
-	out, err := git(ctx, cfg, "log", "--format=@%ct", "--name-only", "--", planDocsDir)
+	out, err := git(ctx, cfg, "log", "--first-parent", "-m", "--format=@%ct", "--name-only", "--", planDocsDir)
 	times := map[string]int64{}
 	if err != nil {
 		return times
@@ -691,6 +711,9 @@ type statusDocPlan struct {
 	// NameTaken is the text row's "name taken": done/ has this doc's file
 	// name. State stays the derived one, from issues both docs share.
 	NameTaken bool `json:"name_taken,omitempty"`
+	// StaleReasons is a stale draft's reasons, the same ones its needs-you
+	// ask joins with "; ".
+	StaleReasons []string `json:"stale_reasons,omitempty"`
 }
 
 // statusDocGone is a footer naming a document with no matching file on disk,
