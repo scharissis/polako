@@ -562,6 +562,7 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 		// The longest wait of a shift is this one, and it is on a person: say
 		// so in those words, at the one severity that means "your move".
 		cfg.narrate(sevTurn, "Your turn: review and merge PR #%d — %s", pr.Number, pr.URL)
+		cfg.sink().livePR(pr.Number, pr.URL)
 		// One choice for all three remediations: reasonRemediate, reasonChecks
 		// and reasonReview resolve identically (remediationReasons), so the
 		// class representative is enough.

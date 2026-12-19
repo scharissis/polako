@@ -207,12 +207,14 @@ func runDesignVerb(args []string) {
 	case err != nil:
 		sinks.fatal("design: %v", err)
 	}
-	useWorkSinks(cfg.verbose)
+	useWorkSinks(cfg)
+	defer liveOffOnPanic()
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals()...)
 	defer stop()
 	if err := runDesign(ctx, cfg, opt, os.Stdout); err != nil {
 		exitOnRunError(err)
 	}
+	sinks.closeLive()
 }
 
 // runDesign is the verb after parsing: preflight, then either the dry-run
@@ -450,6 +452,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 	// the last run left a worktree nothing else revisits.
 	tidySweep(ctx, cfg, 0)
 	cfg.narrate(sevSection, "=== Issue #%d ===", issue)
+	cfg.sink().liveIssue(issue, cfg.repo, 0)
 	st := &issueState{}
 	err := processIssue(ctx, cfg, issue, st)
 	reason, parked := parkReason(err)

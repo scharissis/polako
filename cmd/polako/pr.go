@@ -84,6 +84,11 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
+	var lastShown time.Time
+	// The footer shows this wait from its first full check to its end, and
+	// nothing once it returns: a merged PR's cleanup isn't still your turn.
+	since := time.Now()
+	defer cfg.sink().liveUpdate(func(n *shiftNow) { n.act = activity{} })
 	for {
 		pr, err := prStatus(ctx, cfg, prNumber)
 		pr.commands = unanswered(pr.commands, st.answeredComments)
@@ -114,7 +119,10 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			return "", park(parkBudget, "%s", overspent)
 		case pr.mergeable == "CONFLICTING":
 			cfg.narrate(sevWarning, "PR #%d has merge conflicts — %s", prNumber, fixRunNote)
-			if rerr := remediateConflicts(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice); rerr != nil {
+			restore := liveFixing(cfg, "merge conflicts")
+			rerr := remediateConflicts(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice)
+			restore()
+			if rerr != nil {
 				if ctx.Err() != nil {
 					return "", ctx.Err()
 				}
@@ -160,12 +168,12 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			}
 		default:
 			quiet = true
-			// A PR a bot keeps editing can wake this every few seconds; an
-			// early wake that changed nothing here says nothing.
-			line := fmt.Sprintf("PR #%d still open: %s — %s", prNumber, pr.waitWords(), nextCheck(cfg))
-			if !early || line != lastLine {
-				cfg.logf("%s", line)
-			}
+			words := pr.waitWords()
+			cfg.sink().liveUpdate(func(n *shiftNow) {
+				n.act = activity{kind: liveMerge, since: since, next: time.Now().Add(cfg.poll), checks: words}
+			})
+			line := fmt.Sprintf("PR #%d still open: %s — %s", prNumber, words, nextCheck(cfg))
+			lastShown = stillOpen(cfg, line, lastLine, lastShown, early)
 			lastLine = line
 		}
 		if !quiet {
@@ -209,6 +217,7 @@ func handleFailingChecks(ctx context.Context, cfg config, issue, prNumber int, p
 	*redRuns++
 	*remediatedHead = pr.head
 	cfg.narrate(sevError, "Checks failed on PR #%d: %s — %s", prNumber, strings.Join(pr.failing, ", "), fixRunNote)
+	defer liveFixing(cfg, strings.Join(pr.failing, ", ")+" failed")()
 	if rerr := remediateChecks(ctx, cfg, issue, prNumber, pr.failing, pr.head, st, tally, remChoice); rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -258,6 +267,7 @@ func handleReviewOutstanding(ctx context.Context, cfg config, issue, prNumber in
 	*reviewRuns++
 	*remediatedReview, *remediatedReviewHead = pr.reviewedAt, pr.head
 	cfg.narrate(sevWarning, "Changes requested on PR #%d — %s", prNumber, fixRunNote)
+	defer liveFixing(cfg, "changes requested")()
 	if rerr := remediateReview(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice); rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -278,6 +288,37 @@ func handleReviewOutstanding(ctx context.Context, cfg config, issue, prNumber in
 		cfg.narrate(sevSuccess, "Answered the review on PR #%d — waiting for the reviewer to look again", prNumber)
 	}
 	return nil
+}
+
+// stillOpenEvery is how often a wait that changed nothing still says so,
+// where there is no footer to say it instead.
+const stillOpenEvery = 30 * time.Minute
+
+// stillOpen says a wait's line where it is worth saying, and returns when
+// the terminal last got it. Under the live footer, which shows the wait
+// every second, it goes to the shift log alone. Elsewhere — a pipe, a
+// redirect, -live=false — it reaches the terminal when it changed, or when
+// stillOpenEvery has passed since the last time it did, and the shift log
+// always. An early wake that changed nothing says nothing at all: a PR a
+// bot keeps editing can wake a wait every few seconds.
+func stillOpen(cfg config, line, last string, shown time.Time, early bool) time.Time {
+	switch {
+	case early && line == last:
+	case cfg.sink().liveOn.Load():
+		cfg.detailf("%s", line)
+	case line != last || time.Since(shown) >= stillOpenEvery:
+		cfg.logf("%s", line)
+		return time.Now()
+	default:
+		cfg.detailf("%s", line)
+	}
+	return shown
+}
+
+// liveFixing tells the footer the next run is a fix run on the issue's PR,
+// and why; the restore hands it back to the wait.
+func liveFixing(cfg config, why string) (restore func()) {
+	return cfg.sink().livePush(activity{kind: liveFix, fix: why})
 }
 
 // fixRunNote ends every line that sends a run at an open PR, so a reader —

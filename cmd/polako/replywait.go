@@ -13,7 +13,9 @@ import (
 func waitForReply(ctx context.Context, cfg config, issue int, baseline int64) error {
 	watch := []*etagWatch{issueWatch(issue)}
 	deadline := time.Now().Add(cfg.poll)
-	var lastNote string
+	defer liveAnswering(cfg, []int{issue}, time.Now(), deadline)()
+	var lastLine string
+	var lastShown time.Time
 	for {
 		changed, err := waitForChange(ctx, cfg, deadline, watch)
 		if err != nil {
@@ -22,6 +24,8 @@ func waitForReply(ctx context.Context, cfg config, issue int, baseline int64) er
 		full := len(changed) == 0
 		if full {
 			deadline = time.Now().Add(cfg.poll)
+			next := deadline
+			cfg.sink().liveUpdate(func(n *shiftNow) { n.act.next = next })
 		}
 		comments, err := issueComments(ctx, cfg, issue)
 		if err != nil {
@@ -33,12 +37,16 @@ func waitForReply(ctx context.Context, cfg config, issue int, baseline int64) er
 		}
 		// An early wake that wasn't a reply — a bot, a label, an edit — says
 		// so only when a new bot comment caused it, and otherwise waits out the
-		// full poll without a line per peek.
-		if note := botsOnly(comments, baseline); full || note != lastNote {
-			cfg.logf("Issue #%d still awaiting a reply%s — %s", issue, note, nextCheck(cfg))
-			lastNote = note
-		}
+		// full poll without a line per peek; stillOpen decides the rest.
+		line := fmt.Sprintf("Issue #%d still awaiting a reply%s — %s", issue, botsOnly(comments, baseline), nextCheck(cfg))
+		lastShown = stillOpen(cfg, line, lastLine, lastShown, !full)
+		lastLine = line
 	}
+}
+
+// liveAnswering puts a reply wait on the footer until the restore.
+func liveAnswering(cfg config, issues []int, since, next time.Time) (restore func()) {
+	return cfg.sink().livePush(activity{kind: liveAnswer, issues: issues, since: since, next: next})
 }
 
 // botsOnly says out loud that the thread moved and it still was not an answer.
@@ -79,8 +87,25 @@ func awaitAnswer(ctx context.Context, cfg config, blocked []int, states map[int]
 			return issue, nil
 		}
 	}
-	cfg.narrate(sevTurn, "Your turn: nothing else to work until you reply on %s — %s",
-		issueRefs(blocked), nextCheck(cfg))
+	// Said once per wait: this hands back to the drain every -poll, and
+	// comes straight back here while nothing has changed.
+	now, fresh := time.Now(), false
+	since := now
+	for _, issue := range blocked {
+		st := states[issue]
+		if st.waitSince.IsZero() {
+			st.waitSince, fresh = now, true
+		}
+		if st.waitSince.Before(since) {
+			since = st.waitSince
+		}
+	}
+	turn := fmt.Sprintf("Your turn: nothing else to work until you reply on %s — %s", issueRefs(blocked), nextCheck(cfg))
+	if fresh {
+		cfg.narrate(sevTurn, "%s", turn)
+	} else {
+		cfg.detailf("%s", turn)
+	}
 	watches := make([]*etagWatch, len(blocked))
 	for i, issue := range blocked {
 		if states[issue].thread == nil {
@@ -89,6 +114,7 @@ func awaitAnswer(ctx context.Context, cfg config, blocked []int, states map[int]
 		watches[i] = states[issue].thread
 	}
 	deadline := time.Now().Add(cfg.poll)
+	defer liveAnswering(cfg, blocked, since, deadline)()
 	notes := map[int]string{}
 	for {
 		changed, err := waitForChange(ctx, cfg, deadline, watches)

@@ -29,7 +29,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-retries` | `3` | Consecutive *fruitless* resume attempts after a crash — one that got real work done resets the count instead of spending it. Also the bound on remediation runs against a conflicting, red, or changes-requested PR, and on failed runs answering a `/polako` comment, which then park as `comment_remediation` — see [Keeping an open PR green](behaviour.md#keeping-an-open-pr-green). A remediation run may comment on its own PR and no other — a per-run grant on top of `-tools`, see [security.md](security.md). Excludes an auth refusal and a session-limit refusal, which wait instead — see `-max-session-usage` below. |
 | `-retry-wait` | `30s` | Wait before each resume attempt after a *crash*. A clean exit that left work behind resumes right away — nothing about it is transient. |
 | `-stall` | `15m` | Kill and resume a run that has emitted no events for this long (`0` disables). |
-| `-heartbeat` | `5m` | Terminal-only `Still working` note while the *terminal* is quiet (not the event stream `-stall` watches — a run can be busy for minutes with nothing shown), repeated on this interval (`0` disables); silent under `-verbose`. See [The shift log](#the-shift-log--log). |
+| `-heartbeat` | `5m` | Terminal-only `Still working` note while the *terminal* is quiet (not the event stream `-stall` watches — a run can be busy for minutes with nothing shown), repeated on this interval (`0` disables); silent under `-verbose` and the live footer, which shows the same. The footer turns its "active" clock into a yellow "quiet" after this long. See [The shift log](#the-shift-log--log). |
 | `-max-cost` | *(no limit)* | Park an issue once this shift's runs on it have cost this many dollars — see [Capping what a shift spends](run-data.md#capping-what-a-shift-spends). |
 | `-max-issue-time` | `45m` | Park an issue once this shift's runs on it have taken this much *run time* — unlike `-stall`, regardless of whether events are arriving. `0` disables it, restoring the old unbounded behaviour. |
 | `-max-session-cost` | *(no limit)* | End the shift cleanly, between issues, once its runs have cost this many dollars. |
@@ -46,6 +46,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-metrics` | `~/.polako/metrics` | Directory for run-data records, or `off` to write nothing. |
 | `-log` | `~/.polako/logs` | Directory for the full per-shift log, or `off` to write none — see [The shift log](#the-shift-log--log). |
 | `-verbose` | `false` | Mirror the full `[claude]` event stream to the terminal as well as the shift log. The default terminal shows milestones only. |
+| `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
 | `-post-summary` | `false` | Comment one line of run numbers on each merged PR. The only thing that shows run data to anybody but you — see [Run data & cost tracking](run-data.md). |
 | `-version` | `false` | Print which release this binary is, then exit. Use it when startup warns that the binary and the skill disagree — see [Update](install.md#update). |
 
@@ -173,8 +174,8 @@ The file holds everything the shift narrates, timestamped: every terminal
 line, the full `[claude]` event stream, and `claude`'s own stderr. The
 terminal shows milestones alone: the `implement-issue` phase reached, each
 run's time and cost, PRs opened and merged, parks, warnings, the exit
-summary ([marks](getting-started.md#reading-the-terminal)). A healthy run
-narrates each phase once:
+summary ([marks](getting-started.md#reading-the-terminal)). Without the
+[live footer](getting-started.md#the-live-footer), a healthy run narrates each phase once:
 
 ```
 15:32:19   [claude] Reading the issue…
@@ -191,8 +192,8 @@ narrates each phase once:
 — a run that ends in a question says `Asking on the issue thread…` instead; a
 resumed run re-reads the issue and says so again. The session id, model,
 turns and tokens are in the file. Between milestones, `-heartbeat` adds a
-periodic `Still working — 12m in, 118 tool calls, implementing` so a long
-phase isn't silence. Read the file when a run did something surprising, and
+periodic `Still working — 12m in, 118 tool calls, implementing`. Under the
+footer both go to the file alone. Read the file when a run did something surprising, and
 `tail -f` it (or `-verbose`) to watch a shift live.
 
 It's write-only, like the run-data records: nothing reads it back, deleting

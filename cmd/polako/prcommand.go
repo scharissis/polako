@@ -225,6 +225,7 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 		ids[i] = c.id
 	}
 	cfg.narrate(sevWarning, "PR #%d has a /polako %s — %s", prNumber, commandWaitingNote, fixRunNote)
+	defer liveFixing(cfg, "a /polako comment")()
 	// beforeHead is left empty: runRemediation's check knows only a push,
 	// and a reply in words finishes this run too.
 	rerr := runRemediation(ctx, cfg, issue, prNumber, reasonComment, remChoice,

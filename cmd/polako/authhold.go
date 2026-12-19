@@ -42,7 +42,7 @@ func (s *shift) authHold(ctx context.Context, issue int) error {
 	s.cfg.narrate(sevWarning, "Issue #%d: no run started and nothing parked, since polako's own git fetch "+
 		"could not authenticate — trying the pickup again in %s (%d of %d before the shift stops)",
 		issue, s.cfg.poll, s.authStreak, authHoldLimit)
-	return sleep(ctx, s.cfg.poll)
+	return pauseFor(ctx, s.cfg, "polako's git fetch couldn't sign in", s.cfg.poll)
 }
 
 // authSummaryLine is the exit summary's one auth line — once for the shift

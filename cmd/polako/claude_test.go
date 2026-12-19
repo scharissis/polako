@@ -658,6 +658,25 @@ func TestExecClaudeHeartbeatIsSilentUnderVerbose(t *testing.T) {
 	}
 }
 
+// Under the live footer the heartbeat says nothing: the footer shows the
+// same tool count, phase and quiet clock every second.
+func TestExecClaudeHeartbeatIsSilentUnderTheFooter(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	u := &ui{terminal: &buf}
+	u.liveOn.Store(true)
+	captureUI(t, u)
+	cfg := fakeClaudeConfig(t, "heartbeat")
+	cfg.heartbeat = 300 * time.Millisecond
+
+	if _, err := execClaude(context.Background(), cfg, "/implement-issue 7", "", "implement-issue", 0); err != nil {
+		t.Fatalf("execClaude: %v", err)
+	}
+	if strings.Contains(buf.String(), "Still working") {
+		t.Errorf("the heartbeat fired under the footer\ngot:\n%s", buf.String())
+	}
+}
+
 // The heartbeat keeps speaking while the event stream is quiet, not just the
 // terminal: a stalled run's last heartbeats are the run-up that makes the
 // -stall kill legible rather than a first word at fifteen minutes.

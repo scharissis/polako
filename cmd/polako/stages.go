@@ -132,13 +132,13 @@ func (n *stageNarrator) observe(u *ui, ev streamEvent) {
 			// and is the tell that this run ends in a question, not a PR. It
 			// neither advances nor blocks the chain.
 			n.asked = true
-			u.narrate(sevProgress, "[claude] %s", stageLine(stageAsking))
+			u.liveStep("[claude] %s", stageLine(stageAsking))
 			continue
 		}
 
 		if s := recognizeStage(c.Name, in); s > n.reached {
 			n.reached = s
-			u.narrate(sevProgress, "[claude] %s", stageLine(s))
+			u.liveStep("[claude] %s", stageLine(s))
 		}
 	}
 }

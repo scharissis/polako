@@ -194,5 +194,5 @@ func (s *shift) claimHold(ctx context.Context, issue int) error {
 	s.cfg.narrate(sevWarning, "Issue #%d: no run started and nothing parked, since the claim didn't land — "+
 		"trying the pickup again in %s (%d of %d before the shift stops)",
 		issue, s.cfg.poll, s.claimStreak, claimHoldLimit)
-	return sleep(ctx, s.cfg.poll)
+	return pauseFor(ctx, s.cfg, "the claim on #"+strconv.Itoa(issue)+" didn't land", s.cfg.poll)
 }

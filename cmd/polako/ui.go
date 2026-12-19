@@ -69,6 +69,13 @@ type ui struct {
 	// unwatchedSaid is whether this shift's terminal has had its one "no
 	// Remote Control reply" warning (claudeVerdict). Narration only.
 	unwatchedSaid atomic.Bool
+	// live is the footer under a work shift on a capable terminal (live.go),
+	// nil everywhere else; guarded by mu like the terminal it draws on.
+	// liveOn mirrors live != nil for the callers that only need to know
+	// whether there is one — the stream's per-event update, the heartbeat —
+	// without taking mu.
+	live   *liveFooter
+	liveOn atomic.Bool
 }
 
 // sinks is the process's one real ui: stderr, and a shift log once preflight
@@ -152,8 +159,10 @@ func (u *ui) detailf(format string, args ...any) {
 	u.emit([]byte(s), false, sevProgress)
 }
 
-// fatal narrates at error severity, then exits 1.
+// fatal narrates at error severity, then exits 1. The footer comes down
+// first, so the last thing on screen is the error and the cursor is back.
 func (u *ui) fatal(format string, args ...any) {
+	u.closeLive()
 	u.narrate(sevError, format, args...)
 	os.Exit(1)
 }
@@ -165,10 +174,7 @@ func (u *ui) emit(p []byte, milestone bool, sev severity) {
 	defer u.mu.Unlock()
 	now := time.Now()
 	if milestone || u.verbose {
-		if s := u.termStamp(now, sev); s != "" {
-			io.WriteString(u.terminal, s)
-		}
-		io.WriteString(u.terminal, u.style.render(string(p), milestone, sev))
+		u.liveWrite(u.termStamp(now, sev) + u.style.render(string(p), milestone, sev))
 		// The heartbeat keys off this: any line the terminal was actually
 		// given resets its clock, which is also why a -verbose run — where
 		// every line lands here — never sees a heartbeat.
@@ -182,10 +188,7 @@ func (u *ui) emit(p []byte, milestone bool, sev severity) {
 		// Straight to the terminal rather than through the logger, which would
 		// re-enter emit while mu is held — but still through render, so this
 		// warning gets the same yellow the styler promises it.
-		if s := u.termStamp(now, sevWarning); s != "" {
-			io.WriteString(u.terminal, s)
-		}
-		io.WriteString(u.terminal, u.style.render(fmt.Sprintf(logLostFmt+"\n", err), true, sevWarning))
+		u.liveWrite(u.termStamp(now, sevWarning) + u.style.render(fmt.Sprintf(logLostFmt+"\n", err), true, sevWarning))
 	}
 }
 

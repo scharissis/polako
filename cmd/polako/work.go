@@ -54,6 +54,10 @@ type issueState struct {
 	answered bool  // a reply landed, so the next run folds it in
 	awaiting bool  // this drain left it flagged for a human
 	baseline int64 // newest comment on the thread when the question was flagged
+	// waitSince is when awaitAnswer first said it was waiting on this issue,
+	// zero once it is worked again: the "your turn" line is said once per
+	// wait, not once per -poll, and the footer counts the wait from here.
+	waitSince time.Time
 	// thread is awaitAnswer's free check on this issue, kept here so its ETag
 	// outlives each pass round the drain loop. Memory only, like the rest.
 	thread *etagWatch
@@ -265,6 +269,7 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 // it died on is not among them — unfinished is not an outcome — so a run
 // that dies on its first issue has nothing to summarize and says nothing.
 func (s *shift) finish(ctx context.Context, err error) error {
+	s.cfg.sink().liveIssue(0, s.cfg.repo, 0) // the summary is history; nothing is happening now
 	results := append(s.results, stillWaiting(s.states)...)
 	lines := drainSummary(results, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
@@ -327,7 +332,7 @@ func (s *shift) usageGate(ctx context.Context) (wait bool, err error) {
 		return false, nil
 	}
 	s.cfg.logf("%s", reason)
-	if err := sleep(ctx, waitFor); err != nil {
+	if err := pauseFor(ctx, s.cfg, "plan usage is over its limit", waitFor); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -471,6 +476,7 @@ func drain(ctx context.Context, cfg config) error {
 			continue // the queue moved while waiting — ask GitHub again
 		}
 		s.cfg.narrate(sevSection, "=== Issue #%d ===", issue)
+		s.cfg.sink().liveIssue(issue, s.cfg.repo, sessionSpend(s.results, s.states))
 
 		st := s.states[issue]
 		if st == nil {
@@ -482,7 +488,7 @@ func drain(ctx context.Context, cfg config) error {
 		// while its PR is open, a fatal error — end by telling the operator to
 		// reply on a thread nobody is waiting on any more.
 		wasAwaiting := st.awaiting
-		st.awaiting = false
+		st.awaiting, st.waitSince = false, time.Time{}
 		err = processIssue(ctx, s.issueConfig(issue), issue, st)
 		if errors.Is(err, errClaimWriteHeld) {
 			// Nothing ran and nothing parked, as with errFetchAuthHeld below.
