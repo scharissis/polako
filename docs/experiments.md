@@ -55,8 +55,8 @@ polako stats -by tag
 ```
 
 ```
-by tag
-  tag         issues  merged  runs   cost  $/merged  tokens
+By tag
+  Tag         Issues  Merged  Runs   Cost  $/merged  Tokens
   baseline         3       2     5  $6.70     $3.35   16.9M
   terse-plan       2       1     2  $1.40     $1.40    2.2M
 ```

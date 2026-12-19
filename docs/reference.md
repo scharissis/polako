@@ -405,14 +405,14 @@ polako tidy
 ```
 scharissis/polako
 
-would reclaim (-apply to do it)
-  issue  branch     why               action
-  #115   issue-115  closed            worktree removed, branch deleted
-  #130   issue-130  merged (PR #201)  worktree removed, branch deleted
+Would reclaim (-apply to do it)
+  Issue  Branch     Why               Action
+  #115   issue-115  Closed            Worktree removed, branch deleted
+  #130   issue-130  Merged (PR #201)  Worktree removed, branch deleted
 
-skipped
-  issue  branch     reason
-  #171   issue-171  still open
+Skipped
+  Issue  Branch     Reason
+  #171   issue-171  Still open
   #178   issue-178  2 uncommitted files
 ```
 
@@ -429,8 +429,8 @@ these, not any one:
   (`PLAN.md` and `.polako-scratch/` don't count, in park messages either);
 - nothing about it is unpushed.
 
-Anything that fails is named and left alone — the feature, not a
-diagnostic. Refusing is recoverable; removing wrongly is not.
+Anything that fails is named and left alone — the feature, not a diagnostic.
+Refusing is recoverable; removing wrongly isn't. A terminal marks `✓` reclaimed, `!` skipped.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -461,11 +461,11 @@ before clearing each, then prints the rerun line.
 ```bash
 $ polako unpark -apply
 scharissis/polako
-parked
-  issue  work                        reason                              add-tools
-  #16    PR #84, CI red              the run was refused Bash(echo:*)    Bash(echo:*)
-remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
-  #16 next shift: waits on PR #84 and remediates its red CI
+Parked
+  Issue  Work                        Reason                              -add-tools
+  #16    PR #84, CI red              The run was refused Bash(echo:*)    Bash(echo:*)
+Remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
+  Cleared #16 — next shift: waits on PR #84 and remediates its red CI
 
 polako work -dir . -add-tools "Bash(echo:*)"
 POLAKO_ADD_TOOLS=Bash(echo:*)
@@ -475,12 +475,12 @@ Both the one-issue view and this per-issue print say what happens once the
 label is gone, via the drain's own restart-safety call (`waitsOnPR`,
 issue.go): `waits on PR #84` (`and remediates its red CI` if open and red),
 `parks again — PR #90 is still closed`, `resumes issue-390 from its 4
-commits` (pushed, no PR), or `starts over — nothing was pushed`. A
-`checks_remediation` park still red warns it will likely park again, so fix
-the branch first. Each names a next step per category, `read the thread`
-with none. A parked `design` request names the verb that works it, `polako
-design -issue 7 resumes issue-7 from its 2 commits`; `status` lists `polako
-unpark -apply 7` and `polako design -issue 7` under it.
+commits` (pushed, no PR), or `starts over — nothing was pushed`. A red
+`checks_remediation` park warns (`!` on a terminal; a clear is `✓`, a failed
+one `X`) it will likely park again, so fix the branch first. Each names a
+next step per category, `read the thread` with none. A parked `design`
+request names its verb, `polako design -issue 7 resumes issue-7 from its 2
+commits`; `status` lists `polako unpark -apply 7` and `polako design -issue 7`.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
