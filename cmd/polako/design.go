@@ -171,6 +171,8 @@ func validateDesignSource(opt *designOptions) error {
 			"put it in an issue and pass -issue", len(opt.brief), planBriefMax)
 	case opt.refresh != "":
 		return plainDesignPath(opt.refresh)
+	case briefNamesAFile(opt.brief):
+		return fmt.Errorf("-brief is the path of a file, not its text — pass the text: polako design -brief \"$(cat %s)\"", opt.brief)
 	}
 	return nil
 }
