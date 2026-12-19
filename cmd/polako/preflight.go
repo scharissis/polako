@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 )
 
@@ -86,6 +87,29 @@ func workGates(ctx context.Context, cfg *config, visibility string) error {
 	return nil
 }
 
+// missingBinError is a tool preflight can't find. Only claude gets the
+// block: Claude Code's own installer is one command per platform, and
+// -claude is polako's own flag. gh and git install a different way on
+// every platform, so they keep the plain line.
+func missingBinError(bin string, isClaude bool, err error) error {
+	plain := fmt.Errorf("%q not found on PATH: %w", bin, err)
+	if !isClaude {
+		return plain
+	}
+	install := "curl -fsSL https://claude.ai/install.sh | bash"
+	if runtime.GOOS == "windows" {
+		install = "irm https://claude.ai/install.ps1 | iex"
+	}
+	return &fixError{
+		plain:    plain.Error(),
+		headline: "Can't find claude on PATH",
+		reason:   fmt.Sprintf("polako runs %q for every run. Install Claude Code, or point -claude at it.", bin),
+		fixes:    []fixStep{{"Install Claude Code", install}},
+		docs:     "docs/install.md",
+		cause:    err,
+	}
+}
+
 // preflightShared is the half of preflight that doesn't depend on which verb
 // is starting runs: tools, repository, shift log, versions and the gates on
 // them. The caller's own gates go in gate, handed the repository's
@@ -97,7 +121,7 @@ func workGates(ctx context.Context, cfg *config, visibility string) error {
 func preflightShared(ctx context.Context, cfg *config, gate func(visibility string) error) error {
 	for _, bin := range []string{cfg.claudeBin, cfg.ghBin, "git"} {
 		if _, err := exec.LookPath(bin); err != nil {
-			return fmt.Errorf("%q not found on PATH: %w", bin, err)
+			return missingBinError(bin, bin == cfg.claudeBin, err)
 		}
 	}
 	if err := checkNotifyCommand(cfg.notifyCmd); err != nil {

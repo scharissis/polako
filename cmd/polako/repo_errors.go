@@ -56,8 +56,36 @@ func repoViewError(ctx context.Context, cfg config, ghErr error, hint string) er
 	if out, err := git(ctx, cfg, "config", "--get", "remote.origin.url"); err == nil {
 		host = remoteHost(strings.TrimSpace(string(out)))
 	}
-	return fmt.Errorf("%s%s — gh said: %w", repoViewAdvice(cfg.dir, host, ghErr), hint, ghErr)
+	advice := repoViewAdvice(cfg.dir, host, ghErr)
+	plain := fmt.Errorf("%s%s — gh said: %w", advice, hint, ghErr)
+	if advice != notLoggedIn {
+		return plain
+	}
+	return &fixError{
+		plain:    plain.Error(),
+		headline: "Not signed in to GitHub",
+		reason:   "gh isn't logged in, or GitHub refused its token." + hintSentence(hint),
+		fixes:    []fixStep{{"Sign in, then rerun", "gh auth login"}},
+		docs:     "docs/install.md",
+		cause:    ghErr,
+		said:     "gh said",
+	}
 }
+
+// hintSentence turns a caller's hint ("; or name one with -repo
+// owner/name") into a sentence the block's reason can end on, so the TTY
+// keeps the advice the plain line carries.
+func hintSentence(hint string) string {
+	h := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(hint), ";,"))
+	if h == "" {
+		return ""
+	}
+	return " " + upperFirst(h) + "."
+}
+
+// notLoggedIn is repoViewAdvice's auth answer, compared against by
+// repoViewError to give that one answer the refusal block.
+const notLoggedIn = "gh isn't logged in, or GitHub refused its token — run `gh auth login`, then rerun"
 
 // remoteHost is the host a remote URL names, "" when it can't tell: the scp
 // form (git@host:owner/repo) and URL forms (https://, ssh://).
@@ -79,10 +107,24 @@ func remoteHost(raw string) string {
 // the gap's raw cause. A nil cause means the fix already quotes git, so
 // nothing follows it.
 func gapError(gap checkoutGap, hint string) error {
+	var plain error
 	if gap.cause == nil {
-		return errors.New(gap.fix + hint)
+		plain = errors.New(gap.fix + hint)
+	} else {
+		plain = fmt.Errorf("%s%s — the error was: %w", gap.fix, hint, gap.cause)
 	}
-	return fmt.Errorf("%s%s — the error was: %w", gap.fix, hint, gap.cause)
+	if gap.headline == "" {
+		return plain
+	}
+	return &fixError{
+		plain:    plain.Error(),
+		headline: gap.headline,
+		reason:   gap.reason + hintSentence(hint),
+		fixes:    gap.steps,
+		docs:     "docs/getting-started.md",
+		cause:    gap.cause,
+		said:     "git said",
+	}
 }
 
 // repoViewAdvice reads gh's error text, the only signal gh gives, plus
@@ -104,7 +146,6 @@ func repoViewAdvice(dir, host string, ghErr error) string {
 		}
 		return false
 	}
-	const notLoggedIn = "gh isn't logged in, or GitHub refused its token — run `gh auth login`, then rerun"
 	switch {
 	case contains("no git remotes"):
 		return fmt.Sprintf("-dir %s has no GitHub remote — run `gh repo create <name> --private --source . --push` "+

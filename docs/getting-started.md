@@ -56,6 +56,13 @@ the command that reopens a parked run. The words always say what happened,
 so a pipe, a redirect, `NO_COLOR` and Windows get the words alone, with no
 marks and no colour.
 
+When polako refuses to start — a public repo with no `-label`, a plugin
+older than the binary, gh not signed in — a terminal gets the refusal as a
+short block: a headline under `X`, one line of why, then each fix as a few
+words and a command to paste, in cyan. A gh or git error behind it shows
+only its first line there. Piped, and in the shift log, it stays the one
+full sentence it always was.
+
 ### The live footer
 
 On a terminal, the last rows under a shift say what it's doing now. They

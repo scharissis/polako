@@ -33,13 +33,23 @@ func queueGate(visibility, label string, ungated bool, markedLabel string) error
 	if !strings.EqualFold(visibility, "PUBLIC") || label != "" || ungated {
 		return nil
 	}
-	suggestion := "-label <name>"
+	suggestion, labelCmd := "-label <name>", "polako work -label <name>"
 	if markedLabel != "" {
 		suggestion = "-label " + markedLabel
+		labelCmd = "polako work -label " + shellQuote(markedLabel)
 	}
-	return fmt.Errorf("this repository is public, so anyone who can open an issue can queue work for an unattended agent. "+
-		"Pass %s to work only issues a maintainer labelled (see docs/security.md), "+
-		"or -ungated to work every open issue anyway", suggestion)
+	return &fixError{
+		plain: fmt.Sprintf("this repository is public, so anyone who can open an issue can queue work for an unattended agent. "+
+			"Pass %s to work only issues a maintainer labelled (see docs/security.md), "+
+			"or -ungated to work every open issue anyway", suggestion),
+		headline: "Refusing to work a public repo's whole queue",
+		reason:   "Anyone who can open an issue here could queue work for an unattended agent.",
+		fixes: []fixStep{
+			{"Work only issues a maintainer labelled", labelCmd},
+			{"Or work every open issue anyway", "polako work -ungated"},
+		},
+		docs: "docs/security.md",
+	}
 }
 
 // labelGate refuses a -label the repository has never defined. Without it,
@@ -54,9 +64,18 @@ func labelGate(label string, exists bool) error {
 	if exists {
 		return nil
 	}
-	return fmt.Errorf("this repository has no %q label — -label only scopes the queue to issues that carry it, "+
-		"and one the repository doesn't have scopes it to nothing. Create it (`gh label create %s`, or "+
-		"`polako setup -apply -label %s`) or point -label at a label that exists", label, label, label)
+	return &fixError{
+		plain: fmt.Sprintf("this repository has no %q label — -label only scopes the queue to issues that carry it, "+
+			"and one the repository doesn't have scopes it to nothing. Create it (`gh label create %s`, or "+
+			"`polako setup -apply -label %s`) or point -label at a label that exists", label, label, label),
+		headline: "No such label in this repository",
+		reason:   fmt.Sprintf("-label %s works only issues that carry it, so a label the repo lacks works nothing.", label),
+		fixes: []fixStep{
+			{"Create it", "gh label create " + shellQuote(label)},
+			{"Or let setup create it", "polako setup -apply -label " + shellQuote(label)},
+		},
+		docs: "docs/setup.md",
+	}
 }
 
 // refuseOrNote is the dry-run carve-out every preflight gate shares: nil
@@ -118,8 +137,13 @@ func effortFlagGate(ctx context.Context, cfg config) error {
 	// unset for the child — polako never edits a child's environment
 	// (docs/hardening.md). Ahead of the --help probe: it costs no process.
 	if env := lookupEnv(cfg, effortEnv); env != "" && !effortFlagsMatch(cfg, env) {
-		return fmt.Errorf("%s is set, but %s=%s is exported and the CLI lets it win over --effort — "+
-			"unset %s, or %s", set, effortEnv, env, effortEnv, drop)
+		return &fixError{
+			plain: fmt.Sprintf("%s is set, but %s=%s is exported and the CLI lets it win over --effort — "+
+				"unset %s, or %s", set, effortEnv, env, effortEnv, drop),
+			headline: "An exported effort level overrides your effort flag",
+			reason:   fmt.Sprintf("%s is set, but %s=%s wins over --effort.", set, effortEnv, env),
+			fixes:    []fixStep{{"Unset it, or " + drop, "unset " + effortEnv}},
+		}
 	}
 	out, err := capture(ctx, cfg.dir, cfg.env, cfg.claudeBin, "--help")
 	if err != nil {
@@ -137,8 +161,13 @@ func effortFlagGate(ctx context.Context, cfg config) error {
 	if v == "" {
 		v = "unknown version"
 	}
-	return fmt.Errorf("%s is set, but claude (%s) does not list --effort in `claude --help` — "+
-		"update the CLI, or %s", set, v, drop)
+	return &fixError{
+		plain: fmt.Sprintf("%s is set, but claude (%s) does not list --effort in `claude --help` — "+
+			"update the CLI, or %s", set, v, drop),
+		headline: "This claude doesn't take an effort level",
+		reason:   fmt.Sprintf("%s is set, but claude (%s) lists no --effort.", set, v),
+		fixes:    []fixStep{{"Update the CLI, or " + drop, "claude update"}},
+	}
 }
 
 // claudeVersion pins which CLI produced a run's numbers. Best-effort: a
@@ -350,11 +379,21 @@ func versionSkewGate(binary string, cfg config) error {
 	if !ok || !behind || cfg.ignoreSkew {
 		return nil
 	}
-	return fmt.Errorf("the installed %s plugin (%s) is behind this binary (%s) — they are meant to ship "+
-		"together, and a shift on a stale skill is not only a branch-naming risk: it is the shift #239 ran, "+
-		"missing the polling floor (#217), the review-gate resume point (#216) and the diff-scaled review "+
-		"level (#225), and spending well more per issue for it. Pass -ignore-skew to run anyway, or %s",
-		pluginName, plugin, self, skewRemedy())
+	return &fixError{
+		plain: fmt.Sprintf("the installed %s plugin (%s) is behind this binary (%s) — they are meant to ship "+
+			"together, and a shift on a stale skill is not only a branch-naming risk: it is the shift #239 ran, "+
+			"missing the polling floor (#217), the review-gate resume point (#216) and the diff-scaled review "+
+			"level (#225), and spending well more per issue for it. Pass -ignore-skew to run anyway, or %s",
+			pluginName, plugin, self, skewRemedy()),
+		headline: "The plugin is older than this binary",
+		reason: fmt.Sprintf("Plugin %s, binary %s. They ship together, and a stale skill costs more per issue.",
+			plugin, self),
+		fixes: []fixStep{
+			{"Move both to the release", "polako update"},
+			{"Or run anyway", polakoCmd(cfg.verb) + " -ignore-skew"},
+		},
+		docs: "docs/install.md",
+	}
 }
 
 // releaseVersion normalizes a version that names a release, and reports false

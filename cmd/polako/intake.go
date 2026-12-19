@@ -339,12 +339,26 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 		// everything. Reported, not raised.
 		return nil
 	case errors.Is(runErr, errNoWork):
-		return fmt.Errorf("%w — check that -skill %q names a skill this installation has; "+
-			"plugin skills are namespaced <plugin>:<skill>", runErr, cfg.skill)
+		return skillMissingError(runErr, cfg.skill)
 	case errors.Is(runErr, errAuth):
 		return authAdvice(runErr)
 	default:
 		return fmt.Errorf("the %s run did not finish cleanly: %w — any %s it did create are labelled; "+
 			"rerun `polako %s` to continue, the skill deduplicates from GitHub", spec.verb, runErr, proposedLabel, spec.verb)
+	}
+}
+
+// skillMissingError is a plan or health run whose prompt never resolved to
+// a skill. runErr stays its cause, so errors.Is(errNoWork) still holds.
+func skillMissingError(runErr error, skill string) error {
+	return &fixError{
+		plain: fmt.Sprintf("%v — check that -skill %q names a skill this installation has; "+
+			"plugin skills are namespaced <plugin>:<skill>", runErr, skill),
+		headline: "The skill never loaded",
+		reason: fmt.Sprintf("-skill %q isn't a skill this install has. Plugin skills are "+
+			"namespaced <plugin>:<skill>.", skill),
+		fixes: []fixStep{{"See which plugins are installed", "claude plugin list"}},
+		docs:  "docs/install.md",
+		cause: runErr,
 	}
 }

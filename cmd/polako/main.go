@@ -144,6 +144,7 @@ func main() {
 func useWorkSinks(cfg config) {
 	sinks.verbose = cfg.verbose
 	tty := isTerminal(os.Stderr)
+	sinks.tty = tty
 	if tty {
 		sinks.stamp = stampTTYDim
 		sinks.style = styleFor(true)
@@ -178,7 +179,8 @@ func exitOnRunError(err error) {
 		sinks.logf("Interrupted — state is on GitHub; rerun to resume")
 		os.Exit(exitInterrupted)
 	}
-	sinks.fatal("Stopping: %v", err)
+	sinks.refuse("Stopping", err)
+	os.Exit(1)
 }
 
 // endReport ends a report verb that returned err. dispatchVerb passes sinks
@@ -195,7 +197,7 @@ func endReport(u *ui, exit func(int), name string, err error) {
 		u.logf("%s: interrupted — rerun to resume", name)
 		exit(exitInterrupted)
 	default:
-		u.narrate(sevError, "%s: %v", name, err)
+		u.refuse(name, err)
 		exit(1)
 	}
 }
@@ -221,6 +223,7 @@ func dispatchVerb() bool {
 		// timestamp on piped output that never had one.
 		sinks.stamp = stampOff
 		if isTerminal(os.Stderr) {
+			sinks.tty = true
 			sinks.style = styleFor(true)
 		}
 		if err := run(); err != nil {
@@ -281,11 +284,8 @@ func dispatchVerb() bool {
 		// Old muscle memory lands here: the bare invocation used to work the
 		// backlog, so flags arriving without a verb get pointed at the verb
 		// they almost certainly meant.
-		if strings.HasPrefix(os.Args[1], "-") {
-			fmt.Fprintf(os.Stderr, "polako needs a verb before any flags — %s\n\n", verbHint(os.Args[1:]))
-		} else {
-			fmt.Fprintf(os.Stderr, "unknown verb %q\n\n", os.Args[1])
-		}
+		writeRefusal(os.Stderr, isTerminal(os.Stderr), verbError(os.Args[1:]))
+		fmt.Fprintln(os.Stderr)
 		verbUsage(os.Stderr)
 		os.Exit(2)
 	}

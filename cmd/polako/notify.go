@@ -208,9 +208,17 @@ func checkNotifyCommand(command string) error {
 		return nil
 	}
 	if _, err := exec.LookPath(fields[0]); err != nil {
-		return fmt.Errorf("-notify names %q, which is not on PATH (%w) — fix the command or drop the "+
-			"flag; note that it is run directly rather than through a shell, so a pipeline or a "+
-			"$VARIABLE has to live in a script", fields[0], err)
+		return &fixError{
+			plain: fmt.Sprintf("-notify names %q, which is not on PATH (%v) — fix the command or drop the "+
+				"flag; note that it is run directly rather than through a shell, so a pipeline or a "+
+				"$VARIABLE has to live in a script", fields[0], err),
+			headline: "The -notify command isn't on PATH",
+			reason: fmt.Sprintf("-notify names %q. It runs directly, not through a shell, so a pipeline "+
+				"or a $VARIABLE has to live in a script.", fields[0]),
+			fixes: []fixStep{{"Check where it is, then fix or drop the flag", "command -v " + shellQuote(fields[0])}},
+			docs:  "docs/reference.md",
+			cause: err,
+		}
 	}
 	return nil
 }

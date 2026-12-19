@@ -65,7 +65,8 @@ type config struct {
 	// verb is the supervisor verb driving this config: parseFlags sets "work",
 	// designVerb marks a design run, and intake leaves it empty since its
 	// records carry their own kinds. It only picks record kinds (recordKind)
-	// and gates resumeHint's stats pointer — never what a run does.
+	// and gates resumeHint's stats pointer, and names the verb in a
+	// refusal's fix (polakoCmd) — never what a run does.
 	verb         string
 	skill        string
 	branchPrefix string
@@ -421,6 +422,27 @@ func verbHint(args []string) string {
 		return fmt.Sprintf("did you mean `polako work %s`?", quoted(args))
 	}
 	return fmt.Sprintf("pick one below; 'polako <verb> -h' shows which verb takes -%s.", name)
+}
+
+// verbError is what a command line with no known verb gets. Plain, it is
+// the sentence it has always been; the verb table prints after it either way.
+func verbError(args []string) *fixError {
+	help := []fixStep{{"See every verb", "polako help"}}
+	if strings.HasPrefix(args[0], "-") {
+		hint := verbHint(args)
+		return &fixError{
+			plain:    "polako needs a verb before any flags — " + hint,
+			headline: "A verb goes before any flags",
+			reason:   upperFirst(hint),
+			fixes:    help,
+		}
+	}
+	return &fixError{
+		plain:    fmt.Sprintf("unknown verb %q", args[0]),
+		headline: fmt.Sprintf("Unknown verb %q", args[0]),
+		reason:   "polako takes a verb first, then that verb's flags.",
+		fixes:    help,
+	}
 }
 
 func parseFlags() config {
