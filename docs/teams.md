@@ -151,7 +151,8 @@ Claims share the queue, nothing else:
 - **`stats`** reads this machine's run data only. For a team view, copy
   everyone's `~/.polako/metrics` files into one folder, renamed so they
   don't overwrite each other (`stats` reads every `.jsonl` there), and run
-  `polako stats -metrics <folder>`.
+  `polako stats -metrics <folder>`. A file copied in twice, or an old
+  copy beside a newer one, is harmless: `stats` counts each record once.
 - **Shift logs** stay under each person's `~/.polako/logs`.
 - **Spending limits** — `-max-cost`, `-max-issue-time`,
   `-max-session-cost` — cap your own shift. Nothing caps the team's total.

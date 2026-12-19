@@ -9,7 +9,8 @@ package main
 // stats.go; nothing there had to change, since this is the same package.
 //
 // Reader rules, all of them deliberate: skip a line that will not parse (a
-// hard kill can leave the last one torn), ignore fields and record kinds this
+// hard kill can leave the last one torn), skip a line already read from any
+// file (the same history copied in twice), ignore fields and record kinds this
 // version does not know (the schema grows by adding, never by migrating),
 // dedupe issue records latest-wins, and order runs by timestamp — never by
 // attempt, which resets whenever the supervisor restarts.
@@ -18,6 +19,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -174,6 +176,12 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 	// dedupe below is what would otherwise decide between two drains' records
 	// before either was filtered out.
 	var terminal []issueRecord
+	// Two different records never share a line — each carries its own shift,
+	// session, timestamp and totals — so a byte-identical line is the same
+	// record read twice: a file copied into a team folder twice, or two
+	// copies that share a prefix. Issue records would dedupe anyway; run
+	// records would count twice. A hash keeps the set small.
+	seen := map[[sha256.Size]byte]struct{}{}
 	for _, path := range paths {
 		f, err := os.Open(path)
 		if err != nil {
@@ -198,6 +206,12 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 				ds.skipped++
 				continue
 			}
+			sum := sha256.Sum256(line)
+			if _, dup := seen[sum]; dup {
+				ds.duplicates++
+				continue
+			}
+			seen[sum] = struct{}{}
 			switch head.Kind {
 			case "run":
 				var rec runRecord

@@ -37,6 +37,7 @@ func TestStatsJSONGoldenDocument(t *testing.T) {
     "files": 1,
     "records": 1,
     "skipped": 0,
+    "duplicates": 0,
     "unread": [],
     "window_from": "2026-08-20T09:00:00Z",
     "window_to": "2026-08-20T09:10:00Z",

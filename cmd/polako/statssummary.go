@@ -42,6 +42,7 @@ type sourceSummary struct {
 	files       int
 	records     int
 	skipped     int
+	duplicates  int
 	unread      []string
 	windowFrom  time.Time // the data's own extent — never the requested window, see window(ds)
 	windowTo    time.Time
@@ -69,6 +70,7 @@ func buildSourceSummary(ds dataset, opt statsOptions, from, to time.Time, now ti
 		files:       ds.files,
 		records:     len(ds.runs) + len(ds.issues),
 		skipped:     ds.skipped,
+		duplicates:  ds.duplicates,
 		unread:      ds.unread,
 		windowFrom:  from,
 		windowTo:    to,

@@ -84,6 +84,7 @@ type statsDocSource struct {
 	Files      int      `json:"files"`
 	Records    int      `json:"records"`
 	Skipped    int      `json:"skipped"`
+	Duplicates int      `json:"duplicates"`
 	Unread     []string `json:"unread"`
 	WindowFrom string   `json:"window_from,omitempty"`
 	WindowTo   string   `json:"window_to,omitempty"`
@@ -332,11 +333,12 @@ func statsDocScopeFrom(s sourceSummary) statsDocScope {
 
 func statsDocSourceFrom(s sourceSummary) statsDocSource {
 	doc := statsDocSource{
-		Files:   s.files,
-		Records: s.records,
-		Skipped: s.skipped,
-		Unread:  nonNilSlice(s.unread),
-		Repos:   nonNilSlice(s.repos),
+		Files:      s.files,
+		Records:    s.records,
+		Skipped:    s.skipped,
+		Duplicates: s.duplicates,
+		Unread:     nonNilSlice(s.unread),
+		Repos:      nonNilSlice(s.repos),
 	}
 	if !s.windowFrom.IsZero() {
 		doc.WindowFrom = stamp(s.windowFrom)

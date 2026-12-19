@@ -311,12 +311,13 @@ type issueKey struct {
 
 // dataset is everything the reader kept, after filtering.
 type dataset struct {
-	dir     string
-	runs    []runRecord
-	issues  []issueRecord // deduped latest-wins by (repo, issue)
-	files   int
-	skipped int      // lines that were not usable JSON — a torn tail, or junk
-	unread  []string // files that could not be opened at all
+	dir        string
+	runs       []runRecord
+	issues     []issueRecord // deduped latest-wins by (repo, issue)
+	files      int
+	skipped    int      // lines that were not usable JSON — a torn tail, or junk
+	duplicates int      // lines already read, byte for byte, from this file or another
+	unread     []string // files that could not be opened at all
 	// drain is what -drain resolved to: an id, noneGroup for the records
 	// written before ids existed, or empty when the flag was not given. The
 	// report names this rather than what was typed, so a "last" run says which
