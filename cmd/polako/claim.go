@@ -1,6 +1,6 @@
 package main
 
-// The write half of claims (docs/designs/shared-backlog.md, ticket 5): with
+// The write half of claims (docs/designs/done/shared-backlog.md, ticket 5): with
 // claims on, a shift assigns itself and adds the `polako` label before it
 // works an issue, then reads the claim back. The first assignment wins
 // (claimHolder), so two shifts that pick one issue at once never both work it.

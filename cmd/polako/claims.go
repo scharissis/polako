@@ -1,6 +1,6 @@
 package main
 
-// Claims, the per-repo switch (docs/designs/shared-backlog.md, ticket 3). A
+// Claims, the per-repo switch (docs/designs/done/shared-backlog.md, ticket 3). A
 // repository turns claims on by having a `polako` label carrying
 // claimsLabelDescription — the same marker trick gateLabelDescription plays
 // for the gate label. The switch lives in GitHub so it is off on a solo repo
