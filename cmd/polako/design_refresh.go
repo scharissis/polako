@@ -92,8 +92,13 @@ func refreshDraft(ctx context.Context, cfg config, doc string, drift bool) (plan
 	case d.state != planDraft:
 		return d, fmt.Errorf("%s is %s: its issues are filed. Edit the doc by hand, and `polako plan -design %s` carries the change to them",
 			doc, d.state, doc)
-	case plans.truncated || plans.linksIncomplete:
-		return d, fmt.Errorf("could not read every issue naming %s, so it may not be a draft — try again in a minute", doc)
+	}
+	if plans.truncated || plans.linksIncomplete {
+		// Said, not refused: past a search's bound this holds on every run, and
+		// a refresh ends in a PR a human merges, unlike a second plan run,
+		// which files tickets twice.
+		cfg.narrate(sevWarning, "could not read every issue naming %s (a search failed or hit its bound) — "+
+			"treating it as the draft it looks like", doc)
 	}
 	return d, nil
 }
