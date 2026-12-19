@@ -70,8 +70,10 @@ workflows on its own, so a required check can sit unreported there.
 | `polako--v0.4.0` | The Claude plugin tooling. `claude plugin tag` creates it, and refuses if `plugin.json` and the marketplace entry disagree. It is also what the marketplace entry's `ref` pins to, and what a `dependencies` range would resolve against. |
 | `v0.4.0` | Go modules — `go install ...@v0.4.0` only resolves semver tags — and the trigger for the binary release workflow. |
 
-1. **Start a release** — Actions → *Start a release* → pick patch, minor or
-   major ([What to bump](#what-to-bump)). It opens the release PR: one
+1. **Start a release** — Actions → *Start a release*. The bump defaults to
+   `auto`: minor if any `feat:` (or breaking `!:`) commit landed since the
+   last release, patch otherwise, never major. Pick one by hand when that
+   reading is wrong ([What to bump](#what-to-bump)). It opens the release PR: one
    `chore(release): X.Y.Z` commit that bumps
    [`plugin.json`](../.claude-plugin/plugin.json) and writes the
    [`CHANGELOG.md`](../CHANGELOG.md) section, and does nothing else — folded
@@ -79,8 +81,9 @@ workflows on its own, so a required check can sit unreported there.
    GitHub's release notes for the range: every merged PR as a linked bullet
    with its author and the issues it closed, capped by a compare link, with
    the previous cycle's release and publish PRs filtered out as plumbing. The
-   same PR written by hand works identically; the workflow is a convenience,
-   the PR is the contract.
+   PR body repeats those bullets, so the notes read without opening the
+   diff. The same PR written by hand works identically; the workflow is a
+   convenience, the PR is the contract.
 
 2. **Read the notes, add what only a person can, then merge.** The linked
    list is complete on its own; what it can't say is what a change means for
@@ -109,9 +112,9 @@ workflows on its own, so a required check can sit unreported there.
    moved and a session listing the skill, all against a throwaway
    `CLAUDE_CONFIG_DIR` so no machine moves onto the release early (it runs
    [`smoke.sh`](../scripts/smoke.sh); `./scripts/smoke.sh` asks the same
-   questions from a checkout). The PR's body says whether any skill files
-   (`skills/`, tests aside) changed since the release installs resolve to
-   now, and if they did, asks for the one check no workflow can make for you:
+   questions from a checkout). The PR's body is a few lines unless skill
+   files (`skills/`, tests aside) changed since the release installs resolve
+   to now; if they did, it asks for the one check no workflow can make for you:
    one real issue driven through the release — see
    [Smoke-testing the skill](#smoke-testing-the-skill). An unchanged
    `skills/` is no proof on its own, since a binary change can break a run

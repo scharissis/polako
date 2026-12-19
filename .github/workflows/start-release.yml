@@ -1,7 +1,7 @@
 name: Start a release
 
 # The entry point of the release pipeline: run it from the Actions tab, pick a
-# bump, and it opens the release PR — plugin.json bumped, CHANGELOG.md given a
+# bump (or leave it on auto), and it opens the release PR — plugin.json bumped, CHANGELOG.md given a
 # section of GitHub's own release notes for the range: every merged PR as a
 # linked bullet with its author and the issues it closed, capped by a compare
 # link. Reading that section, adding prose where a change deserves it, and
@@ -13,10 +13,10 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: "Which part to bump — pre-1.0, minor is the breaking axis (see What to bump in the README)"
+        description: "Which part to bump. auto: minor if any feat: commit landed, else patch (see What to bump in docs/releasing.md)"
         type: choice
-        options: [patch, minor, major]
-        default: minor
+        options: [auto, patch, minor, major]
+        default: auto
       version:
         description: "Explicit X.Y.Z instead of a bump (leave empty to use the bump)"
         required: false
@@ -51,9 +51,28 @@ jobs:
         run: |
           current=$(jq -r .version .claude-plugin/plugin.json)
           next=$INPUT_VERSION
+          bump=$INPUT_BUMP
+          # auto reads the conventional-commit subjects since the last
+          # release: a feat: (or a breaking `!:`) is a minor, since pre-1.0
+          # minor is the breaking axis too; anything else is a patch. Never a
+          # major — 1.0 is a decision, not a commit count. No tag to measure
+          # from means no range to read, so it falls back to minor, the
+          # safer guess.
+          if [ "$bump" = auto ]; then
+            bump=minor
+            if git rev-parse -q --verify "refs/tags/v$current^{commit}" >/dev/null; then
+              if git log --no-merges --format=%s "v$current..HEAD" \
+                  | grep -Eq '^feat(\([^)]*\))?!?:|^[a-z]+(\([^)]*\))?!:'; then
+                bump=minor
+              else
+                bump=patch
+              fi
+            fi
+            echo "auto bump: $bump"
+          fi
           if [ -z "$next" ]; then
             IFS=. read -r maj min pat <<<"$current"
-            case "$INPUT_BUMP" in
+            case "$bump" in
               major) next=$((maj + 1)).0.0 ;;
               minor) next=$maj.$((min + 1)).0 ;;
               patch) next=$maj.$min.$((pat + 1)) ;;
@@ -181,21 +200,26 @@ jobs:
           git commit -m "chore(release): $NEXT"
           git push origin "release-$NEXT"
 
+          # The body is the changelog's bullets, so the notes read without
+          # opening the diff, and two short lines on what merging does. The
+          # pipeline's own story lives in docs/releasing.md, not in every PR.
+          # The author stays in the changelog and is dropped here: an @ in a
+          # PR body notifies every contributor on every release.
+          changes=$(grep '^\* ' /tmp/section.md | sed 's/ by @[^ ]* in / /') || changes=""
           {
-            echo "Starts the release of $NEXT. **Merging this PR is what cuts it.**"
+            echo "Releases $NEXT. Merging this cuts it: the tags, binaries and GitHub"
+            echo "release follow, then a publish PR. Nobody gets $NEXT until that merges."
             echo
-            echo "The CHANGELOG.md section in the diff is the release notes: every PR"
-            echo "since v$CURRENT, linked, with its author and the issues it closed."
-            echo "Add an **Operator impact** line if this release changes what an"
-            echo "unattended run does (the changelog's own preamble says why), edit"
-            echo "anything else that deserves prose, then merge."
+            if [ -n "$changes" ]; then
+              echo "Since v$CURRENT:"
+              echo
+              printf '%s\n' "$changes"
+            else
+              echo "No PRs merged since v$CURRENT."
+            fi
             echo
-            echo "From the merge, the rest is automatic: *Cut a release* tags the merge"
-            echo "commit twice, *Release* builds the five binaries, publishes the GitHub"
-            echo "release with this changelog section as its body, and opens a publish"
-            echo "PR whose *smoke* check tests that release. Nobody is on $NEXT until"
-            echo "that publish PR merges, so this PR can sit, be edited, or be closed"
-            echo "unmerged without anyone seeing a release."
+            echo "If a change alters what an unattended run does, add an **Operator"
+            echo "impact** line to the CHANGELOG.md section before merging."
           } > /tmp/body.md
           if ! gh pr create --base main --head "release-$NEXT" \
               --title "chore(release): $NEXT" --body-file /tmp/body.md; then

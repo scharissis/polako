@@ -202,45 +202,29 @@ jobs:
           fi
           skillDoc="https://github.com/$GITHUB_REPOSITORY/blob/main/docs/releasing.md#smoke-testing-the-skill"
 
+          # Short on purpose: what merging does, what to wait for, and the
+          # one thing a person may still owe. The why of each step is in
+          # docs/releasing.md.
+          release="https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
           {
-            echo "Merging this one line is the act of publishing $version: installs"
-            echo "resolve the marketplace ref, so nobody is on the release until this"
-            echo "lands. Rolling back later is reverting this commit; tags never move."
-            echo
-            echo "The **smoke** check on this PR runs \`scripts/smoke.sh\` against"
-            echo "$GITHUB_REF_NAME: the tags, the [release](https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME)"
-            echo "and its five binaries, \`go install\`, and a plugin install with this"
-            echo "very ref moved. Merge once it's green."
-            echo
+            echo "Publishes [$version]($release): moves the marketplace ref to \`$ref\`."
+            echo "Nobody gets $version until this merges. Merge once **smoke** is green;"
+            echo "roll back by reverting this commit."
             if [ "$known" != true ]; then
-              echo "Before merging: **if any skill files changed (\`skills/\`), drive one"
-              echo "real issue through $version** and note here which one — see"
-              echo "[Smoke-testing the skill]($skillDoc)."
-              echo "If the backlog was empty, say that instead."
+              echo
+              echo "Couldn't tell whether skill files changed since $current. If they"
+              echo "did, drive one real issue through $version first and say which"
+              echo "([how]($skillDoc))."
             elif [ -n "$skills" ]; then
-              echo "**Skill files changed** since $current, the release installs"
-              echo "resolve to now:"
-              echo
-              printf '%s\n' "$skills" | head -10 | sed 's/.*/- `&`/'
               count=$(printf '%s\n' "$skills" | wc -l)
-              if [ "$count" -gt 10 ]; then
-                echo "- and $((count - 10)) more"
-              fi
               echo
-              echo "Before merging, **drive one real issue through $version** and note"
-              echo "here which one — see [Smoke-testing the skill]($skillDoc). If the"
-              echo "backlog was empty, say that instead."
-            else
-              echo "No skill files changed since $current, the release installs"
-              echo "resolve to now, so there's no skill change to drive an"
-              echo "issue through. That's no proof a run still works: a binary change"
-              echo "can break one too."
+              echo "**$count skill file(s) changed** since $current. Drive one real issue"
+              echo "through $version first and say which here, or that the backlog was"
+              echo "empty ([how]($skillDoc))."
             fi
             if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
               echo
-              echo "CI and the smoke check don't start on their own for a bot-opened"
-              echo "PR; both were dispatched for this branch, and any push to it"
-              echo "triggers them normally."
+              echo "Opened by the bot, so this workflow dispatched CI and smoke onto the branch."
             fi
           } > body.md
           if ! gh pr create --base main --head "$branch" \
