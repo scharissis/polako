@@ -382,6 +382,10 @@ the last one as the baseline:
 
     Measured on this worktree at `<old sha7>`, <date>; re-measured at `<new sha7>`, <date>.
 
+Keep it one line, however long, never wrapped: `polako` reads only the
+first line that starts with "Measured", so a sha wrapped onto the next
+line is never read.
+
 Update each `## What exists today` claim to what Phase 2 found, drop the
 tickets the code shows already built, and fix pointers that moved. Never
 renumber the tickets left: `polako plan` ties a filed issue to its
