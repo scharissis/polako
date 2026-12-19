@@ -355,8 +355,11 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	// issue for it (retire.go); until one exists — no shift has run since, or
 	// its filing failed — this is the notice. Once one exists it's a queue
 	// row like any other, or a human closed it and said no.
+	// With no checkout the paths are footer paths, which never say done/, so
+	// there's no telling whether the move already happened — and status
+	// folds those rows away anyway.
 	for _, d := range plans.docs {
-		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
+		if plans.checkout && d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
 			parts = append(parts, needsYouAsk{
 				say:  fmt.Sprintf("move %s to %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir),
 				cmds: []string{fmt.Sprintf("git mv %s %s/", d.path, planDocsDoneDir)},

@@ -534,7 +534,7 @@ func TestSortPlanDocsOrdersByStateThenPath(t *testing.T) {
 // plain gets no automatic nudge. needsYouParts is that nudge.
 func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
 	t.Parallel()
-	snap := statusSnapshot{plans: planDocsSnapshot{docs: []planDocStatus{
+	snap := statusSnapshot{plans: planDocsSnapshot{checkout: true, docs: []planDocStatus{
 		{path: "docs/designs/shipped.md", state: planDone},
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}

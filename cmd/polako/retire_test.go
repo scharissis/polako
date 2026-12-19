@@ -314,7 +314,7 @@ func TestRetireSkipsUnfinishedAndArchivedDocs(t *testing.T) {
 // exists for it: that issue is the queue's to work, or a human closed it.
 func TestPlanDocClausesSkipADocWithARetireIssue(t *testing.T) {
 	t.Parallel()
-	snap := planDocsSnapshot{docs: []planDocStatus{
+	snap := planDocsSnapshot{checkout: true, docs: []planDocStatus{
 		{path: "docs/designs/a.md", state: planDone, closed: []int{1}},
 		{path: "docs/designs/b.md", state: planDone, closed: []int{2}, retire: []int{3}},
 	}}

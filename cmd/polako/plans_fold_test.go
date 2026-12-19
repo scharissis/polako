@@ -61,6 +61,18 @@ func TestPlanDocsFoldByStateWithNoCheckout(t *testing.T) {
 	}
 }
 
+// With no checkout, needs-you can't tell whether a done doc was moved, so it
+// doesn't ask for a move the table just folded away.
+func TestPlanDocClausesNoMoveWithNoCheckout(t *testing.T) {
+	t.Parallel()
+	got := needsYouFlat(planDocClauses(planDocsSnapshot{docs: []planDocStatus{
+		{path: "docs/designs/old.md", state: planDone},
+	}}))
+	if len(got) != 0 {
+		t.Errorf("clauses = %q, want none with no checkout", got)
+	}
+}
+
 func TestPlanDocsContainerColumnsOnlyWithAContainer(t *testing.T) {
 	t.Parallel()
 	plain := printedPlanDocs(planDocsSnapshot{checkout: true, docs: []planDocStatus{
