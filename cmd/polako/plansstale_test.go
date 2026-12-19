@@ -12,8 +12,8 @@ func TestStaleDraftGetsItsOwnAsk(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_800_000_000, 0)
 	daysAgo := func(n int) int64 { return now.Add(-time.Duration(n) * 24 * time.Hour).Unix() }
-	grouped := "needs you\n" +
-		"  - propose tickets from this draft:\n" +
+	grouped := "Needs you\n" +
+		"  - Propose tickets from this draft:\n" +
 		"      polako plan -design docs/designs/x.md"
 	for _, tc := range []struct {
 		name      string
@@ -23,7 +23,7 @@ func TestStaleDraftGetsItsOwnAsk(t *testing.T) {
 	}{
 		{"13 days", daysAgo(13), grouped, nil},
 		{"no commit time", 0, grouped, nil},
-		{"15 days", daysAgo(15), "needs you\n" +
+		{"15 days", daysAgo(15), "Needs you\n" +
 			"  - docs/designs/x.md is stale: untouched for 15d. Refresh it, plan it as is, or move it to docs/designs/done/ if it shipped:\n" +
 			"      polako design -refresh docs/designs/x.md\n" +
 			"      polako plan -design docs/designs/x.md\n" +

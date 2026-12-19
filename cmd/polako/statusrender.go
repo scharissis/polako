@@ -22,8 +22,9 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	for _, note := range snap.notes {
 		fmt.Fprintf(w, "%s\n", note)
 	}
-	printPairs(w, rpt, "", queuePairs(snap))
-	printStatusPRs(w, rpt, snap)
+	text := newStatusText(rpt, cfg, snap)
+	printPairsWith(w, rpt, "", sentencePairs(queuePairs(snap)), text.refs)
+	printStatusPRs(w, rpt, text, snap)
 	printPlanDocs(w, rpt, snap.plans)
 	if line := lastShiftLine(snap.runData.lastShift); line != "" {
 		fmt.Fprintf(w, "%s\n", line)
@@ -31,7 +32,7 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	if line := statusPlanLine(snap); line != "" {
 		fmt.Fprintf(w, "%s\n", line)
 	}
-	if block := formatNeedsYou(needsYouParts(snap), rpt); block != "" {
+	if block := formatNeedsYouText(needsYouParts(snap), text); block != "" {
 		fmt.Fprintf(w, "\n%s\n", block)
 	}
 }
@@ -212,21 +213,46 @@ func findPR(snap statusSnapshot, issue int) *statusPR {
 	return nil
 }
 
-func printStatusPRs(w io.Writer, rpt report, snap statusSnapshot) {
+// printStatusPRs is the PR table. With links on, the PR and issue numbers
+// open on a click and the URL column, the widest by far, goes; everywhere
+// else it stays, so a pipe still carries every URL.
+func printStatusPRs(w io.Writer, rpt report, text statusText, snap statusSnapshot) {
 	if len(snap.prs) == 0 {
 		return
 	}
 	rows := make([][]string, 0, len(snap.prs))
 	for _, p := range snap.prs {
-		rows = append(rows, []string{
+		checks := checksCell(p)
+		if p.detailed {
+			if m := checksMark(p.view.checks); m != "" {
+				checks = rpt.mark(m, checks)
+			}
+		}
+		row := []string{
 			"#" + strconv.Itoa(p.number), p.branch, "#" + strconv.Itoa(p.issue),
-			mergeableCell(p), checksCell(p), reviewCell(p), p.url,
-		})
+			mergeableCell(p), checks, reviewCell(p),
+		}
+		if !rpt.links {
+			row = append(row, p.url)
+		}
+		rows = append(rows, row)
 	}
 	// Every column left-aligned: these are names and states, not figures, and a
 	// right-aligned URL is a column nobody can scan.
-	header := []string{"pr", "branch", "issue", "mergeable", "checks", "review", "url"}
-	printTable(w, rpt, "open prs on issue branches", header, rows, len(header))
+	header := []string{"PR", "Branch", "Issue", "Mergeable", "Checks", "Review"}
+	if !rpt.links {
+		header = append(header, "URL")
+	}
+	link := func(r, col int, cell string) string {
+		switch col {
+		case 0:
+			return text.link(snap.prs[r].url, cell)
+		case 2:
+			return text.link(text.issueBase+strconv.Itoa(snap.prs[r].issue), cell)
+		}
+		return cell
+	}
+	printTableWith(w, rpt, "Open PRs on issue branches", header, rows, len(header), link)
 	if len(snap.undetailed) > 0 {
 		fmt.Fprintf(w, "  (%s past the first %d, listed without state: %s)\n",
 			plural(len(snap.undetailed), "PR"), statusPRs, issueRefs(snap.undetailed))
@@ -328,22 +354,35 @@ func needsYouFlat(asks []needsYouAsk) []string {
 // there are none, because "needs you: nothing" on every healthy backlog is
 // one an operator learns to skip past. Plain text; renderStatus styles it.
 func needsYou(snap statusSnapshot) string {
-	return formatNeedsYou(needsYouParts(snap), report{})
+	return formatNeedsYouText(needsYouParts(snap), newStatusText(report{}, config{}, snap))
 }
 
-// formatNeedsYou lays the asks out: a bullet per ask, and each command
+// formatNeedsYou is formatNeedsYouText with no titles or links to add.
+func formatNeedsYou(asks []needsYouAsk, rpt report) string {
+	return formatNeedsYouText(asks, statusText{rpt: rpt})
+}
+
+// formatNeedsYouText lays the asks out: a bullet per ask, and each command
 // indented under it. The indent is only spaces, which a shell ignores, so a
 // whole copied line still runs. Only the header is bold — a whole bold block
 // is no louder than a bold header, just harder to read — and commands get
-// their own colour on a terminal, so the eye finds what to paste.
-func formatNeedsYou(asks []needsYouAsk, rpt report) string {
+// their own colour on a terminal, so the eye finds what to paste. A
+// terminal gets → for the bullet, the mark the shift's own "your turn"
+// lines use; a pipe keeps "-". Each ask's words get their titles and
+// sentence case here; its commands are never touched, so they still paste.
+func formatNeedsYouText(asks []needsYouAsk, text statusText) string {
 	if len(asks) == 0 {
 		return ""
 	}
+	rpt := text.rpt
+	bullet := "-"
+	if rpt.tty {
+		bullet = rpt.style.wrap("\x1b[36m", markTurn)
+	}
 	var b strings.Builder
-	b.WriteString(rpt.bold("needs you"))
+	b.WriteString(rpt.bold("Needs you"))
 	for _, a := range asks {
-		b.WriteString("\n  - " + a.say)
+		b.WriteString("\n  " + bullet + " " + text.refs(sentence(a.say)))
 		if len(a.cmds) > 0 {
 			b.WriteString(":")
 		}

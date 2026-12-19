@@ -99,7 +99,7 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 			parkNeedsYouClause[parkBudget]),
 		"#9 is a parked design request — clear the park and rerun it:\n      polako unpark -apply 9\n      polako design -issue 9\n",
 		fmt.Sprintf("#13 %s:\n      polako unpark -apply 13;", parkNeedsYouClause[parkBudget]),
-		"decide what to do about #22 (drop needs-human to requeue)",
+		"Decide what to do about #22 (drop needs-human to requeue)",
 	} {
 		if !strings.Contains(got+";", want) {
 			t.Errorf("needsYou = %q, want it to contain %q", got, want)

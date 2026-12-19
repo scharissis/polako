@@ -271,11 +271,11 @@ func TestStatusShowsTakenIssues(t *testing.T) {
 	renderStatus(&out, report{}, cfg, snap)
 	text := out.String()
 	for _, want := range []string{
-		"taken", "2 issues — #12 (alice), #13 (carol, by hand)",
-		"reply on #13",
+		"Taken", "2 issues — #12 (alice), #13 (carol, by hand)",
+		"Reply on #13",
 		"PR #61 (alice's #12) has failed checks for 2h",
 		"hand it to your shift:\n      gh issue edit 12 --remove-assignee alice --add-assignee @me",
-		"fix PR #62 (worked by hand, so no polako will)",
+		"Fix PR #62 (worked by hand, so no polako will)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("status lacks %q:\n%s", want, text)

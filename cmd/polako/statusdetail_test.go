@@ -35,10 +35,10 @@ func TestStatusShowsListingDetails(t *testing.T) {
 	renderStatus(&out, report{}, cfg, snap)
 	printed := out.String()
 	for _, want := range []string{
-		"ready      2 issues — #3 (opus, max), #5\n",
-		"held back  1 issue — #13 (behind #3, #5; high)\n",
-		"parked     2 issues — #9 (quiet 12d), #15, labelled needs-human\n",
-		"proposed   1 issue — #12 (quiet 3d), labelled proposed\n",
+		"Ready      2 issues — #3 (opus, max), #5\n",
+		"Held back  1 issue — #13 (behind #3, #5; high)\n",
+		"Parked     2 issues — #9 (quiet 12d), #15, labelled needs-human\n",
+		"Proposed   1 issue — #12 (quiet 3d), labelled proposed\n",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)

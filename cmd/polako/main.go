@@ -252,6 +252,7 @@ func dispatchVerb() bool {
 		runReport("stats", func() error { return runStats(os.Args[2:], os.Stdout, os.Stderr, time.Now(), rpt) })
 	case "status":
 		rpt := newReport(isTerminal(os.Stdout))
+		rpt.links = rpt.tty && termLinks(os.Getenv)
 		runReport("status", withShutdownContext(func(ctx context.Context) error {
 			return runStatus(ctx, os.Args[2:], os.Stdout, time.Now(), rpt)
 		}))
