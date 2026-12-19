@@ -72,7 +72,7 @@ polako plan -design docs/VISION.md            # the real thing
 | `-dir`, `-claude`, `-permission-mode`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"plan"` record the run writes, or `off`. Same meaning and default as `polako work`'s. |
 | `-run-tag` | *(none)* | Label recorded with the `plan` record, so one batch's plan run can be compared against another. `stats` skips plan records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs). |
-| `-notify` | *(none)* | Command run when the plan run finishes with proposals to curate — the `proposed` event above. Checked at preflight like `polako work`'s. |
+| `-notify` | *(none)* | Command run when the plan run finishes with proposals to curate — the [`proposed` event](reference.md#being-told-when-it-needs-you--notify). Checked at preflight like `polako work`'s. |
 
 ## Auditing repository health unattended: `polako health`
 
