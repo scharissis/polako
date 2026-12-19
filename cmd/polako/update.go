@@ -56,7 +56,7 @@ type updateOptions struct {
 // that plan (-check) or run it. seed is zero in production; the suite uses it
 // to hand the verb a ui to narrate into and fake-CLI handshake vars for its
 // children (see config.env), since this entry point builds its own config.
-func runUpdate(ctx context.Context, seed config, args []string, out io.Writer) error {
+func runUpdate(ctx context.Context, seed config, args []string, out io.Writer, rpt report) error {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(out)
 	var opt updateOptions
@@ -92,7 +92,7 @@ func runUpdate(ctx context.Context, seed config, args []string, out io.Writer) e
 	plugin := resolvePluginPlan(ctx, cfg)
 	binary := resolveBinaryPlan()
 
-	return applyUpdate(ctx, cfg, opt.check, published, plugin, binary, out)
+	return applyUpdate(ctx, cfg, opt.check, published, plugin, binary, out, rpt)
 }
 
 // updateConfig builds the lightweight config the shared gh/claude readers
@@ -524,22 +524,22 @@ const updateMarketplaceName = "scharissis"
 func pluginSummary(p pluginPlan, published string) (line string, action bool) {
 	switch p.state {
 	case pluginNotConfigured:
-		return fmt.Sprintf("plugin: -skill %q has no plugin prefix — a hand-installed skill copy, "+
+		return fmt.Sprintf("Plugin: -skill %q has no plugin prefix — a hand-installed skill copy, "+
 			"which is yours to keep up to date", p.skill), false
 	case pluginNotInstalled:
-		return fmt.Sprintf("plugin: not installed — `claude plugin marketplace add %s` then "+
+		return fmt.Sprintf("Plugin: not installed — `claude plugin marketplace add %s` then "+
 			"`claude plugin install %s@%s`", updateRepo, pluginName, updateMarketplaceName), false
 	case pluginAmbiguous:
-		return fmt.Sprintf("plugin: installed more than once (version %s), from more than one "+
+		return fmt.Sprintf("Plugin: installed more than once (version %s), from more than one "+
 			"marketplace — no single copy to update; resolve the duplicate install by hand", p.version), false
 	case pluginSessionLoad:
-		return fmt.Sprintf("plugin: %s (%s) is a --plugin-dir session load — not something update "+
+		return fmt.Sprintf("Plugin: %s (%s) is a --plugin-dir session load — not something update "+
 			"manages; stop overriding it to get the marketplace copy back", p.version, p.id), false
 	default: // pluginFound
 		if p.version == published {
-			return fmt.Sprintf("plugin: %s, already current", p.version), false
+			return fmt.Sprintf("Plugin: %s, already current", p.version), false
 		}
-		return fmt.Sprintf("plugin: %s -> %s — `claude plugin marketplace update %s` then "+
+		return fmt.Sprintf("Plugin: %s -> %s — `claude plugin marketplace update %s` then "+
 			"`claude plugin update %s --scope %s`", p.version, published, p.marketplace, p.id, p.scope), true
 	}
 }
@@ -551,20 +551,20 @@ func binarySummary(ctx context.Context, cfg config, b binaryPlan, published stri
 	switch b.tier {
 	case tierModule:
 		if b.current == published {
-			return fmt.Sprintf("binary: go-installed, %s, already current", b.current), false, ""
+			return fmt.Sprintf("Binary: go-installed, %s, already current", b.current), false, ""
 		}
-		return fmt.Sprintf("binary: go-installed, %s -> %s — `go install %s@v%s`",
+		return fmt.Sprintf("Binary: go-installed, %s -> %s — `go install %s@v%s`",
 			b.current, published, updateModulePath, published), true, goInstallWarning(ctx, cfg, b.exe)
 	case tierStamped:
 		if b.current == published {
-			return fmt.Sprintf("binary: release build, %s, already current", b.current), false, ""
+			return fmt.Sprintf("Binary: release build, %s, already current", b.current), false, ""
 		}
-		return fmt.Sprintf("binary: release build, %s -> %s — download %s, verify its checksum, and replace this binary",
+		return fmt.Sprintf("Binary: release build, %s -> %s — download %s, verify its checksum, and replace this binary",
 			b.current, published, releaseAssetName(published)), true, ""
 	case tierVCS:
-		return fmt.Sprintf("binary: built from source (%s) — rebuild it yourself", b.current), false, ""
+		return fmt.Sprintf("Binary: built from source (%s) — rebuild it yourself", b.current), false, ""
 	default: // tierUnknown
-		return "binary: no version information at all (a `go run`, or a stripped build) — " +
+		return "Binary: no version information at all (a `go run`, or a stripped build) — " +
 			"reinstall or rebuild it yourself", false, ""
 	}
 }
@@ -672,7 +672,8 @@ func updateNoticeLine(ctx context.Context, binary string, cfg config) string {
 // resolveBinaryPlan by the time this is called, so -check's "reads only"
 // promise for the plan itself holds structurally, not by a flag this
 // function has to remember to check before every call.
-func applyUpdate(ctx context.Context, cfg config, check bool, published string, plugin pluginPlan, binary binaryPlan, out io.Writer) error {
+func applyUpdate(ctx context.Context, cfg config, check bool, published string, plugin pluginPlan, binary binaryPlan,
+	out io.Writer, rpt report) error {
 	if !check && binary.tier == tierStamped {
 		removeStaleOldBinary(binary.exe)
 	}
@@ -680,9 +681,9 @@ func applyUpdate(ctx context.Context, cfg config, check bool, published string, 
 	pLine, pAction := pluginSummary(plugin, published)
 	bLine, bAction, warn := binarySummary(ctx, cfg, binary, published)
 
-	fmt.Fprintf(out, "published: %s\n%s\n%s\n", published, pLine, bLine)
+	fmt.Fprintf(out, "Published: %s\n%s\n%s\n", published, pLine, bLine)
 	if warn != "" {
-		fmt.Fprintf(out, "warning: %s\n", warn)
+		fmt.Fprintf(out, "%s\n", rpt.marked(sevWarning, "Warning: "+warn))
 	}
 
 	if !pAction && !bAction {

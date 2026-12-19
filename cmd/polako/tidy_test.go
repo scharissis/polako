@@ -866,11 +866,11 @@ func TestRenderTidyReportsBothHalves(t *testing.T) {
 	printed := out.String()
 	for _, want := range []string{
 		"example/repo",
-		"would reclaim (-apply to do it)",
-		"#1     issue-1  closed          worktree removed, branch deleted",
-		"#5     issue-5  merged (PR #9)  branch deleted",
-		"skipped",
-		"#2     issue-2  still open",
+		"Would reclaim (-apply to do it)",
+		"#1     issue-1  Closed          Worktree removed, branch deleted",
+		"#5     issue-5  Merged (PR #9)  Branch deleted",
+		"Skipped",
+		"#2     issue-2  Still open",
 		// a skip with a live worktree names its directory in the reason cell
 		"#3     issue-3  2 uncommitted files — /tmp/issue-3",
 	} {

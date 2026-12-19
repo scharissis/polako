@@ -57,7 +57,7 @@ func TestStatsCountsARecordOnceAcrossFiles(t *testing.T) {
 	}
 
 	out := stats(t, "-metrics", doubled)
-	if !hasLine(out, "read 2 files, 9 records (1 unreadable line skipped, 5 duplicate lines skipped)") {
+	if !hasLine(out, "Read 2 files, 9 records (1 unreadable line skipped, 5 duplicate lines skipped)") {
 		t.Errorf("header should name the duplicates beside the torn line:\n%s", out)
 	}
 }
@@ -73,7 +73,7 @@ func TestStatsKeepsIdenticalLinesWithinOneFile(t *testing.T) {
 		t.Fatalf("writing fixture: %v", err)
 	}
 	out := stats(t, "-metrics", dir)
-	if !hasLine(out, "read 1 file, 2 records") || strings.Contains(out, "duplicate") {
+	if !hasLine(out, "Read 1 file, 2 records") || strings.Contains(out, "duplicate") {
 		t.Errorf("both runs in one file should count:\n%s", out)
 	}
 }

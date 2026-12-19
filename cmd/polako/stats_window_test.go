@@ -328,7 +328,7 @@ func TestStatsWindowTodayFiltersToLocalMidnight(t *testing.T) {
 		t.Fatalf("stats -window today: %v", err)
 	}
 	got := out.String()
-	if !hasLine(got, "total 1 — ok 1") {
+	if !hasLine(got, "Total 1 — ok 1") {
 		t.Errorf("-window today did not filter to the one run today:\n%s", got)
 	}
 	if !strings.Contains(got, "today") {

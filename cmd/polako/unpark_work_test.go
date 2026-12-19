@@ -76,7 +76,7 @@ func TestUnparkReadsEachParkedIssuesWork(t *testing.T) {
 
 	var table strings.Builder
 	renderUnpark(&table, report{}, cfg, items, false)
-	for _, want := range []string{"PR #84, CI red", "issue-22, 4 commits, no PR", "nothing pushed", "PR #90 (closed)"} {
+	for _, want := range []string{"PR #84, CI red", "issue-22, 4 commits, no PR", "Nothing pushed", "PR #90 (closed)"} {
 		if !strings.Contains(table.String(), want) {
 			t.Errorf("table missing %q:\n%s", want, table.String())
 		}
@@ -208,9 +208,9 @@ func TestUnparkPrintsNextShiftLine(t *testing.T) {
 		issue int
 		want  string
 	}{
-		{16, "waits on PR #84 and remediates its red CI"},
-		{22, "resumes issue-22 from its 4 commits"},
-		{30, "starts over — nothing was pushed"},
+		{16, "Waits on PR #84 and remediates its red CI"},
+		{22, "Resumes issue-22 from its 4 commits"},
+		{30, "Starts over — nothing was pushed"},
 	} {
 		it := findParkListItem(t, items, tc.issue)
 		var one strings.Builder
@@ -226,19 +226,19 @@ func TestUnparkPrintsNextShiftLine(t *testing.T) {
 	}
 	var one55 strings.Builder
 	renderUnpark(&one55, report{}, cfg, []parkListItem{got55}, true)
-	if !strings.Contains(one55.String(), "the next shift will remediate the same red and likely park again") {
+	if !strings.Contains(one55.String(), "The next shift will remediate the same red and likely park again") {
 		t.Errorf("#55 one-issue view missing the stale-red-CI warning:\n%s", one55.String())
 	}
 
 	// -apply prints the same lines right after removing each label.
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader(""), &out, false)
-	applyUnpark(context.Background(), prompt, true, &out, cfg, items)
+	applyUnpark(context.Background(), prompt, true, &out, report{}, cfg, items)
 	for _, want := range []string{
 		"waits on PR #84 and remediates its red CI",
 		"resumes issue-22 from its 4 commits",
 		"starts over — nothing was pushed",
-		"the next shift will remediate the same red and likely park again",
+		"The next shift will remediate the same red and likely park again",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("-apply output missing %q:\n%s", want, out.String())
