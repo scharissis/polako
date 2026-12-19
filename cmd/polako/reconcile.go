@@ -725,9 +725,13 @@ func matchWords(it docItem) []string {
 	return nameWords(it.name)
 }
 
-// wordOverlap is the words words and title share, over the larger of the
-// two sets. Dividing by the item's words alone let a short name match any
-// long title that happened to hold two of them.
+// wordOverlap scores how well title fits an item's words. Two readings:
+// shared over the larger set, and, once two words are shared, shared over
+// the title's own — a title is a short summary, so a wordy entry ("Scaffold:
+// Go module, CLI skeleton and config") still fits "feat: scaffold the Go
+// module". Dividing by the item's words, as this once did, let a short name
+// match any long title holding two of them; both readings here fail that
+// case, since most of such a title isn't in the item.
 func wordOverlap(words []string, title string) float64 {
 	tw := nameWords(title)
 	have := map[string]bool{}
@@ -739,6 +743,9 @@ func wordOverlap(words []string, title string) float64 {
 		if have[w] {
 			n++
 		}
+	}
+	if n >= 2 {
+		return float64(n) / float64(len(tw))
 	}
 	return float64(n) / float64(max(len(words), len(tw)))
 }

@@ -192,13 +192,15 @@ func TestWeakGuessesScoreByTheLargerWordSet(t *testing.T) {
 	t.Parallel()
 	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n"+
 		"### 3. Run the pass in work: rebase and wait after the queue empties\n\nBody.\n\n"+
-		"### 4. HTTP fetcher with retries\n\nBody.\n")
+		"### 4. HTTP fetcher with retries\n\nBody.\n\n"+
+		"### 5. Scaffold: Go module, CLI skeleton and config\n\nBody.\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	in := reconInput{doc: doc, trustAll: true, branchPrefix: "issue-", issues: []reconIssue{
 		{Number: 55, State: "CLOSED", Title: "Tell the skill it gets one turn: a run that pauses for background work ends instead"},
 		{Number: 4, State: "OPEN", Title: "feat: add the http fetcher"},
+		{Number: 3, State: "CLOSED", Title: "feat: scaffold the Go module"},
 	}}
 	res := reconcile(in)
 	if got := reconIssueCell(rowByID(t, res, "T3")); got != "" {
@@ -206,6 +208,9 @@ func TestWeakGuessesScoreByTheLargerWordSet(t *testing.T) {
 	}
 	if got := reconIssueCell(rowByID(t, res, "T4")); got != "#4?" {
 		t.Errorf("T4 matched %q, want #4? by title", got)
+	}
+	if got := reconIssueCell(rowByID(t, res, "T5")); got != "#3?" {
+		t.Errorf("T5 matched %q, want #3? — a short title summing up a wordy entry still fits it", got)
 	}
 }
 

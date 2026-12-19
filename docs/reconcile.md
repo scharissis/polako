@@ -28,8 +28,8 @@ An issue serves an item when its body carries the item's marker,
 slash is the doc's file name, so two docs' `M1` never meet. An older issue
 with no marker is guessed instead, and shows a `?`: its plan footer names
 the doc and its body says "milestone N" or "ticket N", or its title shares
-most of its words with the item's first line — counted against whichever
-has more words, so a short item can't match a long title on two common
+most of its words with the item's first line. Most of the *title* has to
+be in the item, so a short item can't match a long title on two common
 words. An epic is never guessed — except on a `gh` older
 than 2.94.0, which can't see sub-issues: there it can be, after a warning, so
 read the guesses' titles. A marker whose text now belongs to a later item —
