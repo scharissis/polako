@@ -26,24 +26,27 @@ func carriesTotals(ver string) bool {
 
 // runningTotal is the last running total a run reported for one session:
 // what the next resume of it subtracts. Memory only, on issueState, like the
-// session id it sits beside.
+// session id it sits beside. ver is the CLI that reported it: a figure an
+// older CLI wrote is that process's alone, and a newer CLI resuming its
+// transcript finds no saved total to continue from.
 type runningTotal struct {
 	id      string
+	ver     string
 	costUSD float64
 	models  map[string]modelTokens
 }
 
-// ownSpend keeps the totals the run reported on rep.reported and, when ver
-// carries totals and base is this session's last total, cuts costUSD and
-// modelUsage down to this process's share. Floored at zero: a total below
-// the base means the CLI started counting over, and nothing a run did costs
-// less than nothing.
+// ownSpend keeps the totals the run reported on rep.reported and, when both
+// this run's CLI and base's carry totals and base is this session's last
+// total, cuts costUSD and modelUsage down to this process's share. Floored
+// at zero: a total below the base means the CLI started counting over, and
+// nothing a run did costs less than nothing.
 func (r *runReport) ownSpend(base *runningTotal, ver string) {
 	if !r.hasResult {
 		return
 	}
-	r.reported = runningTotal{id: r.sessionID, costUSD: r.costUSD, models: maps.Clone(r.modelUsage)}
-	if base == nil || base.id != r.sessionID || !carriesTotals(ver) {
+	r.reported = runningTotal{id: r.sessionID, ver: ver, costUSD: r.costUSD, models: maps.Clone(r.modelUsage)}
+	if base == nil || base.id != r.sessionID || !carriesTotals(ver) || !carriesTotals(base.ver) {
 		return
 	}
 	r.costUSD = max(r.costUSD-base.costUSD, 0)

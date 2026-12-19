@@ -19,7 +19,7 @@ func TestCarriesTotals(t *testing.T) {
 
 func TestOwnSpend(t *testing.T) {
 	t.Parallel()
-	base := &runningTotal{id: "s", costUSD: 2, models: map[string]modelTokens{
+	base := &runningTotal{id: "s", ver: "2.1.280", costUSD: 2, models: map[string]modelTokens{
 		"opus": {tokenCounts: tokenCounts{In: 100, Out: 10}, CostUSD: 1.5},
 	}}
 	report := func(cost float64) runReport {
@@ -40,7 +40,7 @@ func TestOwnSpend(t *testing.T) {
 	if got := rep.modelUsage["haiku"]; got.In != 7 || got.CostUSD != 0.5 {
 		t.Errorf("haiku = %+v, want all of it — the base never saw that model", got)
 	}
-	if rep.reported.costUSD != 3 || rep.reported.models["opus"].In != 150 {
+	if rep.reported.costUSD != 3 || rep.reported.models["opus"].In != 150 || rep.reported.ver != "2.1.277" {
 		t.Errorf("reported = %+v, want the raw total kept for the next resume", rep.reported)
 	}
 
@@ -57,7 +57,10 @@ func TestOwnSpend(t *testing.T) {
 		"older CLI":     {base, "2.1.276"},
 		"unknown CLI":   {base, ""},
 		"fresh run":     {nil, "2.1.280"},
-		"other session": {&runningTotal{id: "t", costUSD: 2}, "2.1.280"},
+		"other session": {&runningTotal{id: "t", ver: "2.1.280", costUSD: 2}, "2.1.280"},
+		// The CLI updated mid-shift: the base is the older CLI's own
+		// process spend, so the newer report has nothing of it to take off.
+		"base from older CLI": {&runningTotal{id: "s", ver: "2.1.276", costUSD: 2}, "2.1.280"},
 	} {
 		rep := report(3)
 		rep.ownSpend(tc.base, tc.ver)
