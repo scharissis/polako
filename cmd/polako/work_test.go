@@ -37,6 +37,10 @@ var ghSubcommands = []string{"repo", "issue", "pr", "label", "api", "release"}
 // ghState is the whole of a pretend repository.
 type ghState struct {
 	Repo string `json:"repo"`
+	// URL is what `repo view --json url` reports: gh's own address for the
+	// repository, which a shift points an SSH origin at (gitauth.go). Empty
+	// leaves the field out, as a gh that never sends it would.
+	URL string `json:"url,omitempty"`
 	// Visibility is what queueGate reads; empty stands for PRIVATE so the many
 	// tests that predate the gate keep describing the ungated private case.
 	Visibility string                `json:"visibility"`
@@ -716,6 +720,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			vis = "PRIVATE"
 		}
 		parts := []string{fmt.Sprintf(`"nameWithOwner":%q`, st.Repo), fmt.Sprintf(`"visibility":%q`, vis)}
+		if strings.Contains(fields, "url") && st.URL != "" {
+			parts = append(parts, fmt.Sprintf(`"url":%q`, st.URL))
+		}
 		if strings.Contains(fields, "hasIssuesEnabled") {
 			enabled := st.IssuesEnabled == nil || *st.IssuesEnabled
 			parts = append(parts, fmt.Sprintf(`"hasIssuesEnabled":%v`, enabled))

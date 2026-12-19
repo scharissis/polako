@@ -309,7 +309,7 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 				return claimHeld
 			}
 			if st.fetchAuthFailed {
-				return errFetchAuthHeld
+				return fetchAuthHeld(cfg)
 			}
 			if st.claimed && !waited {
 				waited = true
@@ -520,8 +520,10 @@ var errIssueClosedNoChange = errors.New("issue closed with no code change needed
 // the run's own classification is wrong — a permission refusal drawn along
 // the way is still worth knowing — only that this is the likelier root cause,
 // named first rather than left for #390's misattribution to repeat.
-const fetchAuthParkReason = "polako's own fetch couldn't authenticate just before this run; " +
-	"fix git access in -dir (`ssh-add -l`, or an https remote), then remove needs-human"
+func fetchAuthParkReason(cfg config) string {
+	return "polako's own fetch couldn't authenticate just before this run; " + gitAccessFix(cfg) +
+		", then remove needs-human"
+}
 
 // budgetPark builds a budget park's error: cause is overBudget's own sentence
 // (or errBudget's, on the leg that classifies a run the cap killed mid-run),

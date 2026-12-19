@@ -37,6 +37,16 @@ that couldn't push anyway — nothing is parked. Refused credentials are often
 a blip: no run starts, polako waits a `-poll` and retries the pickup, and
 only three in a row stop the shift. An open PR is still waited on.
 
+**A locked SSH key can't stop a shift.** Nobody is there to unlock an agent
+or touch a key, so when `origin` is SSH a shift's git signs in with gh's
+token over HTTPS instead: polako's own fetches and pushes, and every run's
+git. It's set in the shift's environment (`GIT_CONFIG_*`, git 2.31 or
+later), never in your git config. The token needs the `repo` and `workflow`
+scopes. gh adds `workflow` only if you picked HTTPS at `gh auth login`, so
+run `gh auth refresh -h github.com -s workflow` once; until then the shift
+keeps the key and says why. See [`-git-auth`](reference.md#flags). A
+signing key behind the same agent still stops a commit.
+
 **A finished issue's worktree and branch get reclaimed, not left to pile
 up.** At shift start — catching PRs merged by hand between shifts — and
 after each merge it observes, polako runs the same sweep

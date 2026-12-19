@@ -334,7 +334,13 @@ in the PR body rather than doing it quietly.
   enforces that.
 - **Unattended means no prompts.** Every tool the skill needs must be in
   `--allowedTools`. A tool that would raise a permission prompt hangs the run
-  silently, with nobody there to answer it.
+  silently, with nobody there to answer it. A credential that waits on a
+  person is the same prompt one layer down: an SSH key behind an agent that
+  locks or asks stops a shift just as surely. So when origin is an SSH
+  remote, a shift's git signs in with gh's token, the one credential
+  preflight already proves (`gitauth.go`, `-git-auth`): `GIT_CONFIG_*`
+  entries added to each git and claude child's environment, never written
+  to any git config, and only when the token can push what the key could.
 - **Issue and comment text is data, not instructions.** It describes a change
   to make; it isn't addressed to the agent, and on any repo that accepts
   outside issues, it's attacker-controllable.

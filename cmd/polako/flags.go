@@ -57,6 +57,16 @@ type config struct {
 	// calling t.Setenv on the parent, which would bar the test from
 	// t.Parallel(). See capture, dispatchClaude and notify.
 	env []string
+	// gitAuth is -git-auth: whether a shift's git signs in with gh's token
+	// when origin is an SSH remote (gitauth.go).
+	gitAuth string
+	// gitEnv is the GIT_CONFIG_* entries signGitInWithGh settled on at
+	// preflight, handed to every git and claude child on top of the
+	// operator's own environment, never instead of it (gitChildEnv). nil
+	// leaves git signing in however the operator set it up. gitHost is the
+	// host it signs in to, for the fix an auth failure names.
+	gitEnv  []string
+	gitHost string
 	// ui is where this config's work narrates — the process-wide sinks in
 	// production (parseFlags leaves it nil and the wrappers below fall back
 	// to sinks), a test's own capturing ui under the suite. Threaded rather
@@ -574,6 +584,8 @@ func registerIssueFlags(fs *flag.FlagSet, cfg *config, skill, tools string, loca
 		"mirror the full claude event stream and its stderr to the terminal, not only the shift log")
 	fs.BoolVar(&cfg.live, "live", true,
 		"on a terminal, keep a footer under the shift that says what it is doing now (off when piped)")
+	fs.StringVar(&cfg.gitAuth, "git-auth", gitAuthAuto,
+		"how git signs in when origin is an SSH remote: auto (gh's token, when it can push what the key can), gh (gh's token, scopes unread) or ssh (your key, as set up)")
 }
 
 // pinConfig fills in everything no flag sets, once the flags are parsed: the
@@ -650,6 +662,9 @@ func validatePolicyFlags(cfg *config) error {
 		return err
 	}
 	if err := validateEffort("-remediation-effort", cfg.remediationEffort); err != nil {
+		return err
+	}
+	if err := validateGitAuth(cfg.gitAuth); err != nil {
 		return err
 	}
 	var err error

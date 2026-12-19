@@ -181,7 +181,7 @@ polako design "a dating app for horses"   # files the issue, then works it; same
 | `-tools` / `-add-tools` | *(work's allowlist + two reads)* | `work`'s default plus `gh issue list` and `gh search issues`: a design cites the open backlog. |
 | `-max-issue-time` | `45m` | As `work`'s. Raise it for a design that measures a lot. |
 | `-dry-run` | `false` | Print the invocation `-issue` would get (or the PR it would wait on) and touch nothing. |
-| `-dir`, `-claude`, `-branch-prefix`, `-permission-mode`, `-poll`, `-retries`, `-retry-wait`, `-stall`, `-heartbeat`, `-max-cost`, `-notify`, `-remote`, `-run-tag`, `-post-summary`, `-metrics`, `-log`, `-verbose`, `-live`, `-ignore-skew` | | Same meaning and default as `polako work`'s [flags](reference.md#flags). |
+| `-dir`, `-claude`, `-branch-prefix`, `-permission-mode`, `-poll`, `-retries`, `-retry-wait`, `-stall`, `-heartbeat`, `-max-cost`, `-notify`, `-remote`, `-run-tag`, `-post-summary`, `-metrics`, `-log`, `-verbose`, `-live`, `-ignore-skew`, `-git-auth` | | Same meaning and default as `polako work`'s [flags](reference.md#flags). |
 
 ## Curating what they propose
 

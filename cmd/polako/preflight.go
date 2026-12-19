@@ -130,13 +130,14 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if err := checkoutError(ctx, *cfg); err != nil {
 		return err
 	}
-	out, err := gh(ctx, *cfg, "repo", "view", "--json", "nameWithOwner,visibility")
+	out, err := gh(ctx, *cfg, "repo", "view", "--json", "nameWithOwner,visibility,url")
 	if err != nil {
 		return repoViewError(ctx, *cfg, err, "")
 	}
 	var repoView struct {
 		NameWithOwner string `json:"nameWithOwner"`
 		Visibility    string `json:"visibility"`
+		URL           string `json:"url"`
 	}
 	if err := json.Unmarshal(out, &repoView); err != nil {
 		return fmt.Errorf("unreadable `gh repo view` reply (is gh current?): %w", err)
@@ -171,6 +172,9 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if refusal == nil {
 		cfg.claimsViewer = viewer
 	}
+	// Before anything that starts a run: every git and claude child from here
+	// on gets the sign-in it settles.
+	signGitInWithGh(ctx, cfg, repoView.URL, strings.EqualFold(repoView.Visibility, "PUBLIC"))
 	cfg.claudeVersion = claudeVersion(ctx, *cfg)
 	// The records and each PR's ran-on block read provider, the block even
 	// under -metrics off; a dry run writes neither, so it skips the extra
@@ -235,6 +239,12 @@ func preflightPairs(cfg config) [][2]string {
 	pairs = append(pairs, [2]string{"Model", modelRow(cfg)})
 	if cfg.claimsViewer != "" {
 		pairs = append(pairs, [2]string{"Claims", "on — this shift runs as " + cfg.claimsViewer})
+	}
+	if cfg.signsGitInWithGh() {
+		// Said every time: it changes how a shift's git reaches origin from
+		// what the operator set up, even though it writes nothing down.
+		pairs = append(pairs, [2]string{"Git",
+			"gh's token, not your SSH key, so a locked agent can't stop a run (-git-auth ssh keeps the key)"})
 	}
 	if line := limitsRow(cfg); line != "" {
 		pairs = append(pairs, [2]string{"Limits", line})

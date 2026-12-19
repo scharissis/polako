@@ -101,6 +101,9 @@ func parseDesignFlags(args []string, out io.Writer) (config, designOptions, erro
 	if err := validateEffort("-effort", cfg.effort); err != nil {
 		return config{}, opt, err
 	}
+	if err := validateGitAuth(cfg.gitAuth); err != nil {
+		return config{}, opt, err
+	}
 	cfg, err := designConfig(cfg, opt, local)
 	return cfg, opt, err
 }

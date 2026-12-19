@@ -399,7 +399,7 @@ func (a *runAttempt) cleanExitDisposition(left leftWork) (bound, boundWhy string
 // comment (issue #432).
 func (a *runAttempt) parkCleanExit(category, reason, extraAside string, entries []string, left leftWork) error {
 	if a.st.fetchAuthFailed {
-		reason = fetchAuthParkReason + "; " + reason
+		reason = fetchAuthParkReason(a.cfg) + "; " + reason
 	}
 	if d := left.describe(); d != "" {
 		reason += "; " + d
