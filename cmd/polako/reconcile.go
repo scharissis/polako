@@ -2,7 +2,7 @@ package main
 
 // Reconciliation: what each of a plan document's items already has on
 // GitHub, worked out before plan proposes anything, so a re-plan files only
-// what's missing. See docs/designs/reconcile.md.
+// what's missing. See docs/designs/done/reconcile.md.
 //
 // Three layers, so the middle one can be tested on fixtures alone:
 // gatherRecon (reconcile_gather.go) makes every read, reconcile here is a

@@ -1,7 +1,7 @@
 package main
 
 // `polako plan` on a doc with items reconciles before it proposes
-// (docs/designs/reconcile.md): it prints the same table `status -design`
+// (docs/designs/done/reconcile.md): it prints the same table `status -design`
 // does, asks the operator to confirm each guessed match, shows what it would
 // change, and changes nothing until they say yes. Then the binary makes its
 // share of the writes (reconcile_apply.go) and one plan-backlog run files the

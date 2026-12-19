@@ -2,7 +2,7 @@ package main
 
 // Plan-document items: the entries `polako plan` files one issue for, each
 // with an ID stable enough to find its issue again on the next run, so a
-// re-plan files only what's missing. See docs/designs/reconcile.md.
+// re-plan files only what's missing. See docs/designs/done/reconcile.md.
 //
 // Two shapes count, each scoped to the heading it sits under: a numbered
 // entry under a heading that starts with "Milestones", and a `### N. title`
