@@ -61,3 +61,19 @@ func TestStatsCountsARecordOnceAcrossFiles(t *testing.T) {
 		t.Errorf("header should name the duplicates beside the torn line:\n%s", out)
 	}
 }
+
+// Copies are whole files, so a repeat inside one file is not a copy. Two real
+// runs can write the same bytes: ts keeps whole seconds, older records carry
+// no shift id, and an instant start failure has no session, cost or turns.
+func TestStatsKeepsIdenticalLinesWithinOneFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	crash := `{"v":1,"kind":"run","ts":"2026-08-20T09:00:00Z","ended":"2026-08-20T09:00:00Z","repo":"r/r","issue":7,"reason":"implement","attempt":1,"status":"crash","outcome":"nothing"}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "r--r.jsonl"), []byte(crash+crash), 0o600); err != nil {
+		t.Fatalf("writing fixture: %v", err)
+	}
+	out := stats(t, "-metrics", dir)
+	if !hasLine(out, "read 1 file, 2 records") || strings.Contains(out, "duplicate") {
+		t.Errorf("both runs in one file should count:\n%s", out)
+	}
+}

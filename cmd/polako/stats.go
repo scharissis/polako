@@ -316,7 +316,7 @@ type dataset struct {
 	issues     []issueRecord // deduped latest-wins by (repo, issue)
 	files      int
 	skipped    int      // lines that were not usable JSON — a torn tail, or junk
-	duplicates int      // lines already read, byte for byte, from this file or another
+	duplicates int      // lines an earlier file already held, byte for byte
 	unread     []string // files that could not be opened at all
 	// drain is what -drain resolved to: an id, noneGroup for the records
 	// written before ids existed, or empty when the flag was not given. The
