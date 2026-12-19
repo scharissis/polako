@@ -68,12 +68,20 @@ type statusOptions struct {
 	json         bool
 	metrics      string
 	design       string
+	watch        bool
+	poll         time.Duration
 }
 
 // runStatus is the `status` subcommand: parse its own flags, read GitHub, print
 // one snapshot. now is passed in so the "quiet for" spans are testable; rpt is
 // the styler stats/status share, TTY-detected on stdout at the dispatch in main.
 func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time, rpt report) error {
+	return runStatusWith(ctx, args, out, rpt, statusClock{now: func() time.Time { return now }, wait: sleep})
+}
+
+// runStatusWith is runStatus on a clock: main passes the real one, so each
+// -watch refresh reads the time it ran at.
+func runStatusWith(ctx context.Context, args []string, out io.Writer, rpt report, clock statusClock) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	fs.SetOutput(out)
 	var opt statusOptions
@@ -90,6 +98,8 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 		`directory holding the run-data records the last-shift line reads, or "off" (default ~/.polako/metrics)`)
 	fs.StringVar(&opt.design, "design", "",
 		"print the reconciliation table for this plan doc instead (a path under -dir, e.g. docs/VISION.md)")
+	fs.BoolVar(&opt.watch, "watch", false, "redraw the report every -poll until Ctrl+C (needs a terminal)")
+	fs.DurationVar(&opt.poll, "poll", watchEvery, "how often -watch refreshes (15s or more)")
 	fs.Usage = verbUsageFunc(fs, "status")
 	// The same environment defaults the drain honours, so a POLAKO_LABEL
 	// that scopes the drain scopes the report of it too.
@@ -104,6 +114,9 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 	}
 	if rest := fs.Args(); len(rest) > 0 {
 		return fmt.Errorf("unexpected argument %q — status takes flags only", rest[0])
+	}
+	if err := checkWatch(opt, rpt.tty); err != nil {
+		return err
 	}
 	metricsDir, err := statusMetricsDir(opt.metrics)
 	if err != nil {
@@ -138,21 +151,43 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 	var notes []string
 	cfg, labelSource, notes = resolveStatusScope(ctx, cfg, labelFromFlag, labelFromEnv)
 
-	snap, err := readStatus(ctx, cfg, now)
+	if opt.watch {
+		return watchStatus(ctx, out, rpt, opt.poll, clock, func(ctx context.Context, now time.Time) (string, error) {
+			snap, err := statusFrame(ctx, cfg, notes, labelSource, metricsDir, now)
+			if err != nil {
+				return "", err
+			}
+			var b strings.Builder
+			renderStatus(&b, rpt, cfg, snap)
+			return b.String(), nil
+		})
+	}
+	snap, err := statusFrame(ctx, cfg, notes, labelSource, metricsDir, clock.now())
 	if err != nil {
 		return err
 	}
-	// Scope notes first: readStatus may have added its own (the claims hint).
-	snap.notes = append(notes, snap.notes...)
-	snap.labelSource = labelSource
-	// After readStatus has returned, not inside it: nothing the GitHub read
-	// derives — queues, next, needs you — can see run data this way.
-	snap.runData = readStatusRunData(metricsDir, cfg.repo, now)
 	if opt.json {
 		return renderStatusJSON(out, cfg, snap)
 	}
 	renderStatus(out, rpt, cfg, snap)
 	return nil
+}
+
+// statusFrame is one snapshot with everything runStatus adds after the
+// GitHub read: the scope notes, the label's source and the run data. A
+// -watch takes one per refresh, so nothing carries over between them.
+func statusFrame(ctx context.Context, cfg config, notes []string, labelSource, metricsDir string, now time.Time) (statusSnapshot, error) {
+	snap, err := readStatus(ctx, cfg, now)
+	if err != nil {
+		return snap, err
+	}
+	// Scope notes first: readStatus may have added its own (the claims hint).
+	snap.notes = append(slices.Clone(notes), snap.notes...)
+	snap.labelSource = labelSource
+	// After readStatus has returned, not inside it: nothing the GitHub read
+	// derives — queues, next, needs you — can see run data this way.
+	snap.runData = readStatusRunData(metricsDir, cfg.repo, now)
+	return snap, nil
 }
 
 // resolveStatusScope decides what scopes this status report and where that

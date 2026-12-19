@@ -103,11 +103,12 @@ var verbHelps = map[string]verbHelpSpec{
 			{"polako status", "Report on the repo in this directory."},
 			{"polako status -repo owner/name -label ready", "Report on another repo, scoped as polako work -label would."},
 			{"polako status -json", "Print one JSON document instead."},
+			{"polako status -watch", "Redraw the report every minute until Ctrl+C."},
 		},
 		env: "REPO=owner/name",
 		groups: []flagGroup{
 			{"Repository", []string{"repo", "label"}, []string{"dir", "branch-prefix", "strict-order"}},
-			{"Output", []string{"json", "design"}, []string{"metrics"}},
+			{"Output", []string{"json", "watch", "design"}, []string{"poll", "metrics"}},
 		},
 	},
 	"stats": {

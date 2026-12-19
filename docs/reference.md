@@ -301,10 +301,10 @@ itself (conflicting, red, or an unanswered review) is deliberately not on it: th
 | `-json` | `false` | Print one JSON document to stdout instead of the text report — see [As JSON](#as-json--json) below. |
 | `-metrics` | `~/.polako/metrics` | Directory holding the run-data records the `last shift here` line, the ready row's price and the park reasons read, or `off` to read none and drop all three. Same directory `polako work` writes to. |
 | `-design` | *(none)* | Print the reconciliation table for this plan doc instead of the snapshot — see [reconcile.md](reconcile.md). A path under `-dir`; needs a checkout, so not with `-repo`. |
+| `-watch` | `false` | Redraw the report every `-poll` until Ctrl+C, on the alternate screen, under `Every 1m · updated 18:04 · Ctrl+C to stop`. On exit the last report prints once to the normal screen, so it stays in scrollback. A failed refresh keeps the last good report and adds `! Couldn't refresh: <reason>, trying again in 1m`; three in a row end the watch with the error. Needs a terminal on stdout; refused with `-json` or `-design`. |
+| `-poll` | `1m` | How often `-watch` refreshes; 15s at least. Each refresh is one full read, a few `gh` calls plus one per issue awaiting an answer, so a minute stays well inside the API rate limit beside a running shift. Ignored without `-watch`. |
 
-They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL`
-that scopes your work scopes the report too, named on the header. `-skip`
-isn't one — a one-off escape hatch, not a property of the backlog.
+They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL` that scopes your work scopes the report too, named on the header. `-skip` isn't one — a one-off escape hatch, not a property of the backlog.
 
 **Reads only.** Every call is a read subcommand polako itself re-derives
 state with at startup — `gh issue list`, `gh pr list`, `gh pr view`, the REST

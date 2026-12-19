@@ -254,7 +254,7 @@ func dispatchVerb() bool {
 		rpt := newReport(isTerminal(os.Stdout))
 		rpt.links = rpt.tty && termLinks(os.Getenv)
 		runReport("status", withShutdownContext(func(ctx context.Context) error {
-			return runStatus(ctx, os.Args[2:], os.Stdout, time.Now(), rpt)
+			return runStatusWith(ctx, os.Args[2:], os.Stdout, rpt, realStatusClock())
 		}))
 	case "tidy":
 		rpt := newReport(isTerminal(os.Stdout))
