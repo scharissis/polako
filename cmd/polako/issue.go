@@ -437,7 +437,11 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 				"a skill copied into ~/.claude/skills is not",
 				runErr, cfg.skill))
 		}
-		cfg.logf("The run ended with an error (%v) — checking what it left behind", runErr)
+		// A limit's own two lines — the CLI's refusal and the wait that
+		// follows — already say what happened; this one would repeat it.
+		if !errors.Is(runErr, errLimit) {
+			cfg.logf("The run ended with an error (%v) — checking what it left behind", runErr)
+		}
 	}
 
 	pr, err := prForBranch(ctx, cfg, r.branch)

@@ -416,17 +416,21 @@ fix in the last line: check `claude auth status`, then `claude auth login`
 starting `polako work` again once the token works picks up exactly where
 it stopped.
 
-**A session limit is waited out, not retried against.** When the account
-is over its usage limit, the CLI refuses every run the same way in seconds
-and says when the limit resets. Retrying against that wall used to burn a
-healthy issue's whole resume allowance and park it; instead the supervisor
-reads the reset time from the refusal, sleeps past it, and resumes the
-refused session. A refusal whose reset time it can't read — a wording
-change, a weekly limit's dated reset — falls back to one attempt per
-`-poll`. Neither form spends `-retries` or the resume ceiling: those bound
-evidence about the issue, a limit is a fact about the account. Ctrl+C
-during the wait is safe — rerunning after the reset picks the issue back
-up.
+**A session limit is waited out, not retried against.** Once the plan's
+limit cuts a run off, the CLI refuses every run after it the same way, in
+seconds. Retrying against that wall used to burn a healthy issue's whole
+resume allowance and park it. Instead the supervisor tells the refusal from
+a crash, sleeps until the limit resets, and resumes the same session. It
+knows a refusal by any of three signs: the CLI's `rate_limit_event`, the
+`rate_limit` error on the run's last message, or the refusal's own words
+("You've hit your 5-hour limit"). It reads the reset from the event's
+timestamp, else from the words ("resets 8:10pm", "resets Dec 23, 6pm"),
+else from whichever `/usage` pool is full. With none of those it tries once
+per `-poll`. A PR fix run the limit refuses gets its attempt back and runs
+again after the reset. None of this spends `-retries`, the resume ceiling
+or a fix run's attempts: those bound evidence about the issue, and a limit
+is a fact about the account. Ctrl+C during the wait is safe — rerunning
+after the reset picks the issue back up.
 
 **`-max-session-usage` and `-max-week-usage` are the fence in front of
 that wall.** The refusal above stops a run mid-issue once the account is

@@ -23,6 +23,13 @@ func TestLimitRefusalMatchesTheRefusalNotAQuote(t *testing.T) {
 		"5-hour limit reached ∙ resets 3am",
 		"Weekly limit reached ∙ resets Oct 14, 10am",
 		"  **You've hit your session limit** · resets 10:50am", // markdown wrapping
+		// Issue #912: the CLI names the limit inside the sentence now, and
+		// this one matched none of the spellings above.
+		"You've hit your 5-hour limit · resets 8:10pm (Europe/Zagreb)",
+		"You've hit your weekly limit · resets Dec 23, 6pm (Europe/Zagreb)",
+		"You've hit your Opus limit · resets 9pm",
+		"You've hit your limit · resets 3am",
+		"You\u2019ve hit your 5-hour limit", // a typographic apostrophe
 	}
 	for _, msg := range refusals {
 		if !limitRefusal(msg) {
@@ -34,12 +41,24 @@ func TestLimitRefusalMatchesTheRefusalNotAQuote(t *testing.T) {
 		"Implemented the wait for \"session limit reached\" messages and opened a PR.",
 		"",
 		"exit status 1",
+		"The resume said You've hit your 5-hour limit, so I stopped",
+		"You've hit your context limit",      // no reset lifts a context window
+		"You've hit your stride on this one", // no limit at all
 	}
 	for _, msg := range quotes {
 		if limitRefusal(msg) {
 			t.Errorf("limitRefusal(%q) = true: a quote must not put the drain to sleep", msg)
 		}
 	}
+}
+
+func mustZone(t *testing.T, name string) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		t.Fatalf("loading %s (time/tzdata is imported, so this must work everywhere): %v", name, err)
+	}
+	return loc
 }
 
 func TestLimitResetReadsTheRefusalsClock(t *testing.T) {
@@ -71,8 +90,13 @@ func TestLimitResetReadsTheRefusalsClock(t *testing.T) {
 		{"12am is midnight", "resets 12am (Europe/London)", at(2026, 8, 28, 0, 0), true},
 		{"no zone falls back to the caller's", "resets 9:10pm", at(2026, 8, 27, 21, 10), true},
 		{"a zone this build cannot resolve", "resets 9pm (Atlantis/Lost)", time.Time{}, false},
-		{"a dated reset is beyond this parser", "Weekly limit reached ∙ resets Oct 14, 10am",
-			time.Time{}, false},
+		{"a weekly limit's dated reset", "Weekly limit reached ∙ resets Sep 2, 10am",
+			at(2026, 9, 2, 10, 0), true},
+		{"a dated reset in the probe's spelling", "You've hit your weekly limit · resets Sep 2 at 6:30pm (Europe/London)",
+			at(2026, 9, 2, 18, 30), true},
+		{"a dated reset already behind the clock is no reset", "resets Aug 20, 10am", time.Time{}, false},
+		{"#912's refusal", "You've hit your 5-hour limit · resets 8:10pm (Europe/Zagreb)",
+			time.Date(2026, 8, 27, 20, 10, 0, 0, mustZone(t, "Europe/Zagreb")), true},
 		{"no clause at all", "You've hit your session limit", time.Time{}, false},
 	}
 	for _, tc := range cases {

@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 )
 
 // runAttempt is one trip through dispatchRun: the issueLoop it belongs to,
@@ -65,7 +64,7 @@ func (a *runAttempt) classifyNoPR(runErr error, wasBlocked bool) (*pullRequest, 
 		return nil, a.parked(0, a.budgetPark(cmp.Or(overBudget(cfg, *a.tally), runErr.Error())))
 	}
 	if errors.Is(runErr, errLimit) {
-		return a.waitOutLimit()
+		return a.waitOutLimit(runErr)
 	}
 
 	blocked, err := issueHasLabel(ctx, cfg, issue, awaitingAnswerLabel)
@@ -95,34 +94,19 @@ func (a *runAttempt) classifyNoPR(runErr error, wasBlocked bool) (*pullRequest, 
 // fault nor a crash a resume can route around, since every attempt before the
 // reset is refused the same way in seconds, and each one used to spend the
 // retry budgets that exist for real crashes — twenty refusals thirty seconds
-// apart, and a healthy issue was parked (#67). Wait for the reset the refusal
-// names, then resume. The wait is charged to neither -retries nor the resume
-// ceiling, because those bound evidence that the issue cannot be finished and
-// this run is evidence about the account; what bounds the wait is the clock —
-// a readable reset is at most a day away, and a refusal with no clock this can
-// read falls back to one attempt per -poll rather than a tight loop.
-func (a *runAttempt) waitOutLimit() (*pullRequest, error) {
+// apart, and a healthy issue was parked (#67). Wait for the reset, then
+// resume the same session. The wait is charged to neither -retries nor the
+// resume ceiling, because those bound evidence that the issue cannot be
+// finished and this run is evidence about the account; waitOutUsageLimit
+// bounds it by the clock instead.
+func (a *runAttempt) waitOutLimit(runErr error) (*pullRequest, error) {
 	// outcomeUnknown, not outcomeNothing: the account cut this run off —
 	// mid-session, after a commit and a finished review gate on the shift #218
 	// was filed from — so it never decided to produce nothing, and reading it
 	// as a run that did would bias every rate stats computes. The sibling
 	// Ctrl+C branch records the same for the same reason.
 	a.record(0, outcomeUnknown)
-	wait := a.cfg.poll
-	if reset, ok := limitReset(a.rep.limitMsg, time.Now()); ok {
-		// Slack behind the CLI's own clock: a resume dispatched on the named
-		// minute can still be refused by it.
-		wait = time.Until(reset) + 90*time.Second
-		a.cfg.logf("Claude is over its usage limit until %s — waiting %s, then resuming "+
-			"(Ctrl+C is safe: state is on GitHub, and rerunning after the reset "+
-			"picks this issue back up)", reset.Format("15:04 MST"), dur(wait))
-	} else {
-		a.cfg.logf("Claude is over its usage limit, and the refusal names no reset time "+
-			"this supervisor can read (%q) — retrying every %s until it lifts "+
-			"(Ctrl+C is safe: state is on GitHub, and rerunning later picks this "+
-			"issue back up)", clip(a.rep.limitMsg, 120), dur(a.cfg.poll))
-	}
-	if err := pauseFor(a.ctx, a.cfg, "Claude is over its usage limit", wait); err != nil {
+	if err := waitOutUsageLimit(a.ctx, a.cfg, runErr, "resuming the same session"); err != nil {
 		return nil, err
 	}
 	a.ledger.kind = reasonResume

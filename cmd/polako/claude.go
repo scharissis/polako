@@ -712,7 +712,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 // claudeVerdict emits the run's one finish line and then turns what happened
 // into the caller's outcome. The nine arms are in a deliberate order — each
 // comment says why its arm sits where it does — and every one is load-bearing:
-// skillMissing, overBudget, capped, stalled, scanErr, authFailed, limitMsg,
+// skillMissing, overBudget, capped, stalled, scanErr, authFailed, limited,
 // zero-turn, then the bare wait error.
 func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit time.Duration, scanErr, waitErr error) error {
 	// One finish line for the run, emitted here rather than per result event:
@@ -779,11 +779,11 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 		return errAuth
 	}
 	// The same reasoning one wall over, and equally not gated on the exit code:
-	// the refusal is the result text, whatever the exit said. Unlike a refused
-	// token this wall falls on its own, so the caller waits for the reset the
-	// message names rather than stopping the drain.
-	if rep.limitMsg != "" {
-		return fmt.Errorf("%w: %s", errLimit, rep.limitMsg)
+	// a refused resume on #912 exited 0, with the refusal as its result text.
+	// Unlike a refused token this wall falls on its own, so the caller waits
+	// for the reset rather than stopping the drain.
+	if rep.limited() {
+		return rep.limitErr()
 	}
 	if waitErr == nil && rep.turns == 0 {
 		return fmt.Errorf("%w: %q produced no work", errNoWork, prompt)
