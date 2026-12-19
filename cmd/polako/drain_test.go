@@ -5005,7 +5005,7 @@ func TestRetireFinishedDocsSkipsADocumentAlreadyRetiredThisShift(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "gh-calls.log")
 	setFakeEnv(&cfg, fakeGhLogEnv, calls)
 
-	got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{"docs/designs/foo.md": true})
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{"docs/designs/foo.md": true})
 	if err != nil {
 		t.Fatalf("retireFinishedDocs: %v", err)
 	}

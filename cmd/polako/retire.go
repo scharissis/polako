@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,12 +47,13 @@ func isRetireIssue(body string) bool {
 }
 
 // retireFinishedDocs files a retire issue for every finished design that has
-// none. closedNow is the epics this pass just closed: the search may still
-// show them open for a minute, so they count as closed here. filed is every
-// document this shift already retired — checked first, for the same index-lag
-// reason: the search can't be trusted to see a create from seconds ago.
-// err is non-nil only for a context cancellation.
-func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerInfo, filed map[string]bool) ([]retiredDoc, error) {
+// none. closedNow is the epics this pass just closed and finished every issue
+// this shift merged or closed: the search may still show them open for a
+// minute, so they count as closed here. filed is every document this shift
+// already retired — checked first, for the same index-lag reason: the search
+// can't be trusted to see a create from seconds ago. err is non-nil only for
+// a context cancellation.
+func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerInfo, finished map[int]bool, filed map[string]bool) ([]retiredDoc, error) {
 	// No designs in this checkout means nothing to retire, and no reason to
 	// spend a search finding that out — most repos never have the folder.
 	if docs, ok := localPlanDocs(cfg.dir); !ok || len(docs) == 0 {
@@ -71,10 +73,12 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	if plans.truncated {
 		return nil, nil
 	}
-	justClosed := map[int]bool{}
+	epics := map[int]bool{}
 	for _, c := range closedNow {
-		justClosed[c.number] = true
+		epics[c.number] = true
 	}
+	justClosed := maps.Clone(epics)
+	maps.Copy(justClosed, finished)
 	var candidates []planDocStatus
 	for _, d := range plans.docs {
 		if retireCandidate(d, justClosed, filed) {
@@ -107,7 +111,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 		}
 		container := 0
 		for _, n := range naming {
-			if justClosed[n] && (container == 0 || n < container) {
+			if epics[n] && (container == 0 || n < container) {
 				container = n
 			}
 		}

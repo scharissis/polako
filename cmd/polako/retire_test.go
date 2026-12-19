@@ -76,7 +76,7 @@ func TestRetireIssueCarriesTheShiftsGateLabel(t *testing.T) {
 			cfg.label = label
 			writeDesign(t, cfg.dir, "foo.md")
 
-			got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{})
+			got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 			if err != nil || len(got) != 1 {
 				t.Fatalf("retireFinishedDocs = %v, %v, want one filed", got, err)
 			}
@@ -103,7 +103,7 @@ func TestRetireSkipsADocWithAClosedRetireIssue(t *testing.T) {
 	})
 	writeDesign(t, cfg.dir, "foo.md")
 
-	got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{})
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 	if err != nil {
 		t.Fatalf("retireFinishedDocs: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestRetireIgnoresUntrustedFooters(t *testing.T) {
 			cfg, _ := drainConfig(t, "stream", &ghState{Issues: issues})
 			writeDesign(t, cfg.dir, "draft.md")
 
-			got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{})
+			got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 			if err != nil {
 				t.Fatalf("retireFinishedDocs: %v", err)
 			}
@@ -142,6 +142,24 @@ func TestRetireIgnoresUntrustedFooters(t *testing.T) {
 				t.Errorf("filed %v, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+// The issue a shift just merged can still be open in the search for a
+// minute. The sweep right after the merge counts it closed anyway.
+func TestRetireCountsAJustFinishedIssueClosed(t *testing.T) {
+	t.Parallel()
+	cfg, _ := drainConfig(t, "stream", &ghState{
+		Issues: map[string]*fakeIssue{
+			"10": {Body: planFooterLine("docs/designs/foo.md")},
+			"11": {Open: true, Body: planFooterLine("docs/designs/foo.md")},
+		},
+	})
+	writeDesign(t, cfg.dir, "foo.md")
+
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, map[int]bool{11: true}, map[string]bool{})
+	if err != nil || len(got) != 1 {
+		t.Errorf("retireFinishedDocs = %v, %v, want one filed: #11 just merged", got, err)
 	}
 }
 
@@ -155,7 +173,7 @@ func TestRetireFilesOncePerShift(t *testing.T) {
 	filed := map[string]bool{}
 
 	for range 2 {
-		if _, err := retireFinishedDocs(context.Background(), cfg, nil, filed); err != nil {
+		if _, err := retireFinishedDocs(context.Background(), cfg, nil, nil, filed); err != nil {
 			t.Fatalf("retireFinishedDocs: %v", err)
 		}
 	}
@@ -179,7 +197,7 @@ func TestRetireSkipsUnfinishedAndArchivedDocs(t *testing.T) {
 	writeDesign(t, cfg.dir, "README.md")
 	writeDesign(t, cfg.dir, "done/old.md")
 
-	got, err := retireFinishedDocs(context.Background(), cfg, nil, map[string]bool{})
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 	if err != nil {
 		t.Fatalf("retireFinishedDocs: %v", err)
 	}

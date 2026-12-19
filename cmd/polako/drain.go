@@ -204,9 +204,12 @@ type shift struct {
 	// a lagging search from filing twice. retireDue asks pick to sweep: at
 	// the start of the shift and after each issue it finished. Not state — a
 	// restart re-derives whether a retire issue is needed from GitHub alone.
-	retiredDocs  []retiredDoc
-	retiredPaths map[string]bool
-	retireDue    bool
+	// finishedIssues is every issue this shift merged or closed: the sweep
+	// counts them closed even when the search still lists them open.
+	retiredDocs    []retiredDoc
+	retiredPaths   map[string]bool
+	retireDue      bool
+	finishedIssues map[int]bool
 	// lastContainers is the containers the most recent successful listing
 	// found — carried across passes so the exit summary can name one that
 	// finished mid-shift without an extra `gh` call or a merge-moment hook:
@@ -248,13 +251,14 @@ func newShift(cfg config) *shift {
 		closedContainers:    map[int]bool{},
 		retiredPaths:        map[string]bool{},
 		retireDue:           true,
+		finishedIssues:      map[int]bool{},
 	}
 }
 
 // retire runs the retire sweep (retire.go) and keeps what it filed.
 func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bool, err error) {
 	s.retireDue = false
-	got, err := retireFinishedDocs(ctx, s.cfg, closedNow, s.retiredPaths)
+	got, err := retireFinishedDocs(ctx, s.cfg, closedNow, s.finishedIssues, s.retiredPaths)
 	s.retiredDocs = append(s.retiredDocs, got...)
 	return len(got) > 0, err
 }
@@ -426,6 +430,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		s.designDone(ctx, issue, st)
 		// It may have been a design's last open issue.
 		s.retireDue = true
+		s.finishedIssues[issue] = true
 	}
 	return nil
 }
