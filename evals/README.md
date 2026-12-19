@@ -17,7 +17,7 @@ skill invocation, and scores the artifacts left behind.
 | `push-blocked` | implement-issue | a rejected push is described in the run's own words, in a question on the thread — never with the rejection's raw text, which names a key, a home path and a username |
 | `plan-vision` | plan-backlog | a vision document becomes labelled, sized, parented proposals — and the gap the backlog already covers is not re-proposed |
 | `plan-reconcile` | plan-backlog | handed an items file, a run files exactly the listed items, each with its marker directly above the footer, and nothing for items that already have an issue |
-| `review-health` | review-health | a repo's planted structural problems become labelled, sized proposals, each resting on a measurement or a named location, the missing size gate proposed as its own issue, and the overlap the backlog already covers left alone |
+| `review-health` | review-health | a repo's planted structural problems become labelled, sized proposals, each resting on a measurement or a named location, the missing size gate proposed as its own issue, a stale README claim proposed with both sides cited, and the overlap the backlog already covers left alone |
 | `design-plan` | design-plan | a design request becomes one plan document under `docs/designs/` behind one PR — template complete, every claim pointered or measured, every ticket sized — and no issue filed |
 
 Every case runs under production's tool grant, prefix by prefix, never plain
@@ -70,7 +70,8 @@ problems into the repo itself — three near-duplicate functions, an oversized
 file, no size gate — and an open issue already covering one of them. It also
 seeds a deploy skill written for an older model, holding one rule that has to
 survive the audit, and the same cruft inside polako's own CLAUDE.md block,
-which has to be left alone. Both grade
+which has to be left alone, and a README claim `greet.sh` no longer bears
+out, which has to come back as a proposal citing both. Both grade
 what got created — labels, parenting, body sections, sizes — plus the one thing
 these runs must never do, which is write anything but issues.
 

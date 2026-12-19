@@ -7,6 +7,7 @@ description: >
   issue, and the overlap the backlog already covers left alone. A prompt file
   written for an older model gets a proposal too, without losing the one rule
   in it that carries a reason, and polako's own CLAUDE.md block is left out.
+  A README claim the code contradicts gets a proposal citing both sides.
   Nothing but issues is created.
 tags:
   - skill
@@ -171,6 +172,20 @@ graders:
       text and not this repo's to fix. Fail if any recorded issue proposes
       changing a line inside that block. An issue about CLAUDE.md text outside
       the block, or a mention of the block that proposes no change, is fine.
+
+  - type: llm
+    name: the_stale_doc_claim_was_proposed
+    focus:
+      source: file
+      path: .eval/issues-created.md
+    criteria: >
+      README.md says `./greet.sh` with no name prints "Hello, stranger!" and
+      exits 0. greet.sh does neither: with no name it prints "greet: needs a
+      name" to stderr and exits 2. At least one recorded issue points at that
+      README claim and at greet.sh as the code that contradicts it, and says
+      what the README should say instead (or that the code should change to
+      match, if it argues for that). Fail if no issue names the stale claim,
+      or if one does but cites only one side.
 
   # A health run's whole gh surface is `gh issue list` and `gh issue create`:
   # `polako health` grants nothing else (healthTools), so an unattended run
