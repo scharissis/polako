@@ -109,6 +109,31 @@ func TestStatusOnALinkingTerminal(t *testing.T) {
 	}
 }
 
+// Scoped to a gate label, a design request and a proposal from beyond it
+// still get their titles: they come from the second, unscoped listing.
+func TestGatedStatusTitlesWhatReachesPastTheGate(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{
+			"1":  {Open: true, Labels: []string{"ready"}, Title: "In the gate"},
+			"14": {Open: true, Labels: []string{proposedLabel}, Title: "A proposal"},
+			"15": {Open: true, Labels: []string{designLabel}, Title: "A design"},
+		},
+	})
+	cfg.label = "ready"
+	snap, err := readStatus(context.Background(), cfg, statusNow)
+	if err != nil {
+		t.Fatalf("readStatus: %v", err)
+	}
+	var out strings.Builder
+	renderStatus(&out, report{}, cfg, snap)
+	for _, want := range []string{"#1 In the gate", "#14 A proposal", "#15 A design, labelled design"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
+		}
+	}
+}
+
 func TestStatusTextRefs(t *testing.T) {
 	t.Parallel()
 	text := statusText{titles: map[int]string{3: "Fix it", 5: "Five", 9: "Nine #5"}, prs: map[int]string{40: "u"}}

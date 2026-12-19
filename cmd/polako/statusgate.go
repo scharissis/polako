@@ -81,10 +81,14 @@ func statusQueues(ctx context.Context, cfg config) (issueQueues, gateSplit, erro
 	split := outsideTheGate(issues, cfg.label, claims)
 	q.proposed = append(q.proposed, split.ungatedProposed...)
 	slices.Sort(q.proposed)
-	// The ungated proposals just joined q.proposed, so their age comes from
-	// this listing: the gated one never saw them.
+	// The ungated proposals and design requests just joined the queues, so
+	// their age and title come from this listing: the gated one never saw
+	// them.
 	for _, n := range split.ungatedProposed {
 		q.detail[n] = split.detail[n]
+	}
+	for _, d := range split.design {
+		q.detail[d.number] = split.detail[d.number]
 	}
 	q.design = append(q.design, split.design...)
 	slices.SortFunc(q.design, func(a, b designInfo) int { return a.number - b.number })
