@@ -29,7 +29,7 @@ const briefTitlePrompt = `Write a title and a short summary for a GitHub issue a
 
 Rules:
 - title: what is being proposed, in plain words, at most 60 characters, no trailing punctuation, not a question. Do not start it with "design:".
-- summary: two or three short plain sentences saying what is asked and why. No headings, no lists, no links you were not given.
+- summary: two or three short plain sentences saying what is asked, and why if the request says why. No headings, no lists, no links you were not given.
 - Only restate what the request says. Never add a goal, topic or reason it does not name. If it is too short or unclear to summarise, say so in the summary instead of guessing.
 
 Reply with exactly {"title": "...", "summary": "..."}.
