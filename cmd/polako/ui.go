@@ -356,10 +356,13 @@ func (s styler) mark(code, mark, text string) string {
 // existing test and every pipe sees.
 type report struct {
 	style styler
+	// tty is stdout being a terminal, apart from style: NO_COLOR turns the
+	// colour off, not a layout meant for a person (setup's checklist).
+	tty bool
 }
 
 func newReport(tty bool) report {
-	return report{style: styleFor(tty)}
+	return report{style: styleFor(tty), tty: tty}
 }
 
 // bold marks a section head: a printTable title, and the two report lines

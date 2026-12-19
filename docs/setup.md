@@ -8,6 +8,48 @@ read-only; `-apply` is the one flag that writes — see below.
 polako setup -dir ../my-project
 ```
 
+On a terminal it prints a checklist. Rows sit under Required, Recommended
+and Optional, one line each: `✓` ok, `X` missing and required, `!` missing
+and recommended, ok with a warning, or a check nobody could answer, `-`
+optional and off. A
+row that isn't ok gets its fix on the next line, the command in cyan:
+
+```
+example/my-project
+
+Required
+  ✓ claude
+  ✓ gh
+  ✓ git
+  ! gh repo view
+    PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
+  ✓ Issues enabled
+  ✓ origin/HEAD
+  ✓ Plugin  0.38.1
+  ✓ Issue templates
+  X needs-human label
+    gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
+  ...
+
+Recommended
+  ! .gitignore
+    Missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
+  ✓ Sub-issue support
+  ! Branch protection
+    Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
+  ...
+
+Optional
+  - docs/VISION.md
+    Missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
+  - Claims  Off
+
+→ Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
+```
+
+Piped, it prints the same rows as a table, for scripts and diffs. The exit
+code is the same either way:
+
 ```
 example/my-project
 
@@ -17,25 +59,25 @@ setup
   gh                        ok
   git                       ok
   gh repo view              ok             PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
-  issues enabled            ok
+  Issues enabled            ok
   origin/HEAD               ok
-  .gitignore                missing        missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
-  CLAUDE.md                 missing        the polako block is missing or out of date — `polako setup -apply` proposes it through a PR; run `/init` for the rest of CLAUDE.md
-  docs/VISION.md            missing        missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
-  plugin                    ok             0.38.1
-  sub-issue support         ok
-  build tools               missing        not in the default allowlist — pass -add-tools "Bash(just:*)"
-  issue templates           ok
-  CI workflow               missing        advice only — no .github/workflows/*.yml found
-  branch protection         missing        advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
-  delete branches on merge  missing        advice only — turn on "automatically delete head branches" in the repository's settings
-  claims                    ok             off
+  .gitignore                missing        Missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
+  CLAUDE.md                 missing        The polako block is missing or out of date — `polako setup -apply` proposes it through a PR; run `/init` for the rest of CLAUDE.md
+  docs/VISION.md            missing        Missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
+  Plugin                    ok             0.38.1
+  Sub-issue support         ok
+  Build tools               missing        Not in the default allowlist — pass -add-tools "Bash(just:*)"
+  Issue templates           ok
+  CI workflow               missing        Advice only — no .github/workflows/*.yml found
+  Branch protection         missing        Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
+  Delete branches on merge  missing        Advice only — turn on "automatically delete head branches" in the repository's settings
+  Claims                    ok             Off
   needs-human               missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  missing        gh label create proposed --color 1D76DB --description "proposed by polako — a human removes this label to queue it"
   awaiting-answer           missing        gh label create awaiting-answer --color FBCA04 --description "polako is waiting for an answer on this issue"
   design                    missing        gh label create design --color C5DEF5 --description "a design request — polako design works it into a plan; polako work only resumes one it started"
 
-next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
+Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
 
 ## The last line
@@ -70,11 +112,11 @@ any `gh` call, and the first repo row says what to run:
 
 ```
   gh repo view              missing        -dir ../my-project isn't a git repo yet — run `git init`, commit, then `gh repo create <name> --private --source . --push` and `git remote set-head origin -a`
-  issues enabled            couldn't tell  no repo yet
-  origin/HEAD               couldn't tell  no repo yet
-  .gitignore                couldn't tell  no repo yet
+  Issues enabled            couldn't tell  No repo yet
+  origin/HEAD               couldn't tell  No repo yet
+  .gitignore                couldn't tell  No repo yet
   ...
-  needs-human               couldn't tell  no repo yet
+  needs-human               couldn't tell  No repo yet
 ```
 
 Every row that needs a repo says `no repo yet` and asks `gh` nothing, and
@@ -199,7 +241,7 @@ issue or touches anything but labels and, with `-apply`, one branch and PR
 each one, `[Y/n]`, default yes:
 
 ```
-create the "needs-human" label? [Y/n]
+Create the "needs-human" label? [Y/n]
   created "needs-human"
 ```
 
@@ -215,7 +257,7 @@ A create that fails says it needs write access to the repository, never the
 raw `gh` error.
 
 A gate label that already exists but isn't marked — `exists, not marked as
-the gate label` above — gets its own question after the create pass: `mark
+the gate label` above — gets its own question after the create pass: `Mark
 "ready" as the gate label? [Y/n]`. Answering yes runs `gh label edit` to
 stamp the same marker a fresh create gets, so `polako status` can find it
 too. `-apply -yes` on an unmarked gate label makes exactly one `gh label
