@@ -13,8 +13,7 @@ import (
 const staleDraftAge = 14 * 24 * time.Hour
 
 // markStaleDrafts sets each draft's stale reasons against now. The reasons
-// are a list so a later reason (the code moving under the draft) only
-// appends. A draft with no commit time counts as fresh: git couldn't say, and
+// are a list so markDriftedDrafts (designdrift.go) only appends. A draft with no commit time counts as fresh: git couldn't say, and
 // guessing old would tell someone to retire a design they just merged.
 func markStaleDrafts(plans *planDocsSnapshot, now time.Time) {
 	for i := range plans.docs {

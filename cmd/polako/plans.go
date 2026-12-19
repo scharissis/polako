@@ -100,6 +100,9 @@ type planDocStatus struct {
 	// staleReasons is why a draft wants a look rather than a plan run, set by
 	// markStaleDrafts against status's now. Empty for a fresh draft.
 	staleReasons []string
+	// drift is what moved under a draft since it was measured
+	// (designdrift.go), nil when git couldn't say or it isn't a draft.
+	drift *designDrift
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -623,11 +626,19 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 		if withContainers {
 			header = append(header, "containers", "open children")
 		}
+		// Stale only where needs you says what to do about it: never the
+		// designs README, nor any draft while the search is incomplete.
+		asked := map[string]bool{}
+		for _, p := range draftDocs(plans) {
+			asked[p] = true
+		}
 		rows := make([][]string, 0, len(shown))
 		for _, d := range shown {
 			state := string(d.state)
 			if d.nameTaken {
 				state = "name taken"
+			} else if len(d.staleReasons) > 0 && asked[d.path] {
+				state += ", stale"
 			}
 			row := []string{d.path, state}
 			if withContainers {
@@ -714,6 +725,16 @@ type statusDocPlan struct {
 	// StaleReasons is a stale draft's reasons, the same ones its needs-you
 	// ask joins with "; ".
 	StaleReasons []string `json:"stale_reasons,omitempty"`
+	// Drift is a draft's designDrift, stale or not.
+	Drift *statusDocDrift `json:"drift,omitempty"`
+}
+
+// statusDocDrift is designDrift: pointers as the doc spells them.
+type statusDocDrift struct {
+	Baseline string   `json:"baseline"`
+	Moved    []string `json:"moved"`
+	Gone     []string `json:"gone"`
+	New      []string `json:"new"`
 }
 
 // statusDocGone is a footer naming a document with no matching file on disk,
