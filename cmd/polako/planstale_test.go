@@ -58,23 +58,30 @@ func TestPlanWarnsOnAStaleDraftAndStillRuns(t *testing.T) {
 	}
 }
 
-// -dry-run warns too; a fresh draft, VISION.md and a doc outside
-// docs/designs/ say nothing.
+// -dry-run warns too; a fresh draft, VISION.md, a doc outside docs/designs/
+// and a design with tickets already filed say nothing — those tickets built
+// the files it proposes.
 func TestPlanStaleWarningOnlyForADriftedDraft(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		doc  string
-		warn bool
+		name, doc   string
+		filed, warn bool
 	}{
-		{"docs/designs/stale.md", true},
-		{"./docs/designs/stale.md", true},
-		{"docs/designs/fresh.md", false},
-		{"docs/VISION.md", false},
-		{"notes/stale.md", false},
+		{"stale", "docs/designs/stale.md", false, true},
+		{"dot-slash", "./docs/designs/stale.md", false, true},
+		{"filed", "docs/designs/stale.md", true, false},
+		{"fresh", "docs/designs/fresh.md", false, false},
+		{"vision", "docs/VISION.md", false, false},
+		{"outside", "notes/stale.md", false, false},
 	} {
-		t.Run(tc.doc, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg, _, checkout := planTestConfig(t, &ghState{})
+			st := &ghState{}
+			if tc.filed {
+				st.Issues = map[string]*fakeIssue{"5": {Open: true, Body: "Proposed by polako plan from " +
+					"docs/designs/stale.md @ abc1234 — edit freely; remove the `proposed` label to queue it.\n"}}
+			}
+			cfg, _, checkout := planTestConfig(t, st)
 			commitDrafts(t, checkout)
 			writeDesignFile(t, checkout, "docs/VISION.md")
 			// The same stale text outside docs/designs/ is never judged.
