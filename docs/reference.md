@@ -10,6 +10,9 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 [`plan`](planning.md#planning-a-backlog-unattended-polako-plan), [`health`](planning.md#auditing-repository-health-unattended-polako-health) and [`design`](planning.md#writing-a-design-doc-polako-design) in planning.md,
 [`stats`](run-data.md#reading-it-back-polako-stats), [`update`](install.md#update) and [`setup`](setup.md) beside what they describe.
 
+At a terminal, `polako <verb> -h` leads with examples and the common flags,
+grouped by job; `polako help <verb>` prints every flag in full.
+
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-dir` | `.` | Path to the repository's main checkout. |
@@ -220,7 +223,7 @@ export POLAKO_POST_SUMMARY=1
 
 The name uppercases and swaps `-` for `_`: `-post-summary` reads
 `POLAKO_POST_SUMMARY`. An argument always wins — `-post-summary=false` on
-one run, or `polako work -h` to see the defaults in force. `POLAKO_METRICS`
+one run, or `polako help work` to see the defaults in force. `POLAKO_METRICS`
 covers both halves: where a shift writes, where `stats` reads.
 `-version`/`-dry-run` are deliberately not settable this way — both are
 actions, and leaving one in a profile would silently turn every shift into
