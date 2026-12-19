@@ -68,6 +68,7 @@ type planOptions struct {
 	intakeOptions
 	design    string
 	brief     string
+	retire    string // a design to file a retire issue for, no run (plan_retire.go)
 	milestone string
 	yes       bool // make a reconciliation's changes without asking
 	// maxIssuesExplicit is whether -max-issues came from the flag or the
@@ -122,7 +123,9 @@ func runPlan(ctx context.Context, args []string, in io.Reader, isTTY bool, out i
 	fs.SetOutput(out)
 	var opt planOptions
 	fs.StringVar(&opt.design, "design", "", "path (under -dir) to the design doc to plan from — docs/VISION.md counts")
-	fs.StringVar(&opt.brief, "brief", "", "inline design text, in place of -design; the run files proposed issues from it — exactly one of the two is required")
+	fs.StringVar(&opt.brief, "brief", "", "inline design text, in place of -design; the run files proposed issues from it — exactly one of -design, -brief and -retire is required")
+	fs.StringVar(&opt.retire, "retire", "",
+		"a design doc under docs/designs/ that's done: file the issue that moves it to done/, with no run — the next work shift does the move")
 	fs.StringVar(&opt.milestone, "milestone", "",
 		"batch milestone title, or \"off\" to skip it (default: the design file's name, or for a brief, a title the run picks; "+
 			"for a doc with milestones, one per milestone)")
@@ -130,13 +133,14 @@ func runPlan(ctx context.Context, args []string, in io.Reader, isTTY bool, out i
 		"for a doc with items, make the reconciliation's changes without asking — guesses stay unconfirmed, so their items are neither marked nor filed")
 	registerIntakeFlags(fs, &opt.intakeOptions, planVerb)
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako plan (-design <doc> | -brief \"<text>\") [flags]\n\n"+
+		fmt.Fprint(fs.Output(), "Usage: polako plan (-design <doc> | -brief \"<text>\" | -retire <doc>) [flags]\n\n"+
 			"Propose a curated backlog from a design doc: run the plan-backlog skill\n"+
 			"unattended, filing epics and one-PR issues behind the `proposed` label a human\n"+
 			"lifts to queue the work. Every issue the run creates is normalised to carry\n"+
 			"exactly that label before this exits, and the run is capped at -max-issues.\n\n"+
 			"Already have a doc (a vision doc counts)? Run plan. Only an idea? Run\n"+
-			"`polako design` first.\n\n"+
+			"`polako design` first. A design that's done but won't retire on its own?\n"+
+			"`polako plan -retire <doc>` files the issue that moves it.\n\n"+
 			"`polako plan -dry-run` prints the invocation a run would make and touches nothing.\n\n"+envUsage("MAX_ISSUES=5")+"\nFlags:\n")
 		fs.PrintDefaults()
 	}
@@ -157,6 +161,9 @@ func runPlan(ctx context.Context, args []string, in io.Reader, isTTY bool, out i
 	cfg, err := planConfig(&opt)
 	if err != nil {
 		return err
+	}
+	if opt.retire != "" {
+		return planRetire(ctx, cfg, opt.retire, out)
 	}
 	reconciling, err := planDocHasItems(cfg, opt)
 	if err != nil {
@@ -282,7 +289,16 @@ func proposedNotifyReason(created, epics int) string {
 func planConfig(opt *planOptions) (config, error) {
 	haveDesign := strings.TrimSpace(opt.design) != ""
 	haveBrief := strings.TrimSpace(opt.brief) != ""
+	haveRetire := strings.TrimSpace(opt.retire) != ""
 	switch {
+	case haveRetire && (haveDesign || haveBrief):
+		return config{}, errors.New("-retire files one issue and runs nothing — pass it alone, without -design or -brief")
+	case haveRetire:
+		opt.retire = cleanRefreshPath(opt.retire)
+		if err := retireDocPath(opt.retire); err != nil {
+			return config{}, err
+		}
+		return intakeConfig(&opt.intakeOptions)
 	case haveDesign && haveBrief:
 		return config{}, errors.New("-design and -brief are mutually exclusive — pass a document path or inline text, not both")
 	case !haveDesign && !haveBrief:

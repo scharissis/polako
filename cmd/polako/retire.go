@@ -289,8 +289,7 @@ type ghLabelsV struct {
 // `proposed`: the shift's own -label, when it has one, is the operator's
 // opt-in, and the PR is still one a human merges.
 func fileRetireIssue(ctx context.Context, cfg config, doc string, container int) (int, error) {
-	title := fmt.Sprintf("docs: move %s to done/ — every issue it proposed is closed", doc)
-	args := []string{"issue", "create", "--title", title, "--body", retireIssueBody(doc, container)}
+	args := []string{"issue", "create", "--title", retireIssueTitle(doc), "--body", retireIssueBody(doc, container)}
 	if cfg.label != "" {
 		args = append(args, "--label", cfg.label)
 	}
@@ -316,11 +315,22 @@ func issueNumberFromCreateOutput(raw []byte) (int, error) {
 	return n, nil
 }
 
+// retireIssueTitle is the title every retire issue is filed under, by the
+// sweep or by `plan -retire`.
+func retireIssueTitle(doc string) string {
+	return fmt.Sprintf("docs: move %s to done/ — every issue it proposed is closed", doc)
+}
+
 // retireIssueBody is fixed wording built from the document's path alone, plus
 // the epic that closed when there was one. It ends with the marker and the
 // same footer the document's proposals carry, so the next sweep groups it
 // with the document and files nothing.
 func retireIssueBody(doc string, container int) string {
+	return retireIssueBodyBy(doc, container, "work")
+}
+
+// retireIssueBodyBy is retireIssueBody naming the verb that filed it.
+func retireIssueBodyBy(doc string, container int, verb string) string {
 	done := planDocsDoneDir + "/" + strings.TrimPrefix(doc, planDocsDir+"/")
 	why := ""
 	if container != 0 {
@@ -328,6 +338,6 @@ func retireIssueBody(doc string, container int) string {
 	}
 	return fmt.Sprintf("Every issue proposed from %s is closed%s. Move the document, "+
 		"unchanged: `git mv %s %s`, then fix any inbound links. Behaviour it describes that is now "+
-		"true belongs in `docs/` proper. Nothing is deleted.\n\n%s\n%s%s — filed by polako work; edit freely.",
-		doc, why, doc, done, retireMarker, planFooterPrefix, doc)
+		"true belongs in `docs/` proper. Nothing is deleted.\n\n%s\n%s%s — filed by polako %s; edit freely.",
+		doc, why, doc, done, retireMarker, planFooterPrefix, doc, verb)
 }

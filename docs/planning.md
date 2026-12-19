@@ -63,6 +63,7 @@ polako plan -design docs/VISION.md            # the real thing
 | --- | --- | --- |
 | `-design` | *(none)* | Path, resolved under `-dir`, to the design doc to plan from — `docs/VISION.md` for the long-range one, `docs/designs/<topic>.md` for a single batch. Exactly one of `-design` / `-brief` is required — never a does-the-file-exist guess, so a typo fails loudly. |
 | `-brief` | *(none)* | Inline design text in place of `-design`; the run files proposed issues straight from it, no design doc in between. E.g. `-brief "a CLI that renames photos by EXIF date"` — the greenfield story, same trust tier as a doc. Past ~2000 characters, put it in a file. |
+| `-retire` | *(none)* | A design doc directly under `docs/designs/` that's done: file the issue that moves it to `done/`, with no run — see [Retiring a design by hand](#retiring-a-design-by-hand--retire). Takes the place of `-design` and `-brief`. `POLAKO_RETIRE` is ignored. |
 | `-focus` | *(none)* | Free-text steer for the run, e.g. `-focus "only the observability section"`. |
 | `-milestone` | *(derived)* | Batch milestone title, created idempotently and attached to every issue the run files by the label pass. With `-design`, defaults to the design file's name, created at preflight. With `-brief`, the run names it: the skill's report ends `Milestone: <2–5 words>` summing up the batch, and the milestone is created after the run, capped at 50 characters. No such line falls back to the brief itself, capped the same way and cut at a word boundary. `-milestone off` skips the milestone entirely. A doc with milestones gets one GitHub milestone per milestone instead, unless this names a batch: [reconcile.md](reconcile.md). |
 | `-yes` | `false` | For a doc with items: make the reconciliation's changes without asking. Guessed matches stay unconfirmed, so their items are neither marked nor filed. Without it, and with no terminal, plan refuses to change anything. |
@@ -76,6 +77,33 @@ polako plan -design docs/VISION.md            # the real thing
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"plan"` record the run writes, or `off`. Same meaning and default as `polako work`'s. |
 | `-run-tag` | *(none)* | Label recorded with the `plan` record, so one batch's plan run can be compared against another. `stats` skips plan records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs). |
 | `-notify` | *(none)* | Command run when the plan run finishes with proposals to curate — the [`proposed` event](reference.md#being-told-when-it-needs-you--notify). Checked at preflight like `polako work`'s. |
+
+### Retiring a design by hand: `-retire`
+
+A `work` shift files a retire issue for a finished design on its own
+([plan-conventions.md](designs/done/plan-conventions.md#retire-on-close-garbage-collection)),
+but it skips some on purpose: every ticket closed as not planned, none
+carrying the gate label, only untrusted footers, or a doc planned by hand
+with no footers. You can make that call, and a hand `git mv` is the wrong
+way to: typed in `-dir` it authors in the mirror, and committed to main it
+skips the PR. Instead:
+
+```bash
+polako plan -retire docs/designs/foo.md -dry-run   # prints the issue
+polako plan -retire docs/designs/foo.md            # files it
+```
+
+It files the same issue the sweep would, labelled with the repo's marked
+gate label, and the next `polako work` shift does the move behind a PR you
+merge. No claude run, no `proposed`: naming the doc is the opt-in. It
+refuses, saying why, when the doc isn't directly under `docs/designs/`, is
+the README, is already in `done/`, isn't on origin's default branch (it
+fetches first, and reads origin, not whatever `-dir` has checked out),
+shares its name with a doc in `done/`, already has a retire issue (open or
+closed: a closed one is someone saying no), still has an open issue naming
+it by footer or by link, or has an open `design -refresh` request.
+Two marked gate labels refuse too; none files it unlabelled and says to add
+one.
 
 ## Auditing repository health unattended: `polako health`
 

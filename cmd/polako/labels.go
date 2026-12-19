@@ -143,11 +143,25 @@ func labelExists(ctx context.Context, cfg config, name string) (bool, error) {
 // for a plugin id it can't disambiguate. ambiguous distinguishes the two so
 // a caller can say which happened.
 func markedGateLabel(ctx context.Context, cfg config) (name string, ambiguous bool, err error) {
+	matches, err := markedGateLabels(ctx, cfg)
+	switch {
+	case err != nil:
+		return "", false, err
+	case len(matches) == 1:
+		return matches[0], false, nil
+	default:
+		return "", len(matches) > 1, nil
+	}
+}
+
+// markedGateLabels is every label carrying the marker, for a caller that
+// refuses an ambiguous repo by naming them (`plan -retire`).
+func markedGateLabels(ctx context.Context, cfg config) ([]string, error) {
 	out, err := retryRead(ctx, cfg, "listing labels", func() ([]byte, error) {
 		return gh(ctx, cfg, "api", "repos/{owner}/{repo}/labels?per_page=100", "--paginate")
 	})
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	// Page by page, for the reason issueComments gives: one merged array or
 	// several back-to-back is gh's business.
@@ -158,7 +172,7 @@ func markedGateLabel(ctx context.Context, cfg config) (name string, ambiguous bo
 		if err := dec.Decode(&page); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return "", false, fmt.Errorf("parsing labels: %w", err)
+			return nil, fmt.Errorf("parsing labels: %w", err)
 		}
 		for _, l := range page {
 			if l.Description == gateLabelDescription {
@@ -166,14 +180,7 @@ func markedGateLabel(ctx context.Context, cfg config) (name string, ambiguous bo
 			}
 		}
 	}
-	switch len(matches) {
-	case 0:
-		return "", false, nil
-	case 1:
-		return matches[0], false, nil
-	default:
-		return "", true, nil
-	}
+	return matches, nil
 }
 
 // ensureLabelMarked stamps gateLabelDescription onto an existing label —

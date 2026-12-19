@@ -118,6 +118,13 @@ looks finished. And a plan that shipped through hand-filed issues without the
 footer never retires: those issues move its state in `status`, but retire
 reads footers alone.
 
+For those, and for a design the sweep skips on trust or label, a person
+files the same issue by hand: `polako plan -retire docs/designs/foo.md`
+(issue #911, `plan_retire.go`). The trust rule doesn't apply there, since
+the operator picked the doc and no footer decides anything. It still files
+once per doc, refuses while an issue naming the doc is open, and carries
+the marked gate label, never `proposed`.
+
 ## Work items
 
 Each is one PR. Order matters only where noted.
