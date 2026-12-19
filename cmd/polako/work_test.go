@@ -1746,6 +1746,15 @@ func listIssues(st *ghState, label, author, fields string) (out string, changed 
 		if strings.Contains(fields, "updatedAt") && is.UpdatedAt != "" {
 			row += fmt.Sprintf(`,"updatedAt":%q`, is.UpdatedAt)
 		}
+		if strings.Contains(fields, "title") && is.Title != "" {
+			// The summary's, the footer's and status's titles. JSON-encoded,
+			// not %q: a test title carries escapes Go writes as \x1b.
+			title, _ := json.Marshal(is.Title)
+			row += `,"title":` + string(title)
+		}
+		if strings.Contains(fields, "url") {
+			row += fmt.Sprintf(`,"url":"https://example.invalid/issues/%d"`, n)
+		}
 		if strings.Contains(fields, "assignees") {
 			var as []string
 			for _, a := range slices.Sorted(slices.Values(is.Assignees)) {

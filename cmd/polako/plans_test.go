@@ -462,7 +462,7 @@ func TestRenderStatusAndJSONIncludePlanDocuments(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	for _, want := range []string{"design docs", "docs/designs/backlog-fill.md", "active"} {
+	for _, want := range []string{"Design docs", "docs/designs/backlog-fill.md", "active"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report missing %q:\n%s", want, out.String())
 		}
@@ -539,7 +539,7 @@ func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}
 	got := needsYou(snap)
-	if want := "needs you\n  - move docs/designs/shipped.md to docs/designs/done/ and fix inbound links (every issue closed):\n" +
+	if want := "Needs you\n  - Move docs/designs/shipped.md to docs/designs/done/ and fix inbound links (every issue closed):\n" +
 		"      git mv docs/designs/shipped.md docs/designs/done/"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}

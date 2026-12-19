@@ -359,6 +359,19 @@ type report struct {
 	// tty is stdout being a terminal, apart from style: NO_COLOR turns the
 	// colour off, not a layout meant for a person (setup's checklist).
 	tty bool
+	// links turns PR and issue numbers into OSC 8 links (termlinks.go). Set
+	// only at status's dispatch, never by newReport, so no test's result
+	// depends on the terminal it runs in.
+	links bool
+}
+
+// mark prefixes s with mark on a terminal and leaves it alone in a pipe,
+// whose words must not change shape under a script reading it.
+func (r report) mark(mark, s string) string {
+	if !r.tty {
+		return s
+	}
+	return mark + " " + s
 }
 
 func newReport(tty bool) report {
@@ -394,9 +407,11 @@ var attentionMarkers = []string{"failing", "changes requested", "parked", "propo
 // "parked" row label gets the same yellow a "not read" value cell does.
 // Centralised here rather than decided per call site, which is what lets
 // the stats and status renderers pass plain strings and never think about colour.
+// Case-blind, so status's sentence-case "Parked" row label still lights up.
 func (r report) cell(s string) string {
+	lower := strings.ToLower(s)
 	for _, m := range attentionMarkers {
-		if strings.Contains(s, m) {
+		if strings.Contains(lower, m) {
 			return r.style.wrap("\x1b[33m", s)
 		}
 	}

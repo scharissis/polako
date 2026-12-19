@@ -13,8 +13,8 @@ func TestNeedsYouGroupsDraftsUnderOneAsk(t *testing.T) {
 		{path: "docs/designs/reconcile.md", state: planDraft, committed: 100},
 		{path: "docs/designs/dependabot.md", state: planDraft, committed: 300},
 	}}}
-	want := "needs you\n" +
-		"  - propose tickets from these drafts, one run each, newest first:\n" +
+	want := "Needs you\n" +
+		"  - Propose tickets from these drafts, one run each, newest first:\n" +
 		"      polako plan -design docs/designs/dependabot.md\n" +
 		"      polako plan -design docs/designs/reconcile.md"
 	if got := needsYou(snap); got != want {
@@ -51,18 +51,23 @@ func TestNeedsYouCommandsPasteAsPrinted(t *testing.T) {
 	}
 }
 
-// On a terminal the commands get their own colour and nothing else in the
-// block changes; -json carries each ask flat, its commands in backticks.
+// On a terminal the commands get their own colour and the bullets turn to →;
+// -json carries each ask flat, its commands in backticks, in its own lower
+// case.
 func TestNeedsYouStylesCommandsAndFlattensForJSON(t *testing.T) {
 	t.Parallel()
 	asks := []needsYouAsk{{say: "reply on #3"}, designResumeHint(8)}
 	got := formatNeedsYou(asks, report{style: styler{on: true}})
-	want := "\x1b[1mneeds you\x1b[0m\n" +
-		"  - reply on #3\n" +
-		"  - reply on #8 — the next polako work shift picks it up, or resume it now:\n" +
+	want := "\x1b[1mNeeds you\x1b[0m\n" +
+		"  - Reply on #3\n" +
+		"  - Reply on #8 — the next polako work shift picks it up, or resume it now:\n" +
 		"      \x1b[36mpolako design -issue 8\x1b[0m"
 	if got != want {
 		t.Errorf("formatNeedsYou = %q, want %q", got, want)
+	}
+	got = formatNeedsYou(asks, report{style: styler{on: true}, tty: true})
+	if want := "\x1b[1mNeeds you\x1b[0m\n  \x1b[36m→\x1b[0m Reply on #3\n"; !strings.HasPrefix(got, want) {
+		t.Errorf("on a TTY formatNeedsYou = %q, want it to start %q", got, want)
 	}
 	flat := needsYouFlat(asks)
 	if want := "reply on #8 — the next polako work shift picks it up, or resume it now: `polako design -issue 8`"; flat[1] != want {

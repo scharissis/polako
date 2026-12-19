@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary statsSummary, opt statsOptions) {
@@ -435,6 +436,17 @@ func printRunTable(w io.Writer, rpt report, ds dataset) {
 // --- plain aligned text ---
 
 func printPairs(w io.Writer, rpt report, title string, pairs [][2]string) {
+	printPairsWith(w, rpt, title, pairs, nil)
+}
+
+// printPairsWith is printPairs with decorate applied to each value after it
+// is styled, so what decorate adds — status's issue titles — never decides
+// a row's colour: a title is anyone's to write, and "Fix failing test" must
+// not turn a ready row yellow.
+func printPairsWith(w io.Writer, rpt report, title string, pairs [][2]string, decorate func(string) string) {
+	if decorate == nil {
+		decorate = func(s string) string { return s }
+	}
 	if len(pairs) == 0 {
 		return
 	}
@@ -447,7 +459,7 @@ func printPairs(w io.Writer, rpt report, title string, pairs [][2]string) {
 		// before %-*s pads it would make the escape bytes count toward the
 		// width and misalign every row behind it.
 		label := rpt.cell(fmt.Sprintf("%-*s", width, p[0]))
-		fmt.Fprintf(w, "  %s  %s\n", label, rpt.cell(p[1]))
+		fmt.Fprintf(w, "  %s  %s\n", label, decorate(rpt.cell(p[1])))
 	}
 }
 
@@ -467,6 +479,16 @@ func pairWidth(pairs [][2]string) int {
 // things, everything after them is a number, and a column of dollars only
 // reads as a column when it is right-aligned.
 func printTable(w io.Writer, rpt report, title string, header []string, rows [][]string, left int) {
+	printTableWith(w, rpt, title, header, rows, left, nil)
+}
+
+// printTableWith is printTable with decorate applied to each body cell after
+// padding and styling, for bytes that take no room on screen — an OSC 8 link
+// around a number — and so must not count toward a column's width. Widths
+// are runes, not bytes, because fmt pads by runes: a ✓ or a — counted as
+// three bytes would leave its column short.
+func printTableWith(w io.Writer, rpt report, title string, header []string, rows [][]string, left int,
+	decorate func(row, col int, cell string) string) {
 	fmt.Fprintf(w, "\n%s\n", rpt.bold(title))
 	if len(rows) == 0 {
 		fmt.Fprintln(w, "  (no runs in this window to break down)")
@@ -474,14 +496,14 @@ func printTable(w io.Writer, rpt report, title string, header []string, rows [][
 	}
 	widths := make([]int, len(header))
 	for i, h := range header {
-		widths[i] = len(h)
+		widths[i] = utf8.RuneCountInString(h)
 	}
 	for _, row := range rows {
 		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
 		}
 	}
-	line := func(cells []string, style func(string) string) {
+	line := func(r int, cells []string, style func(string) string) {
 		var b strings.Builder
 		for i, cell := range cells {
 			b.WriteString("  ")
@@ -497,13 +519,21 @@ func printTable(w io.Writer, rpt report, title string, header []string, rows [][
 				// line after the fact would miss padding a style wrapped.
 				padded = strings.TrimRight(padded, " ")
 			}
-			b.WriteString(style(padded))
+			styled := style(padded)
+			if decorate != nil && r >= 0 {
+				// Around the cell's text only where its padding shows, so
+				// that padding isn't underlined as part of a link. A
+				// coloured cell ends in a reset code and is wrapped whole.
+				text := strings.TrimRight(styled, " ")
+				styled = decorate(r, i, text) + styled[len(text):]
+			}
+			b.WriteString(styled)
 		}
 		fmt.Fprintln(w, b.String())
 	}
-	line(header, rpt.dim)
-	for _, row := range rows {
-		line(row, rpt.cell)
+	line(-1, header, rpt.dim)
+	for r, row := range rows {
+		line(r, row, rpt.cell)
 	}
 }
 

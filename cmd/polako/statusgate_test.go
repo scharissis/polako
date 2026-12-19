@@ -105,9 +105,9 @@ func TestGatedStatusKeepsProposalsAndOutsideIssues(t *testing.T) {
 	renderStatus(&out, report{}, cfg, snap)
 	printed := out.String()
 	for _, want := range []string{
-		"proposed          3 issues — #6, #7, #14, labelled proposed",
-		"outside the gate  2 issues — #3, #13",
-		"  - curate #6 (drop proposed to queue them)\n  - curate #7, #14 (drop proposed, add ready)",
+		"Proposed          3 issues — #6, #7, #14, labelled proposed",
+		"Outside the gate  2 issues — #3, #13",
+		"  - Curate #6 (drop proposed to queue them)\n  - Curate #7, #14 (drop proposed, add ready)",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
@@ -155,7 +155,7 @@ func TestGatedStatusDoesNotCallOutsideIssuesCleared(t *testing.T) {
 	if strings.Contains(printed, "backlog cleared") {
 		t.Errorf("an open issue outside the gate is not a cleared backlog:\n%s", printed)
 	}
-	if want := "next              nothing — every open issue is outside the gate"; !strings.Contains(printed, want) {
+	if want := "Next              Nothing — every open issue is outside the gate"; !strings.Contains(printed, want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 	}
 }
@@ -179,7 +179,7 @@ func TestGatedStatusDoesNotCallOutsideHoldsCleared(t *testing.T) {
 	if strings.Contains(printed, "backlog cleared") || strings.Contains(printed, "no open issue at all") {
 		t.Errorf("open issues outside the gate are not a cleared backlog:\n%s", printed)
 	}
-	if want := "nothing — every open issue is outside the gate"; !strings.Contains(printed, want) {
+	if want := "Nothing — every open issue is outside the gate"; !strings.Contains(printed, want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 	}
 }

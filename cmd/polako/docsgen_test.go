@@ -111,7 +111,10 @@ func TestDocsGeneratedBlocksAreCurrent(t *testing.T) {
 
 func TestDocsGeneratedPicturesAreCurrent(t *testing.T) {
 	t.Parallel()
-	styled := renderFixtureStatus(t, readmeStatusFixture, report{style: styler{on: true}})
+	// A terminal, so the picture shows the marks a person sees, but no links:
+	// an SVG has nowhere to click, and the URL column is what a reader of the
+	// docs needs to see is there.
+	styled := renderFixtureStatus(t, readmeStatusFixture, report{style: styler{on: true}, tty: true})
 	for _, p := range docsPictures {
 		want := terminalSVG("your-repo", "polako status", styled, p.palette)
 		old, _ := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(p.path)))
@@ -222,14 +225,14 @@ func verbsBlock(t *testing.T) string {
 func readmeStatusFixture() (*ghState, string) {
 	return &ghState{
 		Issues: map[string]*fakeIssue{
-			"5":  {Open: true, Labels: []string{needsHumanLabel}},
-			"9":  {Open: true, Labels: []string{awaitingAnswerLabel}, Comments: 2, CommentedAt: statusNow.Add(-26 * time.Hour).Format(time.RFC3339)},
-			"14": {Open: true},
-			"19": {Open: true},
-			"23": {Open: true},
-			"27": {Open: true, Labels: []string{proposedLabel}},
-			"28": {Open: true, Labels: []string{proposedLabel}},
-			"31": {Open: true, BlockedBy: []int{23}},
+			"5":  {Open: true, Labels: []string{needsHumanLabel}, Title: "Cache avatars"},
+			"9":  {Open: true, Labels: []string{awaitingAnswerLabel}, Comments: 2, CommentedAt: statusNow.Add(-26 * time.Hour).Format(time.RFC3339), Title: "Dark mode"},
+			"14": {Open: true, Title: "Retry webhook sends on 5xx"},
+			"19": {Open: true, Title: "Paginate search"},
+			"23": {Open: true, Title: "Rate-limit login"},
+			"27": {Open: true, Labels: []string{proposedLabel}, Title: "Split config.go"},
+			"28": {Open: true, Labels: []string{proposedLabel}, Title: "Drop Go 1.22"},
+			"31": {Open: true, BlockedBy: []int{23}, Title: "Lock out after 5 tries"},
 		},
 		PRs: map[string]*fakePR{
 			"issue-14": {Number: 61, State: "OPEN", Mergeable: "MERGEABLE", Checks: []string{"SUCCESS"},
@@ -246,16 +249,17 @@ func referenceStatusFixture() (*ghState, string) {
 	return &ghState{
 		Issues: map[string]*fakeIssue{
 			"5": {Open: true, Labels: []string{needsHumanLabel}, UpdatedAt: quiet(12 * 24 * time.Hour), Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(5, "the run was refused `Bash(echo:*)`", []string{"Bash(echo:*)"}, parkPermission)}},
-			"9":  {Open: true, Labels: []string{awaitingAnswerLabel}, Comments: 2, CommentedAt: quiet(26 * time.Hour)},
-			"12": {Open: true, SubIssues: 5, SubIssuesCompleted: 2},
-			"14": {Open: true, Labels: []string{"model:opus", "effort:high"}},
-			"19": {Open: true},
-			"23": {Open: true},
-			"27": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour)},
-			"28": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour)},
-			"31": {Open: true, Labels: []string{designLabel}},
-			"33": {Open: true, Labels: []string{"effort:max"}, BlockedBy: []int{23}},
+				Bodies: map[int]string{1: parkCommentBody(5, "the run was refused `Bash(echo:*)`", []string{"Bash(echo:*)"}, parkPermission)},
+				Title:  "Cache avatars"},
+			"9":  {Open: true, Labels: []string{awaitingAnswerLabel}, Comments: 2, CommentedAt: quiet(26 * time.Hour), Title: "Dark mode"},
+			"12": {Open: true, SubIssues: 5, SubIssuesCompleted: 2, Title: "Search v2"},
+			"14": {Open: true, Labels: []string{"model:opus", "effort:high"}, Title: "Retry webhook sends on 5xx"},
+			"19": {Open: true, Title: "Paginate search"},
+			"23": {Open: true, Title: "Rate-limit login"},
+			"27": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour), Title: "Split config.go"},
+			"28": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour), Title: "Drop Go 1.22"},
+			"31": {Open: true, Labels: []string{designLabel}, Title: "Plugin API"},
+			"33": {Open: true, Labels: []string{"effort:max"}, BlockedBy: []int{23}, Title: "Lock out after 5 tries"},
 		},
 		PRs: map[string]*fakePR{
 			"issue-14": {Number: 61, State: "OPEN", Mergeable: "MERGEABLE", Checks: []string{"test-linux:SUCCESS", "test-mac:FAILURE"},

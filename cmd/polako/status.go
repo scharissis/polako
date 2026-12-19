@@ -27,10 +27,12 @@ package main
 //     starting now would do next — which is the same thing a running drain is
 //     already doing.
 //
-// It also prints no issue, PR or comment text: numbers, branches, labels and
-// states only. That is what an operator needs in order to decide where to go
-// next, and it keeps attacker-controllable text — on any repo that accepts
-// issues from outside the team — out of the terminal it lands in.
+// The one piece of issue text it prints is each open issue's title, after its
+// number in the text report (statustext.go) — never in -json, and never a
+// body, comment or PR text. A title is attacker-controllable on any repo that
+// accepts issues from outside the team, so it reaches the screen only through
+// cleanTitle (title.go): no escape sequence, control or bidi character, cut
+// to one short line.
 
 import (
 	"context"
