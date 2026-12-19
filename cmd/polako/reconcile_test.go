@@ -303,13 +303,13 @@ func TestStatusDesignReadsGitHubAndTheCheckout(t *testing.T) {
 
 	res := reconcile(in)
 	var out strings.Builder
-	renderRecon(&out, report{}, cfg.repo, res)
+	renderRecon(&out, report{}, cfg.repo, res, false)
 	printed := out.String()
 	for _, want := range []string{
 		"docs/VISION.md (VISION) @ " + headSHA + " — 12 items: 1 in progress, 1 parked, 3 queued, 5 done, 1 dropped, 1 missing",
 		"M9   explain command",
 		"stub cmd/app/main.go:3",
-		"? is a guess, 5 in all",
+		"#4?, #8?, #9?, #13? are guesses: no marker ties them to their items, so plan matched them by title or by their own words.\n",
 		"markers for items the doc no longer has: #15 (M30)",
 	} {
 		if !strings.Contains(printed, want) {

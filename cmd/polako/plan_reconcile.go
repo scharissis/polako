@@ -62,10 +62,11 @@ func planReconcile(ctx context.Context, cfg config, opt planOptions, in io.Reade
 		return err
 	}
 	res := reconcile(rin)
-	renderRecon(out, report{}, cfg.repo, res)
-
 	mode := reconMilestones(opt)
 	guessed := guessedRows(res)
+	asking := len(guessed) > 0 && !opt.dryRun && !opt.yes && isTTY
+	renderRecon(out, report{}, cfg.repo, res, asking)
+
 	if opt.dryRun {
 		// A dry run asks nothing, so it shows what a run would change if the
 		// operator confirmed every guess — the common answer, and the one
@@ -201,8 +202,10 @@ func appliedLine(a reconApplied) string {
 // askGuesses puts each guessed match to the operator. This is the one place
 // polako prints issue text to the terminal: the operator can't confirm a
 // match without seeing what the issue is called. Titles are cleaned of
-// control characters and clipped first. The table's footnote has just said
-// what a guess is, so the list says only what it adds.
+// control characters and capped first. The table's footnote has just said
+// what a guess is, so the list says only what it adds: the item's full first
+// line over the issue's state and title, both long enough to judge the match
+// without leaving the terminal.
 //
 // The answer: y confirms them all; n or nothing confirms none, which leaves
 // those items alone this run; naming items says which are wrong — "M13"
@@ -212,10 +215,17 @@ func appliedLine(a reconApplied) string {
 // sample ID: any real-looking one is some doc's real row, and reads as a
 // hint that its guess is wrong.
 func askGuesses(out io.Writer, scan *bufio.Scanner, res reconResult, guessed []reconRow, byNumber map[int]reconIssue) (confirmed map[int][]string, rejected map[string][]int) {
-	fmt.Fprint(out, "\nThe guesses, with each issue's title:\n")
+	fmt.Fprint(out, "\nThe guesses — is each issue really its item?\n")
 	for _, r := range guessed {
 		p, _ := r.primary()
-		fmt.Fprintf(out, "  %-5s #%-5d %s\n", r.item.id, p.issue, cleanTitle(byNumber[p.issue].Title))
+		is := byNumber[p.issue]
+		state := "closed"
+		if is.open() {
+			state = "open"
+		}
+		first, _, _ := strings.Cut(r.item.text, "\n")
+		fmt.Fprintf(out, "  %-5s %s\n", r.item.id, clipRunes(strings.TrimSpace(plainItemText(first)), guessTitleMax))
+		fmt.Fprintf(out, "  %-5s #%d (%s) %s\n", "", p.issue, state, cleanTitle(is.Title))
 	}
 	for tries := 0; tries < 3; tries++ {
 		fmt.Fprint(out, "Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N] ")
@@ -315,9 +325,13 @@ func guessIDs(rows []reconRow) string {
 	return strings.Join(ids, ", ")
 }
 
+// guessTitleMax caps each line of the guess list. GitHub allows 256-rune
+// titles; past 200 the line has stopped helping anyone judge a match.
+const guessTitleMax = 200
+
 // cleanTitle readies an issue title for the terminal: no control
 // characters, which could move the cursor or recolour what follows, one
-// space between words, and clipped.
+// space between words, and capped.
 func cleanTitle(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -325,7 +339,7 @@ func cleanTitle(s string) string {
 		}
 		return r
 	}, s)
-	return clipRunes(strings.Join(strings.Fields(s), " "), 70)
+	return clipRunes(strings.Join(strings.Fields(s), " "), guessTitleMax)
 }
 
 // planCreateItems files the missing items: one plan-backlog run handed the
