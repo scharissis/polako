@@ -578,7 +578,10 @@ don't post again, and stop.
    what: a README's "Learn more" table, a docs index, its CLAUDE.md. Touch
    the README only to fix a line the change made false. If the repo checks
    generated docs and that check fails, run the update command its own
-   instructions name and commit what it rewrote. A change with no user-facing
+   instructions name and commit what it rewrote — aimed at `<worktree>` by
+   path, like everything else here (`go -C <worktree> test ...` or the
+   ecosystem's own equivalent), never from cwd, which would rewrite the
+   main checkout's copy instead. A change with no user-facing
    surface skips this.
    If this run's own commits changed a shipped skill file
    (`skills/*/SKILL.md`) and the repo has an `evals/run.sh`, run the eval
