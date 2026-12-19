@@ -128,10 +128,11 @@ workflow says so in a comment on the PR and leaves it to you.
    moved and a session listing the skill, all against a throwaway
    `CLAUDE_CONFIG_DIR` so no machine moves onto the release early (it runs
    [`smoke.sh`](../scripts/smoke.sh); `./scripts/smoke.sh` asks the same
-   questions from a checkout). The PR's body is a few lines unless skill
+   questions from a checkout). The PR's body says what merging does, the
+   release's changelog folded under a *What's in X.Y.Z* line, and, when skill
    files (`skills/`, tests aside) changed since the release installs resolve
-   to now; if they did, it asks for the one check no workflow can make for you:
-   one real issue driven through the release — see
+   to now, a line per file naming the PR that changed it and the verb that
+   runs it, for the one check no workflow can make for you — see
    [Smoke-testing the skill](#smoke-testing-the-skill). An unchanged
    `skills/` is no proof on its own, since a binary change can break a run
    too.
@@ -215,7 +216,11 @@ checklist below fails for the opposite reason:
 go install github.com/scharissis/polako/cmd/polako@latest
 ```
 
-Then run one issue, watched rather than unattended:
+Then run the skill that changed, watched rather than unattended. The publish
+PR's body names the verb for each changed file: `polako work -once` for
+`implement-issue`, `polako design` for `design-plan`, `polako plan` for
+`plan-backlog` and `polako health` for `review-health`. Each verb's own page
+says what a good run leaves behind. For `implement-issue`, run one issue:
 
 ```bash
 polako work -once
@@ -245,9 +250,8 @@ claude plugin uninstall polako && claude plugin marketplace remove scharissis
 claude plugin marketplace add scharissis/polako && claude plugin install polako@scharissis
 ```
 
-Then say in the publish PR's body which issue you drove. If the backlog is
-empty at release time, say **that** instead — "the skill half went
-unexercised" is worth recording rather than leaving to be inferred from
+A comment on the publish PR saying what you ran, or that you didn't, is worth
+leaving: "the skill went untried" is better recorded than inferred from
 silence.
 
 ## What to bump
