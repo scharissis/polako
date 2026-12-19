@@ -12,6 +12,10 @@ import (
 // can't die on its first gh call an hour after being started.
 func preflight(ctx context.Context, cfg *config) error {
 	if err := preflightShared(ctx, cfg, func(visibility string) error { return workGates(ctx, cfg, visibility) }); err != nil {
+		// A shift refused by a later gate isn't working the queue, so it
+		// mustn't hold the queue against the shift the operator starts next.
+		cfg.queueLock.Close()
+		cfg.queueLock = nil
 		return err
 	}
 	cfg.logf("%s", startupHeader(polakoVersion(), cfg.repo, queueScope(cfg.label), cfg.skill, cfg.poll))
@@ -23,6 +27,11 @@ func preflight(ctx context.Context, cfg *config) error {
 // a queue: the public-repo and -label gates, and the label a queued run's
 // questions are flagged with.
 func workGates(ctx context.Context, cfg *config, visibility string) error {
+	// First, before any gate that costs a gh call: a second shift on this
+	// queue is refused whatever else is true.
+	if err := workQueueLock(ctx, cfg); err != nil {
+		return err
+	}
 	// A dry run may still look past either gate below: it runs nothing and
 	// writes nothing, and seeing what a real run would refuse is how an
 	// operator decides what to change. refuseOrNote is that one carve-out,

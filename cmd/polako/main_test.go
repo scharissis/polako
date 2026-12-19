@@ -108,6 +108,9 @@ func TestMain(m *testing.M) {
 		recordFakeArgs()
 		os.Exit(fakeGo(os.Args[1:]))
 	}
+	if dir := os.Getenv(fakeLockHolderEnv); dir != "" {
+		os.Exit(fakeLockHolder(dir, os.Getenv(fakeLockHolderLabelEnv)))
+	}
 	if mode := os.Getenv(fakeClaudeEnv); mode != "" {
 		// Here rather than inside fakeClaude, which recurses: a mode that
 		// delegates to another must still count as the one invocation it is.

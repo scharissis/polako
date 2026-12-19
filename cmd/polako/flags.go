@@ -18,7 +18,10 @@ import (
 )
 
 type config struct {
-	dir       string
+	dir string
+	// queueLock is work's held queue lock (queuelock.go), nil when none was
+	// taken. run releases it; the process ending releases it too.
+	queueLock *queueLock
 	claudeBin string
 	// ghBin is a test seam, not an interface: the suite is hermetic and never
 	// calls a real gh, but the drain loop is mostly GitHub bookkeeping and is

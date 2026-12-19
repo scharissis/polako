@@ -32,8 +32,14 @@ in the PR body rather than doing it quietly.
   breaks it. The guarantee is per run, not per repo: an operator who starts a
   second `work` with a disjoint `-label` is trading it, on purpose, for
   priority or throughput, and pays at most a remediation run — so nothing in
-  the binary locks, refuses or waits on another run's PR. Keep the labels
-  disjoint; that is the one rule. With claims on (`claims.go`,
+  the binary refuses or waits on another run's PR. Keep the labels
+  disjoint; that is the one rule, and in one checkout the binary holds it
+  (issue #889, `queuelock.go`): `work` takes an OS file lock per queue
+  under the git common dir at preflight, and a second `work` whose queue
+  overlaps — the same label, or either side unfiltered — refuses, naming
+  the holder. The lock dies with the process and is never state; the
+  holder's line in it feeds only the refusal message. Disjoint labels are
+  untouched, and two clones or two machines aren't covered. With claims on (`claims.go`,
   `docs/teams.md`) it is one issue at a time *per person*: each shift skips
   issues someone else holds (`claimqueue.go`) and works its own first, so
   several people's PRs can be open at once and can conflict — the same
@@ -82,6 +88,9 @@ in the PR body rather than doing it quietly.
   rules apply: nothing reads it back, deleting it mid-drain changes nothing,
   it never leaves the machine, no exception — and a read from it anywhere in
   the binary is the same design error as a read from the records.
+  The queue lock file (`queuelock.go`) is not a third artifact: what it
+  holds is the OS lock, which dies with the process. Its one line names
+  the holder for the refusal message and decides nothing.
 - **What leaves the machine is named here.** `-post-summary`
   is one. `-remote` is the second, re-armed on issue #471 against #52's own
   argument: destination is the operator's own claude.ai account (already
