@@ -133,11 +133,16 @@ exit summary names it, under the epic that triggered it if one did:
 **A ready issue with an open `blockedBy` dependency is put down for this
 pass**, flagged by the same listing call that flags a container. Nothing is
 written anywhere — the next listing that finds the blocker closed hands the
-issue back to ready. The log names what it's waiting on:
+issue back to ready. The shift log names it once per pass; the terminal
+only does when nothing else is left to work:
 
 ```
-issue #171 blocked by #170 — skipping this pass
+Nothing left to work — held back: #171 (behind #170)
 ```
+
+That ends the shift as stuck, not cleared, and notifies the same way a
+park does: every blocker it names is parked, proposed, a design request,
+someone else's or outside `-label`, so a human has to move it.
 
 A blocker outside `-label`'s scope still blocks while open, and two issues
 blocking each other are both put down without a hang. This holds when

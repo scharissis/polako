@@ -6,6 +6,7 @@ package main
 // impersonates `claude`: no network, no gh installed, no shell scripts.
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -5252,11 +5253,14 @@ func TestDrainDoesNotCloseAFinishedContainerOutsideLabelScope(t *testing.T) {
 }
 
 // A held-back issue does not hold the queue: the drain works the issue behind
-// it instead, names the blocker once per pass, and never touches the
-// held-back issue itself — no comment, no label, no PR.
+// it instead and never touches the held-back issue itself — no comment, no
+// label, no PR. The terminal names it once, when it is all that's left, and
+// as stuck rather than cleared: #2 waits on a human approving #1. The shift
+// log keeps one line per pass.
 func TestDrainSkipsAHeldBackIssueAndWorksTheNextOne(t *testing.T) {
 	t.Parallel()
-	buf := captureLog(t)
+	var term, file bytes.Buffer
+	captureUI(t, &ui{terminal: &term, file: &file})
 	cfg, path := drainConfig(t, "stream", &ghState{
 		Issues: map[string]*fakeIssue{
 			// The blocker: stays open and unworked for the whole shift, since
@@ -5286,15 +5290,22 @@ func TestDrainSkipsAHeldBackIssueAndWorksTheNextOne(t *testing.T) {
 		t.Error("issue 3 should have been closed once its merged PR was seen")
 	}
 
-	out := buf.String()
-	want := "Issue #2 blocked by #1 — skipping this pass"
-	// Once per pass, and this drain makes exactly two: the one that works
-	// issue 3, and the one after that finds nothing left and clears.
-	if got := strings.Count(out, want); got != 2 {
-		t.Errorf("skip log count = %d, want 2\ngot:\n%s", got, out)
+	perPass := "Held back: #2 (behind #1)"
+	end := "Nothing left to work — held back: #2 (behind #1)"
+	// Two passes: the one that works issue 3, and the one that finds
+	// nothing left.
+	if got := strings.Count(file.String(), perPass); got != 2 {
+		t.Errorf("shift log count of %q = %d, want 2, one per pass\ngot:\n%s", perPass, got, file.String())
 	}
-	if !strings.Contains(out, "backlog cleared") {
-		t.Errorf("a backlog of nothing but a proposal and a held-back issue is cleared\ngot:\n%s", out)
+	out := term.String()
+	if got := strings.Count(out, "#2 (behind #1)"); got != 1 {
+		t.Errorf("terminal names the held-back issue %d times, want once, at the end\ngot:\n%s", got, out)
+	}
+	if !strings.Contains(out, end) {
+		t.Errorf("terminal is missing %q\ngot:\n%s", end, out)
+	}
+	if strings.Contains(out, "backlog cleared") {
+		t.Errorf("#2 is still open, behind a proposal — this is not cleared\ngot:\n%s", out)
 	}
 }
 

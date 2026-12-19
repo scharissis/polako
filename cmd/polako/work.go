@@ -358,7 +358,13 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	}
 	s.lastContainers = q.containers
 	s.stepBackFromPutDown(ctx, q.taken)
-	logHeldBack(s.cfg, q.heldBack, s.skip)
+	// Log only: every pass lists the same held-back issues again, and most
+	// passes pick something anyway, often the blocker itself. The terminal
+	// hears about them only when they are all that's left
+	// (reportNothingLeftToWork).
+	if refs := heldBackRefs(q.heldBack, s.skip); refs != "" {
+		s.cfg.detailf("Held back: %s", refs)
+	}
 	closedNow, err := closeFinishedContainers(ctx, s.cfg, q.containers, s.commentedContainers, s.closedContainers)
 	s.closedEpics = append(s.closedEpics, closedNow...)
 	if err != nil {
@@ -382,7 +388,7 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	blocked = slices.DeleteFunc(blocked, func(n int) bool { return s.skip[n] })
 	if len(blocked) == 0 {
 		clear(s.states)
-		reportNothingLeftToWork(ctx, s.cfg, q.parked)
+		reportNothingLeftToWork(ctx, s.cfg, q.parked, heldBackRefs(q.heldBack, s.skip))
 		return 0, true, nil
 	}
 	// Nothing else is workable, so the only way forward is an issue somebody
@@ -759,16 +765,25 @@ func pickLowest(numbers []int, skip map[int]bool) int {
 
 // reportNothingLeftToWork ends the drain's "nothing ready, nothing awaiting
 // an answer" branch: a genuinely empty backlog reads as success, one that
-// still holds a parked issue does not — the fresh listing this pass already
-// made reflects any park this same pass just did, needs-human landing on the
-// issue before the next loop iteration re-reads the queue, so there is no
-// separate "parked this shift" state to track here (issue #389).
-func reportNothingLeftToWork(ctx context.Context, cfg config, parked []int) {
+// still holds a parked or held-back issue does not — the fresh listing this
+// pass already made reflects any park this same pass just did, needs-human
+// landing on the issue before the next loop iteration re-reads the queue, so
+// there is no separate "parked this shift" state to track here (issue #389).
+// heldBack is heldBackRefs' rendering, "" for none. With nothing workable
+// left, every blocker it names is parked, proposed, a design request, taken
+// or outside the gate, so it waits on a human the way a park does.
+func reportNothingLeftToWork(ctx context.Context, cfg config, parked []int, heldBack string) {
+	var waiting []string
 	if len(parked) > 0 {
+		waiting = append(waiting, plural(len(parked), "parked issue")+", waiting on a human")
+	}
+	if heldBack != "" {
+		waiting = append(waiting, "held back: "+heldBack)
+	}
+	if len(waiting) > 0 {
 		// The backlog is not empty, only unworkable — an operator reading only
 		// the notification must not think the work is done.
-		reason := fmt.Sprintf("Nothing left to work — %s, waiting on a human",
-			plural(len(parked), "parked issue"))
+		reason := "Nothing left to work — " + strings.Join(waiting, "; ")
 		cfg.narrate(sevWarning, "%s", reason)
 		notify(ctx, cfg, notification{event: notifyStuck, reason: reason})
 		return
@@ -792,18 +807,19 @@ func reportNothingLeftToWork(ctx context.Context, cfg config, parked []int) {
 	notify(ctx, cfg, notification{event: notifyCleared, reason: "no open issues left to work"})
 }
 
-// logHeldBack narrates every issue this pass is putting down for an open
-// blocker — once per issue no matter how many blockers it names, since
-// openIssues is called once per pass and this is called once per that call.
+// heldBackRefs names each held-back issue and what it waits on, the way
+// status's held back row does: "#912 (behind #911), #913 (behind #912)".
 // -skip already told the operator once about a number they typed themselves,
-// so it is quiet about those.
-func logHeldBack(cfg config, heldBack []heldBackInfo, skip map[int]bool) {
+// so those are left out. "" when nothing is left.
+func heldBackRefs(heldBack []heldBackInfo, skip map[int]bool) string {
+	var refs []string
 	for _, h := range heldBack {
 		if skip[h.number] {
 			continue
 		}
-		cfg.logf("Issue #%d blocked by %s — skipping this pass", h.number, issueRefs(h.blockers))
+		refs = append(refs, fmt.Sprintf("#%d (behind %s)", h.number, issueRefs(h.blockers)))
 	}
+	return strings.Join(refs, ", ")
 }
 
 // issueOpenState reads one issue's state ("OPEN" or "CLOSED") off GitHub,
