@@ -45,6 +45,18 @@ const docsUpdateHint = "run `go test ./cmd/polako -run TestDocsGenerated -update
 var docsGenerators = map[string]func(t *testing.T) string{
 	"verbs":  verbsBlock,
 	"status": func(t *testing.T) string { return renderFixtureStatus(t, referenceStatusFixture, report{}) },
+	"footer-run": func(t *testing.T) string {
+		return footerSample(liveModel(footerWorkingFixture()))
+	},
+	"footer-merge": func(t *testing.T) string {
+		return footerSample(liveModel(footerMergeFixture()))
+	},
+}
+
+// footerSample is the live footer as a person reads it, plain, without the
+// blank row that keeps it off the history.
+func footerSample(n shiftNow) string {
+	return strings.Join(footerRows(n, liveNow, styler{})[1:], "\n")
 }
 
 // docsPictures are the terminal pictures under docs/assets/, each the styled

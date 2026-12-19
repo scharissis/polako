@@ -122,7 +122,7 @@ func (a *runAttempt) waitOutLimit() (*pullRequest, error) {
 			"(Ctrl+C is safe: state is on GitHub, and rerunning later picks this "+
 			"issue back up)", clip(a.rep.limitMsg, 120), dur(a.cfg.poll))
 	}
-	if err := sleep(a.ctx, wait); err != nil {
+	if err := pauseFor(a.ctx, a.cfg, "Claude is over its usage limit", wait); err != nil {
 		return nil, err
 	}
 	a.ledger.kind = reasonResume

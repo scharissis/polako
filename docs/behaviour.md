@@ -315,7 +315,10 @@ the last ETag; unchanged is a 304, which costs no rate limit. A change runs
 the full check at once, so a merge or a reply shows in seconds; a bot's
 comment wakes it but the wait goes on. Red checks don't reliably change the
 PR, so they still wait for `-poll`. The log line says both: `next full check
-in 5m, a free one every 15s`.
+in 5m, a free one every 15s`. Every full check goes in the shift log; the
+terminal hears it when the PR's state changed, or every 30 minutes if not,
+and not at all under the [live footer](getting-started.md#the-live-footer),
+which counts the wait down instead.
 
 ## Which model and effort a run gets
 

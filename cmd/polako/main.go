@@ -119,10 +119,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals()...)
 	defer stop()
 
-	useWorkSinks(cfg.verbose)
+	useWorkSinks(cfg)
+	defer liveOffOnPanic()
 	if err := run(ctx, cfg); err != nil {
 		exitOnRunError(err)
 	}
+	sinks.closeLive()
 }
 
 // useWorkSinks sets the process-wide sinks up the way a verb that opens a
@@ -136,11 +138,28 @@ func main() {
 // deliberately not conditioned on whether a shift log exists this run —
 // plus colour when the platform and NO_COLOR allow it. The one exception is
 // the TTY's startup settings rows, which sit under blanks (see termStamp).
-func useWorkSinks(verbose bool) {
-	sinks.verbose = verbose
-	if isTerminal(os.Stderr) {
+//
+// The live footer (live.go) goes on here too, under the same TTY test plus
+// its own: -live, and a terminal that can move its cursor.
+func useWorkSinks(cfg config) {
+	sinks.verbose = cfg.verbose
+	tty := isTerminal(os.Stderr)
+	if tty {
 		sinks.stamp = stampTTYDim
 		sinks.style = styleFor(true)
+	}
+	if liveWanted(cfg.live, tty, os.Getenv("TERM")) {
+		sinks.enableLive(cfg.heartbeat, cfg.stall)
+	}
+}
+
+// liveOffOnPanic takes the footer down before a panic's trace prints, so the
+// trace isn't drawn over and the cursor comes back. Deferred, it runs on the
+// panicking stack, so the re-panic keeps the original frames.
+func liveOffOnPanic() {
+	if r := recover(); r != nil {
+		sinks.closeLive()
+		panic(r)
 	}
 }
 
@@ -154,6 +173,7 @@ const exitInterrupted = 130
 
 // exitOnRunError ends the process for an error out of work or design.
 func exitOnRunError(err error) {
+	sinks.closeLive()
 	if errors.Is(err, context.Canceled) {
 		sinks.logf("Interrupted — state is on GitHub; rerun to resume")
 		os.Exit(exitInterrupted)

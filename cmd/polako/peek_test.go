@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -302,5 +303,29 @@ func TestPeekOffUnlessShorterThanPoll(t *testing.T) {
 	}
 	if got := nextCheck(config{poll: 5 * time.Minute}); got != "next check in 5m" {
 		t.Errorf("nextCheck with peek off = %q", got)
+	}
+}
+
+// awaitAnswer hands back to the drain every -poll and comes straight back
+// while nothing changed; "your turn" is said once per wait, not once per
+// pass, and the passes after it go to the shift log alone.
+func TestAwaitAnswerSaysYourTurnOncePerWait(t *testing.T) {
+	t.Parallel()
+	var term, file bytes.Buffer
+	captureUI(t, &ui{terminal: &term, file: &file})
+	cfg, _ := peekConfig(t, &ghState{Issues: map[string]*fakeIssue{"1": {Open: true}}},
+		20*time.Millisecond, 0)
+	states := map[int]*issueState{1: {awaiting: true}}
+	for range 3 {
+		if issue, err := awaitAnswer(context.Background(), cfg, []int{1}, states); err != nil || issue != 0 {
+			t.Fatalf("awaitAnswer = %d, %v; want 0 at -poll", issue, err)
+		}
+	}
+	const turn = "Your turn: nothing else to work until you reply on #1"
+	if got := strings.Count(term.String(), turn); got != 1 {
+		t.Errorf("the terminal heard %q %d times over three passes, want once:\n%s", turn, got, term.String())
+	}
+	if got := strings.Count(file.String(), turn); got != 3 {
+		t.Errorf("the shift log has it %d times, want every pass:\n%s", got, file.String())
 	}
 }

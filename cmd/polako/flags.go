@@ -243,6 +243,9 @@ type config struct {
 	// opened by preflight, which learns the repository it is named after.
 	logDir  string
 	verbose bool
+	// live is -live: the footer under a shift on a capable terminal (live.go).
+	// Presentation only — nothing a run does reads it.
+	live bool
 	// logPath is that file's full path, filled in by preflight once it is
 	// opened (empty when -log is off or opening it failed). A park needs it
 	// to point an operator back at the one place the exact refused tool call
@@ -548,6 +551,8 @@ func registerIssueFlags(fs *flag.FlagSet, cfg *config, skill, tools string, loca
 		`directory for the full per-shift log, or "off" (default ~/.polako/logs)`)
 	fs.BoolVar(&cfg.verbose, "verbose", false,
 		"mirror the full claude event stream and its stderr to the terminal, not only the shift log")
+	fs.BoolVar(&cfg.live, "live", true,
+		"on a terminal, keep a footer under the shift that says what it is doing now (off when piped)")
 }
 
 // pinConfig fills in everything no flag sets, once the flags are parsed: the

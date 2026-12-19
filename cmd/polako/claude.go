@@ -411,6 +411,7 @@ func dispatchClaude(ctx context.Context, cfg config, prompt, resumeID, invokes s
 	if err != nil {
 		return rep, err
 	}
+	defer cfg.sink().liveRunStart(cfg.verb == designVerb)()
 
 	w := armWatchdogs(cfg, proc.cmd, invokeStart, limit)
 	defer w.stop()
@@ -615,7 +616,8 @@ func armWatchdogs(cfg config, cmd *exec.Cmd, invokeStart time.Time, limit time.D
 					if lt := time.Unix(0, sink.lastTerm.Load()); lt.After(since) {
 						since = lt
 					}
-					if time.Since(since) < cfg.heartbeat {
+					// The live footer already shows all of this, every second.
+					if time.Since(since) < cfg.heartbeat || sink.liveOn.Load() {
 						continue
 					}
 					sink.narrate(sevProgress, "[claude] %s", heartbeatLine(
@@ -678,6 +680,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 		el.event(ev)
 		w.hbTools.Store(int64(rep.toolUses))
 		w.hbPhase.Store(int64(el.stages.phase()))
+		sink.liveEvent(rep.toolUses, el.stages.phase())
 		// An unknown slash command no longer shows up as a zero-turn exit:
 		// the CLI (2.1.85) answers it with an ordinary-looking success
 		// result. The init event's command inventory is the early tell, and
@@ -722,6 +725,7 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 		sev, line := finishLine(rep)
 		cfg.narrate(sev, "%s", line)
 		cfg.detailf("%s", finishDetail(rep))
+		cfg.sink().liveSpent(rep.costUSD)
 	}
 	// polako never waits on the control_response — no reply, in whichever
 	// direction, by the time the stream ends is not an error, only a run this

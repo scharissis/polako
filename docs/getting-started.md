@@ -56,6 +56,37 @@ the command that reopens a parked run. The words always say what happened,
 so a pipe, a redirect, `NO_COLOR` and Windows get the words alone, with no
 marks and no colour.
 
+### The live footer
+
+On a terminal, the last rows under a shift say what it's doing now. They
+redraw in place, so the history above holds only what happened:
+
+<!-- polako:gen footer-run -->
+```
+⠼ #14 implementing · 18m · 41 tool calls · active 3s ago
+  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    $4.90 so far
+```
+<!-- /polako:gen -->
+
+The spinner moves only when Claude streams something, so a still spinner
+means a quiet run. After `-heartbeat` of quiet, "active 3s ago" turns into a
+yellow "quiet 7m" that names the stall limit. The stepper marks each phase
+the run showed, and `-` for one it skipped. While a PR waits on you, the
+footer says so and gives you the link:
+
+<!-- polako:gen footer-merge -->
+```
+→ Your turn: review and merge PR #61 · checks passing, no conflicts · waiting 41m
+  https://github.com/you/your-repo/pull/61    next check in 3m    $4.90 so far
+```
+<!-- /polako:gen -->
+
+It also shows a fix run on your PR, a question waiting on your reply, and a
+pause for a usage limit, and the tab title follows along, so a background
+tab still says when it's your turn. The footer never reaches the shift log
+or a pipe. It's off by itself when stderr isn't a terminal, with `TERM=dumb`
+and on Windows, and `-live=false` turns it off. `NO_COLOR` keeps it, uncoloured.
+
 ## Keeping an eye on it
 
 Ask where things stand, from any machine, even about a shift running
