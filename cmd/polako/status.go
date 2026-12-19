@@ -185,6 +185,7 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 	}
 
 	var notes []string
+	ambiguousMarker := false
 	if cfg.label == "" {
 		// No -label and no POLAKO_LABEL: the one case status tries to scope
 		// itself, from the same marker setup -apply stamps. Best-effort like
@@ -195,20 +196,23 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 			cfg.label = found
 			labelSource = "github"
 		case mErr == nil && ambiguous:
+			ambiguousMarker = true
 			notes = append(notes, "note: more than one label carries setup's gate-label marker, "+
 				"so status can't scope itself to one — pass -label, or see `polako setup`")
 		}
 	}
 	switch {
-	case cfg.label == "":
-		// Still unscoped: the same note `work` would refuse on, on a
-		// public repository — statusLabelNote's own shape, but for "no label
-		// at all" rather than "-label names one the repository never
-		// defined". One extra best-effort `gh repo view` read, made only
-		// here — a label-scoped report never pays for it.
+	case cfg.label == "" && !ambiguousMarker:
+		// Still unscoped on a public repository. queueGate decides, so the
+		// condition can't drift from what `work` refuses, but status words
+		// its own note: it only reads, so it needs the lasting fix, not
+		// work's whole refusal. One extra best-effort `gh repo view` read,
+		// made only here — a label-scoped report never pays for it. An
+		// ambiguous marker already got its note: "no gate label" would
+		// contradict it, and marking one more label wouldn't fix it.
 		if vis, vErr := repoVisibility(ctx, cfg); vErr == nil {
-			if gateErr := queueGate(vis, "", false, ""); gateErr != nil {
-				notes = append(notes, statusRefusalNote(gateErr))
+			if queueGate(vis, "", false, "") != nil {
+				notes = append(notes, statusUngatedNote)
 			}
 		}
 	case labelSource != "github":
@@ -222,10 +226,15 @@ func resolveStatusScope(ctx context.Context, cfg config, labelFromFlag, labelFro
 	return cfg, labelSource, notes
 }
 
+// statusUngatedNote is status's one line for a public repository with no
+// gate label. It names setup's marker because that is what lets status
+// (and the operator) stop passing -label every time.
+const statusUngatedNote = "note: public repo with no gate label, so `polako work` needs -label. " +
+	"`polako setup -apply -label <name>` marks one and status scopes itself."
+
 // repoVisibility is the one extra `gh repo view` read resolveStatusScope
 // makes when it is still unscoped after the marker lookup above: whether
-// the repository is public, so the same queueGate wording work's own
-// preflight would refuse on can appear here as a note. Best-effort like
+// the repository is public, so statusUngatedNote can appear. Best-effort like
 // every other probe in this file: a read that fails just leaves the note
 // out, rather than failing the whole snapshot.
 func repoVisibility(ctx context.Context, cfg config) (string, error) {
