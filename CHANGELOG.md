@@ -13,6 +13,28 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.52.0]
+
+### What's Changed
+* fix: design refuses a brief that is a file path, and its title call adds no intent by @scharissis in https://github.com/scharissis/polako/pull/941 (closes #904)
+* fix: a closed mention never makes a design done by @scharissis in https://github.com/scharissis/polako/pull/943 (closes #910)
+* feat: name the changed skill files, their PRs and verbs in the publish PR body by @scharissis in https://github.com/scharissis/polako/pull/942
+* fix: name held-back issues once, when they are all that's left by @scharissis in https://github.com/scharissis/polako/pull/944
+* feat: polako plan -retire <doc> files the retire issue by hand by @scharissis in https://github.com/scharissis/polako/pull/945 (closes #911)
+* feat: run a changed skill's eval cases on its publish PR by @scharissis in https://github.com/scharissis/polako/pull/946
+* fix: wait out a usage limit whatever words the CLI puts it in by @scharissis in https://github.com/scharissis/polako/pull/948
+* feat: end a shift with what shipped and what's your turn by @scharissis in https://github.com/scharissis/polako/pull/947 (closes #929)
+* feat: errors that end in the fix by @scharissis in https://github.com/scharissis/polako/pull/949 (closes #930)
+* feat: setup as a checklist by @scharissis in https://github.com/scharissis/polako/pull/951 (closes #932)
+* feat: help that leads with examples by @scharissis in https://github.com/scharissis/polako/pull/952 (closes #931)
+* feat: status with marks, titles and links by @scharissis in https://github.com/scharissis/polako/pull/953 (closes #933)
+* feat: sentence case and marks for stats, tidy, unpark and update by @scharissis in https://github.com/scharissis/polako/pull/954 (closes #935)
+* feat: polako status -watch by @scharissis in https://github.com/scharissis/polako/pull/956 (closes #936)
+* feat: tab progress and history links during a shift by @scharissis in https://github.com/scharissis/polako/pull/957 (closes #934)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.51.0...v0.52.0
+
 ## [0.51.0]
 
 ### What's Changed
