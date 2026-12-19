@@ -61,6 +61,10 @@ jobs:
           fi
           if [ "$got" != "$want" ]; then
             echo "::warning::the About text doesn't match README.md's first sentence — the job summary has the fix"
+            # Single-quoted, with any ' escaped, so the pasted command sets
+            # the sentence as written: a ", $ or backtick in the README
+            # can't split it or run anything.
+            quoted=${want//\'/\'\\\'\'}
             {
               echo "### The About text is stale"
               echo
@@ -71,7 +75,7 @@ jobs:
               echo "To match it:"
               echo
               echo '```bash'
-              echo "gh repo edit $GITHUB_REPOSITORY --description \"$want\""
+              echo "gh repo edit $GITHUB_REPOSITORY --description '$quoted'"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
