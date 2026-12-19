@@ -472,7 +472,9 @@ func startClaude(ctx context.Context, cfg config, prompt, resumeID string) (*cla
 	sink.detailf("Running: %s %s", cfg.claudeBin, strings.Join(args, " "))
 	cmd := exec.CommandContext(ctx, cfg.claudeBin, args...)
 	cmd.Dir = cfg.dir
-	cmd.Env = childEnv(cfg.env) // nil in production, so os/exec passes the parent env through
+	// The parent's environment passes through either way; a shift whose git
+	// signs in with gh's token adds that, so the skill's own git uses it too.
+	cmd.Env = childEnv(cfg.gitChildEnv())
 	if cfg.remote {
 		// buildArgs left -p's value out for exactly this: the prompt travels
 		// here instead, as the stdin --input-format stream-json asks for.

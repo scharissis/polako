@@ -71,8 +71,14 @@ func retryFetch(ctx context.Context, cfg config, fetch func() ([]byte, error)) e
 // fetchOriginError is the shift-ending error for an origin polako can't fetch:
 // a dead remote on the first try, or an auth failure that outlasted
 // authHoldLimit pickups.
-func fetchOriginError(dir string, err error) error {
+func fetchOriginError(cfg config, err error) error {
+	check := fmt.Sprintf("is the ssh-agent unlocked? does `git -C %s fetch origin` work?", cfg.dir)
+	if cfg.signsGitInWithGh() {
+		// The operator's own `git fetch` would go over SSH, not the way this
+		// shift's did, so it proves nothing here.
+		check = fmt.Sprintf("git signed in with gh's token this shift — does `%s` pass?", ghAuthStatus(cfg))
+	}
 	return fmt.Errorf("could not fetch origin, so a run would start from a base of unknown age "+
-		"and could not push its work — check the network and git's credentials (is the ssh-agent "+
-		"unlocked? does `git -C %s fetch origin` work?), then start the drain again: %w", dir, err)
+		"and could not push its work — check the network and git's credentials (%s), then start the drain again: %w",
+		check, err)
 }

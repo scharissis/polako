@@ -108,6 +108,12 @@ func TestMain(m *testing.M) {
 		recordFakeArgs()
 		os.Exit(fakeGo(os.Args[1:]))
 	}
+	// git's own credential helper call, when a shift signs git in with gh:
+	// `<gh> auth git-credential get`. Gated on a variable of its own rather
+	// than on argv alone, since `claude auth status` starts with auth too.
+	if os.Getenv(fakeGitCredentialEnv) != "" && len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "git-credential" {
+		os.Exit(fakeGitCredential(os.Args[3:]))
+	}
 	if dir := os.Getenv(fakeLockHolderEnv); dir != "" {
 		os.Exit(fakeLockHolder(dir, os.Getenv(fakeLockHolderLabelEnv)))
 	}
@@ -452,6 +458,12 @@ func fakeClaude(mode string) int {
 		// stderr rather than an event, because the narration carries it
 		// verbatim and no event type exists to hold it.
 		fmt.Fprintf(os.Stderr, "canary=%s\n", os.Getenv(envCanaryVar))
+		return fakeClaude("stream")
+	case "gitorigin":
+		// Reports where this run's own git would push origin, the way the
+		// skill's `git push` will resolve it from the worktree it stands in.
+		out, err := exec.Command("git", "remote", "get-url", "--push", "origin").CombinedOutput()
+		fmt.Fprintf(os.Stderr, "origin=%s err=%v\n", strings.TrimSpace(string(out)), err)
 		return fakeClaude("stream")
 	case "envcanaryout":
 		// The same canary standing in for gh and git rather than for claude:
