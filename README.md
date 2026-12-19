@@ -264,8 +264,8 @@ Point it at any repository; it is not polako-specific:
 /polako:review-health .
 ```
 
-Both are documented alongside `work`'s own flags: [`plan`](docs/reference.md#planning-a-backlog-unattended-polako-plan),
-[`health`](docs/reference.md#auditing-repository-health-unattended-polako-health).
+Both are documented in planning.md: [`plan`](docs/planning.md#planning-a-backlog-unattended-polako-plan),
+[`health`](docs/planning.md#auditing-repository-health-unattended-polako-health).
 
 ### Designing first
 
@@ -286,7 +286,7 @@ new design doc as `draft`, and `polako plan -design docs/designs/<doc>.md`
 turns it into proposals — printed at the end of the run, never run for you.
 `work` skips anything labelled `design`, so a request never gets coded
 before it's designed. Flags in
-[`design`](docs/reference.md#writing-a-design-doc-polako-design).
+[`design`](docs/planning.md#writing-a-design-doc-polako-design).
 
 Every proposal carries a `proposed` label, and that label is the point:
 `polako work` skips every issue that has one, so nothing a machine proposed

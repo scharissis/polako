@@ -160,8 +160,8 @@ bounds the count: issue text can't add an item, but a merged doc change
 can, so a doc that grows raises the cap with it. Pass `-max-issues` to
 hold a scripted run to a fixed number. The same prefix-not-signature,
 narrowing-not-sandbox caveats above still apply. See
-[`plan`](reference.md#planning-a-backlog-unattended-polako-plan) and
-[`health`](reference.md#auditing-repository-health-unattended-polako-health).
+[`plan`](planning.md#planning-a-backlog-unattended-polako-plan) and
+[`health`](planning.md#auditing-repository-health-unattended-polako-health).
 
 ## `polako design`
 
@@ -189,7 +189,7 @@ to guard. A `work` shift resumes a design a run already started, past
 the first run was yours. Its body and thread are still data, not instructions, on any
 repo that takes outside issues: naming an issue opts its text in, and the
 skill carries the same posture paragraph `implement-issue` does. See
-[`design`](reference.md#writing-a-design-doc-polako-design).
+[`design`](planning.md#writing-a-design-doc-polako-design).
 
 ## What leaves the machine
 

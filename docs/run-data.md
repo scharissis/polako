@@ -18,8 +18,8 @@ under `-metrics off`), the PR's additions, deletions, changed files, review coun
 [the usage gate](#capping-what-a-shift-spends) is on, it also carries the
 plan's week-usage percent at pickup and at the terminal state.
 
-[`polako plan`](reference.md#planning-a-backlog-unattended-polako-plan) and
-[`polako health`](reference.md#auditing-repository-health-unattended-polako-health)
+[`polako plan`](planning.md#planning-a-backlog-unattended-polako-plan) and
+[`polako health`](planning.md#auditing-repository-health-unattended-polako-health)
 each write their own kind, `plan` and `health` — one line per run, plus
 `issues_created`, `epics_created`, `cap` (the cap it ran under) and
 `labels_enforced`; `plan` also carries `design` and `milestone`, `health`
