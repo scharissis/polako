@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -159,6 +160,41 @@ func TestRetireStaysInsideTheShiftsLabel(t *testing.T) {
 	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 	if err != nil || len(got) != 1 || got[0].doc != "docs/designs/mine.md" {
 		t.Errorf("retireFinishedDocs = %v, %v, want mine.md alone", got, err)
+	}
+}
+
+// Past planDocsLimit footer issues the repo-wide search drops some. The sweep
+// asks again per doc: a finished one is still retired, and one whose open
+// issue the big search missed is not.
+func TestRetireRechecksEachDocWhenTheSearchIsTruncated(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		openToo  bool
+		wantFile int
+	}{
+		{"finished", false, 1},
+		{"open issue hidden", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			issues := map[string]*fakeIssue{}
+			for n := 1; n <= planDocsLimit+1; n++ {
+				issues[strconv.Itoa(n)] = &fakeIssue{Open: true, Body: planFooterLine("docs/designs/other.md")}
+			}
+			issues["500"] = &fakeIssue{Body: planFooterLine("docs/designs/foo.md")}
+			if tc.openToo {
+				issues["501"] = &fakeIssue{Open: true, Body: planFooterLine("docs/designs/foo.md")}
+			}
+			cfg, _ := drainConfig(t, "stream", &ghState{Issues: issues})
+			writeDesign(t, cfg.dir, "foo.md")
+			writeDesign(t, cfg.dir, "other.md")
+
+			got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
+			if err != nil || len(got) != tc.wantFile {
+				t.Errorf("retireFinishedDocs = %v, %v, want %d filed", got, err, tc.wantFile)
+			}
+		})
 	}
 }
 

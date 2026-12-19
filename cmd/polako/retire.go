@@ -68,11 +68,6 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 			"none retired this pass", err)
 		return nil, nil
 	}
-	// A truncated search may have missed an open issue, and a doc that only
-	// looks done gets a bogus PR.
-	if plans.truncated {
-		return nil, nil
-	}
 	epics := map[int]bool{}
 	for _, c := range closedNow {
 		epics[c.number] = true
@@ -81,7 +76,26 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	maps.Copy(justClosed, finished)
 	var candidates []planDocStatus
 	for _, d := range plans.docs {
-		if retireCandidate(d, justClosed, filed) {
+		if !retireEligible(d, justClosed, filed) {
+			continue
+		}
+		// Past planDocsLimit the repo-wide search may have missed some or all
+		// of this doc's issues — the oldest drop off first — and a doc that
+		// only looks done gets a bogus PR. Ask again for this doc alone.
+		if plans.truncated {
+			var err error
+			if d, err = docPlanStatus(ctx, cfg, d.path); err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				cfg.narrate(sevWarning, "could not list the issues naming %s (%v) — not retired this pass", d.path, err)
+				continue
+			}
+			if !retireEligible(d, justClosed, filed) {
+				continue
+			}
+		}
+		if len(d.open)+len(d.closed) > 0 {
 			candidates = append(candidates, d)
 		}
 	}
@@ -136,10 +150,11 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	return retired, nil
 }
 
-// retireCandidate is status's done rule, read for filing: a design still in
-// docs/designs/, at least one issue proposed from it and every one of those
-// closed. Whether a retire issue already exists waits for retireTrust.
-func retireCandidate(d planDocStatus, justClosed map[int]bool, filed map[string]bool) bool {
+// retireEligible is status's done rule, read for filing: a design still in
+// docs/designs/ with every issue proposed from it closed. The caller also
+// wants at least one such issue, and whether a retire issue already exists
+// waits for retireFacts.
+func retireEligible(d planDocStatus, justClosed map[int]bool, filed map[string]bool) bool {
 	if !strings.HasPrefix(d.path, planDocsDir+"/") || strings.HasPrefix(d.path, planDocsDoneDir+"/") ||
 		d.path == designsReadmePath || filed[d.path] {
 		return false
@@ -149,7 +164,35 @@ func retireCandidate(d planDocStatus, justClosed map[int]bool, filed map[string]
 			return false
 		}
 	}
-	return len(d.open)+len(d.closed) > 0
+	return true
+}
+
+// docPlanStatus is readPlanDocs for one doc: the issues whose footer names
+// it, from a search narrowed by its file name, which also finds footers
+// still on the pre-#554 docs/plans/ path. Still truncated means still
+// unsure, so it errors rather than guess.
+func docPlanStatus(ctx context.Context, cfg config, doc string) (planDocStatus, error) {
+	base := doc[strings.LastIndexByte(doc, '/')+1:]
+	raw, err := retryRead(ctx, cfg, "listing the issues naming "+doc, func() ([]byte, error) {
+		return gh(ctx, cfg, "issue", "list", "--state", "all",
+			"--search", `"`+planFooterSearchPhrase+`" "`+base+`" in:body`,
+			"--json", "number,state,labels,body", "--limit", strconv.Itoa(planDocsLimit+1))
+	})
+	if err != nil {
+		return planDocStatus{path: doc}, err
+	}
+	var issues []ghPlanIssue
+	if err := json.Unmarshal(raw, &issues); err != nil {
+		return planDocStatus{path: doc}, fmt.Errorf("parsing the issue list: %w", err)
+	}
+	if len(issues) > planDocsLimit {
+		return planDocStatus{path: doc}, fmt.Errorf("more than %d issues name it", planDocsLimit)
+	}
+	issues = slices.DeleteFunc(issues, func(is ghPlanIssue) bool {
+		f, ok := parsePlanFooter(is.Body)
+		return !ok || canonicalPlanDocPath(f.doc) != doc
+	})
+	return planDocStatusFrom(doc, issues), nil
 }
 
 // retireDecided is the rest of the rule, on what retireFacts read. Only

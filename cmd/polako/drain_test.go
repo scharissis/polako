@@ -737,8 +737,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		if flagVal("--search") != "" {
 			// The plans derivation's own call: --state all, no --label, no
 			// --author — routed on --search alone since that's the one flag
-			// unique to it.
-			return listPlanIssues(st, flagVal("--json"), flagVal("--limit"))
+			// unique to it. retire.go's per-doc search adds the doc's file
+			// name as a second phrase.
+			out, changed, code := listPlanIssues(st, flagVal("--json"), flagVal("--limit"), searchPhrases(flagVal("--search"))[1:]...)
+			return out, changed, code
 		}
 		return listIssues(st, flagVal("--label"), flagVal("--author"), flagVal("--json"))
 
@@ -1715,7 +1717,19 @@ func listIssues(st *ghState, label, author, fields string) (out string, changed 
 // since the phrase this binary ever searches for is fixed. limit caps the
 // rows the same way gh's own --limit does, oldest-numbered first, so a test
 // can prove the truncation warning fires.
-func listPlanIssues(st *ghState, fields, limit string) (out string, changed bool, code int) {
+// searchPhrases is every double-quoted phrase in a --search value.
+func searchPhrases(search string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`"([^"]*)"`).FindAllStringSubmatch(search, -1) {
+		out = append(out, m[1])
+	}
+	if len(out) == 0 {
+		out = []string{""}
+	}
+	return out
+}
+
+func listPlanIssues(st *ghState, fields, limit string, also ...string) (out string, changed bool, code int) {
 	subIssues := strings.Contains(fields, "subIssuesSummary")
 	rowCap := planDocsLimit
 	if n, err := strconv.Atoi(limit); err == nil && n > 0 {
@@ -1733,7 +1747,8 @@ func listPlanIssues(st *ghState, fields, limit string) (out string, changed bool
 	var rows []string
 	for _, n := range numbers {
 		is := st.Issues[strconv.Itoa(n)]
-		if !strings.Contains(is.Body, planFooterSearchPhrase) {
+		if !strings.Contains(is.Body, planFooterSearchPhrase) ||
+			slices.ContainsFunc(also, func(p string) bool { return !strings.Contains(is.Body, p) }) {
 			continue
 		}
 		if len(rows) >= rowCap {
