@@ -15,11 +15,14 @@ func TestPlanDocsFlagsADesignReusingADoneName(t *testing.T) {
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
 			"1": {Open: false, Body: planFooterFor("docs/plans/status.md", "1a2b3c4")},
+			// A deleted status-3.md's footer: that name isn't free either.
+			"2": {Open: false, Body: planFooterFor("docs/designs/status-3.md", "2b3c4d5")},
 		},
 	})
 	writeDesign(t, cfg.dir, "status.md")
 	writeDesign(t, cfg.dir, "done/status.md")
-	// status-2.md is taken in done/, so the rename goes to status-3.md.
+	// status-2.md is taken in done/ and status-3.md by a footer, so the
+	// rename goes to status-4.md.
 	writeDesign(t, cfg.dir, "done/status-2.md")
 	writeDesign(t, cfg.dir, "fresh.md")
 	writeDesign(t, cfg.dir, "done/fresh.md")
@@ -61,7 +64,7 @@ func TestPlanDocsFlagsADesignReusingADoneName(t *testing.T) {
 	n := needsYou(statusSnapshot{plans: snap})
 	for _, want := range []string{
 		"rename this design: done/ already has its name, so their issues can't be told apart",
-		"git mv docs/designs/status.md docs/designs/status-3.md",
+		"git mv docs/designs/status.md docs/designs/status-4.md",
 		"git mv docs/designs/fresh.md docs/designs/fresh-2.md",
 	} {
 		if !strings.Contains(n, want) {

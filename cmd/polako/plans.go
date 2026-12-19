@@ -241,7 +241,7 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 			d := planDocStatusFrom(path, byDoc[path], linked[path])
 			d.committed = committed[path]
 			if planDocArchived(cfg.dir, path) {
-				d.nameTaken, d.renameTo = true, freeDesignName(cfg.dir, path)
+				d.nameTaken, d.renameTo = true, freeDesignName(cfg.dir, path, byDoc)
 			}
 			snap.docs = append(snap.docs, d)
 		}
@@ -346,12 +346,13 @@ func planDocArchived(dir, doc string) bool {
 }
 
 // freeDesignName is the first docs/designs/<x>-N.md, N from 2, that neither
-// docs/designs/ nor done/ has — a name no footer can share.
-func freeDesignName(dir, doc string) string {
+// docs/designs/ nor done/ has and no footer names — a deleted doc's footers
+// would otherwise land on the renamed one.
+func freeDesignName(dir, doc string, footers map[string][]ghPlanIssue) string {
 	stem := strings.TrimSuffix(doc, ".md")
 	for n := 2; ; n++ {
 		next := fmt.Sprintf("%s-%d.md", stem, n)
-		if !planDocOnDisk(dir, next) && !planDocArchived(dir, next) {
+		if _, named := footers[next]; !named && !planDocOnDisk(dir, next) && !planDocArchived(dir, next) {
 			return next
 		}
 	}
