@@ -457,9 +457,12 @@ func draftDocs(plans planDocsSnapshot) []string {
 
 // docCommitTimes is when each file under docs/designs last changed, from one
 // `git log` over the folder. Best-effort: an empty map leaves every draft at
-// 0, so they keep their folder order.
+// 0, so they keep their folder order. First-parent with -m dates a doc by
+// the merge that brought it in, not the branch commit that wrote it: a design
+// PR can wait weeks on answers, and its own commit date would call it stale
+// the day it lands.
 func docCommitTimes(ctx context.Context, cfg config) map[string]int64 {
-	out, err := git(ctx, cfg, "log", "--format=@%ct", "--name-only", "--", planDocsDir)
+	out, err := git(ctx, cfg, "log", "--first-parent", "-m", "--format=@%ct", "--name-only", "--", planDocsDir)
 	times := map[string]int64{}
 	if err != nil {
 		return times

@@ -207,4 +207,17 @@ func TestDocCommitTimesReadsTheLog(t *testing.T) {
 	if times["docs/designs/new.md"] <= times["docs/designs/old.md"] || times["docs/designs/old.md"] == 0 {
 		t.Errorf("times = %v, want new.md later than a non-zero old.md", times)
 	}
+
+	// A doc written on a branch in March and merged in June is dated June:
+	// that's when it reached the default branch.
+	gitAt("", "checkout", "-q", "-b", "design")
+	writeTestFile(t, dir, "docs/designs/merged.md")
+	gitAt("2026-03-01T00:00:00Z", "add", ".")
+	gitAt("2026-03-01T00:00:00Z", "commit", "-q", "-m", "design")
+	gitAt("", "checkout", "-q", "-")
+	gitAt("2026-06-01T00:00:00Z", "merge", "-q", "--no-ff", "-m", "merge design", "design")
+	times = docCommitTimes(context.Background(), config{dir: dir})
+	if want := int64(1780272000); times["docs/designs/merged.md"] != want {
+		t.Errorf("merged.md = %d, want the merge's time %d", times["docs/designs/merged.md"], want)
+	}
 }
