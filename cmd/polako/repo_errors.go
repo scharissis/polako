@@ -64,12 +64,23 @@ func repoViewError(ctx context.Context, cfg config, ghErr error, hint string) er
 	return &fixError{
 		plain:    plain.Error(),
 		headline: "Not signed in to GitHub",
-		reason:   "gh isn't logged in, or GitHub refused its token.",
+		reason:   "gh isn't logged in, or GitHub refused its token." + hintSentence(hint),
 		fixes:    []fixStep{{"Sign in, then rerun", "gh auth login"}},
 		docs:     "docs/install.md",
 		cause:    ghErr,
 		said:     "gh said",
 	}
+}
+
+// hintSentence turns a caller's hint ("; or name one with -repo
+// owner/name") into a sentence the block's reason can end on, so the TTY
+// keeps the advice the plain line carries.
+func hintSentence(hint string) string {
+	h := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(hint), ";,"))
+	if h == "" {
+		return ""
+	}
+	return " " + upperFirst(h) + "."
 }
 
 // notLoggedIn is repoViewAdvice's auth answer, compared against by
@@ -108,7 +119,7 @@ func gapError(gap checkoutGap, hint string) error {
 	return &fixError{
 		plain:    plain.Error(),
 		headline: gap.headline,
-		reason:   gap.reason,
+		reason:   gap.reason + hintSentence(hint),
 		fixes:    gap.steps,
 		docs:     "docs/getting-started.md",
 		cause:    gap.cause,

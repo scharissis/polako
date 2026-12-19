@@ -195,6 +195,16 @@ func TestRefusalCauseAndShiftLog(t *testing.T) {
 	}
 }
 
+// The caller's hint (status & co's "-repo owner/name") reaches the TTY block
+// too, not only the plain line.
+func TestRefusalKeepsTheCallersHint(t *testing.T) {
+	t.Parallel()
+	err := gapError(setupCheckoutGap(context.Background(), config{dir: t.TempDir()}, true), "; or name one with -repo owner/name")
+	if tty := renderRefusal(err, true); !strings.Contains(tty, "Or name one with -repo owner/name.") {
+		t.Errorf("TTY block should keep the hint, got %q", tty)
+	}
+}
+
 // An error with no fixError in it reads the way it always has, TTY or not.
 func TestRefusePlainErrorOnATTY(t *testing.T) {
 	t.Parallel()
