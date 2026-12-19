@@ -35,7 +35,10 @@ func safeTitle(s string) string {
 		switch {
 		case r == 0x1b:
 			i = skipEscape(rs, i)
-		case isBidiControl(r):
+		case unicode.Is(unicode.Cf, r):
+			// Format characters: every bidi control and mark, and the
+			// zero-width ones that hide text. A joined emoji comes apart,
+			// which is the cheap side of that trade.
 		case unicode.IsSpace(r):
 			b.WriteRune(' ')
 		case unicode.IsControl(r):
@@ -74,11 +77,6 @@ func skipEscape(rs []rune, i int) int {
 		return len(rs) - 1
 	}
 	return i + 1
-}
-
-// isBidiControl is the embedding, override and isolate controls.
-func isBidiControl(r rune) bool {
-	return (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069)
 }
 
 // titled names an issue by number and, when one is known, its title.

@@ -41,8 +41,8 @@ func TestCleanTitleStripsControlsAndCuts(t *testing.T) {
 	if got := cleanTitle("  Retry   webhook sends on 5xx "); got != "Retry webhook sends on 5xx" {
 		t.Errorf("short title = %q, want it left alone bar the spaces", got)
 	}
-	if got := cleanTitle("a\u2066b\u2069c\x7f"); got != "abc" {
-		t.Errorf("isolates and DEL = %q, want %q", got, "abc")
+	if got := cleanTitle("a\u2066b\u2069c\x7f\u200fd\u200be\u061cf"); got != "abcdef" {
+		t.Errorf("isolates, marks, zero-width and DEL = %q, want %q", got, "abcdef")
 	}
 }
 
