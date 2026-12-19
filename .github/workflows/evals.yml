@@ -1,0 +1,240 @@
+name: Evals
+
+# A release that changes a skill runs that skill's eval cases on the tag, as a
+# check on its publish PR, and writes the verdicts and the spend into the PR's
+# body. smoke.sh proves the release installs; nothing proved the changed skill
+# still does its job, and the "drive one real issue through it" ask that stood
+# in for this went unanswered on every skill release it was made on (0.49.0
+# to 0.51.0, each merged within minutes). This is the eval suite's one CI
+# caller, and it costs money, so it runs only here: on a publish PR whose
+# release moved a skill, never on another PR, and under a spend cap.
+#
+# Report-only by default. The cases' llm graders are haiku majority votes, and
+# a split vote can flip a grader on an unchanged skill, so a red here is a
+# reason to read the run, not proof the release is broken. Make `evals` a
+# required check only if you are happy to bypass it on a wobble.
+#
+# Needs one secret: CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`, billed
+# to that subscription) or ANTHROPIC_API_KEY. Without either, the PR body says
+# so and the check passes, so a fork or a fresh clone isn't held up by it.
+
+on:
+  # No branches or paths filter, for the same reason as smoke.yml: a check a
+  # filter leaves out never reports. The job's own `if` skips other PRs
+  # without starting a runner.
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The release whose publish PR to report on, e.g. 0.52.0"
+        required: true
+      rerun:
+        description: "Run again even if the PR already has verdicts for this tag"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# One run per release at a time. Not cancel-in-progress: a cancelled run has
+# already spent money and would leave nothing to show for it.
+concurrency:
+  group: evals-${{ github.head_ref || inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'publish-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Full history and tags: the skill diff is between two release tags,
+      # and the cases run from the new one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: find the release and the skills it changed
+        id: plan
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VERSION: ${{ inputs.version }}
+          RERUN: ${{ inputs.rerun }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          # The release under test is the one merging the PR publishes: the
+          # tag its marketplace ref moves to, as smoke.yml reads it.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            ref=$(jq -r '.plugins[] | select(.name == "polako") | .source.ref' .claude-plugin/marketplace.json)
+            case "$ref" in
+            polako--v*) VERSION=${ref#polako--v} ;;
+            *)
+              echo "::error::this PR's marketplace ref is \"$ref\", not polako--vX.Y.Z, so there is no release to test. A publish PR moves the ref to the tag it publishes."
+              exit 1
+              ;;
+            esac
+            pr=$PR_NUMBER
+            base=$GITHUB_BASE_REF
+          else
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY%%/*}:publish-$VERSION&state=open" --jq '.[0].number // empty')
+            if [ -z "$pr" ]; then
+              echo "::error::no open publish PR for $VERSION (branch publish-$VERSION) — the verdicts go in its body, so there is nothing to report on"
+              exit 1
+            fi
+            base=main
+          fi
+          tag="v$VERSION"
+          # What installs resolve to now, read from the base the PR merges
+          # into, the same line release.yml draws for its skill list.
+          prev=$(git show "origin/$base:.claude-plugin/marketplace.json" \
+            | jq -r '.plugins[] | select(.name == "polako") | .source.ref')
+          if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
+            ! git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
+            echo "::error::can't find tag $tag or $prev here — re-run once both tags are pushed"
+            exit 1
+          fi
+          skills=$(git diff --name-only "refs/tags/$prev" "refs/tags/$tag" -- skills ':(exclude)*_test.go' \
+            | cut -d/ -f2 | sort -u | paste -sd' ' -)
+          sha=$(git rev-parse "refs/tags/$tag^{commit}")
+          # The cases come from the tag, so a release is graded by its own
+          # harness and cases, not by whatever main holds now. The reporting
+          # script comes from this checkout instead: it isn't under test, and
+          # a tag cut before it existed has none.
+          cp evals/lib/publish.py "$RUNNER_TEMP/publish.py"
+          git -c advice.detachedHead=false checkout -q "$sha"
+          cases=""
+          if [ -n "$skills" ]; then
+            # shellcheck disable=SC2086 # one word per skill
+            cases=$(python3 "$RUNNER_TEMP/publish.py" cases evals $skills | paste -sd' ' -)
+          fi
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .body)
+          done=false
+          if grep -qF "<!-- polako:evals-done $sha -->" <<< "$body"; then
+            done=true
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "pr=$pr"
+            echo "tag=$tag"
+            echo "sha=$sha"
+            echo "skills=$skills"
+            echo "cases=$cases"
+            echo "run=$run"
+          } >> "$GITHUB_OUTPUT"
+          echo "release $tag (since $prev), PR #$pr, skills: ${skills:-none}, cases: ${cases:-none}"
+
+          # put_section swaps the body's evals section for stdin, between
+          # markers release.yml writes, or adds it at the end if a hand-made
+          # PR has none. Fixed wording and run.sh's own files only: nothing
+          # read from the PR goes back into it.
+          cat > "$RUNNER_TEMP/put_section.sh" <<'EOF'
+          put_section() {
+            cat > "$RUNNER_TEMP/section.md"
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$1" --jq .body < /dev/null > "$RUNNER_TEMP/body.md"
+            python3 - "$RUNNER_TEMP/body.md" "$RUNNER_TEMP/section.md" <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          body = open(path).read().rstrip("\n")
+          section = "<!-- polako:evals -->\n" + open(sys.argv[2]).read().strip() + "\n<!-- /polako:evals -->"
+          pat = re.compile(r"<!-- polako:evals -->.*?<!-- /polako:evals -->", re.S)
+          body = pat.sub(lambda m: section, body, count=1) if pat.search(body) else body + "\n\n" + section
+          open(path, "w").write(body + "\n")
+          PY
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$1" -F "body=@$RUNNER_TEMP/body.md" --silent < /dev/null
+          }
+          EOF
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/put_section.sh"
+
+          go=false
+          if [ -z "$cases" ]; then
+            echo "no skill with an eval case changed since $prev; nothing to run"
+          elif [ "$done" = true ] && [ "$RERUN" != true ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            # A push to the publish branch (Update branch, say) re-runs this;
+            # the tag hasn't moved, so neither would the verdicts.
+            echo "PR #$pr already has verdicts for $tag at $sha; dispatch with rerun to spend again"
+          elif [ "$HAS_TOKEN" != true ]; then
+            echo "No evals ran: this repo has no \`CLAUDE_CODE_OAUTH_TOKEN\` or \`ANTHROPIC_API_KEY\` secret ([how]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/releasing.md#evals-on-the-publish-pr))." \
+              | put_section "$pr"
+            echo "::warning::no Claude secret, so no evals ran — see docs/releasing.md"
+          else
+            echo "Evals running on $tag: $(sed 's/\([^ ]*\)/`\1`/g' <<< "$cases") ([run]($run))." \
+              | put_section "$pr"
+            go=true
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.plan.outputs.go == 'true'
+        with:
+          node-version: "22"
+
+      - name: install claude
+        if: steps.plan.outputs.go == 'true'
+        run: npm install -g @anthropic-ai/claude-code
+
+      # The secret goes to this step alone. The cases commit and push to a
+      # scratch origin on disk, so git needs a name; nothing here reaches
+      # GitHub but the body edit below.
+      - name: run the changed skills' cases
+        id: run
+        if: steps.plan.outputs.go == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAX_COST: ${{ vars.EVALS_MAX_COST || '10' }}
+          CASES: ${{ steps.plan.outputs.cases }}
+        run: |
+          git config --global user.name "polako evals"
+          git config --global user.email "evals@polako.invalid"
+          # An empty key would shadow a set token, so drop whichever is unset.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          rc=0
+          # shellcheck disable=SC2086 # one word per case
+          evals/run.sh --max-cost "$MAX_COST" $CASES 2>&1 | tee "$RUNNER_TEMP/run.log" || rc=${PIPESTATUS[0]}
+          results=$(sed -n 's/^results: //p' "$RUNNER_TEMP/run.log" | head -n 1)
+          echo "results=$results" >> "$GITHUB_OUTPUT"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      # Reported whatever the run did, so a red or a cap-stopped suite still
+      # leaves its verdicts on the PR.
+      - name: write the verdicts into the PR body
+        if: always() && steps.plan.outputs.go == 'true'
+        env:
+          PR: ${{ steps.plan.outputs.pr }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          RUN: ${{ steps.plan.outputs.run }}
+          CASES: ${{ steps.plan.outputs.cases }}
+          RESULTS: ${{ steps.run.outputs.results }}
+          RC: ${{ steps.run.outputs.rc }}
+        run: |
+          # shellcheck source=/dev/null
+          . "$RUNNER_TEMP/put_section.sh"
+          # A run the job timeout cut off never set its output, but run.sh
+          # named its results directory first thing, so what finished still
+          # gets reported.
+          if [ -z "$RESULTS" ] && [ -f "$RUNNER_TEMP/run.log" ]; then
+            RESULTS=$(sed -n 's/^results: //p' "$RUNNER_TEMP/run.log" | head -n 1)
+          fi
+          if [ -z "$RESULTS" ]; then
+            echo "The evals on $TAG didn't finish, so there are no verdicts ([run]($RUN))." | put_section "$PR"
+            exit 1
+          fi
+          {
+            # shellcheck disable=SC2086 # one word per case
+            python3 "$RUNNER_TEMP/publish.py" report "$RESULTS" "$TAG" "$RUN" $CASES
+            echo "<!-- polako:evals-done $SHA -->"
+          } | put_section "$PR"
+          case "$RC" in
+          0) ;;
+          4) echo "::warning::the spend cap stopped the suite before every case ran; raise the EVALS_MAX_COST variable to run them all" ;;
+          *)
+            echo "::error::a case went red or the harness broke; the verdicts are in the PR body"
+            exit 1
+            ;;
+          esac

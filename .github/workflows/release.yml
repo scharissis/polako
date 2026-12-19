@@ -270,7 +270,7 @@ jobs:
             if [ "$smokeRequired" = true ] && [ -z "$skills" ] && [ "$known" = true ]; then
               echo "It merges itself once **smoke** and CI are green."
             elif [ "$smokeRequired" = true ] && [ "$known" = true ]; then
-              echo "**Merge when smoke is green.** It won't merge itself, because skill files changed."
+              echo "**Merge when smoke is green and the evals below are in.** It won't merge itself, because skill files changed."
             elif [ "$smokeRequired" = true ]; then
               echo "**Merge when smoke is green.** It won't merge itself, because it couldn't tell what changed."
             else
@@ -281,7 +281,7 @@ jobs:
               echo "Couldn't tell whether skill files changed since $prev. If they did, try the changed skill on a real repo before you merge ([how]($skillDoc))."
             elif [ -n "$skills" ]; then
               echo
-              echo "**Skill files changed since $prev.** Try each on a real repo before you merge ([how]($skillDoc)):"
+              echo "**Skill files changed since $prev.** The **evals** check runs their cases on the tag. To try one on a real repo too, see [how]($skillDoc)."
               echo
               while read -r f; do
                 line="- \`$f\`"
@@ -291,10 +291,15 @@ jobs:
                 fi
                 verb=$(tryverb "$f")
                 if [ -n "$verb" ]; then
-                  line="$line. Run \`$verb\`."
+                  line="$line. Try it with \`$verb\`."
                 fi
                 echo "$line"
               done <<< "$skills"
+              # evals.yml swaps this for its verdicts.
+              echo
+              echo "<!-- polako:evals -->"
+              echo "The **evals** check writes its verdicts here."
+              echo "<!-- /polako:evals -->"
             fi
             # The changelog section, folded, so the reader sees what they are
             # publishing without leaving the PR. Best effort, like the rest.
@@ -323,7 +328,7 @@ jobs:
             echo "To undo, ship a fix release. Reverting this PR only stops new installs picking it up."
             if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
               echo
-              echo "Opened by the bot, so this workflow dispatched CI and smoke onto the branch."
+              echo "Opened by the bot, so this workflow dispatched its checks onto the branch."
             fi
           } > body.md
           if ! gh pr create --base main --head "$branch" \
@@ -344,12 +349,16 @@ jobs:
               echo "::warning::could not enable auto-merge on the publish PR; turn on Settings → General → Allow auto-merge, or merge it by hand"
             fi
           fi
-          # The operator-token PR starts its pull_request runs, CI and the
-          # smoke check, by itself. Only the bot-authored fallback needs them
-          # dispatched, under the workflow token, since the PAT is
-          # deliberately not granted Actions access — on the publish branch,
-          # so both checks land on the PR's own head commit.
+          # The operator-token PR starts its pull_request runs, CI, the
+          # smoke check and the evals, by itself. Only the bot-authored
+          # fallback needs them dispatched, under the workflow token, since
+          # the PAT is deliberately not granted Actions access — on the
+          # publish branch, so the checks land on the PR's own head commit.
+          # The evals only when a skill moved: they cost money.
           if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
             GH_TOKEN=$WORKFLOW_TOKEN gh workflow run ci.yml --ref "$branch"
             GH_TOKEN=$WORKFLOW_TOKEN gh workflow run smoke.yml --ref "$branch" -f "version=$version"
+            if [ -n "$skills" ]; then
+              GH_TOKEN=$WORKFLOW_TOKEN gh workflow run evals.yml --ref "$branch" -f "version=$version"
+            fi
           fi
