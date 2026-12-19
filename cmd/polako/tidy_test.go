@@ -4,7 +4,7 @@ package main
 // proving safety before acting on it. These tests run real git — a worktree,
 // a merge and a squash-like divergence are not something a fake can tell the
 // truth about, the same reasoning sync_test.go already follows — against the
-// fake gh drain_test.go's fixture already drives.
+// fake gh work_test.go's fixture already drives.
 
 import (
 	"context"

@@ -2,9 +2,9 @@ package main
 
 // `unpark` is the attended morning-after step for a permission park
 // (issue #434) — these tests run
-// against the same fake gh drain_test.go's fixture drives, so a fake park
+// against the same fake gh work_test.go's fixture drives, so a fake park
 // comment is built the exact way a real one would be: parkCommentBody
-// (drain.go), never a second hand-typed copy of the template.
+// (park.go), never a second hand-typed copy of the template.
 
 import (
 	"context"

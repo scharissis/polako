@@ -31,7 +31,7 @@ whole team, and polako points out a team that forgot.
 
 Measured on `main` at `23af1ff`, 2026-12-14.
 
-- **Two shifts can pick the same issue.** `drain.go:shift.pick` takes the
+- **Two shifts can pick the same issue.** `work.go:shift.pick` takes the
   lowest ready issue. Nothing marks it as taken.
 - **The only rule is in CLAUDE.md.** It says to give each shift its own
   `-label`. The user docs never mention it: `grep -rn disjoint docs/
@@ -333,7 +333,7 @@ polako or a person is working on.
   repos/{owner}/{repo}/issues/N/events`). That read happens only for
   issues with several assignees. Adding a second person never strands an
   issue.
-- `drain.go:shift.pick`: with claims on, pick the issues you hold first,
+- `work.go:shift.pick`: with claims on, pick the issues you hold first,
   lowest number first, then unassigned ones. After a restart, you finish
   your own issue before starting a new one, so you still have one in
   flight. It's also how routing works.
@@ -367,11 +367,11 @@ Estimate: M
   --add-assignee @me --add-label polako`, wait 2 seconds, and read the
   claim back. If someone else was assigned first, remove only yourself and
   return `errClaimLost`. Leave the label: it's theirs now.
-- `drain.go`: on `errClaimLost`, log it and pick again at once. The rule
+- `work.go`: on `errClaimLost`, log it and pick again at once. The rule
   picks one winner, so there's no need to wait. It isn't a park.
 - If the write fails, don't work the issue unclaimed. Wait a `-poll` and
   try again. Three failures in a row stop the shift, like a refused fetch
-  does (`drain.go`).
+  does (`work.go`).
 - `design.go`: claim the named issue the same way. Refuse one claimed by
   someone else, and print the command to take it. `-brief` files its
   issue already claimed.

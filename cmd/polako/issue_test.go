@@ -12,7 +12,7 @@ import (
 
 // processIssue holds the switch that decides resume against wait against give
 // up, and it is the most intricate thing in the package. The drain tests in
-// drain_test.go reach most of its branches, but each one reaches them
+// work_test.go reach most of its branches, but each one reaches them
 // incidentally, through whichever route the issue it was really about happened
 // to take. These drive the function itself, one case per branch, so a branch
 // that stops behaving fails by name rather than by whichever end-to-end test

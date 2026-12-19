@@ -45,7 +45,7 @@ import (
 //     `go run ./scripts/health` prints the current sizes.
 //   - funcBudget: just over two of the health report's 60-line call-out
 //     screens, plus a signature and braces — chosen the same way, so funcDebt
-//     is empty too. drain.go:drain was the one function over it until issue
+//     is empty too. work.go:drain was the one function over it until issue
 //     #564 split its loop body out; a change that grows a function past the
 //     budget again is expected to split it, not raise the budget.
 const (

@@ -1,7 +1,7 @@
 package main
 
 // The fake `gh release download` half of ticket 4's test seam — split out of
-// drain_test.go (already well past this file's own accretion ceiling) rather
+// work_test.go (already well past this file's own accretion ceiling) rather
 // than grown further, since this block is self-contained: nothing else in
 // the fake-gh plumbing reads or writes fakeRelease.
 

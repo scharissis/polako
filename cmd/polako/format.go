@@ -4,7 +4,7 @@ package main
 // durations, magnitudes, percentages, pluralisation, snake_case-to-prose, the
 // span reducers, orList for a flag's choice list, and the mean/median
 // generics. They collected in stats.go because the text report was their
-// first caller, but labelpass.go, drain.go and metrics.go reach for them too
+// first caller, but labelpass.go, work.go and metrics.go reach for them too
 // — this is their honest home, with nothing stats-specific in it.
 //
 // Split out of stats.go (issue #149's accretion debt) as verbatim movement.
