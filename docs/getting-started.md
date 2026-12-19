@@ -1,0 +1,101 @@
+# Getting started
+
+From a repository with a few open issues to your first merged PR, then from
+an empty folder to a backlog polako can work.
+
+## Your first issue
+
+Check the repository is ready. This reads only, and says what's missing:
+
+```bash
+polako setup -dir ../my-project
+```
+
+[setup.md](setup.md) has what it checks, and `-apply` to fix what it can.
+
+Look before it runs anything. `-dry-run` picks the next issue and prints the
+command it would run, nothing else:
+
+```bash
+polako work -dir ../my-project -dry-run
+```
+
+Work one issue and stop:
+
+```bash
+polako work -dir ../my-project -once
+```
+
+It opens a PR, waits for you to merge it, then exits. If it has a question
+instead, it asks on the issue and exits; run it again once you've answered.
+
+Once you trust it, let it work the whole backlog, and have it tell you when
+it needs you:
+
+```bash
+polako work -dir ../my-project -notify ~/bin/tell-me
+```
+
+[reference.md](reference.md#being-told-when-it-needs-you--notify) has what
+`-notify` passes to your command.
+
+## Keeping an eye on it
+
+Ask where things stand, from any machine, even about a shift running
+somewhere else:
+
+```bash
+polako status -repo you/your-repo
+```
+
+It ends with `needs you`: the questions to answer, the PRs to merge, the
+parks to decide. [reference.md](reference.md#where-the-backlog-stands-polako-status)
+has a full sample and every row. A shift ends the same way, with what merged,
+what parked and why, and what it spent: [parks.md](parks.md) has a worked
+example.
+
+See what the runs cost, from the records every run leaves on your machine:
+
+```bash
+polako stats
+```
+
+A shift cleans up after itself. After a killed shift or a run by hand, see
+which finished worktrees and branches are safe to remove, then remove them:
+
+```bash
+polako tidy
+polako tidy -apply
+```
+
+`tidy` names whatever it refuses to touch, and why:
+[reference.md](reference.md#reclaiming-finished-issues-polako-tidy).
+
+## Starting from an empty folder
+
+Got a folder with a vision doc and no repo yet? Put the doc at
+`docs/VISION.md`. That's the convention, though `-design` takes any path in
+the repo. Then, from that folder:
+
+```bash
+git init
+git add . && git commit -m "docs: vision"
+gh repo create my-project --private --source . --push
+git remote set-head origin -a
+polako setup -apply                       # then merge the PR it opens
+polako plan -design docs/VISION.md -dry-run
+polako plan -design docs/VISION.md
+gh issue edit 3 4 --remove-label proposed # the proposals you want
+polako work -once
+```
+
+`gh repo create --source . --push` leaves `origin/HEAD` unset, and `setup`
+then reports it missing; `git remote set-head origin -a` sets it.
+
+A private repo needs no gate label. A public one needs `-label` on `work`,
+and the same label on each issue you approve, because anyone can open an
+issue there: [security.md](security.md).
+
+Only an idea, no doc yet? `polako design "your idea"` writes the doc first,
+in a PR you merge. [planning.md](planning.md) covers `design`, `plan` and
+`health`, and how to curate what they propose.

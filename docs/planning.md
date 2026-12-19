@@ -6,7 +6,7 @@ are in [reference.md](reference.md#flags).
 
 ## Planning a backlog unattended: `polako plan`
 
-`polako plan` runs the [`plan-backlog`](../README.md#planning-a-backlog) skill
+`polako plan` runs the [`plan-backlog`](../skills/plan-backlog/SKILL.md) skill
 the way `polako work` runs `implement-issue`: point it at a design doc (a
 vision doc counts) and it proposes a backlog — epics and one-PR issues —
 behind the `proposed` label a human lifts to queue. The layout travels:
@@ -76,7 +76,7 @@ polako plan -design docs/VISION.md            # the real thing
 
 ## Auditing repository health unattended: `polako health`
 
-`polako health` runs the [`review-health`](../README.md#planning-a-backlog)
+`polako health` runs the [`review-health`](../skills/review-health/SKILL.md)
 skill the way `polako plan` runs `plan-backlog`: point it at a repository via
 `-dir` and it measures that repo's own shape (file and function sizes,
 duplicated helpers, abstractions nothing uses). If it has prompts and the
@@ -149,3 +149,25 @@ polako design "a dating app for horses"   # files the issue, then works it; same
 | `-max-issue-time` | `45m` | As `work`'s. Raise it for a design that measures a lot. |
 | `-dry-run` | `false` | Print the invocation `-issue` would get (or the PR it would wait on) and touch nothing. |
 | `-dir`, `-claude`, `-branch-prefix`, `-permission-mode`, `-poll`, `-retries`, `-retry-wait`, `-stall`, `-heartbeat`, `-max-cost`, `-notify`, `-remote`, `-run-tag`, `-post-summary`, `-metrics`, `-log`, `-verbose`, `-ignore-skew` | | Same meaning and default as `polako work`'s [flags](reference.md#flags). |
+
+## Curating what they propose
+
+Every issue `plan` and `health` file carries a `proposed` label, and that
+label is the point: `polako work` skips every issue that has one, so nothing a
+machine proposed reaches an unattended run until you've looked at it. Each
+proposal carries acceptance criteria, pointers into the code, what's out of
+scope, and a size (`Estimate: M`). The size is the model's judgement of the
+work's shape, not a price; what a run actually costs comes from your own
+history, via `polako stats`.
+
+Curation is ordinary GitHub triage, and there are three moves:
+
+- **Approve**: remove the `proposed` label. On a `-label`-gated repository,
+  add the gate label in the same command:
+  `gh issue edit 27 28 --remove-label proposed --add-label ready`
+- **Reject**: close the issue.
+- **Rework**: edit the text. A run reads the issue when it picks it up, so
+  your edits *are* the spec; there is no further step.
+
+`polako status` lists what's waiting on you, proposals included, so a
+forgotten batch surfaces rather than rots.

@@ -230,10 +230,11 @@ label search and a PR tab — `status` prints the whole picture at once:
 polako status
 ```
 
+<!-- polako:gen status -->
 ```
-scharissis/polako
+you/your-repo
   ready         3 issues — #14 (opus, high), #19, #23
-  held back     1 issue — #33 (behind #30; max)
+  held back     1 issue — #33 (behind #23; max)
   awaiting you  1 issue — #9 (quiet 26h)
   parked        1 issue — #5 (quiet 12d), labelled needs-human
   proposed      2 issues — #27 (quiet 3d), #28 (quiet 3d), labelled proposed
@@ -242,9 +243,9 @@ scharissis/polako
   next          #14 — its branch already has PR #61, so it would wait on that rather than run the skill again
 
 open prs on issue branches
-  pr   branch    issue  mergeable  checks              review                       url
-  #61  issue-14  #14    mergeable  failing (test-mac)  clear                        https://github.com/scharissis/polako/pull/61
-  #58  issue-19  #19    mergeable  passing             answered, awaiting re-review  https://github.com/scharissis/polako/pull/58
+  pr   branch    issue  mergeable  checks              review                        url
+  #61  issue-14  #14    mergeable  failing (test-mac)  clear                         https://github.com/you/your-repo/pull/61
+  #58  issue-19  #19    mergeable  passing             answered, awaiting re-review  https://github.com/you/your-repo/pull/58
 
 needs you
   - reply on #9
@@ -255,6 +256,7 @@ needs you
   - write #31's design doc:
       polako design -issue 31
 ```
+<!-- /polako:gen -->
 
 A command sits on its own line under its ask, indented with spaces only, so
 the whole line pastes into a shell as printed. On a terminal it's cyan.

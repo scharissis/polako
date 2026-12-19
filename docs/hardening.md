@@ -22,7 +22,7 @@ the model, not a boundary outside it.
 The consequence worth spending effort on is **exfiltration**. A prompt
 injection that persuades a run to open a pull request you wouldn't have merged
 is caught by the fact that [nothing merges
-itself](../README.md#the-rules-it-follows): you read the diff. A prompt
+itself](../README.md#ground-rules): you read the diff. A prompt
 injection that persuades a run to `curl` your `.env`, your SSH keys or the
 private source it's standing in to an address the attacker controls is caught
 by nothing in polako at all. The run has a shell, and the shell has the

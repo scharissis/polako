@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="909" height="430" viewBox="0 0 909 430" role="img" aria-label="Terminal: polako status">
+<style>
+text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px;fill:#1f2328;white-space:pre}
+.b{font-weight:700;fill:#0d1117}.d{fill:#6e7781}.r{fill:#cf222e}.g{fill:#1a7f37}.y{fill:#9a6700}.c{fill:#0e7c86}.p{fill:#6e7781}
+.t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px;fill:#6e7781}
+</style>
+<rect x=".5" y=".5" width="908" height="429" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<path d="M.5 10.5a10 10 0 0 1 10-10h888a10 10 0 0 1 10 10v25.5h-908z" fill="#f6f8fa"/>
+<line x1=".5" y1="36" x2="908.5" y2="36" stroke="#d0d7de"/>
+<circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
+<text class="t" x="454" y="22" text-anchor="middle">your-repo</text>
+<text x="20" y="65" xml:space="preserve"><tspan class="p">$</tspan> polako status</text>
+<text x="20" y="85" xml:space="preserve"><tspan class="b">you/your-repo</tspan></text>
+<text x="20" y="105" xml:space="preserve">  ready         3 issues — #14, #19, #23</text>
+<text x="20" y="125" xml:space="preserve">  held back     1 issue — #31 (behind #23)</text>
+<text x="20" y="145" xml:space="preserve">  awaiting you  1 issue — #9 (quiet 26h)</text>
+<text x="20" y="165" xml:space="preserve">  <tspan class="y">parked      </tspan>  1 issue — #5, labelled needs-human</text>
+<text x="20" y="185" xml:space="preserve">  <tspan class="y">proposed    </tspan>  <tspan class="y">2 issues — #27, #28, labelled proposed</tspan></text>
+<text x="20" y="205" xml:space="preserve">  next          #14 — its branch already has PR #61, so it would wait on that rather than run the skill again</text>
+<text x="20" y="225" xml:space="preserve"></text>
+<text x="20" y="245" xml:space="preserve"><tspan class="b">open prs on issue branches</tspan></text>
+<text x="20" y="265" xml:space="preserve">  <tspan class="d">pr </tspan>  <tspan class="d">branch  </tspan>  <tspan class="d">issue</tspan>  <tspan class="d">mergeable</tspan>  <tspan class="d">checks </tspan>  <tspan class="d">review</tspan>  <tspan class="d">url</tspan></text>
+<text x="20" y="285" xml:space="preserve">  #61  issue-14  #14    mergeable  passing  clear   https://github.com/you/your-repo/pull/61</text>
+<text x="20" y="305" xml:space="preserve"></text>
+<text x="20" y="325" xml:space="preserve"><tspan class="b">needs you</tspan></text>
+<text x="20" y="345" xml:space="preserve">  - reply on #9</text>
+<text x="20" y="365" xml:space="preserve">  - review and merge PR #61</text>
+<text x="20" y="385" xml:space="preserve">  - decide what to do about #5 (drop needs-human to requeue)</text>
+<text x="20" y="405" xml:space="preserve">  - curate #27, #28 (drop proposed to queue them)</text>
+</svg>

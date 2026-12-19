@@ -1,6 +1,6 @@
 # How polako works
 
-The [README](../README.md#how-it-works) has the one-page picture. This page
+The [README](../README.md) has the one-page picture. This page
 is the long version: what the supervisor does when a run crashes, an issue
 can't finish, a PR goes red, or it needs you. A short
 [Questions](#questions) section closes it out.
