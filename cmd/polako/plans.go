@@ -607,8 +607,12 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 
 // planDocFolds reports whether the text table counts d instead of giving it a
 // row: anything under done/, or, with no checkout to move files in, any done
-// doc.
+// doc. A doc moved to done/ while its epics still have open children keeps
+// its row: the folder says done, but that work is still there to see.
 func planDocFolds(d planDocStatus, checkout bool) bool {
+	if d.openChildren > 0 {
+		return false
+	}
 	if strings.HasPrefix(d.path, planDocsDoneDir+"/") {
 		return true
 	}

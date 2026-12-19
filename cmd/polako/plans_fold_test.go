@@ -95,6 +95,21 @@ func TestPlanDocsContainerColumnsOnlyWithAContainer(t *testing.T) {
 	}
 }
 
+// A doc moved to done/ early, with an epic's children still open, keeps its
+// row so the open work stays visible.
+func TestPlanDocsDoneDocWithOpenChildrenStaysARow(t *testing.T) {
+	t.Parallel()
+	got := printedPlanDocs(planDocsSnapshot{checkout: true, docs: []planDocStatus{
+		{path: "docs/designs/done/epic.md", state: planDone, containers: []containerInfo{{number: 50, total: 4, completed: 1}}, openChildren: 3},
+	}})
+	if !strings.Contains(got, "docs/designs/done/epic.md") || !strings.Contains(got, "#50") {
+		t.Errorf("done/ doc with open children lost its row:\n%s", got)
+	}
+	if strings.Contains(got, "done, in") {
+		t.Errorf("counted a doc that still has open children:\n%s", got)
+	}
+}
+
 func TestPlanDocsNothingInProgress(t *testing.T) {
 	t.Parallel()
 	got := printedPlanDocs(planDocsSnapshot{checkout: true, docs: []planDocStatus{
