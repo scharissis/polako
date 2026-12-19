@@ -390,8 +390,9 @@ retro checklist, the tagging rule, and the recipes for reading run data back.
 
 `polako work` takes nearly forty flags, and the other nine verbs have
 their own smaller sets. [docs/reference.md](docs/reference.md) has `work`,
-`plan`, `health`, `design`, `status`, `tidy` and `unpark`, together with `-dry-run`, `-notify`,
-`-remote` and the `POLAKO_*` environment defaults; `stats` is in
+`status`, `tidy` and `unpark`, together with `-dry-run`, `-notify`,
+`-remote` and the `POLAKO_*` environment defaults; `plan`, `health` and
+`design` are in [docs/planning.md](docs/planning.md), `stats` in
 [docs/run-data.md](docs/run-data.md), `setup` in
 [docs/setup.md](docs/setup.md), and `update` in
 [docs/install.md](docs/install.md#update), each beside what it describes.
@@ -432,7 +433,9 @@ happens when it breaks something at 3am.
 | --- | --- |
 | [docs/behaviour.md](docs/behaviour.md) | What polako does when a run crashes, an issue stalls, a PR goes red, or it needs a human. FAQ at the bottom. |
 | [docs/install.md](docs/install.md) | Every install path, `polako update` and its flags, pinning, and using it on another project. |
-| [docs/reference.md](docs/reference.md) | Every flag for `work`, `plan`, `health`, `design`, `status`, `tidy` and `unpark`, plus `-dry-run`, `-notify`, `-remote` and environment defaults. |
+| [docs/parks.md](docs/parks.md) | What happens to an issue a shift can't finish, the exit summary, and putting a parked issue back. |
+| [docs/reference.md](docs/reference.md) | Every flag for `work`, `status`, `tidy` and `unpark`, plus `-dry-run`, `-notify`, `-remote` and environment defaults. |
+| [docs/planning.md](docs/planning.md) | `plan`, `health` and `design`: the verbs that fill the backlog, and their flags. |
 | [docs/setup.md](docs/setup.md) | `polako setup`, the report on whether a repository is ready, and `-apply` to fix what it's missing. |
 | [docs/teams.md](docs/teams.md) | Several people, one backlog: claims, who holds an issue, routing and handing over. |
 | [docs/run-data.md](docs/run-data.md) | What each run records (`work`, `plan` and `health` alike), spending caps, and the `polako stats` report. |
