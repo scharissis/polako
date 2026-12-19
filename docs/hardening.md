@@ -54,12 +54,12 @@ HTTPS_PROXY=http://localhost:8443 \
   polako work -dir ../my-project -label ready
 ```
 
-That works because polako never overrides the environment of the processes it
-starts. `claude`, `gh` and `git` are all spawned without setting `cmd.Env`, so
-`os/exec` hands each child the environment polako was started with, and a
-`-notify` hook gets it too — its own `POLAKO_NOTIFY_*` variables are appended
-to the parent environment rather than replacing it. Whatever you export on the
-left of that command line reaches every process a shift creates.
+That works because polako never replaces the environment of the processes it
+starts. `claude`, `gh` and `git` each get the environment polako was started
+with, and a `-notify` hook gets it too. polako only adds to it: a hook's own
+`POLAKO_NOTIFY_*` variables, and the `GIT_CONFIG_*` entries that sign a
+shift's git in with gh's token (below). Whatever you export on the left of
+that command line reaches every process a shift creates.
 
 ### Which variable each child actually reads
 
@@ -102,12 +102,15 @@ Getting one of these wrong doesn't fail loudly in a useful place. It fails as
 a TLS error inside a child, which reaches you as a crashed run or a park — see
 "when it goes wrong" below.
 
-**An SSH remote bypasses the whole arrangement.** `HTTPS_PROXY` is an HTTP
-client convention; `git@github.com:you/project.git` is a TCP connection over
-port 22 and never consults it. A shift pushes branches, so if the drained
-repository's `origin` is an SSH remote, the one traffic flow most worth
-watching goes around the boundary. Use an HTTPS remote for a repository you
-intend to run behind a proxy, or enforce at the network layer instead (below).
+**An SSH remote would bypass the whole arrangement.** `HTTPS_PROXY` is an
+HTTP client convention; `git@github.com:you/project.git` is a TCP connection
+over port 22 and never consults it. A shift pushes branches, so that is the
+one traffic flow most worth watching. By default a shift sends an SSH
+`origin` over HTTPS with gh's token instead
+([`-git-auth`](reference.md#flags)), so it goes through the proxy too. Where
+it can't — `-git-auth ssh`, or a token without the `workflow` scope, which
+startup warns about — use an HTTPS remote, or enforce at the network layer
+instead (below).
 
 ## An allowlist for a shift
 

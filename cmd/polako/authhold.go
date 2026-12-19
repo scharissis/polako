@@ -17,8 +17,13 @@ import (
 // couldn't authenticate and there is no PR to wait on: no run started, nothing
 // parked. The drain waits a -poll and picks up again (shift.authHold); design,
 // a one-issue verb, stops on it.
-var errFetchAuthHeld = errors.New("polako's own git fetch could not authenticate, so no run was started — " +
-	"fix git access in -dir (`ssh-add -l`, or an https remote), then start it again")
+var errFetchAuthHeld = errors.New("polako's own git fetch could not authenticate, so no run was started")
+
+// fetchAuthHeld is errFetchAuthHeld with the fix for this shift's own git
+// sign-in, for design, which stops on it and prints it.
+func fetchAuthHeld(cfg config) error {
+	return fmt.Errorf("%w — %s, then start it again", errFetchAuthHeld, gitAccessFix(cfg))
+}
 
 // authHoldLimit is how many auth-failed pickups in a row the drain waits out
 // before it stops the shift. On 2026-09-23 each pickup's fetch spent about
@@ -36,7 +41,7 @@ func (s *shift) authHold(ctx context.Context, issue int) error {
 	s.authFailures++
 	s.authStreak++
 	if s.authStreak >= authHoldLimit {
-		return fetchOriginError(s.cfg.dir, fmt.Errorf("polako's own git fetch failed to authenticate at %s in a row",
+		return fetchOriginError(s.cfg, fmt.Errorf("polako's own git fetch failed to authenticate at %s in a row",
 			plural(s.authStreak, "pickup")))
 	}
 	s.cfg.narrate(sevWarning, "Issue #%d: no run started and nothing parked, since polako's own git fetch "+

@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 )
 
@@ -143,14 +144,17 @@ func syncDefaultBranch(ctx context.Context, cfg config, st *issueState) error {
 			return ctx.Err()
 		}
 		if gitAuthFailure(err) {
-			cfg.narrate(sevWarning, "polako's own git fetch could not authenticate in %s — "+
-				"is the ssh-agent unlocked? %v", cfg.dir, err)
+			hint := "is the ssh-agent unlocked?"
+			if cfg.signsGitInWithGh() {
+				hint = fmt.Sprintf("git signs in with gh's token this shift, so does `%s` pass?", ghAuthStatus(cfg))
+			}
+			cfg.narrate(sevWarning, "polako's own git fetch could not authenticate in %s — %s %v", cfg.dir, hint, err)
 			if st != nil {
 				st.fetchAuthFailed = true
 			}
 			return nil
 		}
-		return fetchOriginError(cfg.dir, err)
+		return fetchOriginError(cfg, err)
 	}
 	remote, local, err := originHead(ctx, cfg)
 	if err != nil {

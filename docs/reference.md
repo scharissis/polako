@@ -1,7 +1,6 @@
 # Reference
 
-Every flag `polako` takes, verb by verb. Flags also take
-defaults from the [environment](#setting-defaults-from-the-environment). See [setup.md](setup.md) for `polako setup`, the readiness report.
+Every flag `polako` takes, verb by verb. Flags also take defaults from the [environment](#setting-defaults-from-the-environment). See [setup.md](setup.md) for `polako setup`, the readiness report.
 
 ## Flags
 
@@ -16,6 +15,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-claude` | `claude` | The Claude Code binary to invoke. No pass-through for extra `claude` arguments — point this at a wrapper script instead; see [Running both halves from a working tree](../CONTRIBUTING.md#running-both-halves-from-a-working-tree). |
 | `-skill` | `polako:implement-issue` | Slash command run once per issue. Plugin skills are namespaced `<plugin>:<skill>`; pass `-skill implement-issue` if you copied the skill into `~/.claude/skills` instead. |
 | `-branch-prefix` | `issue-` | Branch prefix the skill uses; how PRs are matched back to issues. |
+| `-git-auth` | `auto` | How a shift's git signs in when `origin` is an SSH remote. `auto` uses gh's token over HTTPS when it has the `repo` and `workflow` scopes and can push, else keeps your key and says why. `gh` uses the token without reading its scopes, for a fine-grained one. `ssh` keeps your key. See [A locked SSH key can't stop a shift](behaviour.md#state-lives-in-github-not-on-disk). |
 | `-label` | *(none)* | Only process issues carrying this label. Doubles as an access control — see [Security](security.md). A label the repository has never defined refuses at preflight, naming the fix, rather than draining an empty queue and reporting success. Two shifts in one checkout can't share a queue — see [One shift per queue](#one-shift-per-queue). |
 | `-ungated` | `false` | Work a public repository without a `-label` gate. Without one or the other, `polako work` refuses to start on a public repo — see [Security](security.md). |
 | `-ignore-skew` | `false` | Start even when the installed skill is older than this binary. Without it, that mismatch refuses to start — a stale skill risks missing fixes and the shared branch-name contract ([issue #239](https://github.com/scharissis/polako/issues/239)); see [Update](install.md#update). |

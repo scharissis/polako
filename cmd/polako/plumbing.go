@@ -182,7 +182,7 @@ func retryRead[T any](ctx context.Context, cfg config, what string, read func() 
 }
 
 func git(ctx context.Context, cfg config, args ...string) ([]byte, error) {
-	return capture(ctx, cfg.dir, cfg.env, "git", args...)
+	return capture(ctx, cfg.dir, cfg.gitChildEnv(), "git", args...)
 }
 
 // originHead resolves origin's default branch, in both forms callers have
@@ -200,11 +200,12 @@ func originHead(ctx context.Context, cfg config) (remote, local string, err erro
 	return remote, strings.TrimPrefix(remote, "origin/"), nil
 }
 
-// childEnv is the environment for a child process: nil when extra is empty —
-// production, always — so os/exec passes the parent's environment through
-// untouched, which docs/hardening.md's egress-proxy flow relies on; the
-// parent's plus extra when the suite has fake-CLI handshake variables to hand
-// a child without t.Setenv on the parent. See config.env.
+// childEnv is the environment for a child process: nil when extra is empty,
+// so os/exec passes the parent's environment through untouched, which
+// docs/hardening.md's egress-proxy flow relies on; the parent's plus extra
+// otherwise — a shift's git sign-in for git and claude (config.gitEnv), or
+// the fake-CLI handshake variables the suite hands a child without t.Setenv
+// on the parent (config.env). Always on top of the parent's, never instead.
 func childEnv(extra []string) []string {
 	if len(extra) == 0 {
 		return nil

@@ -36,7 +36,7 @@ var verbHelps = map[string]verbHelpSpec{
 				[]string{"notify", "verbose", "live", "log", "metrics", "run-tag", "post-summary", "remote",
 					"visual-evidence"}},
 			{"Advanced", []string{"add-tools"},
-				[]string{"tools", "permission-mode", "claude", "skill", "branch-prefix", "ignore-skew", "version"}},
+				[]string{"tools", "permission-mode", "claude", "skill", "branch-prefix", "git-auth", "ignore-skew", "version"}},
 		},
 	},
 	"design": {
@@ -59,7 +59,7 @@ var verbHelps = map[string]verbHelpSpec{
 			{"Output", []string{"dry-run"},
 				[]string{"notify", "verbose", "live", "log", "metrics", "run-tag", "post-summary", "remote"}},
 			{"Advanced", nil,
-				[]string{"tools", "add-tools", "permission-mode", "claude", "skill", "branch-prefix", "ignore-skew"}},
+				[]string{"tools", "add-tools", "permission-mode", "claude", "skill", "branch-prefix", "git-auth", "ignore-skew"}},
 		},
 	},
 	"plan": {
