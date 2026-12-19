@@ -675,8 +675,17 @@ func finishLine(rep *runReport) (severity, string) {
 			status += ": " + rep.subtype
 		}
 	}
-	return sev, fmt.Sprintf("[claude] finished (%s) — %d turns, %s, $%.2f", status, rep.turns,
-		(time.Duration(rep.wallMS) * time.Millisecond).Round(time.Second), rep.costUSD)
+	// Tokens are rep.usage, the main-loop figure stats and -post-summary
+	// report, so all three agree. Output is split out because cache reads are
+	// most of the total, and "3.1M tokens" beside "$1.70" alone reads as a
+	// runaway. A result with no usage block (an auth failure, say) drops the
+	// part rather than print "0 tokens".
+	tokens := ""
+	if total := rep.usage.total(); total > 0 {
+		tokens = fmt.Sprintf("%s tokens (%s out), ", count(total), count(rep.usage.Out))
+	}
+	return sev, fmt.Sprintf("[claude] finished (%s) — %d turns, %s, %s$%.2f", status, rep.turns,
+		(time.Duration(rep.wallMS) * time.Millisecond).Round(time.Second), tokens, rep.costUSD)
 }
 
 // heartbeatLine is the "still working" note the heartbeat emits while the

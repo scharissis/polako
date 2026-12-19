@@ -133,15 +133,24 @@ func TestFinishLineRendersFromTheReport(t *testing.T) {
 	// The whole run's standing: two results streamed, turns and wall are the
 	// sum of both prompt turns (16+74, 61s+1141s) while total_cost_usd —
 	// process-cumulative and whole on every event — stays last-wins, not
-	// summed to $41.57.
+	// summed to $41.57. Tokens are the summed usage blocks: 3,106,030 in all,
+	// 36,000 of them output.
 	sev, line := finishLine(feed(
-		`{"type":"result","subtype":"success","num_turns":16,"duration_ms":61000,"total_cost_usd":12.00}`,
-		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":29.57}`,
+		`{"type":"result","subtype":"success","num_turns":16,"duration_ms":61000,"total_cost_usd":12.00,`+
+			`"usage":{"input_tokens":10,"output_tokens":16000,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":4000}}`,
+		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":29.57,`+
+			`"usage":{"input_tokens":20,"output_tokens":20000,"cache_read_input_tokens":2060000,"cache_creation_input_tokens":6000}}`,
 	))
 	if sev != sevSuccess {
 		t.Errorf("sev = %v, want sevSuccess", sev)
 	}
-	if want := "[claude] finished (ok) — 90 turns, 20m2s, $29.57"; line != want {
+	if want := "[claude] finished (ok) — 90 turns, 20m2s, 3.1M tokens (36k out), $29.57"; line != want {
+		t.Errorf("line = %q, want %q", line, want)
+	}
+
+	// No usage block, no token part: "0 tokens" would say nothing.
+	_, line = finishLine(feed(`{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.5}`))
+	if want := "[claude] finished (ok) — 1 turns, 1s, $0.50"; line != want {
 		t.Errorf("line = %q, want %q", line, want)
 	}
 

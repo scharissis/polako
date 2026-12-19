@@ -216,9 +216,11 @@ func TestBackgroundTaskWakeupsDoNotRepeatTheMilestones(t *testing.T) {
 
 	replayStream(t, u,
 		`{"type":"system","subtype":"init","model":"claude-opus-5","session_id":"sess-1"}`,
-		`{"type":"result","subtype":"success","num_turns":16,"duration_ms":61000,"total_cost_usd":12.00,"result":"a"}`,
+		`{"type":"result","subtype":"success","num_turns":16,"duration_ms":61000,"total_cost_usd":12.00,"result":"a",`+
+			`"usage":{"input_tokens":10,"output_tokens":16000,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":4000}}`,
 		`{"type":"system","subtype":"init","model":"claude-opus-5","session_id":"sess-1"}`,
-		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":29.57,"result":"b"}`,
+		`{"type":"result","subtype":"success","num_turns":74,"duration_ms":1141000,"total_cost_usd":29.57,"result":"b",`+
+			`"usage":{"input_tokens":20,"output_tokens":20000,"cache_read_input_tokens":2060000,"cache_creation_input_tokens":6000}}`,
 	)
 
 	if got := strings.Count(term.String(), "session started"); got != 1 {
@@ -229,8 +231,8 @@ func TestBackgroundTaskWakeupsDoNotRepeatTheMilestones(t *testing.T) {
 	}
 	// The one finish line is the whole run's standing — turns and wall summed
 	// across both result events (16+74, 61s+1141s), cost the last event's
-	// cumulative figure (issue #227).
-	if !strings.Contains(term.String(), "finished (ok) — 90 turns, 20m2s, $29.57") {
+	// cumulative figure (issue #227), tokens the summed usage blocks.
+	if !strings.Contains(term.String(), "finished (ok) — 90 turns, 20m2s, 3.1M tokens (36k out), $29.57") {
 		t.Errorf("terminal finish line is not the run's standing\ngot:\n%s", term.String())
 	}
 	// The shift log still keeps every wakeup, worded for what it is.
