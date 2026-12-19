@@ -89,7 +89,9 @@ var verbHelpers = map[string]func(out io.Writer) error{
 	"unpark": func(out io.Writer) error {
 		return runUnpark(context.Background(), []string{"-h"}, strings.NewReader(""), false, out, report{})
 	},
-	"update": func(out io.Writer) error { return runUpdate(context.Background(), config{}, []string{"-h"}, out) },
+	"update": func(out io.Writer) error {
+		return runUpdate(context.Background(), config{}, []string{"-h"}, out, report{})
+	},
 	"setup": func(out io.Writer) error {
 		return runSetup(context.Background(), []string{"-h"}, strings.NewReader(""), false, out, report{})
 	},

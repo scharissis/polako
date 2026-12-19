@@ -95,7 +95,7 @@ func runUnpark(ctx context.Context, args []string, in io.Reader, isTTY bool, out
 		// opt.yes is applied as a bypass in applyUnpark instead; stdin is
 		// never read once it's set, matching the no-terminal refusal above.
 		prompt := newSetupPrompt(in, out, false)
-		union := applyUnpark(ctx, prompt, opt.yes, out, cfg, items)
+		union := applyUnpark(ctx, prompt, opt.yes, out, rpt, cfg, items)
 		printUnparkRerunLine(out, cfg, union)
 	}
 	return nil
@@ -367,25 +367,28 @@ func validParkEntry(entry string) bool {
 // stdin at all, rather than taking that no default. It returns the union of
 // the approved issues' own entries, deduped in first-seen order, for the
 // rerun line.
-func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out io.Writer, cfg config, items []parkListItem) []string {
+func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out io.Writer, rpt report, cfg config,
+	items []parkListItem) []string {
 	seen := make(map[string]bool)
 	var union []string
 	for _, it := range items {
 		approved := autoApprove
 		if !autoApprove {
-			approved = prompt.confirmDefault(fmt.Sprintf("remove %s from #%d? (%s)",
+			approved = prompt.confirmDefault(fmt.Sprintf("Remove %s from #%d? (%s)",
 				needsHumanLabel, it.issue, parkNextStep(it)), false)
 		}
 		if !approved {
 			continue
 		}
 		if _, err := gh(ctx, cfg, "issue", "edit", strconv.Itoa(it.issue), "--remove-label", needsHumanLabel); err != nil {
-			fmt.Fprintf(out, "  could not remove %s from #%d: %v\n", needsHumanLabel, it.issue, err)
+			fmt.Fprintf(out, "  %s\n", rpt.marked(sevError,
+				fmt.Sprintf("Could not remove %s from #%d: %v", needsHumanLabel, it.issue, err)))
 			continue
 		}
-		fmt.Fprintf(out, "  #%d next shift: %s\n", it.issue, parkNextShift(it))
+		fmt.Fprintf(out, "  %s\n", rpt.marked(sevSuccess,
+			fmt.Sprintf("Cleared #%d — next shift: %s", it.issue, parkNextShift(it))))
 		if warn := staleRedCIWarning(it.category, it.work); warn != "" {
-			fmt.Fprintf(out, "  #%d warning: %s\n", it.issue, warn)
+			fmt.Fprintf(out, "  %s\n", rpt.marked(sevWarning, fmt.Sprintf("Warning for #%d: %s", it.issue, warn)))
 		}
 		if it.theirs() {
 			// Their shift works it, so a grant on our rerun line does nothing.
@@ -424,32 +427,38 @@ func renderUnpark(w io.Writer, rpt report, cfg config, items []parkListItem, sin
 	}
 	fmt.Fprintf(w, "%s\n", rpt.bold(header))
 	if len(items) == 0 {
-		fmt.Fprintf(w, "nothing parked — no open issue is labelled %s\n", needsHumanLabel)
+		fmt.Fprintf(w, "Nothing parked — no open issue is labelled %s\n", needsHumanLabel)
 		return
 	}
 	if single {
 		it := items[0]
 		fmt.Fprintf(w, "\n%s\n", rpt.bold("#"+strconv.Itoa(it.issue)))
 		if cfg.repo != "" {
-			fmt.Fprintf(w, "  %s  https://github.com/%s/issues/%d\n", rpt.dim("thread   "), cfg.repo, it.issue)
+			fmt.Fprintf(w, "  %s  https://github.com/%s/issues/%d\n", unparkLabel(rpt, "Thread"), cfg.repo, it.issue)
 		}
 		renderParkWorkDetail(w, rpt, it.work)
 		renderLocalWork(w, rpt, it.local)
-		fmt.Fprintf(w, "  %s  %s\n", rpt.dim("reason   "), it.reason)
-		fmt.Fprintf(w, "  %s  %s\n", rpt.dim("add-tools"), renderParkEntries(it))
-		fmt.Fprintf(w, "  %s  %s\n", rpt.dim("next shift"), parkNextShift(it))
-		fmt.Fprintf(w, "  %s  %s\n", rpt.dim("next step"), parkNextStep(it))
+		fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Reason"), sentence(it.reason))
+		fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "-add-tools"), renderParkEntries(it))
+		fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Next shift"), sentence(parkNextShift(it)))
+		fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Next step"), sentence(parkNextStep(it)))
 		if warn := staleRedCIWarning(it.category, it.work); warn != "" {
-			fmt.Fprintf(w, "  %s  %s\n", rpt.dim("warning"), warn)
+			fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Warning"), rpt.marked(sevWarning, sentence(warn)))
 		}
 		return
 	}
 	rows := make([][]string, len(items))
 	for i, it := range items {
-		rows[i] = []string{"#" + strconv.Itoa(it.issue), parkWorkSummary(it.work),
-			clip(it.reason, unparkReasonWidth), renderParkEntries(it)}
+		rows[i] = []string{"#" + strconv.Itoa(it.issue), sentence(parkWorkSummary(it.work)),
+			sentence(clip(it.reason, unparkReasonWidth)), renderParkEntries(it)}
 	}
-	printTable(w, rpt, "parked", []string{"issue", "work", "reason", "add-tools"}, rows, 4)
+	printTable(w, rpt, "Parked", []string{"Issue", "Work", "Reason", "-add-tools"}, rows, 4)
+}
+
+// unparkLabel pads a one-issue view's row label to the widest one, then dims
+// it — padded first, so the escape codes never count toward the width.
+func unparkLabel(rpt report, label string) string {
+	return rpt.dim(fmt.Sprintf("%-10s", label))
 }
 
 // printUnparkNextStep closes a listing that changed nothing with what to run
@@ -461,7 +470,7 @@ func printUnparkNextStep(w io.Writer, items []parkListItem, single bool) {
 	fmt.Fprintln(w)
 	if single {
 		it := items[0]
-		fmt.Fprintf(w, "%s, then: polako unpark -apply %d\n", parkNextStep(it), it.issue)
+		fmt.Fprintf(w, "%s, then: polako unpark -apply %d\n", sentence(parkNextStep(it)), it.issue)
 		return
 	}
 	fmt.Fprintln(w, "polako unpark <issue> prints one reason in full; polako unpark -apply asks before clearing each")
@@ -469,7 +478,7 @@ func printUnparkNextStep(w io.Writer, items []parkListItem, single bool) {
 
 func renderParkEntries(it parkListItem) string {
 	if len(it.entries) == 0 && len(it.ignored) == 0 {
-		return "(none named)"
+		return "(None named)"
 	}
 	parts := append([]string{}, it.entries...)
 	for _, e := range it.ignored {

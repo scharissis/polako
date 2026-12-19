@@ -254,7 +254,7 @@ func dispatchVerb() bool {
 		rpt := newReport(isTerminal(os.Stdout))
 		rpt.links = rpt.tty && termLinks(os.Getenv)
 		runReport("status", withShutdownContext(func(ctx context.Context) error {
-			return runStatus(ctx, os.Args[2:], os.Stdout, time.Now(), rpt)
+			return runStatusWith(ctx, os.Args[2:], os.Stdout, rpt, realStatusClock())
 		}))
 	case "tidy":
 		rpt := newReport(isTerminal(os.Stdout))
@@ -267,8 +267,9 @@ func dispatchVerb() bool {
 			return runUnpark(ctx, os.Args[2:], os.Stdin, isTerminal(os.Stdin), os.Stdout, rpt)
 		}))
 	case "update":
+		rpt := newReport(isTerminal(os.Stdout))
 		runReport("update", withShutdownContext(func(ctx context.Context) error {
-			return runUpdate(ctx, config{}, os.Args[2:], os.Stdout)
+			return runUpdate(ctx, config{}, os.Args[2:], os.Stdout, rpt)
 		}))
 	case "setup":
 		rpt := newReport(isTerminal(os.Stdout))

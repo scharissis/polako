@@ -336,18 +336,18 @@ func parkWorkSummary(w parkWork) string {
 func renderParkWorkDetail(w io.Writer, rpt report, work parkWork) {
 	switch {
 	case !work.read:
-		fmt.Fprintf(w, "  %s  not read\n", rpt.dim("work     "))
+		fmt.Fprintf(w, "  %s  Not read\n", unparkLabel(rpt, "Work"))
 	case work.prNumber != 0 && work.prState != "OPEN":
-		fmt.Fprintf(w, "  %s  %s (%s)\n", rpt.dim("pr       "), work.prURL, strings.ToLower(work.prState))
+		fmt.Fprintf(w, "  %s  %s (%s)\n", unparkLabel(rpt, "PR"), work.prURL, strings.ToLower(work.prState))
 	case work.prNumber != 0:
-		fmt.Fprintf(w, "  %s  %s\n", rpt.dim("pr       "), work.prURL)
+		fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "PR"), work.prURL)
 		if len(work.failing) > 0 {
-			fmt.Fprintf(w, "  %s  %s\n", rpt.dim("checks   "), strings.Join(work.failing, ", "))
+			fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Checks"), strings.Join(work.failing, ", "))
 		}
 	case work.onOrigin:
-		fmt.Fprintf(w, "  %s  %s, %s, no PR\n", rpt.dim("branch   "), work.branch, plural(work.ahead, "commit"))
+		fmt.Fprintf(w, "  %s  %s, %s, no PR\n", unparkLabel(rpt, "Branch"), work.branch, plural(work.ahead, "commit"))
 	default:
-		fmt.Fprintf(w, "  %s  nothing pushed\n", rpt.dim("branch   "))
+		fmt.Fprintf(w, "  %s  Nothing pushed\n", unparkLabel(rpt, "Branch"))
 	}
 }
 
@@ -378,5 +378,5 @@ func renderLocalWork(w io.Writer, rpt report, local leftWork) {
 	if local.path != "" {
 		line += ", in " + local.path
 	}
-	fmt.Fprintf(w, "  %s  %s\n", rpt.dim("local    "), line)
+	fmt.Fprintf(w, "  %s  %s\n", unparkLabel(rpt, "Local"), sentence(line))
 }

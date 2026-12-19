@@ -40,7 +40,7 @@ func TestStatsListsTheModelsInheritedRunsRanOn(t *testing.T) {
 {"v":1,"kind":"run","ts":"2026-09-12T09:00:00Z","repo":"r/r","issue":3,"reason":"implement","status":"ok","model":"claude-haiku-4-5","requested_model":"haiku"}
 {"v":1,"kind":"run","ts":"2026-09-23T09:00:00Z","repo":"r/r","issue":4,"reason":"implement","status":"ok","model":"claude-opus-5-5[1m]","claude_version":"2.1.280"}
 `)
-	want := "models claude-sonnet-5 2026-08-28 → 2026-09-10, 2 runs, from CLI 2.1.245; " +
+	want := "Models claude-sonnet-5 2026-08-28 → 2026-09-10, 2 runs, from CLI 2.1.245; " +
 		"claude-opus-5-5[1m] 2026-09-23 → 2026-09-23, 1 run, from CLI 2.1.280"
 	if out := stats(t, "-metrics", dir); !hasLine(out, want) {
 		t.Errorf("models line differs, want %q in:\n%s", want, out)
@@ -96,7 +96,7 @@ func TestStatsModelsIgnoresResumes(t *testing.T) {
 {"v":1,"kind":"run","ts":"2026-09-23T10:00:00Z","repo":"r/r","issue":1,"reason":"unfinished","status":"ok","model":"claude-opus-5-5"}
 {"v":1,"kind":"run","ts":"2026-09-23T11:00:00Z","repo":"r/r","issue":1,"reason":"checks","resumed_from":"s1","status":"ok","model":"claude-opus-5-5"}
 `)
-	if out := stats(t, "-metrics", dir); hasLine(out, "models claude-") {
+	if out := stats(t, "-metrics", dir); hasLine(out, "Models claude-") {
 		t.Errorf("a resume's bare id printed a second model:\n%s", out)
 	}
 	if epochs := statsEpochs(t, dir); len(epochs) != 0 {
@@ -110,7 +110,7 @@ func TestStatsModelsSilentOnOneModel(t *testing.T) {
 	dir := writeRecords(t, `{"v":1,"kind":"run","ts":"2026-09-23T09:00:00Z","repo":"r/r","issue":1,"reason":"implement","status":"ok","model":"claude-opus-5-5[1m]"}
 {"v":1,"kind":"run","ts":"2026-09-24T09:00:00Z","repo":"r/r","issue":2,"reason":"implement","status":"ok","model":"claude-opus-5-5[1m]"}
 `)
-	if out := stats(t, "-metrics", dir); hasLine(out, "models claude-") {
+	if out := stats(t, "-metrics", dir); hasLine(out, "Models claude-") {
 		t.Errorf("one model printed a models line:\n%s", out)
 	}
 	if epochs := statsEpochs(t, dir); len(epochs) != 0 {

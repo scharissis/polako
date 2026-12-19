@@ -250,7 +250,7 @@ func TestUnparkApplyYesRemovesBothLabelsAndPrintsOneAddToolsValue(t *testing.T) 
 
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader(""), &out, false)
-	union := applyUnpark(ctx, prompt, true /* -yes */, &out, cfg, items)
+	union := applyUnpark(ctx, prompt, true /* -yes */, &out, report{}, cfg, items)
 	printUnparkRerunLine(&out, cfg, union)
 
 	got := out.String()
@@ -284,7 +284,7 @@ func TestUnparkNamingOneIssuePrintsItsReasonWhole(t *testing.T) {
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, items, true)
 	printUnparkNextStep(&one, items, true)
-	if got := one.String(); !strings.Contains(got, permissionParkReason) {
+	if got := one.String(); !strings.Contains(got, sentence(permissionParkReason)) {
 		t.Errorf("one-issue view clipped the reason:\n%s", got)
 	}
 	for _, want := range []string{"https://github.com/example/repo/issues/390", "polako unpark -apply 390"} {

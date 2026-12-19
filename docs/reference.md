@@ -301,10 +301,10 @@ itself (conflicting, red, or an unanswered review) is deliberately not on it: th
 | `-json` | `false` | Print one JSON document to stdout instead of the text report — see [As JSON](#as-json--json) below. |
 | `-metrics` | `~/.polako/metrics` | Directory holding the run-data records the `last shift here` line, the ready row's price and the park reasons read, or `off` to read none and drop all three. Same directory `polako work` writes to. |
 | `-design` | *(none)* | Print the reconciliation table for this plan doc instead of the snapshot — see [reconcile.md](reconcile.md). A path under `-dir`; needs a checkout, so not with `-repo`. |
+| `-watch` | `false` | Redraw the report every `-poll` until Ctrl+C, on the alternate screen, under `Every 1m · updated 18:04 · Ctrl+C to stop`. On exit the last report prints once to the normal screen, so it stays in scrollback. A failed refresh keeps the last good report and adds `! Couldn't refresh: <reason>, trying again in 1m`; three in a row end the watch with the error. Needs a terminal on stdout; refused with `-json` or `-design`. |
+| `-poll` | `1m` | How often `-watch` refreshes; 15s at least. Each refresh is one full `status` read: the listings, a call per issue awaiting an answer, a `gh pr view` per open issue PR (up to 20), and the plan-usage probe. A minute stays well inside the API rate limit beside a running shift; near 15s, a backlog with many open PRs can get close to it. Ignored without `-watch`. |
 
-They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL`
-that scopes your work scopes the report too, named on the header. `-skip`
-isn't one — a one-off escape hatch, not a property of the backlog.
+They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL` that scopes your work scopes the report too, named on the header. `-skip` isn't one — a one-off escape hatch, not a property of the backlog. Nor are `-watch` and `-poll`: `POLAKO_POLL` is work's PR wait, and a `POLAKO_WATCH` left in a profile would refuse every piped `status`.
 
 **Reads only.** Every call is a read subcommand polako itself re-derives
 state with at startup — `gh issue list`, `gh pr list`, `gh pr view`, the REST
@@ -405,14 +405,14 @@ polako tidy
 ```
 scharissis/polako
 
-would reclaim (-apply to do it)
-  issue  branch     why               action
-  #115   issue-115  closed            worktree removed, branch deleted
-  #130   issue-130  merged (PR #201)  worktree removed, branch deleted
+Would reclaim (-apply to do it)
+  Issue  Branch     Why               Action
+  #115   issue-115  Closed            Worktree removed, branch deleted
+  #130   issue-130  Merged (PR #201)  Worktree removed, branch deleted
 
-skipped
-  issue  branch     reason
-  #171   issue-171  still open
+Skipped
+  Issue  Branch     Reason
+  #171   issue-171  Still open
   #178   issue-178  2 uncommitted files
 ```
 
@@ -429,8 +429,8 @@ these, not any one:
   (`PLAN.md` and `.polako-scratch/` don't count, in park messages either);
 - nothing about it is unpushed.
 
-Anything that fails is named and left alone — the feature, not a
-diagnostic. Refusing is recoverable; removing wrongly is not.
+Anything that fails is named and left alone — the feature, not a diagnostic.
+Refusing is recoverable; removing wrongly isn't. A terminal marks `✓` reclaimed, `!` skipped.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -461,11 +461,11 @@ before clearing each, then prints the rerun line.
 ```bash
 $ polako unpark -apply
 scharissis/polako
-parked
-  issue  work                        reason                              add-tools
-  #16    PR #84, CI red              the run was refused Bash(echo:*)    Bash(echo:*)
-remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
-  #16 next shift: waits on PR #84 and remediates its red CI
+Parked
+  Issue  Work                        Reason                              -add-tools
+  #16    PR #84, CI red              The run was refused Bash(echo:*)    Bash(echo:*)
+Remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
+  Cleared #16 — next shift: waits on PR #84 and remediates its red CI
 
 polako work -dir . -add-tools "Bash(echo:*)"
 POLAKO_ADD_TOOLS=Bash(echo:*)
@@ -475,12 +475,12 @@ Both the one-issue view and this per-issue print say what happens once the
 label is gone, via the drain's own restart-safety call (`waitsOnPR`,
 issue.go): `waits on PR #84` (`and remediates its red CI` if open and red),
 `parks again — PR #90 is still closed`, `resumes issue-390 from its 4
-commits` (pushed, no PR), or `starts over — nothing was pushed`. A
-`checks_remediation` park still red warns it will likely park again, so fix
-the branch first. Each names a next step per category, `read the thread`
-with none. A parked `design` request names the verb that works it, `polako
-design -issue 7 resumes issue-7 from its 2 commits`; `status` lists `polako
-unpark -apply 7` and `polako design -issue 7` under it.
+commits` (pushed, no PR), or `starts over — nothing was pushed`. A red
+`checks_remediation` park warns (`!` on a terminal; a clear is `✓`, a failed
+one `X`) it will likely park again, so fix the branch first. Each names a
+next step per category, `read the thread` with none. A parked `design`
+request names its verb, `polako design -issue 7 resumes issue-7 from its 2
+commits`; `status` lists `polako unpark -apply 7` and `polako design -issue 7`.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |

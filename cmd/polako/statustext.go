@@ -87,7 +87,8 @@ func (t statusText) link(url, text string) string {
 	return oscLink(url, text)
 }
 
-// sentence capitalises s's first letter, unless its first word is a path,
+// sentence capitalises s's first letter, unless its first word is one a
+// person types exactly as written — a path, a command, an issue-N branch —
 // which has to stay as typed to be found. Text only: -json's words stay as
 // they are, for whatever already reads them.
 func sentence(s string) string {
@@ -95,11 +96,13 @@ func sentence(s string) string {
 	if !unicode.IsLower(r) {
 		return s
 	}
-	if first, _, _ := strings.Cut(s, " "); strings.Contains(first, "/") {
+	if first, _, _ := strings.Cut(s, " "); typedWord.MatchString(first) {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[size:]
 }
+
+var typedWord = regexp.MustCompile(`/|^(gh|git|polako|claude)\b|^[a-z]+-[0-9]+\b`)
 
 // sentencePairs is pairs with both halves in sentence case.
 func sentencePairs(pairs [][2]string) [][2]string {

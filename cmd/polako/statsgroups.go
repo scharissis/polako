@@ -15,7 +15,7 @@ import (
 
 func printGroupTable(w io.Writer, rpt report, ds dataset, issues []*issueStats, by string) {
 	rows, spanning := groupRows(ds, issues, by)
-	printTable(w, rpt, "by "+by, groupHeader(by), rows, groupLeft)
+	printTable(w, rpt, "By "+by, groupHeader(by), rows, groupLeft)
 	if note := spanningNote(spanning, by); note != "" {
 		fmt.Fprintf(w, "  %s\n", note)
 	}
@@ -29,7 +29,7 @@ func printGroupTable(w io.Writer, rpt report, ds dataset, issues []*issueStats, 
 // groupHeader names the first column after whatever is being grouped by, so
 // the same builder serves -by model, -by tag, -by shift and -by reason.
 func groupHeader(by string) []string {
-	return []string{by, "issues", "merged", "runs", "cost", "$/merged", "tokens"}
+	return []string{sentence(by), "Issues", "Merged", "Runs", "Cost", "$/merged", "Tokens"}
 }
 
 const groupLeft = 1

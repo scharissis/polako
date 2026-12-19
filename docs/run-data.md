@@ -131,43 +131,43 @@ log line, never a failed shift.
 `stats` is one of three readers. The pricing line after `plan` and `health`
 is another; [`status`](reference.md#where-the-backlog-stands-polako-status)'s
 last-shift line and row details, read after GitHub, are the third. A line
-another file already held counts once: `read` says `(N duplicate lines skipped)`, `-json` `source.duplicates`.
+another file already held counts once: `Read` says `(N duplicate lines skipped)`, `-json` `source.duplicates`.
 
 ```bash
 polako stats
 ```
 
 ```
-run data from /Users/you/.polako/metrics
-  read    2 files, 11 records (1 unreadable line skipped)
-  window  2026-08-20T09:00:00Z → 2026-08-24T11:03:11Z (4.1d)
-  repos   scharissis/polako, scharissis/other
+Run data from /Users/you/.polako/metrics
+  Read    2 files, 11 records (1 unreadable line skipped)
+  Window  2026-08-20T09:00:00Z → 2026-08-24T11:03:11Z (4.1d)
+  Repos   scharissis/polako, scharissis/other
 
-issues
-  terminal          4 — merged 3 (75%), needs human 1
-  park reasons      produced nothing 1
-  in flight         1
-  runs per issue    1.5 mean, 1.5 median
-  cost per issue    $1.92 mean, $2.00 median
-  tokens per issue  4.6M mean, 3.9M median (in 2.2k, out 35.2k, cache read 4.4M, cache write 220.5k)
+Issues
+  Terminal          4 — merged 3 (75%), needs human 1
+  Park reasons      produced nothing 1
+  In flight         1
+  Runs per issue    1.5 mean, 1.5 median
+  Cost per issue    $1.92 mean, $2.00 median
+  Tokens per issue  4.6M mean, 3.9M median (in 2.2k, out 35.2k, cache read 4.4M, cache write 220.5k)
 
-runs
-  total         7 — ok 5, no-turns 1, crash 1
-  reasons       implement 4, resume 1, answers 1, remediate 1
-  outcomes      opened pr 3, posted questions 1, nothing 3
-  work          131 turns, 115 tool uses
-  approximated  1 of 7 runs priced from the streamed tally, not a result event
-  ran on        anthropic · claude-opus-5 · inherited, 5 runs; anthropic · claude-sonnet-5 · inherited, 2 runs
-  models        claude-opus-5 2026-08-20 → 2026-08-23, 4 runs; claude-sonnet-5 2026-08-22 → 2026-08-24, 2 runs
+Runs
+  Total         7 — ok 5, no-turns 1, crash 1
+  Reasons       implement 4, resume 1, answers 1, remediate 1
+  Outcomes      opened pr 3, posted questions 1, nothing 3
+  Work          131 turns, 115 tool uses
+  Approximated  1 of 7 runs priced from the streamed tally, not a result event
+  Ran on        anthropic · claude-opus-5 · inherited, 5 runs; anthropic · claude-sonnet-5 · inherited, 2 runs
+  Models        claude-opus-5 2026-08-20 → 2026-08-23, 4 runs; claude-sonnet-5 2026-08-22 → 2026-08-24, 2 runs
 
-cost
-  total          $8.10 over 4.1d ($1.98/day)
-  per merged PR  $2.70 across 3 merges
-  tokens         19.1M (in 9.4k, out 145.9k, cache read 18.1M, cache write 912k)
+Cost
+  Total          $8.10 over 4.1d ($1.98/day)
+  Per merged PR  $2.70 across 3 merges
+  Tokens         19.1M (in 9.4k, out 145.9k, cache read 18.1M, cache write 912k)
 
-human latency
-  blocked on answers  1 span — 3h10m median, 3h10m max
-  pr open to merge    3 spans — 1h20m median, 2h max (human availability, not the tool)
+Human latency
+  Blocked on answers  1 span — 3h10m median, 3h10m max
+  PR open to merge    3 spans — 1h20m median, 2h max (human availability, not the tool)
 ```
 
 | Flag | Default | Meaning |
@@ -177,7 +177,7 @@ human latency
 | `-since` | *(all of it)* | Only count records newer than this, e.g. `-since 168h`. |
 | `-window` | *(off)* | Report a calendar-aligned window instead of `-since`: `today`, `week`, `month` or `session` — see [Calendar windows](#calendar-windows--window) below. Errors if `-since` is also given. |
 | `-shift` | *(every shift)* | Only count records from one shift — its id, or `last` for the newest shift in scope. |
-| `-by` | *(none)* | Add a breakdown table: `issue`, `model`, `tag`, `shift`, `reason` or `version` — `reason` groups by why each run happened (`implement`, `resume`, `answers`, ...; see the `reasons` line above) rather than by a configuration knob; `version` groups by the skill release that ran (`plugin_version`), oldest first rather than by cost. |
+| `-by` | *(none)* | Add a breakdown table: `issue`, `model`, `tag`, `shift`, `reason` or `version` — `reason` groups by why each run happened (`implement`, `resume`, `answers`, ...; see the `Reasons` line above) rather than by a configuration knob; `version` groups by the skill release that ran (`plugin_version`), oldest first rather than by cost. |
 | `-runs` | *(off)* | Add the run log: one row per run, with the session id that reopens it — see [Reopening a past run](#reopening-a-past-run--runs). |
 | `-html` | *(off)* | Also write the report to this path, as one self-contained HTML file — see [Keeping a copy](#keeping-a-copy--html). |
 | `-json` | `false` | Print one JSON document to stdout instead of the text report — see [As JSON](#as-json--json) below. |
@@ -204,9 +204,9 @@ parked if a human finished it. `stats` asks GitHub about each — the last PR
 its runs recorded, and the newest on its `-branch-prefix` branch — in GraphQL
 queries of 25 issues: state, times and size, no text, 10s at most. A merge
 or close ends one in flight; a park ends only in a merge after it, as
-`merged 9 (90%, 2 after a park)`. The `terminal` line's `(N from GitHub)`
+`merged 9 (90%, 2 after a park)`. The `Terminal` line's `(N from GitHub)`
 counts both; `-json` has `from_github` and `merged_after_park`. Issues GitHub
-won't answer for get a `note` (`github_note`). Nothing is written back.
+won't answer for get a `Note` (`github_note`). Nothing is written back.
 
 **On resumed sessions:** a crashed run and the `--resume` that finishes its
 work are two records, and `stats` sums both — including `unfinished`, a
@@ -229,11 +229,11 @@ over several lines and omits subagent turns.
 are the tally seen streaming past, dollars read zero — counted out
 separately so a crash-prone configuration doesn't get to look cheap.
 
-**On models:** `ran on` counts every run by provider · model · effort, most
+**On models:** `Ran on` counts every run by provider · model · effort, most
 runs first, always printed. Provider is read once per shift from `claude auth
 status` (`firstParty` shows as `anthropic`, a gateway too); effort is what was
 asked for, `inherited` if nothing, since no event reports what ran. Older
-records read `unrecorded`. The `models` line lists each model *inherited*
+records read `unrecorded`. The `Models` line lists each model *inherited*
 runs resolved to — first and last day seen, run count, the CLI version it
 first showed up on — only when there are two or more: a Claude Code release
 can move the inherited model silently. It counts fresh runs that asked for
@@ -345,8 +345,8 @@ polako stats -runs -since 48h
 ```
 
 ```
-run log
-  started               issue                 reason     status    outcome           provider   model          effort     session                               attempt   cost  tokens  wall
+Run log
+  Started               Issue                 Reason     Status    Outcome           Provider   Model          Effort     Session                               Attempt   Cost  Tokens  Wall
   2026-08-24T09:00:00Z  scharissis/polako#48  implement  ok        posted questions  anthropic  claude-opus-5  inherited  0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9        0  $1.10    4.2M   20m
   2026-08-24T12:30:00Z  scharissis/polako#48  answers    ok        opened pr         anthropic  claude-opus-5  inherited  6a1d90f3-77b2-4e58-8a0c-1b93ce4d2f71        0  $2.50    6.4M   30m
   2026-08-25T09:00:00Z  scharissis/polako#49  implement  crash     nothing           anthropic  claude-opus-5  high       b2e7c045-19af-4d6a-b7f1-8c02ea3169d4        0  $0.00  746.5k    5m
@@ -387,8 +387,8 @@ polako stats -html ~/polako-report.html
 The text report still prints — `-html` adds an output, it doesn't swap one
 out. The page holds everything the text report does, laid out rather than
 listed: headline numbers as cards, spend over time as a chart, how issues
-and runs ended as proportion bars, then the summary sections and the `by
-shift`/`by issue` tables. Issue numbers link out to GitHub; `-repo`,
+and runs ended as proportion bars, then the summary sections and the `By
+shift`/`By issue` tables. Issue numbers link out to GitHub; `-repo`,
 `-since`, `-shift`, `-by` and `-runs` narrow it as they narrow the text.
 
 **Self-contained means self-contained** — no script, no external stylesheet,
@@ -460,8 +460,8 @@ polako stats -json | jq .
 ```
 
 Field for field, this is `polako stats` above: `source` is the
-`read`/`window`/`repos` line, `issues`/`runs`/`cost`/`latency` the four
-summary sections (`runs.ran_on` the `ran on` line), `epochs` the `models`
+`Read`/`Window`/`Repos` lines, `issues`/`runs`/`cost`/`latency` the four
+summary sections (`runs.ran_on` the `Ran on` line), `epochs` the `Models`
 line — always there, `[]` when the line isn't printed, each entry adding
 `first_claude_version` when the records have one. `-by` and `run_log` are
 top-level fields present only when given:

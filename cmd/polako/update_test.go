@@ -24,7 +24,7 @@ func TestVerbUsageListsUpdate(t *testing.T) {
 // TestRunStatusRejectsAnArgument in main_test.go for the sibling this mirrors.
 func TestRunUpdateRejectsAnArgument(t *testing.T) {
 	t.Parallel()
-	err := runUpdate(context.Background(), config{}, []string{"12"}, &strings.Builder{})
+	err := runUpdate(context.Background(), config{}, []string{"12"}, &strings.Builder{}, report{})
 	if err == nil || !strings.Contains(err.Error(), "update takes flags only") {
 		t.Errorf("err = %v, want a complaint about the argument", err)
 	}
@@ -766,7 +766,7 @@ func TestApplyUpdateChecksWithoutWriting(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.23.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if !strings.Contains(buf.String(), "-check") {
@@ -789,7 +789,7 @@ func TestApplyUpdateRunsBothHalvesWhenBehind(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.23.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 
@@ -830,7 +830,7 @@ func TestApplyUpdateRunsStampedBinaryWhenBehind(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.23.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	got, err := os.ReadFile(exe)
@@ -859,7 +859,7 @@ func TestApplyUpdateRemovesAStaleOldBinaryOnARealRun(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.24.0", exe: exe} // already current — nothing else to run
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
@@ -889,7 +889,7 @@ func TestApplyUpdateLeavesAnOldFileAloneForANonStampedTier(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.24.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); err != nil {
@@ -917,7 +917,7 @@ func TestApplyUpdateLeavesAStaleOldBinaryUnderCheck(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.24.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); err != nil {
@@ -958,10 +958,10 @@ func TestRunUpdateEndToEndRunsThePlanWhenBehind(t *testing.T) {
 	buf := captureLog(t)
 
 	var out strings.Builder
-	if err := runUpdate(context.Background(), seed, args, &out); err != nil {
+	if err := runUpdate(context.Background(), seed, args, &out, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
-	if !strings.Contains(out.String(), "plugin: 0.23.0 -> 0.24.0") {
+	if !strings.Contains(out.String(), "Plugin: 0.23.0 -> 0.24.0") {
 		t.Errorf("plan does not show the plugin move: %s", out.String())
 	}
 	if !strings.Contains(buf.String(), "plugin 0.24.0") {
@@ -987,7 +987,7 @@ func TestRunUpdateEndToEndCheckRunsNothing(t *testing.T) {
 	args = append(args, "-check")
 	buf := captureLog(t)
 
-	if err := runUpdate(context.Background(), seed, args, &strings.Builder{}); err != nil {
+	if err := runUpdate(context.Background(), seed, args, &strings.Builder{}, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
 	if !strings.Contains(buf.String(), "-check") {
@@ -1005,10 +1005,10 @@ func TestRunUpdateEndToEndBothCurrentRunsNothing(t *testing.T) {
 	seed, args, argsOf := runUpdateCfg(t, "0.23.0", "0.23.0")
 
 	var out strings.Builder
-	if err := runUpdate(context.Background(), seed, args, &out); err != nil {
+	if err := runUpdate(context.Background(), seed, args, &out, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
-	if !strings.Contains(out.String(), "plugin: 0.23.0, already current") {
+	if !strings.Contains(out.String(), "Plugin: 0.23.0, already current") {
 		t.Errorf("plan does not say the plugin is current: %s", out.String())
 	}
 	for _, a := range argsOf() {
@@ -1027,7 +1027,7 @@ func TestApplyUpdateRunsNothingWhenAlreadyCurrent(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.24.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if got := argsOf(); len(got) != 0 {
