@@ -202,7 +202,8 @@ func TestDesignSkillMeasuredLineParses(t *testing.T) {
 		t.Fatalf("skills/design-plan/SKILL.md no longer writes %q; update measuredBaseline (designdrift.go) with it", template)
 	}
 	line := strings.ReplaceAll(template, "<sha7>", "abc1234")
-	if got := measuredBaseline("# Doc\n\n" + line + "\n"); got != "abc1234" {
+	// Prose wrapping onto a line starting "Measured" isn't the line.
+	if got := measuredBaseline("# Doc\n\nRuns were\nMeasured against last week.\n\n" + line + "\n"); got != "abc1234" {
 		t.Errorf("measuredBaseline = %q, want abc1234", got)
 	}
 }

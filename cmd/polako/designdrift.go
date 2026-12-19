@@ -40,17 +40,16 @@ var (
 )
 
 // measuredBaseline is the last backticked sha on the doc's first line
-// starting "Measured", or "" when there's no such line or sha on it.
+// starting "Measured" that has one, or "" when none does. A line with no sha
+// is prose that wrapped there, not the measured line.
 func measuredBaseline(text string) string {
 	for _, line := range strings.Split(text, "\n") {
 		if !strings.HasPrefix(strings.TrimSpace(line), "Measured") {
 			continue
 		}
-		m := measuredSha.FindAllStringSubmatch(line, -1)
-		if len(m) == 0 {
-			return ""
+		if m := measuredSha.FindAllStringSubmatch(line, -1); len(m) > 0 {
+			return m[len(m)-1][1]
 		}
-		return m[len(m)-1][1]
 	}
 	return ""
 }
