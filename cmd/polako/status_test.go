@@ -1416,9 +1416,9 @@ func TestResolveStatusScopeAmbiguousMarkerStaysUnscoped(t *testing.T) {
 	}
 }
 
-// No label carries the marker, and the repository is public: the same
-// refusal work's own preflight would make, downgraded to a note — status
-// reads only, so it carries on unscoped.
+// No label carries the marker, and the repository is public: status reads
+// only, so it carries on unscoped with one short line naming the lasting
+// fix — not work's whole refusal.
 func TestResolveStatusScopeStillUnscopedOnAPublicRepoNotesTheGate(t *testing.T) {
 	t.Parallel()
 	cfg, _ := statusConfigFor(t, &ghState{Visibility: "PUBLIC"})
@@ -1428,12 +1428,18 @@ func TestResolveStatusScopeStillUnscopedOnAPublicRepoNotesTheGate(t *testing.T) 
 	if got.label != "" || source != "" {
 		t.Errorf("resolveStatusScope() = (label %q, source %q), want both empty — nothing to scope to", got.label, source)
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "-label <name>") {
-		t.Errorf("notes = %v, want one note carrying queueGate's own refusal", notes)
+	if len(notes) != 1 {
+		t.Fatalf("notes = %v, want exactly one", notes)
 	}
-	// Status is not a run, so the note names the verb that would refuse.
-	if len(notes) == 1 && (!strings.HasPrefix(notes[0], "note: `polako work` would refuse") || strings.Contains(notes[0], "real run")) {
-		t.Errorf("note = %q, want it to name `polako work`, not \"a real run\"", notes[0])
+	note := notes[0]
+	if strings.Contains(note, "\n") {
+		t.Errorf("note = %q, want one line", note)
+	}
+	if !strings.Contains(note, "`polako setup -apply -label") {
+		t.Errorf("note = %q, want it to name `polako setup -apply -label`", note)
+	}
+	if strings.Contains(note, "would refuse") {
+		t.Errorf("note = %q, want status's own wording, not work's refusal", note)
 	}
 }
 
