@@ -76,16 +76,7 @@ func runHealth(ctx context.Context, args []string, out io.Writer) error {
 	fs.SetOutput(out)
 	var opt healthOptions
 	registerIntakeFlags(fs, &opt, healthVerb)
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako health [flags]\n\n"+
-			"Propose a curated backlog from the repository's own shape: run the\n"+
-			"review-health skill unattended, filing epics and one-PR issues behind the\n"+
-			"`proposed` label a human lifts to queue the work. Every issue the run creates\n"+
-			"is normalised to carry exactly that label before this exits, and the run is\n"+
-			"capped at -max-issues.\n\n"+
-			"`polako health -dry-run` prints the invocation a run would make and touches nothing.\n\n"+envUsage("MAX_ISSUES=5")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "health")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}

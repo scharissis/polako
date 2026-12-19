@@ -279,7 +279,17 @@ func dispatchVerb() bool {
 		// exactly when they are unsure what they are running.
 		fmt.Println(describeVersion())
 	case "help", "-h", "-help", "--help":
-		verbUsage(os.Stdout)
+		if err := runHelp(os.Args[2:], os.Stdout); err != nil {
+			var fe *fixError
+			if errors.As(err, &fe) {
+				writeRefusal(os.Stderr, isTerminal(os.Stderr), fe)
+			} else {
+				fmt.Fprintln(os.Stderr, err)
+			}
+			fmt.Fprintln(os.Stderr)
+			verbUsage(os.Stderr)
+			os.Exit(2)
+		}
 	default:
 		// Old muscle memory lands here: the bare invocation used to work the
 		// backlog, so flags arriving without a verb get pointed at the verb

@@ -355,30 +355,33 @@ const defaultMaxIssueTime = 45 * time.Minute
 // explains the name, then the verbs. It lists only verbs that exist, so the
 // usage never advertises a verb that errors. Verbs are grouped by when you
 // reach for them, each line saying what goes in and what comes out, because
-// this is the first thing a returning user sees (issue #730). Group headings
-// stay unindented so usageVerbs reads only the verb lines.
+// this is the first thing a returning user sees (issue #730). Under each
+// verb, indented deeper, is its first -h example (issue #931). Group
+// headings stay unindented so usageVerbs reads only the verb lines.
 func verbUsage(w io.Writer) {
+	ex := func(verb string) string { return "          " + verbHelps[verb].examples[0].cmd + "\n" }
 	fmt.Fprint(w,
 		"polako — Croatian for \"take it slow\": works a GitHub issue backlog to zero,\n"+
 			"one issue at a time, with a human at every gate.\n\n"+
 			"Usage: polako <verb> [flags]\n\n"+
 			"New repo? Run polako setup.\n\n"+
 			"Get ready\n"+
-			"  setup   a repo → what polako still needs; -apply fixes what it can\n\n"+
+			"  setup   a repo → what polako still needs; -apply fixes what it can\n"+ex("setup")+"\n"+
 			"Fill the backlog\n"+
-			"  design  an idea → a design doc, in a PR you merge\n"+
-			"  plan    a design doc or a -brief → proposed issues\n"+
-			"  health  the repo's code → proposed issues for what looks off\n\n"+
+			"  design  an idea → a design doc, in a PR you merge\n"+ex("design")+
+			"  plan    a design doc or a -brief → proposed issues\n"+ex("plan")+
+			"  health  the repo's code → proposed issues for what looks off\n"+ex("health")+"\n"+
 			"Work it\n"+
-			"  work    open issues → one PR at a time, each waiting on your merge\n\n"+
+			"  work    open issues → one PR at a time, each waiting on your merge\n"+ex("work")+"\n"+
 			"Look after it\n"+
-			"  status  GitHub → where the backlog stands and what waits on you\n"+
-			"  stats   local run data → what runs cost and how they went\n"+
-			"  unpark  needs-human issues → why each parked; -apply asks to clear each\n"+
-			"  tidy    finished issues → their worktrees and branches; -apply removes them\n"+
-			"  update  installed plugin and binary → the published release\n\n"+
+			"  status  GitHub → where the backlog stands and what waits on you\n"+ex("status")+
+			"  stats   local run data → what runs cost and how they went\n"+ex("stats")+
+			"  unpark  needs-human issues → why each parked; -apply asks to clear each\n"+ex("unpark")+
+			"  tidy    finished issues → their worktrees and branches; -apply removes them\n"+ex("tidy")+
+			"  update  installed plugin and binary → the published release\n"+ex("update")+"\n"+
 			"design, plan, health and work start unattended Claude runs; the rest don't.\n"+
-			"Run 'polako <verb> -h' for that verb's flags.\n")
+			"'polako <verb> -h' shows a verb's examples and main flags;\n"+
+			"'polako help <verb>' shows every flag in full.\n")
 }
 
 // verbHint is the bare-flags answer's guess at the verb, from the first flag.
@@ -512,15 +515,7 @@ func registerWorkFlags(fs *flag.FlagSet, cfg *config, w *workFlags, local *local
 		"resolve the next issue, print the claude invocation it would get, and exit without running or writing anything")
 	fs.BoolVar(&cfg.visualEvidence, "visual-evidence", true,
 		"let the skill, and a review remediation asked for them, publish before/after screenshots to the polako-evidence ref (false appends no-evidence to the skill invocation and drops the review prompt's screenshot steps)")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(),
-			"Usage: polako work [flags]\n\n"+
-				"Work the backlog to zero: run the skill on the lowest open issue, wait\n"+
-				"for its PR to merge — or park the issue for a human — then advance.\n"+
-				"Unattended; nothing here merges. `polako -h` lists the other verbs.\n\n"+
-				envUsage("POST_SUMMARY=1")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "work")
 }
 
 // localFlags holds -metrics and -log as typed, until pinConfig turns them
@@ -671,7 +666,7 @@ const envPrefix = "POLAKO_"
 // each verb to that, since an example naming another verb's flag teaches a
 // variable that does nothing there.
 func envUsage(example string) string {
-	return "Any flag below can take its default from the environment:\n" +
+	return "Any flag can take its default from the environment:\n" +
 		"POLAKO_<FLAG>, e.g. " + envPrefix + example + ". Arguments win.\n"
 }
 
