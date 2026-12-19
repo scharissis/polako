@@ -155,9 +155,11 @@ func driftBaseline(ctx context.Context, cfg config, doc, text string) string {
 
 // readRenames is every file renamed or deleted between base and HEAD. -l0
 // lifts diff.renameLimit: past it git quietly reports a rename as a delete,
-// and an old baseline on a busy repo would read every move as gone.
+// and an old baseline on a busy repo would read every move as gone. -M90%
+// over git's 50%: small Go files share enough boilerplate that a deleted one
+// and a proposed one added later pair up, and then neither is reported.
 func readRenames(ctx context.Context, cfg config, base string) (renamed map[string]string, deleted map[string]bool, err error) {
-	out, err := git(ctx, cfg, "diff", "-M", "-l0", "-z", "--name-status", "--diff-filter=RD", base, "HEAD")
+	out, err := git(ctx, cfg, "diff", "-M90%", "-l0", "-z", "--name-status", "--diff-filter=RD", base, "HEAD")
 	if err != nil {
 		return nil, nil, err
 	}

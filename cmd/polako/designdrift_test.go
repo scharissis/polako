@@ -26,11 +26,16 @@ const driftPointers = "- `cmd/moved.go` is renamed: moved, not stale.\n" +
 	"- `old.go:dropped` loses its function: gone. `old.go:keep` keeps it.\n" +
 	"- `old.go:fresh` was never there: proposed, not judged.\n" +
 	"- `proposed.go` appears: new.\n" +
+	"- `lookalike.go` is deleted and `twin.go` added, alike but no rename: gone and new.\n" +
 	"- `skills/new/SKILL.md` appears beside an older SKILL.md: new, not that one.\n" +
 	"- `cmd/target.go` is a rename target: not new.\n" +
 	"- `neither.go` is nowhere: ignored.\n" +
 	"- `gone2.go:42` is a line: not judged, though gone2.go is deleted.\n" +
 	"- `https://example.com/x.go`, `-flag.x` and `docs/designs/other.md` aren't pointers.\n"
+
+// lookalikeHead is boilerplate two different files share, enough for git's
+// default 50% rename pairing to call one deleted and one added a rename.
+const lookalikeHead = "package cmd\n\nimport \"fmt\"\n\nvar _ = fmt.Sprint\n\n"
 
 // driftRepo is a scratch repo: a base commit, then one that renames,
 // deletes, edits and adds files under the docs' pointers. nomeasure.md is
@@ -46,6 +51,7 @@ func driftRepo(t *testing.T) (dir, base string) {
 	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n\nfunc dropped() {}\n")
 	writeDriftFile(t, dir, "cmd/src.go", "package cmd\n\n// src becomes target, unchanged.\nfunc src() {}\n")
 	writeDriftFile(t, dir, "skills/old/SKILL.md", "# Old skill\n")
+	writeDriftFile(t, dir, "cmd/lookalike.go", lookalikeHead+"func lookalike() {}\n")
 	writeDriftFile(t, dir, "docs/designs/nomeasure.md", "# No measure\n\n"+driftPointers)
 	gitAt(t, dir, "add", ".")
 	gitAt(t, dir, "commit", "-q", "-m", "base")
@@ -56,7 +62,8 @@ func driftRepo(t *testing.T) (dir, base string) {
 	}
 	gitAt(t, dir, "mv", "cmd/moved.go", "cmd/elsewhere/moved.go")
 	gitAt(t, dir, "mv", "cmd/src.go", "cmd/target.go")
-	gitAt(t, dir, "rm", "-q", "cmd/deleted.go", "cmd/gone2.go")
+	gitAt(t, dir, "rm", "-q", "cmd/deleted.go", "cmd/gone2.go", "cmd/lookalike.go")
+	writeDriftFile(t, dir, "cmd/twin.go", lookalikeHead+"func twin() {}\n")
 	writeDriftFile(t, dir, "cmd/old.go", "package cmd\n\nfunc keep() {}\n")
 	writeDriftFile(t, dir, "cmd/proposed.go", "package cmd\n\nfunc proposed() {}\n")
 	writeDriftFile(t, dir, "skills/new/SKILL.md", "# New skill, nothing like the old one\n")
@@ -94,10 +101,10 @@ func TestDesignDriftClassifiesPointers(t *testing.T) {
 			if want := []string{"cmd/moved.go"}; !slices.Equal(d.moved, want) {
 				t.Errorf("moved = %q, want %q", d.moved, want)
 			}
-			if want := []string{"deleted.go", "old.go:dropped"}; !slices.Equal(d.gone, want) {
+			if want := []string{"deleted.go", "old.go:dropped", "lookalike.go"}; !slices.Equal(d.gone, want) {
 				t.Errorf("gone = %q, want %q", d.gone, want)
 			}
-			if want := []string{"proposed.go", "skills/new/SKILL.md"}; !slices.Equal(d.new, want) {
+			if want := []string{"proposed.go", "twin.go", "skills/new/SKILL.md"}; !slices.Equal(d.new, want) {
 				t.Errorf("new = %q, want %q", d.new, want)
 			}
 		})
@@ -115,8 +122,8 @@ func TestDriftedDraftIsStale(t *testing.T) {
 	}}
 	markDriftedDrafts(context.Background(), config{dir: dir}, &plans)
 
-	want := []string{"untouched for 26d", "2 things it points at are gone (deleted.go and old.go:dropped)",
-		"2 files it proposes exist now (proposed.go and skills/new/SKILL.md)"}
+	want := []string{"untouched for 26d", "3 things it points at are gone (deleted.go, old.go:dropped and 1 more)",
+		"3 files it proposes exist now (proposed.go, twin.go and 1 more)"}
 	if got := plans.docs[0].staleReasons; !slices.Equal(got, want) {
 		t.Errorf("measured.md staleReasons = %q, want %q", got, want)
 	}
@@ -124,7 +131,7 @@ func TestDriftedDraftIsStale(t *testing.T) {
 		t.Errorf("moveonly.md staleReasons = %q, want none: a move alone isn't stale", got)
 	}
 	asks := planDocClauses(plans)
-	if len(asks) != 2 || !strings.HasPrefix(asks[0].say, "docs/designs/measured.md is stale: untouched for 26d; 2 things") {
+	if len(asks) != 2 || !strings.HasPrefix(asks[0].say, "docs/designs/measured.md is stale: untouched for 26d; 3 things") {
 		t.Errorf("asks = %+v, want measured.md's stale ask then the grouped one", asks)
 	}
 
@@ -138,8 +145,8 @@ func TestDriftedDraftIsStale(t *testing.T) {
 	if d := docs[1].Drift; d == nil || d.Baseline != base || !slices.Equal(d.Moved, []string{"cmd/moved.go"}) || len(d.Gone)+len(d.New) != 0 {
 		t.Errorf("moveonly.md drift = %+v, want moved only, from %s", d, base)
 	}
-	if d := docs[0].Drift; d == nil || len(d.Gone) != 2 || len(d.New) != 2 {
-		t.Errorf("measured.md drift = %+v, want 2 gone and 2 new", d)
+	if d := docs[0].Drift; d == nil || len(d.Gone) != 3 || len(d.New) != 3 {
+		t.Errorf("measured.md drift = %+v, want 3 gone and 3 new", d)
 	}
 }
 
