@@ -50,6 +50,9 @@ plan: no run history to price against — work a few issues and future plans wil
 `-dry-run` prints the exact `claude` invocation a run would make and touches
 nothing — no label, no milestone, no process, no record, no notification. A
 doc with milestones or drafted tickets is [reconciled](reconcile.md) first.
+A doc under `docs/designs/` whose code moved since it was measured — the same
+drift `status` calls stale — gets one warning line before the run, dry run
+included, and the run goes ahead anyway.
 
 ```bash
 polako plan -design docs/VISION.md -dry-run
