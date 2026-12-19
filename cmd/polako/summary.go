@@ -62,12 +62,12 @@ func stillWaiting(states map[int]*issueState) []issueResult {
 // that container's own "closed it".
 func drainSummary(results []issueResult, titles map[int]string, repo string,
 	containers, closed []containerInfo, retired []retiredDoc, elapsed time.Duration) []summaryLine {
-	epics := epicLines(containers, closed, retired)
+	epics, held := epicLines(containers, closed, retired)
 	// A shift that touched no issue has nothing to summarize in the usual
 	// sense, but a container the queue already shows finished is still worth
 	// naming on its own.
 	if len(results) == 0 {
-		return epics
+		return append(epics, yourTurn(nil, nil, held, repo)...)
 	}
 	total, approximated := 0.0, 0
 	for _, r := range results {
@@ -129,13 +129,14 @@ func drainSummary(results []issueResult, titles map[int]string, repo string,
 	}
 	lines = append(lines, parkGrantsBlock(results)...)
 	lines = append(lines, epics...)
-	return append(lines, yourTurn(replies, parks, repo)...)
+	return append(lines, yourTurn(replies, parks, held, repo)...)
 }
 
 // yourTurn is the closing block: one step per line, replies first, in the
-// words `status` uses for needs you. Nil when nothing is left for a person.
-func yourTurn(replies, parks []int, repo string) []summaryLine {
-	if len(replies) == 0 && len(parks) == 0 {
+// words `status` uses for needs you. held is the finished epics polako left
+// for a person to close. Nil when nothing is left for a person.
+func yourTurn(replies, parks, held []int, repo string) []summaryLine {
+	if len(replies) == 0 && len(parks) == 0 && len(held) == 0 {
 		return nil
 	}
 	lines := []summaryLine{{sevSection, "Your turn"}}
@@ -150,13 +151,16 @@ func yourTurn(replies, parks []int, repo string) []summaryLine {
 		lines = append(lines, summaryLine{sevTurn,
 			fmt.Sprintf("Read the park on #%d, then run %s", n, unparkCommand(n))})
 	}
+	for _, n := range held {
+		lines = append(lines, summaryLine{sevTurn, fmt.Sprintf("Close epic #%d if the design is satisfied", n)})
+	}
 	return lines
 }
 
 // epicLines names the epics this shift closed or saw finished, each with any
-// retire issue it triggered.
-func epicLines(containers, closed []containerInfo, retired []retiredDoc) []summaryLine {
-	var epics []summaryLine
+// retire issue it triggered, and returns the finished ones it left open —
+// a person's to close.
+func epicLines(containers, closed []containerInfo, retired []retiredDoc) (epics []summaryLine, held []int) {
 	add := func(format string, args ...any) {
 		epics = append(epics, summaryLine{sevProgress, fmt.Sprintf(format, args...)})
 	}
@@ -176,6 +180,7 @@ func epicLines(containers, closed []containerInfo, retired []retiredDoc) []summa
 		if c.finished() && !closedNums[c.number] {
 			add("  Epic    #%d: all %s closed — close it when the design is satisfied",
 				c.number, plural(c.total, "sub-issue"))
+			held = append(held, c.number)
 		}
 	}
 	// The plain route: no epic closed this shift to hang the line under.
@@ -184,7 +189,7 @@ func epicLines(containers, closed []containerInfo, retired []retiredDoc) []summa
 			add("  Retire  #%d: %s — every issue it proposed is closed", r.issue, r.doc)
 		}
 	}
-	return epics
+	return epics, held
 }
 
 // parkGrantsBlock is the exit summary's paste-ready line for every permission

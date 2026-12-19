@@ -98,6 +98,19 @@ func TestDrainSummaryBlocksStyledAndPlain(t *testing.T) {
 	}
 }
 
+// A finished epic polako left open is a person's to close, so Your turn says
+// so — on a shift that touched no issue too.
+func TestDrainSummaryAsksYouToCloseAHeldEpic(t *testing.T) {
+	t.Parallel()
+	held := []containerInfo{{number: 113, total: 6, completed: 6, held: true}}
+	for name, results := range map[string][]issueResult{"with results": {{issue: 2}}, "without": nil} {
+		got := summaryText(drainSummary(results, nil, "", held, nil, nil, time.Minute))
+		if !strings.Contains(got, "Your turn\nClose epic #113 if the design is satisfied") {
+			t.Errorf("%s: summary is missing the close step\ngot:\n%s", name, got)
+		}
+	}
+}
+
 // Nothing left for a person prints no Your turn block at all.
 func TestDrainSummaryOmitsYourTurnWithNothingToDo(t *testing.T) {
 	t.Parallel()
