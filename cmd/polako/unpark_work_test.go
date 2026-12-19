@@ -238,7 +238,8 @@ func TestUnparkPrintsNextShiftLine(t *testing.T) {
 		"waits on PR #84 and remediates its red CI",
 		"resumes issue-22 from its 4 commits",
 		"starts over — nothing was pushed",
-		"The next shift will remediate the same red and likely park again",
+		// The word, not just a mark: a pipe gets no mark.
+		"Warning for #55: the next shift will remediate the same red and likely park again",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("-apply output missing %q:\n%s", want, out.String())

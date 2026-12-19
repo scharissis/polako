@@ -388,7 +388,7 @@ func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out
 		fmt.Fprintf(out, "  %s\n", rpt.marked(sevSuccess,
 			fmt.Sprintf("Cleared #%d — next shift: %s", it.issue, parkNextShift(it))))
 		if warn := staleRedCIWarning(it.category, it.work); warn != "" {
-			fmt.Fprintf(out, "  %s\n", rpt.marked(sevWarning, fmt.Sprintf("#%d: %s", it.issue, sentence(warn))))
+			fmt.Fprintf(out, "  %s\n", rpt.marked(sevWarning, fmt.Sprintf("Warning for #%d: %s", it.issue, warn)))
 		}
 		if it.theirs() {
 			// Their shift works it, so a grant on our rerun line does nothing.
