@@ -1372,8 +1372,9 @@ func answerAuthorQuery(st *ghState, args []string) (out string, changed bool, co
 }
 
 // answerLinkSearch is readDocLinks's search (plandoclinks.go): every issue
-// whose body holds the quoted phrase, ascending, capped at the query's
-// first:, with issueCount the uncapped total the way GitHub reports it.
+// whose body holds the first quoted phrase, none of the NOT "…" ones and
+// none of the -label: ones, ascending, capped at the query's first:, with
+// issueCount the uncapped total the way GitHub reports it.
 // FailReads["api graphql"] fails it like any other read.
 func answerLinkSearch(st *ghState, args []string) (out string, changed bool, code int) {
 	vars := map[string]string{}
@@ -1384,15 +1385,26 @@ func answerLinkSearch(st *ghState, args []string) (out string, changed bool, cod
 		}
 	}
 	phrase := searchPhrases(vars["q"])[0]
+	var not, notLabels []string
+	for _, m := range regexp.MustCompile(`NOT "([^"]*)"`).FindAllStringSubmatch(vars["q"], -1) {
+		not = append(not, m[1])
+	}
+	for _, m := range regexp.MustCompile(`-label:(\S+)`).FindAllStringSubmatch(vars["q"], -1) {
+		notLabels = append(notLabels, m[1])
+	}
 	first := 100
 	if m := regexp.MustCompile(`first: (\d+)`).FindStringSubmatch(vars["query"]); m != nil {
 		first, _ = strconv.Atoi(m[1])
 	}
 	numbers := make([]int, 0, len(st.Issues))
 	for k, is := range st.Issues {
-		if n, err := strconv.Atoi(k); err == nil && strings.Contains(is.Body, phrase) {
-			numbers = append(numbers, n)
+		n, err := strconv.Atoi(k)
+		if err != nil || !strings.Contains(is.Body, phrase) ||
+			slices.ContainsFunc(not, func(p string) bool { return strings.Contains(is.Body, p) }) ||
+			slices.ContainsFunc(notLabels, func(l string) bool { return slices.Contains(is.Labels, l) }) {
+			continue
 		}
+		numbers = append(numbers, n)
 	}
 	slices.Sort(numbers)
 	var nodes []string

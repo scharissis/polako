@@ -156,6 +156,33 @@ func TestPlanDocsLinkSearchIncomplete(t *testing.T) {
 	}
 }
 
+// Footer issues and design requests all name a docs/designs path, but the
+// search leaves them out, so a long plan history never fills the link bound
+// and silences the draft hints.
+func TestPlanDocsLinkBoundIgnoresFooterAndDesignIssues(t *testing.T) {
+	t.Parallel()
+	st := &ghState{Issues: map[string]*fakeIssue{}}
+	for i := 1; i <= planDocLinksLimit+20; i++ {
+		st.Issues[strconv.Itoa(i)] = &fakeIssue{Open: false, Body: planFooterFor("docs/designs/old.md", "abc0000")}
+	}
+	for i := planDocLinksLimit + 21; i <= 2*planDocLinksLimit+20; i++ {
+		st.Issues[strconv.Itoa(i)] = &fakeIssue{Open: true, Labels: []string{designLabel}, Body: "Write docs/designs/old.md."}
+	}
+	cfg, _ := statusConfigFor(t, st)
+	writeDesignDoc(t, cfg.dir, "old.md")
+	writeDesignDoc(t, cfg.dir, "new.md")
+	snap, err := readPlanDocs(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("readPlanDocs: %v", err)
+	}
+	if snap.linksIncomplete {
+		t.Error("linksIncomplete = true, want false — none of these is a link")
+	}
+	if drafts := draftDocs(snap); !slices.Equal(drafts, []string{"docs/designs/new.md"}) {
+		t.Errorf("draftDocs = %v, want just new.md", drafts)
+	}
+}
+
 // Exactly at the bound is a complete answer.
 func TestPlanDocsLinkSearchExactlyAtTheBound(t *testing.T) {
 	t.Parallel()

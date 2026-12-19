@@ -73,7 +73,8 @@ search index lags a write by seconds to a minute, which is fine for a
 human-facing report. Nothing on the drain's per-issue path calls this.
 
 Links take one more call: a GraphQL search for `"docs/designs" in:body`,
-since only GraphQL says who opened each issue. One page of 100. Past that,
+leaving out footer issues and `design` requests so they don't use up the
+bound, since only GraphQL says who opened each issue. One page of 100. Past that,
 or if the call fails, `status` says so and names no draft, since a missed
 link could only make a planned doc look unplanned.
 

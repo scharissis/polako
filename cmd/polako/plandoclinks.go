@@ -90,7 +90,12 @@ func readDocLinks(ctx context.Context, cfg config) (byDoc map[string][]ghPlanIss
 	query := "query($q: String!) { search(query: $q, type: ISSUE, first: " + strconv.Itoa(planDocLinksLimit) +
 		") { issueCount nodes { ... on Issue { number state authorAssociation body " +
 		"labels(first: 50) { nodes { name } } } } } }"
-	search := fmt.Sprintf(`repo:%s/%s is:issue in:body "%s"`, owner, name, planDocLinkSearchPhrase)
+	// Footer issues (retire issues carry the footer too) and design requests
+	// are left out by the search itself, not just by asLink: every one names
+	// a docs/designs path, and counted against the bound they'd fill it on
+	// any repo with a real plan history, silencing the draft hints for good.
+	search := fmt.Sprintf(`repo:%s/%s is:issue in:body "%s" NOT "%s" -label:%s`,
+		owner, name, planDocLinkSearchPhrase, planFooterSearchPhrase, designLabel)
 	raw, err := retryRead(ctx, cfg, "listing issues that link a design doc", func() ([]byte, error) {
 		return gh(ctx, cfg, "api", "graphql", "-f", "query="+query, "-f", "q="+search)
 	})
