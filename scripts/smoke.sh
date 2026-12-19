@@ -492,8 +492,9 @@ if [ "$failed" -gt 0 ]; then
   echo "failed:"
   printf '%s' "$failures"
   echo
-  echo "Nobody is on $version yet, which is the point of checking here: fix what is"
-  echo "listed above before the publish PR moves the marketplace ref onto it."
+  echo "Plugin installs and polako update aren't on $version yet, but go install"
+  echo "...@latest and the GitHub release already are. Hold the publish PR, and fix"
+  echo "what is listed above in a fix release."
   exit 1
 fi
 

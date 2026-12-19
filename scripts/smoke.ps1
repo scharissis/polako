@@ -494,8 +494,9 @@ try {
         Write-Host 'failed:'
         foreach ($f in $script:failures) { Write-Host "  - $f" }
         Write-Host ''
-        Write-Host "Nobody is on $Version yet, which is the point of checking here: fix what is"
-        Write-Host 'listed above before the publish PR moves the marketplace ref onto it.'
+        Write-Host "Plugin installs and polako update aren't on $Version yet, but go install"
+        Write-Host '...@latest and the GitHub release already are. Hold the publish PR, and fix'
+        Write-Host 'what is listed above in a fix release.'
         exit 1
     }
 
