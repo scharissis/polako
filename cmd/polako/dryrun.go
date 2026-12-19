@@ -52,7 +52,9 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	if waiting := workable(blocked); len(waiting) > 0 {
 		cfg.logf("Waiting on an answer: %s", issueRefs(waiting))
 	}
-	logHeldBack(cfg, q.heldBack, cfg.skip)
+	if refs := heldBackRefs(q.heldBack, cfg.skip); refs != "" {
+		cfg.logf("Held back: %s", refs)
+	}
 	if len(q.taken) > 0 {
 		cfg.logf("Skipping, claimed by someone else: %s", takenRefs(q.taken))
 	}
