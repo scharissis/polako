@@ -156,7 +156,7 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 // waits for retireFacts.
 func retireEligible(d planDocStatus, justClosed map[int]bool, filed map[string]bool) bool {
 	if !strings.HasPrefix(d.path, planDocsDir+"/") || strings.HasPrefix(d.path, planDocsDoneDir+"/") ||
-		d.path == designsReadmePath || filed[d.path] {
+		d.path == designsReadmePath || filed[d.path] || d.nameTaken {
 		return false
 	}
 	for _, n := range d.open {
