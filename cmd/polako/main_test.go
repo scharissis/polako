@@ -576,6 +576,52 @@ func fakeClaude(mode string) int {
 			return 1
 		}
 		return fakeClaude("stream")
+	case "limited912thenships":
+		// Issue #912's shape, one signal at a time. The fresh run is cut off
+		// with words no list knows, and only the CLI's rate_limit_event says
+		// why; the resume is refused at the door and exits 0, as #912's did;
+		// the third run ships. Both resets are unreadable on purpose (a stale
+		// resetsAt, no clock in the words), so the waits poll — the same
+		// reason "limited" names no clock.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		switch n {
+		case 1:
+			emit(`{"type":"system","subtype":"init","session_id":"sess-limited","model":"claude-opus-5"}`)
+			emit(`{"type":"assistant","session_id":"sess-limited","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./..."}}],` +
+				`"usage":{"input_tokens":10,"output_tokens":20}}}`)
+			emit(fmt.Sprintf(`{"type":"rate_limit_event","session_id":"sess-limited","rate_limit_info":`+
+				`{"status":"rejected","resetsAt":%d,"rateLimitType":"five_hour"}}`, time.Now().Add(-time.Hour).Unix()))
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-limited",` +
+				`"num_turns":3,"duration_ms":300000,"total_cost_usd":2.96,"result":"Your plan paused this session"}`)
+			return 1
+		case 2:
+			emit(`{"type":"system","subtype":"init","session_id":"sess-limited","model":"claude-opus-5"}`)
+			emit(`{"type":"assistant","session_id":"sess-limited","error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your 5-hour limit"}]}}`)
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-limited",` +
+				`"num_turns":1,"duration_ms":100,"total_cost_usd":2.96,"result":"You've hit your 5-hour limit"}`)
+			return 0
+		}
+		if err := plantPR("MERGED"); err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		return fakeClaude("stream")
+	case "limitedthenfixci":
+		// A CI fix run refused over the limit, then the same fix run again
+		// once it lifts, which pushes.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		if n == 1 {
+			return fakeClaude("limited")
+		}
+		return fakeClaude("fixci")
 	case "waitsthenships":
 		// Issue #42's shape: the fresh run implements the change, ends its turn
 		// believing something will bring it back, and so exits cleanly with no
@@ -1131,6 +1177,12 @@ func fakeUsageProbe() int {
 	case "timeout":
 		time.Sleep(5 * time.Second)
 		result = usageSample
+	case "full":
+		// A plan whose session pool is full, resetting two hours from now —
+		// a live clock, so the reset is always ahead of the test reading it.
+		at := time.Now().Add(2 * time.Hour).UTC()
+		result = "Current session: 100% used · resets " + at.Format("Jan 2 at 3:04pm") + " (UTC)\n" +
+			"Current week (all models): 40% used\n"
 	case "over-then-under":
 		// The gate's wait-and-resume path. The first probe reports both pools
 		// over any ceiling a test would set and names no reset clause — so the
