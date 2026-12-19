@@ -202,7 +202,11 @@ in the PR body rather than doing it quietly.
   body is fixed wording plus a path that exists in the checkout, never issue
   text; only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR` opened
   can make a design look finished; one per doc ever, open or closed; and
-  the result is still one PR a human merges.
+  the result is still one PR a human merges. `plan -retire <doc>`
+  (`plan_retire.go`, issue #911) files the same issue by hand, labelled
+  with the repo's marked gate label: the operator naming the doc is the
+  opt-in, so the trust rule doesn't apply, but one-per-doc still does and
+  an open footer issue still refuses.
   `plan-backlog` and `review-health` apply `proposed` today; the shared
   enforcing pass (`labelpass.go`) runs behind both `plan` and `health`.
 - **The `design` label is orchestration state**, the third hold beside
@@ -262,7 +266,8 @@ in the PR body rather than doing it quietly.
   milestones. Every such write is built from the doc and fixed wording,
   never from issue text, and none touches a label or an issue's state, so
   nothing a run reads can approve its own work. The model's allowlist is
-  unchanged.
+  unchanged. `plan -retire` starts no run at all: its whole write surface
+  is one `gh issue create`, the retire issue above.
 - **An issue with sub-issues is a container.** It's never worked, whatever its
   labels — a hand-made parent is protected too. Detection is structural, not
   labelled, on purpose: a label says what something is called, the sub-issue
