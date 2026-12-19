@@ -232,7 +232,11 @@ func refreshRequest(ctx context.Context, cfg config, doc string) (int, error) {
 // shift's resume. "" when there's no marker, a stranger opened the issue, or
 // the doc is no longer a draft — each said, since the run then gets no path.
 // err is a read that failed, so the answer is unknown and worth asking again.
-func refreshPathFor(ctx context.Context, cfg config, issue int) (string, error) {
+// strict makes a doc that's no longer a draft an error too: `design -issue N`
+// refuses it the way -refresh does, rather than spend a run on a request that
+// no longer applies. A resume has already spent one, and the skill's own
+// PLAN.md decides what to do with it.
+func refreshPathFor(ctx context.Context, cfg config, issue int, strict bool) (string, error) {
 	out, err := gh(ctx, cfg, "issue", "view", strconv.Itoa(issue), "--json", "body")
 	if err != nil {
 		return "", fmt.Errorf("could not read #%d's body to look for a refresh marker: %w", issue, err)
@@ -265,6 +269,9 @@ func refreshPathFor(ctx context.Context, cfg config, issue int) (string, error) 
 		var read refreshReadError
 		if errors.As(err, &read) {
 			return "", err
+		}
+		if strict {
+			return "", fmt.Errorf("issue #%d asks to refresh %s, which can't be refreshed now: %w", issue, doc, err)
 		}
 		cfg.logf("issue #%d asks to refresh %s, but not now: %v — running it without the path", issue, doc, err)
 		return "", nil

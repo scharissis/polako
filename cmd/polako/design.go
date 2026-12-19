@@ -271,7 +271,7 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 	if opt.issue != 0 && labelled {
 		// Named by number, a refresh request still refreshes. Only a labelled
 		// issue can be one: the binary files them with the label.
-		if cfg.designRefresh, err = refreshPathFor(ctx, *cfg, issue); err != nil {
+		if cfg.designRefresh, err = refreshPathFor(ctx, *cfg, issue, true); err != nil {
 			return 0, err
 		}
 	}

@@ -117,7 +117,7 @@ func (s *shift) readRefresh(ctx context.Context, issue int) {
 	if _, done := s.refreshes[issue]; done {
 		return
 	}
-	doc, err := refreshPathFor(ctx, s.cfg, issue)
+	doc, err := refreshPathFor(ctx, s.cfg, issue, false)
 	if err != nil {
 		s.cfg.narrate(sevWarning, "transient: %v — will retry next pass", err)
 		return

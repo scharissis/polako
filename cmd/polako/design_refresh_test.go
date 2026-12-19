@@ -131,6 +131,36 @@ func TestDesignRefreshRefusesAFiledOrDoneDoc(t *testing.T) {
 	}
 }
 
+// -issue N on a refresh request passes the path while the doc is a draft, and
+// refuses once its issues are filed.
+func TestDesignIssueOnARefreshRequest(t *testing.T) {
+	t.Parallel()
+	request := &fakeIssue{Open: true, Labels: []string{designLabel}, Body: refreshMarker("docs/designs/stale.md")}
+	for name, filed := range map[string]bool{"draft": false, "filed": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			captureLog(t)
+			issues := map[string]*fakeIssue{"7": request}
+			if filed {
+				issues["8"] = &fakeIssue{Open: true, Labels: []string{proposedLabel}, Body: planFooterLine("docs/designs/stale.md")}
+			}
+			cfg, _ := refreshTestConfig(t, &ghState{Issues: issues})
+			cfg.dryRun = true
+			var out bytes.Buffer
+			err := runDesign(context.Background(), cfg, designOptions{issue: 7}, &out)
+			if filed {
+				if err == nil || !strings.Contains(err.Error(), "is proposed: its issues are filed") {
+					t.Errorf("runDesign -issue 7 = %v, want the filed-doc refusal", err)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(out.String(), "/"+defaultDesignSkill+" 7 docs/designs/stale.md") {
+				t.Errorf("runDesign -issue 7: err %v, out:\n%s", err, out.String())
+			}
+		})
+	}
+}
+
 // The path's shape is checked before anything runs: done/, the README,
 // another folder and a shell character are each refused.
 func TestDesignRefreshPathShape(t *testing.T) {
