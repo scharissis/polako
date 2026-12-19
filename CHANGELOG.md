@@ -13,6 +13,27 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.48.0]
+
+### What's Changed
+* feat: count hand-filed issues that link a design doc as planning it by @scharissis in https://github.com/scharissis/polako/pull/840 (closes #837)
+* feat: shorter release PRs, auto bump, and a self-merging publish PR by @scharissis in https://github.com/scharissis/polako/pull/839
+* refactor: move the park write path from drain.go into park.go by @scharissis in https://github.com/scharissis/polako/pull/849 (closes #842)
+* refactor: move pr.go's check and review parsing into prstatus.go by @scharissis in https://github.com/scharissis/polako/pull/850 (closes #843)
+* refactor: move the run-data recorder out of metrics.go into recorder.go by @scharissis in https://github.com/scharissis/polako/pull/851 (closes #844)
+* refactor: move stats.go's summary builders into statssummary.go by @scharissis in https://github.com/scharissis/polako/pull/852 (closes #845)
+* refactor: move the usage-limit parsing out of refusals.go into limit.go by @scharissis in https://github.com/scharissis/polako/pull/853 (closes #846)
+* feat: let the publish PR merge itself behind a required smoke check by @scharissis in https://github.com/scharissis/polako/pull/841
+* docs: split reference.md and behaviour.md back under the docs budget by @scharissis in https://github.com/scharissis/polako/pull/855 (closes #847)
+* refactor: rename drain.go to work.go by @scharissis in https://github.com/scharissis/polako/pull/856 (closes #848)
+* docs: design let-polako-auto-merge-narrow-proven-size by @scharissis in https://github.com/scharissis/polako/pull/858 (closes #854)
+* feat: show token counts in the run's finish line by @scharissis in https://github.com/scharissis/polako/pull/860 (closes #857)
+* docs: move shared-backlog design to done/ by @scharissis in https://github.com/scharissis/polako/pull/861 (closes #859)
+* feat: put needs-you commands on their own lines by @scharissis in https://github.com/scharissis/polako/pull/863
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.47.0...v0.48.0
+
 ## [0.47.0]
 
 ### What's Changed
