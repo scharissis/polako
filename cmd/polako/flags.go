@@ -261,6 +261,10 @@ type config struct {
 	repo          string
 	claudeVersion string
 	pluginVersion string
+	// resumeBase is the session total the last run on a resumed session
+	// reported, set by dispatchRun on one run's own copy of config and nil
+	// everywhere else. dispatchClaude hands it to ownSpend.
+	resumeBase *runningTotal
 	// provider is claudeProvider's answer, read once per shift beside
 	// claudeVersion: anthropic, a third-party provider's own name, or empty.
 	provider string

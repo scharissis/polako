@@ -9,6 +9,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -448,6 +449,9 @@ func dispatchClaude(ctx context.Context, cfg config, prompt, resumeID, invokes s
 	rep.interrupted = ctx.Err() != nil
 	rep.overBudget = w.overspent.Load()
 	rep.stderrTail = proc.errTail.String()
+	// Before the verdict, which prints the finish line and adds to the live
+	// spend: both should say what this process cost, not the session.
+	rep.ownSpend(cfg.resumeBase, cmp.Or(rep.claudeVer, cfg.claudeVersion))
 
 	return rep, claudeVerdict(&rep, cfg, prompt, missing, limit, scanErr, err)
 }

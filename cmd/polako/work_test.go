@@ -5769,6 +5769,65 @@ func TestDrainParksAnIssueOverItsCostCap(t *testing.T) {
 	}
 }
 
+// Issue #950: from CLI 2.1.277 a resume reports the session's running total,
+// so summing three records of $2, $3 and $3.50 would bill $8.50 for $3.50 of
+// work. Each record holds its own process's share and -max-cost 4 lets the
+// third run go; an older CLI's numbers are each their own and still sum,
+// which parks the issue after the second run at $5.
+func TestDrainCountsAResumedRunsOwnCost(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode  string
+		runs  int
+		costs []float64
+		park  string
+	}{
+		{"runningtotals", 3, []float64{2, 1, 0.5}, "crashed and 2 resume attempts failed"},
+		{"runningtotalsold", 2, []float64{2, 3}, "this shift has spent $5.00 on it, the whole of its -max-cost of $4.00"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			t.Parallel()
+			buf := captureLog(t)
+			cfg, path := drainConfig(t, tc.mode, &ghState{
+				Issues: map[string]*fakeIssue{"1": {Open: true}},
+			})
+			cfg.maxCost = 4
+			cfg.retries = 2
+			metrics := t.TempDir()
+			cfg.rec = newRecorder(metrics)
+
+			if err := drain(context.Background(), cfg); err != nil {
+				t.Fatalf("drain: %v", err)
+			}
+			if got := finalGhState(t, path).ClaudeRuns; got != tc.runs {
+				t.Errorf("%d runs dispatched, want %d\nlog:\n%s", got, tc.runs, buf.String())
+			}
+			if out := buf.String(); !strings.Contains(out, tc.park) {
+				t.Errorf("log is missing %q\ngot:\n%s", tc.park, out)
+			}
+			var costs []float64
+			var opusIn []int64
+			for _, line := range readRecords(t, metrics, cfg.repo) {
+				var rec runRecord
+				if err := json.Unmarshal([]byte(line), &rec); err != nil {
+					t.Fatalf("record is not JSON: %v\n%s", err, line)
+				}
+				if rec.Kind != "run" {
+					continue
+				}
+				costs = append(costs, rec.CostUSD)
+				opusIn = append(opusIn, int64(rec.ModelUsage["claude-opus-5"].In))
+			}
+			if !slices.Equal(costs, tc.costs) {
+				t.Errorf("recorded costs = %v, want %v", costs, tc.costs)
+			}
+			if tc.mode == "runningtotals" && !slices.Equal(opusIn, []int64{100, 100, 100}) {
+				t.Errorf("recorded opus input tokens = %v, want each run's own 100", opusIn)
+			}
+		})
+	}
+}
+
 // The gap -stall leaves: this run is not silent, it just never stops. The
 // budget watchdog kills it, and the kill is a park rather than the crash it
 // looks like — a resume would spend the same allowance reaching the same kill.

@@ -211,8 +211,8 @@ won't answer for get a `Note` (`github_note`). Nothing is written back.
 **On resumed sessions:** a crashed run and the `--resume` that finishes its
 work are two records, and `stats` sums both — including `unfinished`, a
 `--resume` of a run that ended its turn without a PR rather than crashed.
-Summing is correct: a `--resume`d run's `result` event reports that
-invocation alone, not the session it continued (measured on issue #258).
+Each record holds its own run's spend: from CLI 2.1.277 polako takes the
+session's earlier total off a resume's report (#950; not across a restart).
 
 **On `model_usage`:** it is the authoritative figure and `tokens` is not.
 `tokens` is the main conversation loop alone; `model_usage` also counts

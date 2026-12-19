@@ -385,6 +385,9 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		cfg.logf("%s", line)
 	}
 	runCfg := choice.apply(cfg)
+	if resumeTarget != "" {
+		runCfg.resumeBase = r.st.sessionTotal
+	}
 
 	started := time.Now()
 	rep, runErr := runClaude(ctx, runCfg, issue, resumeTarget, reason, runLimit(cfg, *r.tally))
@@ -400,6 +403,10 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	}
 	if rep.sessionID != "" {
 		r.st.session = rep.sessionID
+	}
+	if rep.hasResult && rep.reported.id != "" {
+		total := rep.reported
+		r.st.sessionTotal = &total
 	}
 	// A resume that never started is a dead session, not a crashed run: its
 	// JSONL was truncated by a hard kill mid-append, or it has aged out of the
@@ -420,6 +427,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		cfg.narrate(sevWarning, "Session %s could not be resumed — the next attempt starts a fresh run, "+
 			"which re-derives where the last one got to from the worktree", resumeTarget)
 		r.st.session = ""
+		r.st.sessionTotal = nil
 	}
 
 	if runErr != nil {
