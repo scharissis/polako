@@ -69,8 +69,8 @@ type shiftNow struct {
 	prURL string
 	repo  string // owner/name, for the issue link; empty until preflight knows it
 	spent float64
-	// parked is a park since the last run started: the tab shows an error
-	// until the shift starts something else.
+	// parked is whether this shift parked anything: the tab shows an error
+	// from then until the shift ends (progressState).
 	parked bool
 	// titles is each listed issue's cleaned title (cleanTitle), for the run
 	// and wait rows. The tab title never reads it.

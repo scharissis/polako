@@ -265,7 +265,6 @@ func (u *ui) liveRunStart(design bool) (restore func()) {
 	u.liveUpdate(func(n *shiftNow) {
 		old = n.act
 		now := time.Now()
-		n.parked = false // the tab's park error gives way to the next run
 		a := activity{kind: liveRun, start: now, last: now, stepper: !design}
 		if old.kind == liveFix {
 			a.fix, a.stepper = old.fix, false

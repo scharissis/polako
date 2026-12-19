@@ -21,6 +21,7 @@ func TestProgressSequences(t *testing.T) {
 		{"after a park", shiftNow{parked: true}, "\x1b]9;4;2;100\a"},
 		{"a pause after a park", shiftNow{parked: true, act: activity{kind: livePause}}, "\x1b]9;4;2;100\a"},
 		{"a wait after a park", shiftNow{parked: true, act: activity{kind: liveMerge}}, "\x1b]9;4;4;100\a"},
+		{"a run after a park", shiftNow{parked: true, act: activity{kind: liveRun}}, "\x1b]9;4;2;100\a"},
 		{"idle", shiftNow{}, "\x1b]9;4;0\a"},
 	}
 	for _, c := range cases {
@@ -48,7 +49,8 @@ func TestProgressThroughAShift(t *testing.T) {
 
 	v := newVTScreen(t, 100, 12)
 	v.feed(term.String())
-	want := []string{"3", "0", "2;100", "4;100", "2;100", "3", "0"}
+	// The run after the park keeps the error: it holds until the shift ends.
+	want := []string{"3", "0", "2;100", "4;100", "2;100", "0"}
 	if !slices.Equal(v.progress, want) {
 		t.Errorf("progress sent %q, want %q", v.progress, want)
 	}

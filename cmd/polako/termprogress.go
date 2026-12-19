@@ -36,20 +36,21 @@ func termProgress(getenv func(string) string) bool {
 	return getenv("WT_SESSION") != ""
 }
 
-// progressState is the OSC 9;4 state and value for the model: indeterminate
-// while a run works, warning while a person's merge or reply holds the
-// shift, error after a park until the next run starts, and nothing
-// otherwise. Warning and error take a value; 100 fills the bar so the colour
-// shows.
+// progressState is the OSC 9;4 state and value for the model: warning while
+// a person's merge or reply holds the shift, error once anything parked,
+// indeterminate while a run works, and nothing otherwise. The park outranks
+// a run on purpose: the drain starts the next issue seconds after a park, so
+// an error that gave way to the run would be gone before anyone looked at a
+// background tab. It holds until the shift ends. Warning and error take a
+// value; 100 fills the bar so the colour shows.
 func progressState(n shiftNow) string {
-	switch n.act.kind {
-	case liveRun:
-		return "3"
-	case liveMerge, liveAnswer:
+	switch {
+	case n.act.kind == liveMerge || n.act.kind == liveAnswer:
 		return "4;100"
-	}
-	if n.parked {
+	case n.parked:
 		return "2;100"
+	case n.act.kind == liveRun:
+		return "3"
 	}
 	return "0"
 }
