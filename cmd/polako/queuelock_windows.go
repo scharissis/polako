@@ -30,11 +30,15 @@ func lockOverlapped() *syscall.Overlapped {
 	return &syscall.Overlapped{Offset: 0xFFFFFFF0, OffsetHigh: 0x7FFFFFFF}
 }
 
-// tryLockFile takes an exclusive LockFileEx lock without waiting. Windows
-// releases it when the process ends, killed or not.
-func tryLockFile(f *os.File) (held bool, err error) {
-	r, _, e := procLockFileEx.Call(f.Fd(), lockfileExclusiveLock|lockfileFailImmediately,
-		0, 1, 0, uintptr(unsafe.Pointer(lockOverlapped())))
+// tryLockFile takes a LockFileEx lock without waiting — exclusive for a
+// holder, shared for a probe, so two probes never see each other as a
+// holder. Windows releases it when the process ends, killed or not.
+func tryLockFile(f *os.File, exclusive bool) (held bool, err error) {
+	flags := uintptr(lockfileFailImmediately)
+	if exclusive {
+		flags |= lockfileExclusiveLock
+	}
+	r, _, e := procLockFileEx.Call(f.Fd(), flags, 0, 1, 0, uintptr(unsafe.Pointer(lockOverlapped())))
 	if r != 0 {
 		return false, nil
 	}

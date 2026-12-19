@@ -99,6 +99,31 @@ func TestQueueLockAcrossProcesses(t *testing.T) {
 	again.Close()
 }
 
+// A probe looks with a shared lock, so a second probe mid-look doesn't
+// mistake the first for a holder — two disjoint shifts starting together
+// both probe work-all.lock.
+func TestQueueLockProbesDontSeeEachOther(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	all := filepath.Join(dir, queueLockAllName)
+	if err := os.WriteFile(all, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(all, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if held, err := tryLockFile(f, false); err != nil || held {
+		t.Fatalf("first probe: held=%v err=%v", held, err)
+	}
+	lock, err := takeQueueLock(dir, "docs", "me", false)
+	if err != nil {
+		t.Fatalf("a probe mid-look refused a disjoint shift: %v", err)
+	}
+	lock.Close()
+}
+
 // An unfiltered shift overlaps every labelled one too.
 func TestQueueLockUnfilteredHolderBlocksLabels(t *testing.T) {
 	t.Parallel()

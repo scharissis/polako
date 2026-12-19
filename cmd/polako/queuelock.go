@@ -100,7 +100,7 @@ func takeQueueLock(dir, label, holder string, probeOnly bool) (*queueLock, error
 		if err != nil {
 			return nil, err
 		}
-		held, err := tryLockFile(f)
+		held, err := takeOwnLock(f)
 		if err != nil || held {
 			info := readHolder(f)
 			f.Close()
@@ -136,6 +136,19 @@ func takeQueueLock(dir, label, holder string, probeOnly bool) (*queueLock, error
 	return lock, nil
 }
 
+// takeOwnLock takes the exclusive lock, retrying for a moment: another
+// shift's probe holds a shared lock for the instant it takes to look, and
+// that probe is not a holder this shift should refuse over.
+func takeOwnLock(f *os.File) (held bool, err error) {
+	for range 5 {
+		if held, err = tryLockFile(f, true); err != nil || !held {
+			return held, err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return held, nil
+}
+
 // overlappingLocks lists the other lock files a queue overlaps: a labelled
 // queue overlaps the unfiltered one; the unfiltered one overlaps them all.
 func overlappingLocks(dir, label, own string) ([]string, error) {
@@ -166,7 +179,7 @@ func probeQueueLock(path string) (info string, held bool, err error) {
 		return "", false, err
 	}
 	defer f.Close()
-	held, err = tryLockFile(f)
+	held, err = tryLockFile(f, false)
 	if err != nil {
 		return "", false, err
 	}
