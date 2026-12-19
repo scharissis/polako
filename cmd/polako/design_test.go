@@ -199,12 +199,16 @@ func TestDesignTakesABareIdea(t *testing.T) {
 func TestDesignRefusesABriefThatIsAFilePath(t *testing.T) {
 	home := homeDir(t)
 	file := filepath.Join(home, "brief.txt")
-	if err := os.WriteFile(file, []byte("a dating app for horses"), 0o600); err != nil {
-		t.Fatal(err)
+	spaced := filepath.Join(home, "My Notes.txt")
+	for _, f := range []string{file, spaced} {
+		if err := os.WriteFile(f, []byte("a dating app for horses"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, args := range [][]string{
 		{"-brief", file},
 		{"-brief", "~/brief.txt"},
+		{"-brief", spaced},
 		{file},
 		{"~/brief.txt"},
 	} {

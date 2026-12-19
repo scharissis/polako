@@ -22,7 +22,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 // designSkillDir is the skill under skills/ a design run invokes.
@@ -185,8 +184,10 @@ func validateDesignSource(opt *designOptions) error {
 // mistyped path could post a private file to a public thread. A quoted `~`
 // never met the shell, so it is expanded here. A directory isn't refused: the
 // $(cat) hint wouldn't fit it, and a one-word idea may share a name with one.
+// One line, not one word: a path can hold a space ("My Notes"), and a stat of
+// a one-line idea finds nothing.
 func briefNamesAFile(brief string) bool {
-	if brief == "" || strings.ContainsFunc(brief, unicode.IsSpace) {
+	if brief == "" || strings.ContainsAny(brief, "\r\n") {
 		return false
 	}
 	p := brief
