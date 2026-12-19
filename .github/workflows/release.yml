@@ -174,8 +174,9 @@ jobs:
 
           # The one-line ref move, branched from main rather than from the tag
           # so it carries nothing but the publish. Merging it is the moment
-          # anybody is exposed to the release, which is exactly why a workflow
-          # may open it and only a human may merge it.
+          # anybody is exposed to the release. It merges itself only behind a
+          # required smoke check (below), so nobody is exposed to a release
+          # smoke hasn't passed.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch" FETCH_HEAD
@@ -202,14 +203,35 @@ jobs:
           fi
           skillDoc="https://github.com/$GITHUB_REPOSITORY/blob/main/docs/releasing.md#smoke-testing-the-skill"
 
+          # Auto-merge is gated on smoke being a required check on main: a
+          # PR with no required checks would merge the moment it opened,
+          # publishing a release nothing has tested. Rulesets are readable
+          # with this token; a classic protection rule needs admin, so it is
+          # tried best-effort. Unknown reads as "not required", which leaves
+          # the merge to a person, the old default.
+          smokeRequired=false
+          if gh api "repos/$GITHUB_REPOSITORY/rules/branches/main" \
+              --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' \
+              2>/dev/null | grep -qx smoke; then
+            smokeRequired=true
+          elif gh api "repos/$GITHUB_REPOSITORY/branches/main/protection/required_status_checks" \
+              --jq '.contexts[]' 2>/dev/null | grep -qx smoke; then
+            smokeRequired=true
+          fi
+
           # Short on purpose: what merging does, what to wait for, and the
           # one thing a person may still owe. The why of each step is in
           # docs/releasing.md.
           release="https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
           {
             echo "Publishes [$version]($release): moves the marketplace ref to \`$ref\`."
-            echo "Nobody gets $version until this merges. Merge once **smoke** is green;"
-            echo "roll back by reverting this commit."
+            if [ "$smokeRequired" = true ] && [ -z "$skills" ] && [ "$known" = true ]; then
+              echo "Nobody gets $version until this merges. It merges itself once"
+              echo "**smoke** and CI are green; roll back by reverting this commit."
+            else
+              echo "Nobody gets $version until this merges. Merge once **smoke** is green;"
+              echo "roll back by reverting this commit."
+            fi
             if [ "$known" != true ]; then
               echo
               echo "Couldn't tell whether skill files changed since $current. If they"
@@ -233,6 +255,17 @@ jobs:
             git push origin ":refs/heads/$branch"
             echo "::error::could not open the publish PR; the branch was deleted again. If the error above says GitHub Actions is not permitted to create pull requests, enable it once — Settings → Actions → General → Workflow permissions → 'Allow GitHub Actions to create and approve pull requests' — then re-run this workflow on the tag."
             exit 1
+          fi
+          # Auto-merge waits on every required check, smoke included, and is
+          # skipped when skill files changed (or might have): that release
+          # owes a real issue driven through it first, which only a person
+          # can do. Best effort: if the repo has auto-merge off, the PR stays
+          # open for a person to merge, and says how to turn it on.
+          if [ "$smokeRequired" = true ] && [ -z "$skills" ] && [ "$known" = true ]; then
+            if ! gh pr merge "$branch" --auto --merge; then
+              gh pr comment "$branch" --body "Couldn't turn on auto-merge, so merge this by hand once **smoke** is green. To let publish PRs merge themselves, turn on *Settings → General → Allow auto-merge*." || true
+              echo "::warning::could not enable auto-merge on the publish PR; turn on Settings → General → Allow auto-merge, or merge it by hand"
+            fi
           fi
           # The operator-token PR starts its pull_request runs, CI and the
           # smoke check, by itself. Only the bot-authored fallback needs them
