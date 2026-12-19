@@ -537,13 +537,3 @@ func renderTidy(w io.Writer, rpt report, cfg config, apply bool, results []tidyR
 		printTableWith(w, rpt, "Skipped", []string{"Issue", "Branch", "Reason"}, skippedRows, 3, markFirst(rpt))
 	}
 }
-
-// markFirst colours the mark a table's first column leads with.
-func markFirst(rpt report) func(row, col int, cell string) string {
-	return func(_, col int, cell string) string {
-		if col != 0 {
-			return cell
-		}
-		return rpt.markCell(cell)
-	}
-}
