@@ -293,6 +293,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		}
 		planDocs = append(planDocs, statusDocPlan{
 			Path: d.path, State: string(d.state), Containers: nonNilSlice(dcontainers), OpenChildren: d.openChildren,
+			NameTaken: d.nameTaken,
 		})
 	}
 	gone := make([]statusDocGone, 0, len(snap.plans.gone))

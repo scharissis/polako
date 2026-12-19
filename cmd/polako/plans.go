@@ -91,6 +91,12 @@ type planDocStatus struct {
 	// state; retire is the retire issues (retire.go), either state. What the
 	// retire sweep decides on.
 	open, closed, retire []int
+	// nameTaken is a doc directly under docs/designs/ whose file name done/
+	// already has. Footers name docs/designs/<x>.md for both, so the new doc
+	// inherits the old one's issues and nothing can tell them apart: it's
+	// never a draft and never retired, only asked to be renamed, to renameTo.
+	nameTaken bool
+	renameTo  string
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -234,6 +240,9 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		for _, path := range local {
 			d := planDocStatusFrom(path, byDoc[path], linked[path])
 			d.committed = committed[path]
+			if planDocArchived(cfg.dir, path) {
+				d.nameTaken, d.renameTo = true, freeDesignName(cfg.dir, path, byDoc)
+			}
 			snap.docs = append(snap.docs, d)
 		}
 		for _, path := range localDoneDocs(cfg.dir) {
@@ -336,6 +345,19 @@ func planDocArchived(dir, doc string) bool {
 	return err == nil
 }
 
+// freeDesignName is the first docs/designs/<x>-N.md, N from 2, that neither
+// docs/designs/ nor done/ has and no footer names — a deleted doc's footers
+// would otherwise land on the renamed one.
+func freeDesignName(dir, doc string, footers map[string][]ghPlanIssue) string {
+	stem := strings.TrimSuffix(doc, ".md")
+	for n := 2; ; n++ {
+		next := fmt.Sprintf("%s-%d.md", stem, n)
+		if _, named := footers[next]; !named && !planDocOnDisk(dir, next) && !planDocArchived(dir, next) {
+			return next
+		}
+	}
+}
+
 // sortedKeys returns a map's keys, ascending, so a derivation built from map
 // grouping still reports in a stable order.
 func sortedKeys[V any](m map[string]V) []string {
@@ -359,6 +381,13 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	// there's no telling whether the move already happened — and status
 	// folds those rows away anyway.
 	for _, d := range plans.docs {
+		if d.nameTaken {
+			parts = append(parts, needsYouAsk{
+				say:  "rename this design: done/ already has its name, so their issues can't be told apart",
+				cmds: []string{fmt.Sprintf("git mv %s %s", d.path, d.renameTo)},
+			})
+			continue
+		}
 		if plans.checkout && d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
 			parts = append(parts, needsYouAsk{
 				say:  fmt.Sprintf("move %s to %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir),
@@ -395,7 +424,7 @@ func draftDocs(plans planDocsSnapshot) []string {
 	}
 	var drafts []planDocStatus
 	for _, d := range plans.docs {
-		if d.state == planDraft && d.path != designsReadmePath {
+		if d.state == planDraft && d.path != designsReadmePath && !d.nameTaken {
 			drafts = append(drafts, d)
 		}
 	}
@@ -576,7 +605,11 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 		}
 		rows := make([][]string, 0, len(shown))
 		for _, d := range shown {
-			row := []string{d.path, string(d.state)}
+			state := string(d.state)
+			if d.nameTaken {
+				state = "name taken"
+			}
+			row := []string{d.path, state}
 			if withContainers {
 				row = append(row, planContainersCell(d), planOpenChildrenCell(d))
 			}
@@ -655,6 +688,9 @@ type statusDocPlan struct {
 	State        string               `json:"state"`
 	Containers   []statusDocContainer `json:"containers"`
 	OpenChildren int                  `json:"open_children"`
+	// NameTaken is the text row's "name taken": done/ has this doc's file
+	// name. State stays the derived one, from issues both docs share.
+	NameTaken bool `json:"name_taken,omitempty"`
 }
 
 // statusDocGone is a footer naming a document with no matching file on disk,
