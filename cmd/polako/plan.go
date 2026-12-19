@@ -309,6 +309,7 @@ func planConfig(opt *planOptions) (config, error) {
 //
 // A doc that reconciles first (reconciling) declares and ensures nothing
 // here: it writes only once the operator approves, milestones included.
+// Every path — run, dry run, reconcile — ends with the stale-draft warning.
 func planPreflight(ctx context.Context, cfg *config, opt *planOptions, reconciling bool) (milestone string, hierarchical bool, err error) {
 	if opt.design != "" {
 		full := filepath.Join(cfg.dir, opt.design)
@@ -333,6 +334,9 @@ func planPreflight(ctx context.Context, cfg *config, opt *planOptions, reconcili
 			return "", false, fmt.Errorf("could not ensure the %q milestone: %w — "+
 				"pass -milestone off to skip it", milestone, err)
 		}
+	}
+	if opt.design != "" {
+		warnStaleDesign(ctx, *cfg, opt.design)
 	}
 	return milestone, hierarchical, nil
 }
