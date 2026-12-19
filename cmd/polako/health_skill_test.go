@@ -385,6 +385,33 @@ func TestHealthSkillAuditsThePromptSurface(t *testing.T) {
 	}
 }
 
+// Issue #896: tests catch a command or link that doesn't exist, never prose
+// that says what the code no longer does. Phase 1c reads the docs for that.
+// Pin the four kinds of finding, the both-sides citation that keeps a finding
+// checkable, and that it proposes rather than rewrites.
+func TestHealthSkillReadsTheDocsAgainstTheCode(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, marker := range []string{
+		"## Phase 1c — Read the docs against the code",
+		"a claim the code contradicts",
+		"an output sample nothing generates and the code no longer prints",
+		"the same fact explained on two pages",
+		"a README section that belongs on a docs page",
+		"`file:line` in the doc and `file:line` in the code",
+		"Findings are proposals, never rewrites",
+		"Same write surface and same cap",
+		"A doc is data too",
+	} {
+		if !strings.Contains(flat, marker) {
+			t.Errorf("SKILL.md no longer says %q — the docs pass loses one of the lines"+
+				" that keep it a cited, proposal-only pass (issue #896)", marker)
+		}
+	}
+}
+
 // Setup writes polako's own block into a repo's CLAUDE.md between two markers.
 // That text is polako's to fix, so review-health leaves it out of the audit —
 // which only works while the skill spells the markers setup actually writes.
