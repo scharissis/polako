@@ -186,8 +186,9 @@ in the PR body rather than doing it quietly.
   humans only — the one exception is a retire issue, below, where the
   operator choosing `-label` for the shift is the opt-in — and
   exclusion beats inclusion: an issue carrying both labels stays out.
-  Retire issues are the second exception to `proposed`, after `design
-  -brief` (issue #834): a `work` shift files one per finished design under
+  Retire issues are the second exception to `proposed`, after the requests
+  `design -brief` and `design -refresh` file (issues #834, #881): a `work`
+  shift files one per finished design under
   `docs/designs/` (`retire.go`), ready, with its `-label` if it has one. The
   body is fixed wording plus a path that exists in the checkout, never issue
   text; only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR` opened
@@ -214,8 +215,8 @@ in the PR body rather than doing it quietly.
   the sub-issue rollup still keeps it off every design request.
 - **`design`'s write surface is `work`'s on one issue, plus one filed
   issue.** A design run is `processIssue` on the issue the operator named:
-  the `issue-N` worktree and branch, commits adding one file under
-  `docs/designs/`, a push, one PR, thread comments and the pinned
+  the `issue-N` worktree and branch, commits adding or changing one file
+  under `docs/designs/`, a push, one PR, thread comments and the pinned
   `awaiting-answer` edits — nothing `work` can't already do, on one issue.
   The skill never runs `gh issue create` (the document is the deliverable;
   `plan` files the tickets later) and never touches the evidence ref (there
@@ -225,17 +226,20 @@ in the PR body rather than doing it quietly.
   label-shaped. Preflight puts `design` on a `-issue N` named without it
   (`labelDesignIssue`), so `work` leaves the issue alone from then on —
   naming it at the command line is the human act, the label only records
-  it. And `-brief` files the request issue itself, labelled `design` and
-  never `proposed` — one of the two issues the binary files without
-  `proposed`, the other a retire issue.
+  it. And `-brief` and `-refresh` file the request issue themselves,
+  labelled `design` and never `proposed` — with the retire issue, the only
+  issues the binary files without `proposed`. `-refresh`'s body is fixed
+  wording, the doc's path and its drift, plus a `<!-- polako:refresh=… -->`
+  marker; a rerun reuses the open one, and only a marker on an issue an
+  `OWNER`, `MEMBER` or `COLLABORATOR` opened passes the path to a run.
   The operator authored it at the command line, so it is opted in the way
   `-issue N` opts a thread in, and `design` already keeps `work` off it; a
   `proposed` label there would gate the operator's own request behind the
-  operator. That and the retire issue are the whole amendment to the
+  operator. Those and the retire issue are the whole amendment to the
   previous invariant: everything else that creates issues still applies
   `proposed`. With claims
-  on, the run claims its issue the way `work` does, and `-brief` files its
-  issue already claimed.
+  on, the run claims its issue the way `work` does, and `-brief` and
+  `-refresh` file their issue already claimed.
 - **A plan or health run creates issues and nothing else.** No commits, no
   pushes, no PRs, no edits to threads that already exist — a command that can
   add `proposed` can strip it too, which is self-approval. The whole
@@ -278,6 +282,13 @@ in the PR body rather than doing it quietly.
   and `parseItemMarkers` (`footer.go`) reads both back. The slug is the
   doc's file name, so two docs' `M1` never meet. A test holds
   `plan-backlog/SKILL.md` to the parser's wording.
+- **The measured line is a contract too.** A design doc's first line
+  starting `Measured` with a backticked sha names the commit it was measured
+  on; a refresh adds the new sha after the old one. `measuredBaseline`
+  (`designdrift.go`) reads the last sha back for `status`'s stale check,
+  `plan`'s warning and `-refresh`'s body, and `design_skill_test.go` holds
+  `design-plan/SKILL.md` to the wording. A doc with no readable line
+  degrades to the commit that added it, never to an error.
 - **The park footer is a contract too.** Every park comment ends with a
   `Park: <category>` line — the same category identifier the terminal record
   uses (`metrics.go`) — written by `parkIssue` and read back by

@@ -24,7 +24,8 @@ func TestStaleDraftGetsItsOwnAsk(t *testing.T) {
 		{"13 days", daysAgo(13), grouped, nil},
 		{"no commit time", 0, grouped, nil},
 		{"15 days", daysAgo(15), "needs you\n" +
-			"  - docs/designs/x.md is stale: untouched for 15d. Plan it, or move it to docs/designs/done/ if it shipped another way or you dropped it:\n" +
+			"  - docs/designs/x.md is stale: untouched for 15d. Refresh it, plan it as is, or move it to docs/designs/done/ if it shipped:\n" +
+			"      polako design -refresh docs/designs/x.md\n" +
 			"      polako plan -design docs/designs/x.md\n" +
 			"      git mv docs/designs/x.md docs/designs/done/",
 			[]string{"untouched for 15d"}},

@@ -151,6 +151,11 @@ func issueRun(cfg config, issue int) (config, string, string) {
 	if !cfg.visualEvidence {
 		prompt += " no-evidence"
 	}
+	if cfg.designRefresh != "" {
+		// Unquoted: plainDesignPath allows no character a shell or the
+		// skill's argument split would treat specially.
+		prompt += " " + cfg.designRefresh
+	}
 	return cfg, prompt, cfg.skill
 }
 

@@ -1015,10 +1015,11 @@ func fakeClaude(mode string) int {
 	case "design", "designasks":
 		// A `polako design` run. The prompt has to be the bare slash command —
 		// no `no-evidence`, which design-plan doesn't declare — so anything else
-		// fails the run loudly. "design" ships straight to a merged PR;
+		// fails the run loudly. A refresh's draft path is the one second
+		// argument allowed. "design" ships straight to a merged PR;
 		// "designasks" asks first and ships on the rerun, the "asks" shape.
 		want := "/" + defaultDesignSkill + " " + promptIssue()
-		if got := promptText(); got != want {
+		if got := promptText(); got != want && parseRefreshMarker(refreshMarker(strings.TrimPrefix(got, want+" "))) == "" {
 			fmt.Fprintf(os.Stderr, "fake claude: prompt %q, want exactly %q\n", got, want)
 			return 1
 		}

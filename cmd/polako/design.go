@@ -41,12 +41,13 @@ const designTools = defaultTools + ",Bash(gh issue list:*),Bash(gh search issues
 // reasoning. A tier alias, never an id.
 const designModel = "opus"
 
-// designOptions are the three flags that are design's alone. Exactly one of
-// issue and brief is set once parseDesignFlags returns.
+// designOptions are the four flags that are design's alone. Exactly one of
+// issue, brief and refresh is set once parseDesignFlags returns.
 type designOptions struct {
-	issue int
-	brief string
-	wait  bool
+	issue   int
+	brief   string
+	refresh string
+	wait    bool
 }
 
 // designTrailer ends every issue -brief files: it tells whoever opens the
@@ -62,7 +63,9 @@ func designFlagSet(out io.Writer, cfg *config, opt *designOptions, local *localF
 	fs.SetOutput(out)
 	fs.IntVar(&opt.issue, "issue", 0, "the design request to work: an open issue number")
 	fs.StringVar(&opt.brief, "brief", "",
-		"inline request text: files it as a new design issue, then writes a design doc from it — exactly one of -issue / -brief is required")
+		"inline request text: files it as a new design issue, then writes a design doc from it — exactly one of -issue / -brief / -refresh is required")
+	fs.StringVar(&opt.refresh, "refresh", "",
+		"a draft design doc to bring up to date, docs/designs/<name>.md: files a refresh request for it (or reuses the open one), then works it")
 	fs.BoolVar(&opt.wait, "wait", false,
 		"when the run asks a question, wait on the thread for a reply instead of exiting")
 	registerIssueFlags(fs, cfg, defaultDesignSkill, designTools, local)
@@ -70,11 +73,11 @@ func designFlagSet(out io.Writer, cfg *config, opt *designOptions, local *localF
 	fs.BoolVar(&cfg.dryRun, "dry-run", false,
 		"print the claude invocation -issue would get, or the issue -brief would file, and exit without running or writing anything")
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako design (\"<idea>\" | -brief \"<idea>\" | -issue N) [flags]\n\n"+
+		fmt.Fprint(fs.Output(), "Usage: polako design (\"<idea>\" | -brief \"<idea>\" | -issue N | -refresh <doc>) [flags]\n\n"+
 			"Work one design request into a design doc: run the design-plan skill on\n"+
 			"issue N unattended and wait for its PR to merge — or park it for a human.\n"+
 			"An idea, bare or as -brief, is filed as that issue first, labelled design,\n"+
-			"then worked the same way.\n"+
+			"then worked the same way. -refresh files a request to redo a draft.\n"+
 			"A question on the thread exits 0; reply there and rerun. Nothing here merges.\n\n"+
 			envUsage("POST_SUMMARY=1")+"\nFlags:\n")
 		fs.PrintDefaults()
@@ -122,8 +125,8 @@ func takeBareBrief(fs *flag.FlagSet, opt *designOptions) error {
 	if len(rest) == 0 {
 		return nil
 	}
-	if opt.issue != 0 || opt.brief != "" {
-		return fmt.Errorf("unexpected argument %q — an idea and -issue or -brief are mutually exclusive; pass one of the three", rest[0])
+	if opt.issue != 0 || opt.brief != "" || opt.refresh != "" {
+		return fmt.Errorf("unexpected argument %q — an idea, -issue, -brief and -refresh are mutually exclusive; pass one of the four", rest[0])
 	}
 	if err := fs.Parse(rest[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -134,30 +137,40 @@ func takeBareBrief(fs *flag.FlagSet, opt *designOptions) error {
 	if more := fs.Args(); len(more) > 0 {
 		return fmt.Errorf("unexpected argument %q — put the whole idea in one pair of quotes: polako design \"<idea>\"", more[0])
 	}
-	if opt.issue != 0 || opt.brief != "" {
-		return errors.New("an idea and -issue or -brief are mutually exclusive — pass one of the three")
+	if opt.issue != 0 || opt.brief != "" || opt.refresh != "" {
+		return errors.New("an idea, -issue, -brief and -refresh are mutually exclusive — pass one of the four")
 	}
 	opt.brief = rest[0]
 	return nil
 }
 
-// validateDesignSource is planConfig's either/or on -issue and -brief: exactly
-// one, and a brief short enough to be a request rather than a document. It
-// trims the brief in place, so the filed body never starts or ends with the
-// shell's stray whitespace.
+// validateDesignSource is planConfig's either/or on -issue, -brief and
+// -refresh: exactly one, a brief short enough to be a request rather than a
+// document, and a refresh path shaped like a draft. It trims the brief in
+// place, so the filed body never starts or ends with the shell's stray
+// whitespace, and cleans the path to the form footers use.
 func validateDesignSource(opt *designOptions) error {
 	opt.brief = strings.TrimSpace(opt.brief)
-	haveIssue := opt.issue > 0
-	haveBrief := opt.brief != ""
+	if opt.refresh = strings.TrimSpace(opt.refresh); opt.refresh != "" {
+		opt.refresh = cleanRefreshPath(opt.refresh)
+	}
+	n := 0
+	for _, set := range []bool{opt.issue > 0, opt.brief != "", opt.refresh != ""} {
+		if set {
+			n++
+		}
+	}
 	switch {
-	case haveIssue && haveBrief:
-		return errors.New("-issue and -brief are mutually exclusive — pass an issue number or inline text, not both")
-	case !haveIssue && !haveBrief:
-		return errors.New("design needs something to design from — pass -issue N (an open issue) " +
-			"or the idea itself: polako design \"<one sentence>\"")
+	case n > 1:
+		return errors.New("-issue, -brief and -refresh are mutually exclusive — pass one of them")
+	case n == 0:
+		return errors.New("design needs something to design from — pass -issue N (an open issue), " +
+			"-refresh docs/designs/<name>.md (a draft to redo), or the idea itself: polako design \"<one sentence>\"")
 	case len(opt.brief) > planBriefMax:
 		return fmt.Errorf("-brief is %d characters — past %d that is a design doc's worth: "+
 			"put it in an issue and pass -issue", len(opt.brief), planBriefMax)
+	case opt.refresh != "":
+		return plainDesignPath(opt.refresh)
 	}
 	return nil
 }
@@ -218,10 +231,11 @@ func runDesign(ctx context.Context, cfg config, opt designOptions, out io.Writer
 
 // designPreflight is preflightShared with no queue gate — the operator named
 // the issue on the command line, or wrote it in -brief, the same opt-in
-// -label stands for — then the issue -brief files, then the two labels a
-// design run can write, then the one issue itself. It returns the issue the
-// run works: -issue's, or the number -brief just filed. 0 with a nil error is
-// a dry run from a brief, which files nothing and so has no issue to work.
+// -label stands for — then the issue -brief or -refresh files, then the two
+// labels a design run can write, then the one issue itself. It returns the
+// issue the run works: -issue's, -refresh's open request, or the number just
+// filed. 0 with a nil error is a dry run that would have filed one, and so has
+// no issue to work.
 func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, error) {
 	if err := preflightShared(ctx, cfg, nil); err != nil {
 		return 0, err
@@ -242,10 +256,24 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 		cfg.logf("filed issue #%d for the brief, labelled %s — rerun with -issue %d if this run stops early", n, designLabel, n)
 		issue = n
 	}
+	if opt.refresh != "" {
+		n, err := refreshRequest(ctx, *cfg, opt.refresh)
+		if err != nil || n == 0 {
+			return 0, err
+		}
+		issue, cfg.designRefresh = n, opt.refresh
+	}
 	// The issue first, so a refusal leaves the repository as it found it.
 	labelled, err := checkDesignIssue(ctx, *cfg, issue)
 	if err != nil {
 		return 0, err
+	}
+	if opt.issue != 0 && labelled {
+		// Named by number, a refresh request still refreshes. Only a labelled
+		// issue can be one: the binary files them with the label.
+		if cfg.designRefresh, err = refreshPathFor(ctx, *cfg, issue, true); err != nil {
+			return 0, err
+		}
 	}
 	if err := designClaimRefusal(ctx, *cfg, issue); err != nil {
 		return 0, err
@@ -293,7 +321,7 @@ func designIssueTitle(brief string, s briefSummary, ok bool) string {
 }
 
 // fileDesignIssue files the request -brief carries as a design issue and
-// returns its number — the one issue the binary creates without `proposed`:
+// returns its number — like a refresh request, never `proposed`:
 // the operator authored it at the command line, and the design label already
 // keeps work off it. Same shape as fileRetireIssue, retry included.
 func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error) {

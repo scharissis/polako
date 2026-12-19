@@ -204,6 +204,10 @@ type config struct {
 	// also gates a review remediation's screenshot steps (reviewShoots). See
 	// issueRun and docs/security.md's evidence-ref section.
 	visualEvidence bool
+	// designRefresh is the draft a design run refreshes, design-plan's
+	// `$refresh` argument: issueRun appends it after the issue number. Set
+	// per issue by designPreflight and issueConfig, never by a flag directly.
+	designRefresh string
 	// queue is what a shift learns about listing its own backlog and only wants
 	// to find out — and say — once: that this gh is too old to see sub-issues,
 	// and that there are proposals it is leaving behind the curation gate. A
@@ -658,7 +662,9 @@ func envUsage(example string) string {
 // `polako design`, in any -dir, labels and runs opus on that one number
 // instead of refusing for want of one. POLAKO_BRIEF is the same risk one
 // step worse: a bare `polako design` would file a new issue every time.
-var envExempt = map[string]bool{"version": true, "dry-run": true, "apply": true, "yes": true, "issue": true, "brief": true}
+// POLAKO_REFRESH is POLAKO_ISSUE again, by path.
+var envExempt = map[string]bool{"version": true, "dry-run": true, "apply": true, "yes": true, "issue": true, "brief": true,
+	"refresh": true}
 
 // applyEnvDefaults lets an operator set a per-machine default for any flag, so
 // a preference they always want lives in a shell profile instead of being

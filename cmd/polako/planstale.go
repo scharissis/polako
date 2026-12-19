@@ -39,7 +39,7 @@ func warnStaleDesign(ctx context.Context, cfg config, doc string) {
 		return
 	}
 	if reasons := drift.reasons(); len(reasons) > 0 {
-		cfg.narrate(sevWarning, "plan: %s is stale: %s. The run reads the code fresh, but the design's decisions don't.",
-			rel, strings.Join(reasons, "; "))
+		cfg.narrate(sevWarning, "plan: %s is stale: %s. The run reads the code fresh, but the design's decisions don't. "+
+			"To refresh it first: polako design -refresh %s", rel, strings.Join(reasons, "; "), rel)
 	}
 }
