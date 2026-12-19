@@ -428,7 +428,7 @@ A repository with nothing to reclaim prints one line and exits 0.
 
 Clearing a park by hand is two steps in two places — edit the launch line,
 remove a label. `unpark` (linked from the exit summary's own `grants` block,
-see [How polako works](behaviour.md)) does both from one place: lists every
+see [Parks](parks.md)) does both from one place: lists every
 `needs-human` issue with its reason and `-add-tools` entries, `-apply` asks
 before clearing each, then prints the rerun line.
 
