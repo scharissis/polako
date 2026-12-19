@@ -11,7 +11,7 @@ away a conflict, stayed red on CI, or ran past a cap you set — see
 [Capping what a shift spends](run-data.md#capping-what-a-shift-spends) —
 gets *parked*: `needs-human` goes on, a comment explains why and ends with a
 `Park: <category>` line, and the drain moves on. The label takes it out of
-the queue; remove it to put the issue back. Behind a closed PR it just parks
+the queue; remove it to put the issue back. Behind a closed PR it only parks
 again, since GitHub can't delete one: reopen the PR first, or file a fresh
 issue and close this one to start over. The process exits 0 and summarizes
 what merged, what parked, and why:

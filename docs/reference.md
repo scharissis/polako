@@ -290,7 +290,7 @@ itself (conflicting, red, or an unanswered review) is deliberately not on it: th
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-repo` | *(whatever `-dir` is a checkout of)* | Repository to report on, `owner/name`. Naming it is what lets the command run from anywhere — no checkout needed, just a `gh` authenticated for the repo. |
+| `-repo` | *(whatever `-dir` is a checkout of)* | Repository to report on, `owner/name`. Naming it is what lets the command run from anywhere — no checkout needed, only a `gh` authenticated for the repo. |
 | `-dir` | `.` | Path to the repository's main checkout, used to resolve the repository when `-repo` is not given. |
 | `-label` | *(none)* | Only count issues carrying this label, the same scoping `polako work`'s `-label` applies — `proposed` and the `outside the gate` row still reach past it, see above. `status` never refuses — it reads only — so a label the repository has never defined prints the same note `work`'s preflight would refuse with, on stdout under the header, and carries on. With neither this nor `POLAKO_LABEL` set, `status` looks for the one label carrying `setup`'s own gate-label marker and scopes itself to it, saying so in the header ("gate label, read from GitHub"); more than one marked label leaves it unscoped, with a note; still unscoped on a public repository notes the same refusal a real `work` run would make. Why the marker is safe to trust: [security.md](security.md). |
 | `-branch-prefix` | `issue-` | Branch prefix the skill uses; how open PRs are matched back to issues. |
@@ -391,7 +391,7 @@ branches, labels, states and URLs.
 A shift runs this sweep itself — once at start, once after each merge it
 observes (see [How polako works](behaviour.md)) — so a drained backlog needs
 no follow-up. `tidy` is the same sweep pointed at a repository by hand:
-after an interactive run, a killed shift, or just to preview what's
+after an interactive run, a killed shift, or to preview what's
 reclaimable.
 
 ```bash
@@ -492,5 +492,5 @@ it whole, sourced from polako's own latest comment — authored by the `gh`
 account this runs as, a forged footer contributing nothing. An entry
 `-add-tools` would never propose, or naming a never-grant command, renders
 `(ignored)`; one with no tool named, or a hand-applied label, lists
-`(none named)` — clearing it just removes the label. Every run re-lists
+`(none named)` — clearing it only removes the label. Every run re-lists
 straight off GitHub: no drain, no grant, nothing stored.

@@ -98,7 +98,7 @@ one field. The ritual, after each shift worth learning from:
 4. File the finding as an issue on this repository. polako works it. Issues
    #55, #56 and #57 are exactly this loop run informally — findings from
    reading what parked runs left behind — so the ritual is already proven;
-   this plan just names it and makes it cheap.
+   this plan only names it and makes it cheap.
 
 Two design points keep this inside the invariants:
 

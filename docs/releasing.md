@@ -53,7 +53,7 @@ release and publish PRs as **you** rather than as `github-actions[bot]`, which
 matters because GitHub holds every bot-authored PR's `pull_request` CI behind
 an *Approve workflows to run* button on a private repository, with no setting
 to turn that off. Your-token PRs run CI on their own; without the secret the
-pipeline still works and each PR just carries that one approval click. Mind
+pipeline still works and each PR carries that one approval click. Mind
 the token's expiry date: an expired one fails the PR-opening step loudly, and
 refreshing the secret is the fix.
 

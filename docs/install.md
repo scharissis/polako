@@ -181,7 +181,7 @@ commands with `--scope project` inside that project and commit the resulting
 `.claude/settings.json`. They still each need read access to this repo.
 
 If you'd rather not involve the plugin system at all, copy the skill
-directories in. They behave identically; they just won't update themselves.
+directories in. They behave identically, but won't update themselves.
 Take all four, or only `implement-issue` if you don't want the planning half.
 
 ```bash
