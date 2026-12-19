@@ -68,7 +68,11 @@ polako fixes a conflict with a run, like any other. That's the price of
 working in parallel.
 
 One person running two shifts still gives each its own `-label`, with no
-overlap. Claims can't tell your two shifts apart.
+overlap. Claims can't tell your two shifts apart. In one checkout polako
+enforces it: a second shift whose queue overlaps a running one refuses to
+start, naming that shift — see
+[One shift per queue](reference.md#one-shift-per-queue). Across two clones
+or two machines nothing checks, so keeping the labels disjoint is on you.
 
 ## Who holds an issue
 

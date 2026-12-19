@@ -16,7 +16,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-claude` | `claude` | The Claude Code binary to invoke. No pass-through for extra `claude` arguments — point this at a wrapper script instead; see [Running both halves from a working tree](../CONTRIBUTING.md#running-both-halves-from-a-working-tree). |
 | `-skill` | `polako:implement-issue` | Slash command run once per issue. Plugin skills are namespaced `<plugin>:<skill>`; pass `-skill implement-issue` if you copied the skill into `~/.claude/skills` instead. |
 | `-branch-prefix` | `issue-` | Branch prefix the skill uses; how PRs are matched back to issues. |
-| `-label` | *(none)* | Only process issues carrying this label. Doubles as an access control — see [Security](security.md). A label the repository has never defined refuses at preflight, naming the fix, rather than draining an empty queue and reporting success. |
+| `-label` | *(none)* | Only process issues carrying this label. Doubles as an access control — see [Security](security.md). A label the repository has never defined refuses at preflight, naming the fix, rather than draining an empty queue and reporting success. Two shifts in one checkout can't share a queue — see [One shift per queue](#one-shift-per-queue). |
 | `-ungated` | `false` | Work a public repository without a `-label` gate. Without one or the other, `polako work` refuses to start on a public repo — see [Security](security.md). |
 | `-ignore-skew` | `false` | Start even when the installed skill is older than this binary. Without it, that mismatch refuses to start — a stale skill risks missing fixes and the shared branch-name contract ([issue #239](https://github.com/scharissis/polako/issues/239)); see [Update](install.md#update). |
 | `-tools` | *(see [setup.md](setup.md))* | `--allowedTools` for unattended runs. **Replaces** the default set. |
@@ -48,6 +48,21 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-verbose` | `false` | Mirror the full `[claude]` event stream to the terminal as well as the shift log. The default terminal shows milestones only. |
 | `-post-summary` | `false` | Comment one line of run numbers on each merged PR. The only thing that shows run data to anybody but you — see [Run data & cost tracking](run-data.md). |
 | `-version` | `false` | Print which release this binary is, then exit. Use it when startup warns that the binary and the skill disagree — see [Update](install.md#update). |
+
+### One shift per queue
+
+A `work` shift locks its queue in the checkout it runs in. A second `work`
+whose queue overlaps refuses before any run, naming the other shift's id,
+pid and start time. Overlap means the same `-label` (any case), or either
+shift with no `-label` at all. Two shifts on one queue both pick the same
+issue the moment a PR merges, and one ends up parking the other's work.
+
+Disjoint labels still run side by side. The lock is an OS file lock under
+the checkout's git directory (`.git/polako/`), so it dies with the process:
+a shift killed any way, `kill -9` included, never blocks the next one. It's
+not state — nothing reads it but the next shift's refusal message. It
+doesn't reach another clone or another machine; keep those shifts' labels
+disjoint by hand. A `-dry-run` checks the lock but doesn't take it.
 
 ### Looking before you leap: `-dry-run`
 
