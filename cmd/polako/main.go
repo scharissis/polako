@@ -302,6 +302,10 @@ func withShutdownContext(fn func(ctx context.Context) error) func() error {
 }
 
 func run(ctx context.Context, cfg config) error {
+	// Deferred before preflight returns: a gate refusing after the lock was
+	// taken must still let it go. Deferring here also keeps the file
+	// reachable for the whole shift, so its finalizer can't close it early.
+	defer func() { cfg.queueLock.Close() }()
 	if err := preflight(ctx, &cfg); err != nil {
 		return err
 	}

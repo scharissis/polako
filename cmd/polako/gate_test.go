@@ -87,12 +87,15 @@ func TestPreflightRefusesAnUngatedPublicQueue(t *testing.T) {
 	if err := preflight(context.Background(), &gated); err != nil {
 		t.Fatalf("a -label gate should satisfy preflight: %v", err)
 	}
+	// Released as run would, or the unfiltered preflight below overlaps it.
+	gated.queueLock.Close()
 
 	consented := cfg
 	consented.ungated = true
 	if err := preflight(context.Background(), &consented); err != nil {
 		t.Fatalf("-ungated should satisfy preflight: %v", err)
 	}
+	consented.queueLock.Close()
 }
 
 // The queue gate is the caller's, not preflightShared's: a verb with no queue
