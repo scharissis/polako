@@ -116,6 +116,9 @@ type planDocsSnapshot struct {
 	// hit its own bound, so a doc planned by hand may still read as a draft.
 	// Kept apart from truncated, which retire.go acts on and links never feed.
 	linksIncomplete bool
+	// checkout is set when docs/designs was read off disk. Without it the text
+	// table has no done/ folder to point at, so it folds done rows by state.
+	checkout bool
 }
 
 // ghPlanIssue is one row of the plans search:
@@ -225,6 +228,7 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		snap.linksIncomplete = !complete
 	}
 
+	snap.checkout = haveLocal
 	if haveLocal {
 		committed := docCommitTimes(ctx, cfg)
 		for _, path := range local {
@@ -351,8 +355,11 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	// issue for it (retire.go); until one exists — no shift has run since, or
 	// its filing failed — this is the notice. Once one exists it's a queue
 	// row like any other, or a human closed it and said no.
+	// With no checkout the paths are footer paths, which never say done/, so
+	// there's no telling whether the move already happened — and status
+	// folds those rows away anyway.
 	for _, d := range plans.docs {
-		if d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
+		if plans.checkout && d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
 			parts = append(parts, needsYouAsk{
 				say:  fmt.Sprintf("move %s to %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir),
 				cmds: []string{fmt.Sprintf("git mv %s %s/", d.path, planDocsDoneDir)},
@@ -531,10 +538,14 @@ func planDocStatusFrom(path string, issues, linked []ghPlanIssue) planDocStatus 
 // --- rendering ---
 
 // printPlanDocs prints the docs/designs/ section built by readPlanDocs: one
-// row per document, its derived state, its container issues, and how many
-// of those containers' children are still open. Absent when there is
-// nothing to say — no local docs/designs and no gone footer either — the same
-// "no line on a healthy backlog" rule needsYou (statusrender.go) follows.
+// row per document still in progress, its derived state, and — only when
+// some row has one — its container issues and how many of their children are
+// still open. Finished docs fold into one count line (issue #868): the repo
+// adds a design a week, and a row with nothing to act on buries the ones that
+// need you. A done doc not yet moved to done/ keeps its row, since the move is
+// still owed. Absent when there is nothing to say — no local docs/designs and
+// no gone footer either — the same "no line on a healthy backlog" rule
+// needsYou (statusrender.go) follows. -json keeps every doc.
 func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	// Only a gone doc an open issue still names is worth a line: one whose
 	// issues are all closed is a plan that ran its course and was deleted.
@@ -548,15 +559,39 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	if len(plans.docs) == 0 && len(gone) == 0 {
 		return
 	}
-	if len(plans.docs) > 0 {
-		rows := make([][]string, 0, len(plans.docs))
-		for _, d := range plans.docs {
-			rows = append(rows, []string{d.path, string(d.state), planContainersCell(d), planOpenChildrenCell(d)})
+	var shown []planDocStatus
+	folded := 0
+	for _, d := range plans.docs {
+		if planDocFolds(d, plans.checkout) {
+			folded++
+			continue
 		}
-		header := []string{"doc", "state", "containers", "open children"}
+		shown = append(shown, d)
+	}
+	withContainers := slices.ContainsFunc(shown, func(d planDocStatus) bool { return len(d.containers) > 0 })
+	if len(shown) > 0 {
+		header := []string{"doc", "state"}
+		if withContainers {
+			header = append(header, "containers", "open children")
+		}
+		rows := make([][]string, 0, len(shown))
+		for _, d := range shown {
+			row := []string{d.path, string(d.state)}
+			if withContainers {
+				row = append(row, planContainersCell(d), planOpenChildrenCell(d))
+			}
+			rows = append(rows, row)
+		}
 		printTable(w, rpt, "design docs", header, rows, len(header))
 	} else {
 		fmt.Fprintf(w, "\n%s\n", rpt.bold("design docs"))
+	}
+	if folded > 0 {
+		if plans.checkout {
+			fmt.Fprintf(w, "  (%d done, in %s/)\n", folded, planDocsDoneDir)
+		} else {
+			fmt.Fprintf(w, "  (%d done)\n", folded)
+		}
 	}
 	if len(gone) > 0 {
 		fmt.Fprintf(w, "  (gone — footer names a document no longer on disk: %s)\n", strings.Join(gone, ", "))
@@ -568,6 +603,20 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	if plans.linksIncomplete {
 		fmt.Fprintf(w, "  (could not read every issue linking a doc by path — a draft above may be planned by hand)\n")
 	}
+}
+
+// planDocFolds reports whether the text table counts d instead of giving it a
+// row: anything under done/, or, with no checkout to move files in, any done
+// doc. A doc moved to done/ while its epics still have open children keeps
+// its row: the folder says done, but that work is still there to see.
+func planDocFolds(d planDocStatus, checkout bool) bool {
+	if d.openChildren > 0 {
+		return false
+	}
+	if strings.HasPrefix(d.path, planDocsDoneDir+"/") {
+		return true
+	}
+	return !checkout && d.state == planDone
 }
 
 func planContainersCell(d planDocStatus) string {
@@ -586,8 +635,8 @@ func planOpenChildrenCell(d planDocStatus) string {
 
 // --- JSON rendering ---
 
-// statusDocPlans mirrors planDocsSnapshot field for field: Docs is the text
-// report's table rows, Gone the same footers-with-no-file the "gone" note
+// statusDocPlans mirrors planDocsSnapshot: Docs is every doc, the done ones
+// the text report folds into a count included, Gone the same footers-with-no-file the "gone" note
 // lists, Truncated and LinksIncomplete the same warnings the notes print.
 type statusDocPlans struct {
 	Docs            []statusDocPlan `json:"docs"`

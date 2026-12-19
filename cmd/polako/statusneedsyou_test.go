@@ -35,7 +35,7 @@ func TestNeedsYouCommandsPasteAsPrinted(t *testing.T) {
 		unattendedClause(unattendedPR{number: 62, issue: 13, reason: brokenChecks}, 4),
 	}
 	asks = append(asks, designClauses([]designInfo{{number: 10}})...)
-	asks = append(asks, planDocClauses(planDocsSnapshot{docs: []planDocStatus{
+	asks = append(asks, planDocClauses(planDocsSnapshot{checkout: true, docs: []planDocStatus{
 		{path: "docs/designs/a.md", state: planDone},
 		{path: "docs/designs/b.md", state: planDraft},
 	}})...)
