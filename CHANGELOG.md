@@ -13,6 +13,20 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.50.0]
+
+### What's Changed
+* docs: design shared-polako-stats-in-a-private-github by @scharissis in https://github.com/scharissis/polako/pull/907 (closes #905)
+* feat: status flags a draft whose code moved since it was measured by @scharissis in https://github.com/scharissis/polako/pull/908 (closes #878)
+* feat: plan warns before planning a stale draft by @scharissis in https://github.com/scharissis/polako/pull/909 (closes #879)
+* feat(design-plan): refresh an existing draft in place by @scharissis in https://github.com/scharissis/polako/pull/915 (closes #880)
+* feat: polako design -refresh <doc> by @scharissis in https://github.com/scharissis/polako/pull/916 (closes #881)
+* fix: a second work shift on the same queue refuses to start by @scharissis in https://github.com/scharissis/polako/pull/917 (closes #889)
+* test: check every command, flag, link and page the docs name by @scharissis in https://github.com/scharissis/polako/pull/918 (closes #893)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.49.0...v0.50.0
+
 ## [0.49.0]
 
 ### What's Changed
