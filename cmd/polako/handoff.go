@@ -1,6 +1,6 @@
 package main
 
-// Stepping back (docs/designs/shared-backlog.md, ticket 6): reassigning an
+// Stepping back (docs/designs/done/shared-backlog.md, ticket 6): reassigning an
 // issue on GitHub is how a team hands it over. The old shift notices before
 // its next run, or before its next fix run on an open PR, pushes what it has
 // and stops. The new owner waits a minute before its first run when the

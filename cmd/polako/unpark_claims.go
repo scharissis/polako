@@ -1,6 +1,6 @@
 package main
 
-// unpark's half of claims (docs/designs/shared-backlog.md, ticket 7): with
+// unpark's half of claims (docs/designs/done/shared-backlog.md, ticket 7): with
 // claims on, a park comment from the issue's claim holder is trusted the way
 // this account's own is, and a parked issue someone else holds says so.
 

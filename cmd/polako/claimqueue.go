@@ -1,6 +1,6 @@
 package main
 
-// The queue's half of claims (docs/designs/shared-backlog.md, ticket 4): with
+// The queue's half of claims (docs/designs/done/shared-backlog.md, ticket 4): with
 // claims on, an issue someone else holds is taken, and never worked. An issue
 // assigned with the `polako` label belongs to its claim holder's polako; one
 // assigned without it is being worked by hand, by whoever it is assigned to —
