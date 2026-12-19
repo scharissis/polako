@@ -50,12 +50,12 @@ func setupClaimsRows(ctx context.Context, cfg config, repoGap string, permission
 	login, why := claimsAccount(ctx, cfg, permission)
 	if why != "" {
 		return []setupRow{{name: claimsRowName, status: setupOK, detail: "on"},
-			{name: assign, status: setupMissing, required: true,
+			{name: assign, status: setupMissing, required: true, detailAsIs: true,
 				detail: why + " — polako work refuses to start; run it under your own account, " +
 					"or `gh label delete " + claimsLabel + "` if you work alone"}}
 	}
 	return []setupRow{{name: claimsRowName, status: setupOK, detail: "on"},
-		{name: assign, status: setupOK, detail: login}}
+		{name: assign, status: setupOK, detail: login, detailAsIs: true}}
 }
 
 // listPolakoPRs is the open PRs on issue branches, author and fork bit only,

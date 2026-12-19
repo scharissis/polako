@@ -186,15 +186,17 @@ func setupConfig(opt setupOptions) (config, error) {
 // recommended. Both only pick the checklist group (setup_render.go). isLabel
 // marks a label's row, whose name is the label itself. warn marks an ok row
 // whose detail still needs acting on, so the checklist marks it ! rather
-// than ✓.
+// than ✓. detailAsIs marks a detail that opens with a name (a login), which
+// sentence case would misspell.
 type setupRow struct {
-	name     string
-	status   string
-	detail   string
-	required bool
-	optional bool
-	isLabel  bool
-	warn     bool
+	name       string
+	status     string
+	detail     string
+	required   bool
+	optional   bool
+	isLabel    bool
+	warn       bool
+	detailAsIs bool
 }
 
 const (

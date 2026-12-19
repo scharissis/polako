@@ -29,7 +29,7 @@ func renderSetup(w io.Writer, rpt report, cfg config, rows []setupRow, next stri
 			if !r.isLabel {
 				name = capitalFirst(name)
 			}
-			tableRows[i] = []string{name, r.status, capitalFirst(r.detail)}
+			tableRows[i] = []string{name, r.status, setupDetail(r)}
 		}
 		printTable(w, rpt, "setup", []string{"check", "status", "detail"}, tableRows, 3)
 	}
@@ -85,7 +85,7 @@ func setupChecklistRow(rpt report, r setupRow) []string {
 		label = r.name + " label"
 	}
 	first := markIndent + setupMark(rpt, r) + " " + label
-	detail := capitalFirst(r.detail)
+	detail := setupDetail(r)
 	switch {
 	case detail == "":
 		return []string{first}
@@ -149,6 +149,13 @@ func setupCommands(rpt report, s string) string {
 		b.WriteString(p)
 	}
 	return b.String()
+}
+
+func setupDetail(r setupRow) string {
+	if r.detailAsIs {
+		return r.detail
+	}
+	return capitalFirst(r.detail)
 }
 
 // capitalFirst puts a row's name or detail in sentence case for display. The rows

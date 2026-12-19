@@ -169,6 +169,19 @@ Next: fix the needs-human row, then rerun ` + "`polako setup -dir /x`" + `
 	}
 }
 
+// A login is a name: sentence case would misspell it.
+func TestSetupKeepsALoginAsIs(t *testing.T) {
+	t.Parallel()
+	rows := []setupRow{{name: "can assign issues", status: setupOK, required: true, detail: "octocat", detailAsIs: true}}
+	for _, rpt := range []report{{}, {tty: true}} {
+		var out strings.Builder
+		renderSetup(&out, rpt, config{repo: "example/repo"}, rows, "polako work -dir /x -dry-run")
+		if got := out.String(); !strings.Contains(got, "octocat") || strings.Contains(got, "Octocat") {
+			t.Errorf("tty=%v: login recased:\n%s", rpt.tty, got)
+		}
+	}
+}
+
 func TestCapitalFirst(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
