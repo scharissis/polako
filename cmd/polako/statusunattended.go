@@ -150,21 +150,25 @@ func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR 
 // one issue at a time and waits on its PR until it merges, so `work` only
 // reaches this PR straight away when its issue is next; otherwise it says
 // which issue comes first, rather than promise a fix a new shift won't make.
-func unattendedClause(u unattendedPR, next int) string {
+func unattendedClause(u unattendedPR, next int) needsYouAsk {
 	if u.holder != "" {
 		remove := u.holder
 		if len(u.assignees) > 0 {
 			remove = strings.Join(u.assignees, ",")
 		}
-		return fmt.Sprintf("PR #%d (%s's #%d) %s for %s, nothing pushed — "+
-			"`gh issue edit %d --remove-assignee %s --add-assignee @me` hands it to your shift",
-			u.number, u.holder, u.issue, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)),
-			u.issue, remove)
+		return needsYouAsk{
+			say: fmt.Sprintf("PR #%d (%s's #%d) %s for %s, nothing pushed — hand it to your shift",
+				u.number, u.holder, u.issue, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute))),
+			cmds: []string{fmt.Sprintf("gh issue edit %d --remove-assignee %s --add-assignee @me", u.issue, remove)},
+		}
 	}
-	fix := "`polako work` would fix it"
+	fix := "a shift would fix it"
 	if next != 0 && next != u.issue {
-		fix = fmt.Sprintf("`polako work` gets to it after #%d", next)
+		fix = fmt.Sprintf("a shift gets to it after #%d", next)
 	}
-	return fmt.Sprintf("PR #%d %s for %s, nothing pushed — %s",
-		u.number, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)), fix)
+	return needsYouAsk{
+		say: fmt.Sprintf("PR #%d %s for %s, nothing pushed — %s",
+			u.number, brokenWords[u.reason], dur(u.broken.Truncate(time.Minute)), fix),
+		cmds: []string{"polako work"},
+	}
 }

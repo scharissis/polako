@@ -329,7 +329,7 @@ func TestStatusNamesTheGrantAParkedIssueIsWaitingOn(t *testing.T) {
 		t.Fatalf("readStatus: %v", err)
 	}
 	got := needsYou(snap)
-	if want := "grant Bash(echo:*) or fix the skill, then polako unpark #16"; !strings.Contains(got, want) {
+	if want := "grant Bash(echo:*) or fix the skill, then clear the park:\n      polako unpark -apply 16"; !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want it to contain %q", got, want)
 	}
 	if want := "decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
@@ -379,7 +379,7 @@ func TestStatusNamesTheParkCategoryClause(t *testing.T) {
 		t.Fatalf("readStatus: %v", err)
 	}
 	got := needsYou(snap)
-	if want := fmt.Sprintf("#13 %s — polako unpark 13", parkNeedsYouClause[parkBudget]); !strings.Contains(got, want) {
+	if want := fmt.Sprintf("#13 %s:\n      polako unpark -apply 13", parkNeedsYouClause[parkBudget]); !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want it to contain %q", got, want)
 	}
 	if want := "decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
@@ -434,7 +434,10 @@ func TestStatusListsDesignRequests(t *testing.T) {
 		t.Errorf("design row = %q, want %q", row, want)
 	}
 	got := needsYou(snap)
-	for _, want := range []string{"reply on #8 — the next polako work shift picks it up, or run polako design -issue 8", "run polako design -issue 9"} {
+	for _, want := range []string{
+		"reply on #8 — the next polako work shift picks it up, or resume it now:\n      polako design -issue 8\n",
+		"write #9's design doc:\n      polako design -issue 9",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("needsYou = %q, want it to contain %q", got, want)
 		}

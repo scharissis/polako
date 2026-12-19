@@ -181,6 +181,14 @@ func designRunCommand(issue int) string {
 	return fmt.Sprintf("polako design -issue %d", issue)
 }
 
+// unparkCommand is the command status's needs-you block hands a person for a
+// parked issue. -apply, not the bare read-only view: it prints the reason in
+// full and asks before clearing anything, so pasting it shows the same
+// detail and still decides nothing on its own.
+func unparkCommand(issue int) string {
+	return fmt.Sprintf("polako unpark -apply %d", issue)
+}
+
 // parkNextShift is nextShiftLine for one listed item: a design issue's line
 // names designRunCommand as the subject, since no `work` shift will act on
 // it. "not read" stays as it is — there is no action to attribute.

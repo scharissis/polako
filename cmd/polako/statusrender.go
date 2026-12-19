@@ -31,11 +31,8 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	if line := statusPlanLine(snap); line != "" {
 		fmt.Fprintf(w, "%s\n", line)
 	}
-	if block := needsYou(snap); block != "" {
-		// Only the header is bold: it marks where the asks start, and a whole
-		// bold block is no louder than a bold header, just harder to read.
-		head, asks, _ := strings.Cut(block, "\n")
-		fmt.Fprintf(w, "\n%s\n%s\n", rpt.bold(head), asks)
+	if block := formatNeedsYou(needsYouParts(snap), rpt); block != "" {
+		fmt.Fprintf(w, "\n%s\n", block)
 	}
 }
 
@@ -289,26 +286,79 @@ func reviewCell(p statusPR) string {
 	}
 }
 
+// needsYouAsk is one thing only a person can move: what to do, and the
+// shell lines that do it. A command sits on its own line rather than inside
+// the sentence, so it reads as a command and a triple-click copies exactly
+// it — no "run" before it, no "to ..." after it, and no "#5" that a shell
+// would take for a comment.
+type needsYouAsk struct {
+	say string
+	// cmds are whole shell lines, each runnable as printed, in the order
+	// they're meant to run.
+	cmds []string
+}
+
+// flat is the ask as one line, for -json's needs_you array: the sentence,
+// then each command in backticks, so a reader can still tell which part to
+// paste.
+func (a needsYouAsk) flat() string {
+	if len(a.cmds) == 0 {
+		return a.say
+	}
+	quoted := make([]string, len(a.cmds))
+	for i, c := range a.cmds {
+		quoted[i] = "`" + c + "`"
+	}
+	return a.say + ": " + strings.Join(quoted, ", ")
+}
+
+// needsYouFlat is every ask's flat form, nil for none.
+func needsYouFlat(asks []needsYouAsk) []string {
+	var out []string
+	for _, a := range asks {
+		out = append(out, a.flat())
+	}
+	return out
+}
+
 // needsYou is the closing block: the things on GitHub that only a person can
 // move, in the order they are usually dealt with, one ask per line. One line
 // joined with semicolons was tried first, and with three asks that each carry
 // a command it read as one run-on sentence nobody could act on. Absent when
 // there are none, because "needs you: nothing" on every healthy backlog is
-// one an operator learns to skip past.
+// one an operator learns to skip past. Plain text; renderStatus styles it.
 func needsYou(snap statusSnapshot) string {
-	parts := needsYouParts(snap)
-	if len(parts) == 0 {
+	return formatNeedsYou(needsYouParts(snap), report{})
+}
+
+// formatNeedsYou lays the asks out: a bullet per ask, and each command
+// indented under it. The indent is only spaces, which a shell ignores, so a
+// whole copied line still runs. Only the header is bold — a whole bold block
+// is no louder than a bold header, just harder to read — and commands get
+// their own colour on a terminal, so the eye finds what to paste.
+func formatNeedsYou(asks []needsYouAsk, rpt report) string {
+	if len(asks) == 0 {
 		return ""
 	}
-	return "needs you\n  - " + strings.Join(parts, "\n  - ")
+	var b strings.Builder
+	b.WriteString(rpt.bold("needs you"))
+	for _, a := range asks {
+		b.WriteString("\n  - " + a.say)
+		if len(a.cmds) > 0 {
+			b.WriteString(":")
+		}
+		for _, c := range a.cmds {
+			b.WriteString("\n      " + rpt.command(c))
+		}
+	}
+	return b.String()
 }
 
 // parkNeedsYouClause is the short "why it parked" phrase the needs-you line
 // uses per park category (metrics.go) — distinct from parkNextStepTable
 // (unpark_work.go), which is a "what to do" sentence for unpark's own
-// single-issue view. This line already ends "— polako unpark N", so it only
-// has to say what happened, terse enough to sit beside other issues' own
-// clauses on one line. parkPermission's entry is used only when the park
+// single-issue view. The ask already carries unparkCommand, so it only has
+// to say what happened. parkPermission's entry is used only when the park
 // named no grantable entry — a granted one keeps needsYouParts's own
 // existing "grant ..." wording instead. A category missing here is a bug:
 // TestParkNeedsYouClauseCoversEveryCategory walks parkReasonOrder and fails
@@ -329,12 +379,12 @@ var parkNeedsYouClause = map[string]string{
 	parkUnknown:    "parked for a reason polako couldn't name",
 }
 
-// needsYouParts is needsYou's derivation on its own, one clause per item, so
+// needsYouParts is needsYou's derivation on its own, one ask per item, so
 // the JSON renderer can carry the same list structured rather than joined
 // into prose — the "second renderer, not a second pipeline" rule applied to
 // this line specifically.
-func needsYouParts(snap statusSnapshot) []string {
-	var parts []string
+func needsYouParts(snap statusSnapshot) []needsYouAsk {
+	var parts []needsYouAsk
 	// A teammate's question is still anyone's to answer, so a taken issue
 	// awaiting one is listed with the rest.
 	reply := slices.Clone(snap.queues.blocked)
@@ -345,7 +395,7 @@ func needsYouParts(snap statusSnapshot) []string {
 	}
 	slices.Sort(reply)
 	if len(reply) > 0 {
-		parts = append(parts, "reply on "+issueRefs(reply))
+		parts = append(parts, needsYouAsk{say: "reply on " + issueRefs(reply)})
 	}
 	var mergeable, stuck, byHand []string
 	for _, p := range snap.prs {
@@ -365,13 +415,13 @@ func needsYouParts(snap statusSnapshot) []string {
 		}
 	}
 	if len(mergeable) > 0 {
-		parts = append(parts, "review and merge PR "+strings.Join(mergeable, ", "))
+		parts = append(parts, needsYouAsk{say: "review and merge PR " + strings.Join(mergeable, ", ")})
 	}
 	if len(stuck) > 0 {
-		parts = append(parts, "approve the checks waiting on you on PR "+strings.Join(stuck, ", "))
+		parts = append(parts, needsYouAsk{say: "approve the checks waiting on you on PR " + strings.Join(stuck, ", ")})
 	}
 	if len(byHand) > 0 {
-		parts = append(parts, "fix PR "+strings.Join(byHand, ", ")+" (worked by hand, so no polako will)")
+		parts = append(parts, needsYouAsk{say: "fix PR " + strings.Join(byHand, ", ") + " (worked by hand, so no polako will)"})
 	}
 	for _, u := range snap.unattended {
 		parts = append(parts, unattendedClause(u, snap.next))
@@ -389,7 +439,7 @@ func needsYouParts(snap statusSnapshot) []string {
 	// ways. A parked design request always gets its own clause
 	// (parkedDesignClause), since dropping the label requeues nothing.
 	var undecided []int
-	var perIssue []string
+	var perIssue []needsYouAsk
 	for _, issue := range snap.queues.parked {
 		it, ok := snap.parks[issue]
 		switch {
@@ -398,10 +448,12 @@ func needsYouParts(snap statusSnapshot) []string {
 		case it.design:
 			perIssue = append(perIssue, parkedDesignClause(it))
 		case len(it.entries) > 0:
-			perIssue = append(perIssue, fmt.Sprintf("%s, then polako unpark #%d", it.grantClause(), issue))
+			perIssue = append(perIssue, needsYouAsk{say: it.grantClause() + ", then clear the park",
+				cmds: []string{unparkCommand(issue)}})
 		case it.category != "":
 			if clause, ok := parkNeedsYouClause[it.category]; ok {
-				perIssue = append(perIssue, fmt.Sprintf("#%d %s — polako unpark %d", issue, clause, issue))
+				perIssue = append(perIssue, needsYouAsk{say: fmt.Sprintf("#%d %s", issue, clause),
+					cmds: []string{unparkCommand(issue)}})
 			} else {
 				// A category readStatus recognized (parseParkCategory only
 				// returns one from parkReasonOrder) but this table hasn't
@@ -414,8 +466,8 @@ func needsYouParts(snap statusSnapshot) []string {
 		}
 	}
 	if len(undecided) > 0 {
-		parts = append(parts, fmt.Sprintf("decide what to do about %s (drop %s to requeue)",
-			issueRefs(undecided), needsHumanLabel))
+		parts = append(parts, needsYouAsk{say: fmt.Sprintf("decide what to do about %s (drop %s to requeue)",
+			issueRefs(undecided), needsHumanLabel)})
 	}
 	parts = append(parts, perIssue...)
 	// Curation is a person's job by construction — nothing else takes the label
@@ -432,8 +484,8 @@ func needsYouParts(snap statusSnapshot) []string {
 		}
 	}
 	if len(heldEpics) > 0 {
-		parts = append(parts, fmt.Sprintf("close %s (every sub-issue closed; held open by %s or %s)",
-			issueRefs(heldEpics), needsHumanLabel, proposedLabel))
+		parts = append(parts, needsYouAsk{say: fmt.Sprintf("close %s (every sub-issue closed; held open by %s or %s)",
+			issueRefs(heldEpics), needsHumanLabel, proposedLabel)})
 	}
 	return append(parts, planDocClauses(snap.plans)...)
 }

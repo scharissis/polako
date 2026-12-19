@@ -435,7 +435,8 @@ func TestNeedsYouNamesADoneDocumentStillOnDisk(t *testing.T) {
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}
 	got := needsYou(snap)
-	if want := "needs you\n  - git mv docs/designs/shipped.md docs/designs/done/ and fix inbound links (every issue closed)"; got != want {
+	if want := "needs you\n  - move docs/designs/shipped.md to docs/designs/done/ and fix inbound links (every issue closed):\n" +
+		"      git mv docs/designs/shipped.md docs/designs/done/"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 }

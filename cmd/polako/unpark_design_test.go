@@ -95,9 +95,10 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 	}
 	got := needsYou(snap)
 	for _, want := range []string{
-		fmt.Sprintf("#7 %s — polako unpark 7, then polako design -issue 7", parkNeedsYouClause[parkBudget]),
-		"#9 is a parked design request — polako unpark 9, then polako design -issue 9",
-		fmt.Sprintf("#13 %s — polako unpark 13;", parkNeedsYouClause[parkBudget]),
+		fmt.Sprintf("#7 %s — clear the park and rerun it:\n      polako unpark -apply 7\n      polako design -issue 7\n",
+			parkNeedsYouClause[parkBudget]),
+		"#9 is a parked design request — clear the park and rerun it:\n      polako unpark -apply 9\n      polako design -issue 9\n",
+		fmt.Sprintf("#13 %s:\n      polako unpark -apply 13;", parkNeedsYouClause[parkBudget]),
 		"decide what to do about #22 (drop needs-human to requeue)",
 	} {
 		if !strings.Contains(got+";", want) {
@@ -112,8 +113,9 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 func TestParkedDesignClauseWithEntries(t *testing.T) {
 	t.Parallel()
 	it := parkListItem{issue: 7, design: true, category: parkPermission, entries: []string{"Bash(echo:*)"}}
-	want := "grant Bash(echo:*) or fix the skill, then polako unpark 7, then polako design -issue 7"
-	if got := parkedDesignClause(it); got != want {
+	want := "grant Bash(echo:*) or fix the skill, then clear the park and rerun it: " +
+		"`polako unpark -apply 7`, `polako design -issue 7`"
+	if got := parkedDesignClause(it).flat(); got != want {
 		t.Errorf("parkedDesignClause = %q, want %q", got, want)
 	}
 }

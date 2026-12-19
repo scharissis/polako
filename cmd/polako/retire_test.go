@@ -318,7 +318,7 @@ func TestPlanDocClausesSkipADocWithARetireIssue(t *testing.T) {
 		{path: "docs/designs/a.md", state: planDone, closed: []int{1}},
 		{path: "docs/designs/b.md", state: planDone, closed: []int{2}, retire: []int{3}},
 	}}
-	got := strings.Join(planDocClauses(snap), "\n")
+	got := strings.Join(needsYouFlat(planDocClauses(snap)), "\n")
 	if !strings.Contains(got, "git mv docs/designs/a.md") {
 		t.Errorf("clauses = %q, want a.md's git mv line", got)
 	}

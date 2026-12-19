@@ -114,20 +114,20 @@ func outsideTheGate(issues []ghIssue, gate string, claims claimView) gateSplit {
 // curateClauses is the needs-you line's curation half. A proposal already
 // carrying the gate label queues once `proposed` comes off; one without it
 // takes a second move, and the clause names both so neither is guessed at.
-func curateClauses(snap statusSnapshot) []string {
+func curateClauses(snap statusSnapshot) []needsYouAsk {
 	var gated []int
 	for _, n := range snap.queues.proposed {
 		if !slices.Contains(snap.gate.ungatedProposed, n) {
 			gated = append(gated, n)
 		}
 	}
-	var parts []string
+	var parts []needsYouAsk
 	if len(gated) > 0 {
-		parts = append(parts, fmt.Sprintf("curate %s (drop %s to queue them)", issueRefs(gated), proposedLabel))
+		parts = append(parts, needsYouAsk{say: fmt.Sprintf("curate %s (drop %s to queue them)", issueRefs(gated), proposedLabel)})
 	}
 	if len(snap.gate.ungatedProposed) > 0 {
-		parts = append(parts, fmt.Sprintf("curate %s (drop %s, add %s)",
-			issueRefs(snap.gate.ungatedProposed), proposedLabel, snap.gate.label))
+		parts = append(parts, needsYouAsk{say: fmt.Sprintf("curate %s (drop %s, add %s)",
+			issueRefs(snap.gate.ungatedProposed), proposedLabel, snap.gate.label)})
 	}
 	return parts
 }
