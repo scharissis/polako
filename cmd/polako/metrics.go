@@ -244,9 +244,12 @@ type runRecord struct {
 	// Reason is "resume" or "unfinished"); it would diverge only against a CLI
 	// that forks a new session on resume rather than continuing the old one —
 	// which is also the change that would turn the sum below into a wrong one,
-	// so this is the field that would notice. Regardless: a --resume'd result
-	// event reports that invocation rather than the session (settled on issue
-	// #78), so rows are summed exactly as written.
+	// so this is the field that would notice. Regardless: CostUSD and
+	// ModelUsage are this invocation's own spend — as the CLI reported it
+	// before 2.1.277, or with the session's earlier total taken off from
+	// 2.1.277 on (ownSpend, issue #950) — so rows are summed exactly as
+	// written. A resume whose earlier total this shift never saw (a restart
+	// between the two) still records the session's running total.
 	ResumedFrom string `json:"resumed_from"`
 
 	Status   string `json:"status"`
@@ -395,10 +398,10 @@ func (t *issueTally) add(rec runRecord) {
 		t.approximated++
 	}
 	// Summing holds even when two of these records are the two halves of one
-	// resumed session: a --resume'd result event reports that process's spend
-	// alone (measured, issue #258 — see stream.go's result case). #258 first
-	// proposed tracking per-session deltas here instead; that would have
-	// undercounted every resume by the cost of the resumed process.
+	// resumed session: each record's cost is its own process's spend. The CLI
+	// reported it that way before 2.1.277 (issue #258); from 2.1.277 it
+	// reports the session's running total, and ownSpend takes the earlier
+	// total off before the record is built (issue #950).
 	t.costUSD += rec.CostUSD
 	t.tokens.addCounts(rec.Tokens)
 	t.wallMS += rec.WallMS

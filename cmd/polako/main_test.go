@@ -544,6 +544,26 @@ func fakeClaude(mode string) int {
 			return fakeClaude("crash")
 		}
 		return fakeClaude("stream")
+	case "runningtotals", "runningtotalsold":
+		// Issue #950's shape: one session over three processes, each reporting
+		// what it spent and then dying. From 2.1.277 total_cost_usd is the
+		// session's running total, so $2, $3, $3.50 is $2, $1, $0.50 spent;
+		// "old" reports the same numbers as an older CLI, where each is its own.
+		ver := "2.1.280"
+		if mode == "runningtotalsold" {
+			ver = "2.1.276"
+		}
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		cost := []string{"2", "3", "3.5"}[min(n, 3)-1]
+		emit(`{"type":"system","subtype":"init","session_id":"sess-tot","model":"claude-opus-5","claude_code_version":"` + ver + `"}`)
+		emit(`{"type":"result","subtype":"success","session_id":"sess-tot","duration_ms":10,"num_turns":1,` +
+			`"total_cost_usd":` + cost + `,"usage":{"input_tokens":5,"output_tokens":6},` +
+			`"modelUsage":{"claude-opus-5":{"inputTokens":` + strconv.Itoa(100*n) + `,"outputTokens":6,"costUSD":` + cost + `}}}`)
+		return 7
 	case "limited":
 		// The CLI refusing to work over the account's usage limit: an init
 		// that names a session, the refusal streamed as the only turn, and an

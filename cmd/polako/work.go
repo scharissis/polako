@@ -66,6 +66,11 @@ type issueState struct {
 	// once an answer lands, and then dying before it reports a session of its
 	// own, still has one to resume rather than starting over from nothing.
 	session string
+	// sessionTotal is the running total the last run on session reported:
+	// what a resume of it takes off its own report (runningtotal.go). Memory
+	// only — after a restart the first resume records the session's whole
+	// total, the same as before this field existed.
+	sessionTotal *runningTotal
 	// remediationSession is the session of the last remediation run (conflict,
 	// checks or review, dispatched from supervisePR while a PR is open) that
 	// gave up — set on failure, cleared on a successful push (runRemediation),

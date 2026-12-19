@@ -165,6 +165,10 @@ type runReport struct {
 	costUSD    float64
 	usage      tokenCounts
 	modelUsage map[string]modelTokens
+	// reported is the session total the result event carried, before ownSpend
+	// cut costUSD and modelUsage to this process's share — the base the next
+	// resume of this session subtracts. Zero without a result.
+	reported runningTotal
 
 	// Observed as the run streamed: the only numbers a crash, a stall or an
 	// interrupt leaves behind, since none of the three emits a result event.
@@ -473,12 +477,13 @@ func (r *runReport) observe(ev streamEvent) {
 		// what the CLI puts in them differs — so treating them differently is
 		// deliberate, not an oversight to "fix" back to matching assignments.
 		//
-		// Process-cumulative, not session-: the counter resets with the
-		// process, so a --resume reports its own spend and not the session it
-		// continued — which is why tally.add may sum records. Measured on CLI
-		// 2.1.252 for issue #258: one session across three processes billed
-		// $0.0695, then $0.0165, then $0.0091, and a cumulative counter
-		// cannot go down. #227 left that open because this word was loose.
+		// Process-cumulative on CLIs before 2.1.277: the counter reset with
+		// the process (measured on 2.1.252 for issue #258 — one session across
+		// three processes billed $0.0695, then $0.0165, then $0.0091). From
+		// 2.1.277 a --resume continues from the total its transcript saved, so
+		// these are session totals; ownSpend (runningtotal.go) takes the
+		// earlier total back off once the stream ends, so tally.add can still
+		// sum records.
 		if firstResult {
 			r.turns = 0 // clear the -1 pre-result sentinel errNoWork reads
 		}
