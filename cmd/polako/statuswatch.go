@@ -21,12 +21,16 @@ const (
 	csiHome   = "\x1b[H"
 	csiClear  = "\x1b[2J"
 
-	// watchEvery is -poll's default. One refresh is one readStatus: a few
-	// gh calls plus one per issue awaiting an answer, so a minute sits well
-	// inside the API rate limit beside a running shift.
+	// watchEvery is -poll's default. One refresh is one whole readStatus:
+	// the listings, one call per issue awaiting an answer, one `gh pr view`
+	// per open issue PR (up to statusPRs), the park and plan-doc reads, and
+	// probeUsage's claude process. Even at the PR cap that is a few dozen
+	// calls, so once a minute stays well inside the 5000-an-hour limit
+	// beside a running shift.
 	watchEvery = time.Minute
-	// watchFloor is the shortest -poll a watch takes. Under it the report
-	// would spend the operator's rate limit faster than the backlog moves.
+	// watchFloor is the shortest -poll a watch takes. At the floor a backlog
+	// with a full statusPRs of open PRs nears the hourly limit, so the floor
+	// is for small backlogs; under it nothing is cheap enough.
 	watchFloor = 15 * time.Second
 	// watchFails is how many failed refreshes in a row end the watch. One or
 	// two is a network blip the next refresh rides out; three is gh or the
