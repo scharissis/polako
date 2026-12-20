@@ -24,6 +24,19 @@ func retireAsked(d planDocStatus, checkout bool) bool {
 // status already scopes by. A query that fails, or a truncated footer search,
 // leaves them unknown rather than failing the report.
 func markRetireVerdicts(ctx context.Context, cfg config, plans *planDocsSnapshot) {
+	idx := setRetireVerdicts(plans, cfg.label, func(issues []int) (map[int]retireFact, error) {
+		return retireFacts(ctx, cfg, issues)
+	})
+	if len(idx) > 0 {
+		markRetireHolds(ctx, cfg, plans, idx)
+	}
+}
+
+// setRetireVerdicts is markRetireVerdicts up to the holds, with the facts
+// query passed in so the snapshot replay (snapshot_test.go) can answer it.
+// It returns the docs it decided for: none when none was done, or when
+// every verdict is unknown, since holds have nothing to add then.
+func setRetireVerdicts(plans *planDocsSnapshot, label string, readFacts func([]int) (map[int]retireFact, error)) []int {
 	var asked []int
 	var idx []int
 	for i, d := range plans.docs {
@@ -36,31 +49,31 @@ func markRetireVerdicts(ctx context.Context, cfg config, plans *planDocsSnapshot
 		asked = append(asked, d.retire...)
 	}
 	if len(idx) == 0 {
-		return
+		return nil
 	}
-	plans.retireLabel = cfg.label
+	plans.retireLabel = label
 	// A truncated search may have dropped an open issue naming the doc, and
 	// the sweep re-asks per doc, so "retires next shift" would be a guess.
 	if plans.truncated {
 		for _, i := range idx {
 			plans.docs[i].verdict = retireUnknown
 		}
-		return
+		return nil
 	}
 	var facts map[int]retireFact
 	if len(asked) > 0 {
 		var err error
-		if facts, err = retireFacts(ctx, cfg, asked); err != nil {
+		if facts, err = readFacts(asked); err != nil {
 			for _, i := range idx {
 				plans.docs[i].verdict = retireUnknown
 			}
-			return
+			return nil
 		}
 	}
 	for _, i := range idx {
-		plans.docs[i].verdict = retireVerdictFor(cfg.label, plans.docs[i], facts, nil)
+		plans.docs[i].verdict = retireVerdictFor(label, plans.docs[i], facts, nil)
 	}
-	markRetireHolds(ctx, cfg, plans, idx)
+	return idx
 }
 
 // markRetireHolds reads what holds back each doc in idx not yet filed for,

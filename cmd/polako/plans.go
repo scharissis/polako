@@ -178,12 +178,6 @@ func readPlanFooters(ctx context.Context, cfg config) (planDocsSnapshot, error) 
 }
 
 func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnapshot, error) {
-	local, haveLocal := localPlanDocs(cfg.dir)
-	localSet := make(map[string]bool, len(local))
-	for _, d := range local {
-		localSet[d] = true
-	}
-
 	// Asks for one row past the bound: that's the only way to tell "exactly
 	// planDocsLimit issues, nothing missed" from "more than planDocsLimit,
 	// truncated" — both would otherwise come back as exactly planDocsLimit
@@ -219,6 +213,38 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		return planDocsSnapshot{}, fmt.Errorf("parsing plan-stamped issue list: %w", err)
 	}
 
+	// Links only ever describe a doc on disk, so they're read only with a
+	// checkout to check against.
+	src := planDocSources{issues: issues, linksComplete: true}
+	if _, haveLocal := localPlanDocs(cfg.dir); haveLocal {
+		if links {
+			src.linked, src.linksComplete = readDocLinks(ctx, cfg)
+		}
+		src.committed = docCommitTimes(ctx, cfg)
+	}
+	return planDocsFrom(cfg.dir, src), nil
+}
+
+// planDocSources is everything planDocsFrom reads besides the checkout:
+// the footer search's issues, the link search's grouping and whether it was
+// whole, and when each doc last changed.
+type planDocSources struct {
+	issues        []ghPlanIssue
+	linked        map[string][]ghPlanIssue
+	linksComplete bool
+	committed     map[string]int64
+}
+
+// planDocsFrom derives the plans section from what readPlanDocsWith read
+// and the checkout at dir. Split out so the snapshot replay
+// (snapshot_test.go) runs it on this repo's real issues.
+func planDocsFrom(dir string, src planDocSources) planDocsSnapshot {
+	local, haveLocal := localPlanDocs(dir)
+	localSet := make(map[string]bool, len(local))
+	for _, d := range local {
+		localSet[d] = true
+	}
+	issues := src.issues
 	snap := planDocsSnapshot{}
 	if len(issues) > planDocsLimit {
 		snap.truncated = true
@@ -239,7 +265,7 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		// state to show. Not a row, and never gone while it's on disk. The
 		// raw path is checked before the aliases: in another repo a live
 		// plans/<x>.md is just a doc, not polako's own old layout.
-		if !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(cfg.dir, footer.doc) {
+		if !strings.HasPrefix(footer.doc, planDocsDir+"/") && planDocOnDisk(dir, footer.doc) {
 			continue
 		}
 		doc := canonicalPlanDocPath(footer.doc)
@@ -247,32 +273,27 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 	}
 	// Links only ever describe a doc on disk: one naming a deleted doc is
 	// prose, not a footer left behind, so it never reaches the gone line.
-	var linked map[string][]ghPlanIssue
-	if links && haveLocal {
-		var complete bool
-		linked, complete = readDocLinks(ctx, cfg)
-		snap.linksIncomplete = !complete
-	}
+	linked := src.linked
+	snap.linksIncomplete = !src.linksComplete
 
 	snap.checkout = haveLocal
 	if haveLocal {
-		committed := docCommitTimes(ctx, cfg)
 		for _, path := range local {
 			d := planDocStatusFrom(path, byDoc[path], linked[path])
-			d.committed = committed[path]
-			if planDocArchived(cfg.dir, path) {
-				d.nameTaken, d.renameTo = true, freeDesignName(cfg.dir, path, byDoc)
+			d.committed = src.committed[path]
+			if planDocArchived(dir, path) {
+				d.nameTaken, d.renameTo = true, freeDesignName(dir, path, byDoc)
 			}
 			snap.docs = append(snap.docs, d)
 		}
-		for _, path := range localDoneDocs(cfg.dir) {
+		for _, path := range localDoneDocs(dir) {
 			key := planDocsDir + "/" + strings.TrimPrefix(path, planDocsDoneDir+"/")
 			d := planDocStatusFrom(path, byDoc[key], linked[key])
 			d.state = planDone
 			snap.docs = append(snap.docs, d)
 		}
 		for _, doc := range sortedKeys(byDoc) {
-			if localSet[doc] || planDocArchived(cfg.dir, doc) {
+			if localSet[doc] || planDocArchived(dir, doc) {
 				continue
 			}
 			var numbers, openNumbers []int
@@ -295,7 +316,7 @@ func readPlanDocsWith(ctx context.Context, cfg config, links bool) (planDocsSnap
 		}
 	}
 	sortPlanDocs(snap.docs)
-	return snap, nil
+	return snap
 }
 
 // planDocStateOrder ranks a row's state for sorting: active first (the thing

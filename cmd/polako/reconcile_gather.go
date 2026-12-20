@@ -90,7 +90,7 @@ func gatherRecon(ctx context.Context, cfg config, docPath string) (reconInput, e
 		in.viewer = login
 	}
 
-	in.oldTexts = docTextsAt(ctx, cfg, doc, in.issues)
+	in.oldTexts = docTextsAt(doc, in.issues, gitShow(ctx, cfg))
 	in.stubs = findStubs(ctx, cfg)
 	in.liveDocs = checkoutSlugs(ctx, cfg)
 	return in, nil
@@ -105,13 +105,29 @@ func checkoutSlugs(ctx context.Context, cfg config) map[string]bool {
 	if err != nil {
 		return nil
 	}
+	return slugsOf(strings.Split(string(out), "\x00"))
+}
+
+// slugsOf is checkoutSlugs on a file list.
+func slugsOf(paths []string) map[string]bool {
 	slugs := map[string]bool{}
-	for _, p := range strings.Split(string(out), "\x00") {
+	for _, p := range paths {
 		if p != "" {
 			slugs[strings.ToLower(slugFromPath(p))] = true
 		}
 	}
 	return slugs
+}
+
+// showFunc reads a file as it stood at a commit. docTextsAt takes one so the
+// snapshot replay (snapshot_test.go) can answer from recorded texts.
+type showFunc func(sha, path string) ([]byte, error)
+
+// gitShow is showFunc on the checkout.
+func gitShow(ctx context.Context, cfg config) showFunc {
+	return func(sha, path string) ([]byte, error) {
+		return git(ctx, cfg, "show", sha+":"+path)
+	}
 }
 
 // listReconIssues is the issue listing, rollup included while *rollup says
@@ -164,7 +180,7 @@ var (
 // under docs/plans/ before the rename, or not yet moved to done/ — so each
 // commit tries the path its footer named, then the paths a doc with this
 // slug has had. A commit the checkout doesn't have is left out.
-func docTextsAt(ctx context.Context, cfg config, doc planDoc, issues []reconIssue) map[string]map[string]string {
+func docTextsAt(doc planDoc, issues []reconIssue, show showFunc) map[string]map[string]string {
 	footerPath := map[string]string{}
 	var shas []string
 	add := func(sha, path string) {
@@ -195,7 +211,7 @@ func docTextsAt(ctx context.Context, cfg config, doc planDoc, issues []reconIssu
 	texts := map[string]map[string]string{}
 	for _, sha := range shas {
 		for _, p := range docPathsFor(doc, footerPath[sha]) {
-			out, err := git(ctx, cfg, "show", sha+":"+p)
+			out, err := show(sha, p)
 			if err != nil {
 				continue
 			}
