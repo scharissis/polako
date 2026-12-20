@@ -93,10 +93,15 @@ func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	// A usage limit cut the run off before it could try, so it isn't the
-	// PR's one run: no note, and the next shift sends it again.
-	if errors.Is(err, errLimit) {
+	// A usage limit or a refused token cut the run off before it could try,
+	// so it isn't the PR's one run: no note, and the next shift sends it
+	// again.
+	switch {
+	case errors.Is(err, errLimit):
 		cfg.narrate(sevWarning, "Dependabot PR #%d: the fix run hit a usage limit — the next shift tries again", n)
+		return nil
+	case errors.Is(err, errAuth):
+		cfg.narrate(sevWarning, "Dependabot PR #%d: the fix run couldn't sign in — the next shift tries again. %v", n, authAdvice(err))
 		return nil
 	}
 	// Written after the run, not before: a supervisor killed mid-run leaves

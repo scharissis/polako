@@ -120,6 +120,25 @@ func TestDependabotAutoGroupedFixGetsAnIssue(t *testing.T) {
 	}
 }
 
+// A run cut off by a usage limit or a refused sign-in never tried, so it
+// leaves no note: the next shift sends it again rather than giving up.
+func TestDependabotCutOffFixRunLeavesNoNote(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"limited", "authfail"} {
+		captureLog(t)
+		cfg, path, _, args := fixDrain(t, mode, redMinorPR())
+		if err := newShift(cfg).dependabotPass(context.Background()); err != nil {
+			t.Fatalf("%s: dependabotPass: %v", mode, err)
+		}
+		if got := fixRuns(args()); got < 1 {
+			t.Errorf("%s: no fix run was sent", mode)
+		}
+		if got := countComments(t, path, fixNotePrefix); got != 0 {
+			t.Errorf("%s: fix-run notes = %d, want 0", mode, got)
+		}
+	}
+}
+
 // Manual mode and a red major never get a run.
 func TestDependabotFixOnlyForAutoMinorOrPatch(t *testing.T) {
 	t.Parallel()
