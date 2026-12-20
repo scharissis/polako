@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -42,8 +43,9 @@ type dependabotView struct {
 	// UNKNOWN is normal right after a push and reads as no conflict.
 	mergeable string
 	head      string
-	checks  string
-	failing []string
+	base      string // the base branch's name
+	checks    string
+	failing   []string
 	// headAt is the newest commit's date; askedAt the newest trusted
 	// `@dependabot rebase` comment's.
 	headAt, askedAt time.Time
@@ -53,10 +55,21 @@ type dependabotView struct {
 // the whole record, so a restarted shift reads the same answer: an ask newer
 // than the newest commit covers that commit. Once Dependabot rebases, the
 // head is newer than the ask, so the next shift asks once more; if nothing
-// moved on the base, Dependabot leaves the head alone and that ask covers it
-// for good.
+// moved on the base, Dependabot leaves the head alone and that ask covers it.
+//
+// Dates, not the head sha, because the sha needs a marker in the comment,
+// and the comment is a command Dependabot parses. Dependabot only ever moves
+// its branch with fresh commits, so a head dated before the ask is the head
+// that was asked about.
 func (v dependabotView) asked() bool {
 	return !v.askedAt.IsZero() && v.askedAt.After(v.headAt)
+}
+
+// askDue reports that a rebase would do something: this head has no ask, or
+// the base branch moved after the last one. baseAt zero, when GitHub couldn't
+// say, falls back to the head alone.
+func (v dependabotView) askDue(baseAt time.Time) bool {
+	return !v.asked() || !v.askedAt.After(baseAt)
 }
 
 // settled reports checks that are done moving. No checks at all is settled
@@ -80,7 +93,7 @@ func (v dependabotView) answered(poll time.Duration, now time.Time) bool {
 
 func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView, error) {
 	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading Dependabot PR #%d", n), func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,statusCheckRollup,commits,comments")
+		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,baseRefName,statusCheckRollup,commits,comments")
 	})
 	if err != nil {
 		return dependabotView{}, err
@@ -96,6 +109,7 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 		State      string      `json:"state"`
 		Mergeable  string      `json:"mergeable"`
 		HeadRefOid string      `json:"headRefOid"`
+		BaseRef    string      `json:"baseRefName"`
 		Rollup     []checkNode `json:"statusCheckRollup"`
 		Commits    []struct {
 			CommittedDate string `json:"committedDate"`
@@ -105,7 +119,7 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return dependabotView{}, fmt.Errorf("parsing Dependabot PR: %w", err)
 	}
-	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid}
+	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef}
 	v.checks, v.failing = classifyChecks(p.Rollup)
 	for i, name := range v.failing {
 		v.failing[i] = safeTitle(name)
@@ -140,7 +154,7 @@ type dependabotWatch struct {
 // askDependabot reads one PR and asks for a rebase unless this head has one.
 // nil is nothing to wait on: the PR closed, or a read or the ask failed,
 // which it says. The error is only ever Ctrl+C.
-func askDependabot(ctx context.Context, cfg config, pr dependabotPR) (*dependabotWatch, error) {
+func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time) (*dependabotWatch, error) {
 	v, err := readDependabotView(ctx, cfg, pr.number)
 	if err != nil {
 		return nil, dependabotSkip(ctx, cfg, pr.number, err)
@@ -150,7 +164,7 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR) (*dependabo
 		return nil, nil
 	}
 	w := &dependabotWatch{pr: pr, v: v, prev: v.head}
-	if !v.asked() {
+	if v.askDue(baseMovedAt(ctx, cfg, v.base, bases)) {
 		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(pr.number), "--body", dependabotRebase); err != nil {
 			return nil, dependabotSkip(ctx, cfg, pr.number, fmt.Errorf("asking Dependabot to rebase: %w", err))
 		}
@@ -158,6 +172,30 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR) (*dependabo
 		w.justAsked = true
 	}
 	return w, nil
+}
+
+// baseMovedAt is when a base branch's tip was committed, one read per branch
+// per pass. Zero when GitHub can't say.
+func baseMovedAt(ctx context.Context, cfg config, base string, memo map[string]time.Time) time.Time {
+	if base == "" {
+		return time.Time{}
+	}
+	if at, ok := memo[base]; ok {
+		return at
+	}
+	segs := strings.Split(base, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	var at time.Time
+	out, err := gh(ctx, cfg, "api", "repos/{owner}/{repo}/commits/"+strings.Join(segs, "/"), "--jq", ".commit.committer.date")
+	if err == nil {
+		at, _ = time.Parse(time.RFC3339, strings.TrimSpace(string(out)))
+	} else {
+		cfg.detailf("Dependabot pass: couldn't read when %s last moved (%v) — asking by head alone", base, err)
+	}
+	memo[base] = at
+	return at
 }
 
 // dependabotSkip says a PR is skipped this shift, and passes Ctrl+C through.
@@ -288,8 +326,9 @@ func (s *shift) dependabotPass(ctx context.Context) error {
 	}
 	cfg.logf("Queue empty — checking %s", plural(len(prs), "open Dependabot PR"))
 	var ws []*dependabotWatch
+	bases := map[string]time.Time{}
 	for _, pr := range prs {
-		w, err := askDependabot(ctx, cfg, pr)
+		w, err := askDependabot(ctx, cfg, pr, bases)
 		if err != nil {
 			return err
 		}

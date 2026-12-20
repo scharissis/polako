@@ -174,6 +174,10 @@ type ghState struct {
 	// from this map answers 404, the same as a branch that never reached
 	// origin.
 	CompareAhead map[string]int `json:"compare_ahead"`
+	// BaseCommittedAt is when a PR's base branch last moved, as `gh api
+	// .../commits/<base> --jq .commit.committer.date` answers — the
+	// Dependabot pass's read. Empty answers 404.
+	BaseCommittedAt string `json:"base_committed_at"`
 }
 
 // fakeViewerLogin is ViewerLogin's default — the account every gh call in a
@@ -633,6 +637,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return answerContents(st, args)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/protection") }) {
 			return answerBranchProtection(st)
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/commits/") }) {
+			// The Dependabot pass's base read: repos/{owner}/{repo}/commits/<base>.
+			call = "api commit"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/compare/") }) {
 			// unpark's own read for a parked issue with no PR
 			// (branchAheadOfDefault): repos/{owner}/{repo}/compare/{def}...{branch}.
@@ -932,6 +939,14 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			def = "main"
 		}
 		return def + "\n", false, 0
+
+	case "api commit":
+		// --jq .commit.committer.date, for any base. Unset answers 404.
+		if st.BaseCommittedAt == "" {
+			fmt.Fprintf(os.Stderr, "gh: No commit found for SHA (HTTP 404)\n")
+			return "", false, 1
+		}
+		return st.BaseCommittedAt + "\n", false, 0
 
 	case "api compare":
 		// branchAheadOfDefault's own call:
@@ -1245,10 +1260,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				author = viewerLogin(st)
 			}
 			return fmt.Sprintf(
-					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"statusCheckRollup":%s,`+
+					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"baseRefName":%q,"statusCheckRollup":%s,`+
 						`"reviewDecision":%q,"reviews":%s,"commits":%s,`+
 						`"author":{"login":%q},"comments":%s}`,
-					pr.State, pr.Mergeable, pr.MergeState, pr.Head, rollupJSON(pr.Checks), pr.ReviewDecision,
+					pr.State, pr.Mergeable, pr.MergeState, pr.Head, cmp.Or(pr.Base, "main"), rollupJSON(pr.Checks), pr.ReviewDecision,
 					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt),
 					author, commentsJSON(pr.Comments)),
 				merging, 0

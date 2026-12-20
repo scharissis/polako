@@ -346,8 +346,8 @@ turns it back on; a no unmarks it, so `-yes` never brings auto back.
 
 With the pass on, `polako work` runs it once its queue empties. For each open
 PR the Dependabot app opened on this repo, it comments `@dependabot rebase`
-unless it already asked for that head, then waits on the checks, up to 12
-`-poll` intervals. The exit summary names the green ones as ready to merge;
+unless it already asked since the PR or its base last moved, then waits on
+the checks, up to 12 `-poll` intervals for all of them. The exit summary names the green ones as ready to merge;
 merging stays yours. polako never pushes to a Dependabot branch or uses
 update-branch, either of which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips

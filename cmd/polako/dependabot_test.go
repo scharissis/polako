@@ -62,6 +62,38 @@ func TestDependabotPassAsksOncePerHeadAcrossARestart(t *testing.T) {
 	}
 }
 
+// An ask covers its head until the base moves: a merge to main after it is
+// one more ask, so the PR's checks run against today's main.
+func TestDependabotPassAsksAgainOnceTheBaseMoves(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	st := dependabotRepo(true, greenDependabotPR())
+	st.BaseCommittedAt = "2026-12-01T12:00:00Z"
+	cfg, path := drainConfig(t, "stream", st)
+	cfg.dependabot = true
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+	for range 2 {
+		if err := drain(context.Background(), cfg); err != nil {
+			t.Fatalf("drain: %v", err)
+		}
+	}
+	if got := ghCalls(t, calls, "pr comment 20"); got != 1 {
+		t.Fatalf("asks before the base moved = %d, want 1", got)
+	}
+	moved := finalGhState(t, path)
+	moved.BaseCommittedAt = time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	if err := writeGhState(path, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := ghCalls(t, calls, "pr comment 20"); got != 2 {
+		t.Errorf("asks after the base moved = %d, want 2", got)
+	}
+}
+
 // -dependabot=false: not even the switch is read.
 func TestDependabotPassOffByFlagMakesNoCall(t *testing.T) {
 	t.Parallel()
