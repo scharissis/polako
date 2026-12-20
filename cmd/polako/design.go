@@ -448,7 +448,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 	// the last run left a worktree nothing else revisits.
 	tidySweep(ctx, cfg, 0)
 	cfg.narrate(sevSection, "=== Issue #%d ===", issue)
-	cfg.sink().liveIssue(issue, cfg.repo, 0)
+	cfg.sink().liveIssue(issue, cfg.repo, 0, 0)
 	st := &issueState{}
 	err := processIssue(ctx, cfg, issue, st)
 	reason, parked := parkReason(err)

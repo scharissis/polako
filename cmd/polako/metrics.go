@@ -520,9 +520,9 @@ func newRunRecord(cfg config, rc runContext, rep runReport) runRecord {
 	// Recording that as an authoritative zero is the one mistake that would
 	// bias the whole dataset: it prices the runs that fail at nothing, so
 	// whichever configuration fails most reads as the cheapest.
-	if rec.Tokens == (tokenCounts{}) {
+	if tokens, observed := rep.spentTokens(); observed {
 		rec.UsageSource = usageObserved
-		rec.Tokens = rep.observed
+		rec.Tokens = tokens
 	}
 	return rec
 }

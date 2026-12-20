@@ -46,6 +46,11 @@ type activity struct {
 	seen        [stageAsking + 1]bool
 	stepper     bool // the implement-issue map fits this run (not a design or a fix run)
 
+	// tokens is the run's own tokens as they stream (runReport.observed):
+	// what the shift's count adds while the run goes, until the run ends
+	// and its recorded figure joins shiftNow.tokens instead.
+	tokens int64
+
 	// liveFix, and the run started from it: what the fix is for.
 	fix string
 
@@ -68,7 +73,10 @@ type shiftNow struct {
 	pr    int
 	prURL string
 	repo  string // owner/name, for the issue link; empty until preflight knows it
-	spent float64
+	// spent and tokens are what the shift's finished runs cost, the same
+	// figures the issues' tallies hold.
+	spent  float64
+	tokens int64
 	// parked is whether this shift parked anything: the tab shows an error
 	// from then until the shift ends (progressState).
 	parked bool
@@ -215,12 +223,24 @@ func stepperRow(a activity, s styler) string {
 	return strings.Join(parts, "  ")
 }
 
-// spentWords is the shift's spend so far, or nothing before there is any.
+// spentWords is the shift's spend so far, or nothing before there is any:
+// dollars, then tokens. The tokens count up while a run streams; the
+// dollars wait for the run to end, since only Claude Code prices a run and
+// it says the price only in its result. Tokens are all four kinds added up,
+// the figure stats and the finish line call a run's tokens; cache reads are
+// most of it.
 func spentWords(n shiftNow, s styler) string {
-	if n.spent <= 0 {
+	var parts []string
+	if n.spent > 0 {
+		parts = append(parts, usd(n.spent))
+	}
+	if t := n.tokens + n.act.tokens; t > 0 {
+		parts = append(parts, count(t)+" tokens")
+	}
+	if len(parts) == 0 {
 		return ""
 	}
-	return s.dim(usd(n.spent) + " so far")
+	return s.dim(strings.Join(parts, " · ") + " so far")
 }
 
 // nextCheckWords says when the wait looks again.

@@ -56,6 +56,10 @@ type streamEvent struct {
 	// probed it by hand); observe treats anything it cannot make sense of the
 	// same as no reply at all, rather than guessing at a shape.
 	Response *controlResponse `json:"response"`
+
+	// ParentToolUseID is set on a subagent's own messages: the Task call
+	// they answer to. Empty on the main loop's.
+	ParentToolUseID string `json:"parent_tool_use_id"`
 }
 
 // streamMessage is an event's "message": an object holding content blocks and
@@ -78,6 +82,10 @@ type streamMessage struct {
 		ResultText json.RawMessage `json:"content"`
 	} `json:"content"`
 	Usage streamUsage `json:"usage"`
+	// ID is the API response the message came from. One response with
+	// several content blocks streams as several assistant events, each
+	// carrying the same ID and the same usage.
+	ID string `json:"id"`
 }
 
 func (m *streamMessage) UnmarshalJSON(b []byte) error {
@@ -174,7 +182,12 @@ type runReport struct {
 	// interrupt leaves behind, since none of the three emits a result event.
 	// Approximate by construction — turns counts assistant messages, and cost
 	// stays zero because pricing belongs to the CLI, never to this binary.
+	// observed is the main loop's tokens, each API response counted once
+	// (observedIDs): the scope of the result's own usage block, which it
+	// stands in for. Its Out is only what each response reported as it
+	// began, a placeholder; the real output count comes with the result.
 	observed      tokenCounts
+	observedIDs   map[string]bool
 	observedTurns int
 	// issueCreates counts the `gh issue create` tool calls the run completed —
 	// on the tool_result, not the tool_use, so a create still in flight when
@@ -405,6 +418,40 @@ func (r *runReport) observeToolResults(ev streamEvent) {
 	}
 }
 
+// observeUsage adds an assistant event's usage to the streamed tally the
+// way Claude Code's own docs sum it (agent-sdk/cost-tracking, "Track
+// per-step usage"): once per response ID, since every content block of one
+// response repeats the same usage, and the main loop only, since a
+// subagent's messages are outside the result's usage block that this
+// stands in for. An event with no ID still counts, as every event did
+// before IDs were read.
+func (r *runReport) observeUsage(ev streamEvent) {
+	if ev.ParentToolUseID != "" {
+		return
+	}
+	if id := ev.Message.ID; id != "" {
+		if r.observedIDs[id] {
+			return
+		}
+		if r.observedIDs == nil {
+			r.observedIDs = make(map[string]bool)
+		}
+		r.observedIDs[id] = true
+	}
+	r.observed.add(ev.Message.Usage)
+}
+
+// spentTokens is what the run's record counts as its tokens: the result's
+// usage block, or, when no result reported any, the tally seen streaming
+// past (observed true). The live footer adds the same figure, so it agrees
+// with the tally the next pickup rebuilds it from.
+func (r runReport) spentTokens() (tokens tokenCounts, observed bool) {
+	if r.usage != (tokenCounts{}) {
+		return r.usage, false
+	}
+	return r.observed, true
+}
+
 // observe folds one event into the report.
 func (r *runReport) observe(ev streamEvent) {
 	if ev.SessionID != "" {
@@ -428,7 +475,7 @@ func (r *runReport) observe(ev streamEvent) {
 		r.rateLimit, r.hasRateLimit = parseRateLimitInfo(ev.RateLimitInfo)
 	case "assistant":
 		r.observedTurns++
-		r.observed.add(ev.Message.Usage)
+		r.observeUsage(ev)
 		r.apiRateLimited = errorClass(ev.Error) == "rate_limit"
 		for _, c := range ev.Message.Content {
 			switch c.Type {
@@ -728,8 +775,10 @@ func finishDetail(rep *runReport) string {
 // calls it has made, and the phase the stage recognizer last named (dropped
 // until one is recognised). Elapsed is rounded to the minute — this line is a
 // reassurance, not a measurement, and the issue that asked for it renders it
-// that way. Not cost and not tokens: both read zero until the result event,
-// and a number that is always $0.00 mid-run is worse than no number.
+// that way. Not cost: it reads zero until the result event, and a number
+// that is always $0.00 mid-run is worse than no number. Not tokens either,
+// though the streamed tally has them: they are the live footer's, and this
+// line stays the short one it always was.
 func heartbeatLine(elapsed time.Duration, toolUses int, phase stage) string {
 	line := fmt.Sprintf("Still working — %s in, %s",
 		dur(elapsed.Round(time.Minute)), plural(toolUses, "tool call"))

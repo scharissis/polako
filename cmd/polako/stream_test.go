@@ -220,6 +220,36 @@ func TestObserveSumsPerTurnFieldsAcrossResultEvents(t *testing.T) {
 	}
 }
 
+// The streamed tally counts each API response once and the main loop alone,
+// as Claude Code's cost-tracking docs say: a response with text and two
+// tool calls streams three assistant events with one usage, and a
+// subagent's messages fall outside the result usage block the tally stands
+// in for. The footer counts up from it, so a doubled tally would show a
+// count that drops when the run ends.
+func TestObserveCountsEachResponsesUsageOnce(t *testing.T) {
+	t.Parallel()
+	rep := runReport{turns: -1}
+	for _, l := range []string{
+		`{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"Reading."}],"usage":{"input_tokens":5,"output_tokens":1,"cache_read_input_tokens":900,"cache_creation_input_tokens":40}}}`,
+		`{"type":"assistant","message":{"id":"msg_1","content":[{"type":"tool_use","id":"t1","name":"Read","input":{}}],"usage":{"input_tokens":5,"output_tokens":1,"cache_read_input_tokens":900,"cache_creation_input_tokens":40}}}`,
+		`{"type":"assistant","message":{"id":"msg_1","content":[{"type":"tool_use","id":"t2","name":"Read","input":{}}],"usage":{"input_tokens":5,"output_tokens":1,"cache_read_input_tokens":900,"cache_creation_input_tokens":40}}}`,
+		`{"type":"assistant","parent_tool_use_id":"t9","message":{"id":"msg_sub","content":[{"type":"text","text":"Sub."}],"usage":{"input_tokens":70,"output_tokens":1,"cache_read_input_tokens":7000,"cache_creation_input_tokens":700}}}`,
+		`{"type":"assistant","message":{"id":"msg_2","content":[{"type":"text","text":"Done."}],"usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":1000,"cache_creation_input_tokens":0}}}`,
+	} {
+		ev, ok := parseEvent([]byte(l))
+		if !ok {
+			t.Fatalf("parseEvent rejected %s", l)
+		}
+		rep.observe(ev)
+	}
+	if want := (tokenCounts{In: 7, Out: 2, CacheRead: 1900, CacheWrite: 40}); rep.observed != want {
+		t.Errorf("observed = %+v, want msg_1 once plus msg_2 and no subagent: %+v", rep.observed, want)
+	}
+	if rep.toolUses != 2 {
+		t.Errorf("toolUses = %d, want both tool calls of msg_1", rep.toolUses)
+	}
+}
+
 // One parse per line feeds both the progress log and the run report, so the
 // session ID every consumer depends on now comes out of parseEvent.
 func TestParseEventReadsTheSessionAndRejectsJunk(t *testing.T) {
