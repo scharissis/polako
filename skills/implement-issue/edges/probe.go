@@ -35,8 +35,10 @@ func changedGoLines(repo, base string) ([]changedFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("finding the merge base of %s and HEAD: %w", base, err)
 	}
+	// Prefixes pinned: diff.mnemonicPrefix or diff.noprefix in the operator's
+	// config would otherwise hide every header parseDiff looks for.
 	diff, err := gitOut(repo, "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff",
-		"--diff-filter=AMR", strings.TrimSpace(string(mb)), "--", "*.go")
+		"--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=AMR", strings.TrimSpace(string(mb)), "--", "*.go")
 	if err != nil {
 		return nil, fmt.Errorf("diffing against the base: %w", err)
 	}

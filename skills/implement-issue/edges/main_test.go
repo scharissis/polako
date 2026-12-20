@@ -47,6 +47,8 @@ func TestRunReportsSurvivingAndCaughtFlips(t *testing.T) {
 	git("add", ".")
 	git("commit", "-q", "-m", "base")
 	git("checkout", "-q", "-b", "issue-1")
+	// An operator's own diff settings mustn't hide every changed file.
+	git("config", "diff.mnemonicPrefix", "true")
 	// Over is tested at its boundary, Under is not.
 	write("x.go", "package x\n\nfunc Over(n int) bool { return n > 10 }\n\nfunc Under(n int) bool { return n < 3 }\n")
 	write("x_test.go", `package x
