@@ -161,13 +161,39 @@ counts as a win. The signal exists in GitHub — was a drained PR's merge
 commit later reverted; did a follow-up commit touch the same files within a
 week — and reading GitHub is what polako does everywhere else.
 
-Start as a documented recipe (a `gh` search over merge commits and reverts —
-see [Recipes](#recipes) below), run occasionally as part of the retro.
-Promote it to a verb or a `stats` enrichment only when the
-recipe proves it earns one — the same wait-until-pulled-for that has kept
-`stats` small. Whatever form it takes, it reads GitHub and the operator's
-screen and feeds no decision, so it sits with `status` on the read-only side
-of the house.
+`scripts/quality.sh` (or `quality.ps1`) does the counting from git alone. It
+reads each PR off the merge that landed it, so a `fix:` commit inside a
+feature's own PR — most of them are review-gate findings — doesn't count as a
+fix. A fix PR is traced to what it repaired by blaming the lines it changed.
+It prints, per month and overall, PRs and fix PRs, how many fixes were traced
+and how many repaired a fix, how many features needed a fix within 7 and 30
+days, `fix:` commits per run feature PR, and the files whose PRs were most
+often fixes:
+
+```bash
+./scripts/quality.sh -since 2026-08-24        # tables
+./scripts/quality.sh -since 2026-08-24 -json  # the same, plus each fix's origin
+```
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `-since` | all history | count PRs merged on or after this date (`YYYY-MM-DD`) |
+| `-ref` | `HEAD` | the commit whose first-parent history counts |
+| `-repo` | `.` | the checkout to read (the wrappers run from the repo root) |
+| `-json` | off | print one JSON document instead of tables |
+| `-top` | 10 | how many hotspot files to list |
+
+Release, publish and Dependabot PRs are left out. Only non-test Go,
+`SKILL.md`, `scripts/` and `.github/` files are blamed or ranked. A fix whose
+change is a pure addition is traced by the line above it, a weaker signal the
+footer counts. A feature counts for a window only once it is that old. Reverts
+it doesn't see: the [Recipes](#recipes) below still cover those.
+
+Run it occasionally as part of the retro. Promote it to a verb or a `stats`
+enrichment only when it proves it earns one — the same
+wait-until-pulled-for that has kept `stats` small. It reads git and the
+operator's screen and feeds no decision, so it sits with `status` on the
+read-only side of the house.
 
 ## The cadence
 
@@ -178,7 +204,7 @@ of the house.
 | After changing a knob or model | Fresh `-run-tag` | A ledger row with the verdict |
 | After a `claude` CLI upgrade | The per-version recipe | A finding, or nothing |
 | When the model changes | The table below | A `stats -by model` read, or a tagged batch |
-| Occasionally | The post-merge audit recipe; `stats -since 168h` | Findings become issues |
+| Occasionally | `scripts/quality.sh`; the post-merge audit recipe; `stats -since 168h` | Findings become issues |
 
 ### When the model changes
 
@@ -226,7 +252,9 @@ jq -rs 'map(select(.kind=="run")) | group_by(.claude_version)[]
 **Occasionally, audit past the merge.** Merge rate is the headline number and
 it is blind to the failure that matters most: a pull request that merged and
 was then reverted, or hand-patched two days later, counts as a win. GitHub
-knows, so ask it. Run these in the repository polako is working:
+knows, so ask it. `scripts/quality.sh` (Pillar 5) counts the fixes from
+git; these cover reverts and a single PR. Run them in the repository polako
+is working:
 
 ```bash
 # what polako merged (issue- is -branch-prefix's default)
