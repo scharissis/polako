@@ -78,7 +78,25 @@ func policyLabelDefs() []labelDef {
 
 // claimsNameTakenDetail is checkLabelDef's row for a gate label named like
 // the claims switch; applySetup reads it back to leave that label alone.
+// switchNameTakenDetail is the same for the Dependabot switches.
 const claimsNameTakenDetail = "`" + claimsLabel + "` is the claims switch's name — pick another gate label"
+
+func switchNameTakenDetail(name string) string {
+	return "`" + name + "` is a polako switch's name — pick another gate label"
+}
+
+// nameTakenDetail is the row detail for a gate label named like a switch
+// label, or "" for any other name. Case-blind, as GitHub's label names are:
+// `Polako` is the claims label.
+func nameTakenDetail(name string) string {
+	switch strings.ToLower(name) {
+	case claimsLabel:
+		return claimsNameTakenDetail
+	case dependabotLabel, automergeLabel:
+		return switchNameTakenDetail(strings.ToLower(name))
+	}
+	return ""
+}
 
 // unmarkedGateLabelDetail is checkLabelDef's row detail for a gate label
 // that exists but predates setup's own marker — an operator's own -label
@@ -104,10 +122,10 @@ func readLabelDef(ctx context.Context, cfg config, repoGap string, l labelDef) s
 	if repoGap != "" {
 		return setupRow{name: l.name, status: setupUnknown, required: l.required, detail: repoGap}
 	}
-	if l.isGateLabel && l.name == claimsLabel {
+	if taken := nameTakenDetail(l.name); l.isGateLabel && taken != "" {
 		// One label can't carry both markers: marking it as either would
 		// silently undo the other.
-		return setupRow{name: l.name, status: setupMissing, required: true, detail: claimsNameTakenDetail}
+		return setupRow{name: l.name, status: setupMissing, required: true, detail: taken}
 	}
 	// labelDescription over labelExists even for a non-gate def: it reads the
 	// same endpoint and the description comes back either way, so the
@@ -248,7 +266,7 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 	for i, def := range defs {
 		ri := start + i
 		switch {
-		case rows[ri].detail == claimsNameTakenDetail:
+		case def.isGateLabel && nameTakenDetail(def.name) != "":
 			continue
 		case rows[ri].status == setupMissing:
 			if !prompt.confirm(fmt.Sprintf("Create the %q label?", def.name)) {

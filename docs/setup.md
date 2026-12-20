@@ -211,6 +211,10 @@ that doesn't exist is told to check the path.
   a `can assign issues` row says whether this account has Triage access or
   above (`viewerPermission`); below that it's `missing` and required, since
   `polako work` would refuse.
+- Whether polako looks after Dependabot PRs here — see
+  [Dependabot](#dependabot-the-two-switches) below. `off`, `manual` or
+  `auto`; never required. In `auto` it also reads `autoMergeAllowed`, and
+  says so when the repo doesn't allow auto-merge.
 
 ## Flags
 
@@ -311,3 +315,35 @@ To turn claims off, `gh label delete polako`. That also takes the label off
 every issue.
 
 What claims do to the queue: [teams.md](teams.md).
+
+## Dependabot: the two switches
+
+Whether polako looks after a repo's Dependabot PRs, and whether GitHub may
+auto-merge the safe ones, is a per-repo call made once here. Two labels hold
+it, each marked the way the claims label is:
+
+| Labels | Row reads |
+| --- | --- |
+| none, or `polako-automerge` alone | `off` |
+| marked `polako-dependabot` | `manual` — polako never merges |
+| both marked | `auto` — GitHub merges green minor and patch bumps |
+
+A label of either name without its marker doesn't count; the row says so.
+
+After the claims question, `-apply` asks:
+
+```
+Let polako look after Dependabot PRs here? [Y/n]
+Let GitHub auto-merge green minor and patch bumps? [y/N]
+```
+
+The first defaults to yes, so `-apply -yes` creates `polako-dependabot` and
+nothing more. The second is asked only once the first is on, and defaults to
+no. A no to the first leaves both labels as they are. Either question marks
+an unmarked label instead of creating one. A marked `polako-automerge` left
+over from turning the pass off still gets the second question when the first
+turns it back on; a no unmarks it, so `-yes` never brings auto back.
+
+In `auto`, the row also checks the repo allows auto-merge
+(`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's
+settings; setup never changes it. To switch either off, `gh label delete` it.

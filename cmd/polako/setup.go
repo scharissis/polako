@@ -110,6 +110,10 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		rows = applyDependabot(ctx, prompt, cfg, rows)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		rows = applySetupFiles(ctx, prompt, cfg, rows)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -305,11 +309,13 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		rows = append(rows, setupBranchProtectionRow(ctx, cfg, repoGap, gitOK))
 	}
 	rows = append(rows, setupDeleteBranchOnMergeRow(ctx, cfg, repoGap))
-	// Before the label rows: applyClaims finds its row as the first one named
-	// "claims", and a -label of that name would otherwise come first.
+	// Before the label rows: applyClaims and applyDependabot find their rows
+	// as the first one named "claims" or "dependabot", and a -label of that
+	// name would otherwise come first.
 	claims := setupClaimsRows(ctx, cfg, repoGap, permission)
 	claims[0].optional = true // a solo repo is ready without them
 	rows = append(rows, claims...)
+	rows = append(rows, setupDependabotRow(ctx, cfg, repoGap))
 	// A check whose missing state is required is required when it passes
 	// too, so the checklist keeps it under Required either way. setupFailed
 	// still reads only missing rows.
