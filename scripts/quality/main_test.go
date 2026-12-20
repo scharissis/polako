@@ -170,6 +170,17 @@ func TestSince(t *testing.T) {
 	}
 }
 
+func TestShallowRefuses(t *testing.T) {
+	dir := history(t)
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	s := &scratch{t: t, dir: dir}
+	s.git(0, "clone", "-q", "--depth", "2", "file://"+filepath.ToSlash(dir), shallow)
+	_, err := measure(shallow, "HEAD", time.Time{}, 10)
+	if err == nil || !strings.Contains(err.Error(), "--unshallow") {
+		t.Fatalf("measure on a shallow clone: err = %v, want one naming --unshallow", err)
+	}
+}
+
 func TestText(t *testing.T) {
 	dir := history(t)
 	var out bytes.Buffer

@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 )
@@ -66,6 +67,11 @@ func run(args []string, w io.Writer) error {
 }
 
 func measure(repo, ref string, since time.Time, topN int) (report, error) {
+	// A shallow clone cuts merges off from their parents and blame off from
+	// the commits that wrote a line, so every number would be quietly wrong.
+	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
+		return report{}, fmt.Errorf("%s is a shallow clone; run `git -C %s fetch --unshallow` first, since tracing a fix needs the full history", repo, repo)
+	}
 	commits, line, err := readHistory(repo, ref)
 	if err != nil {
 		return report{}, fmt.Errorf("%v (check that -repo is a git checkout and -ref names a commit in it)", err)
