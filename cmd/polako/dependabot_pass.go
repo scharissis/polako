@@ -112,37 +112,117 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 	return v, nil
 }
 
-// freshenDependabotPR asks for a rebase unless this head has one, then waits
-// for the checks to settle. settled is false when they never did within
-// dependabotMaxPolls, or the PR stopped being open.
-func freshenDependabotPR(ctx context.Context, cfg config, n int) (v dependabotView, settled bool, err error) {
-	if v, err = readDependabotView(ctx, cfg, n); err != nil || v.state != "OPEN" {
-		return v, false, err
+// dependabotWatch is one PR the pass is waiting on.
+type dependabotWatch struct {
+	pr   dependabotPR
+	v    dependabotView
+	prev string // the head at the read before v
+	// justAsked is a v read before this shift's ask: it says nothing about
+	// the rebase, so it can't settle the PR.
+	justAsked bool
+	done      bool
+}
+
+// askDependabot reads one PR and asks for a rebase unless this head has one.
+// nil is nothing to wait on: the PR closed, or a read or the ask failed,
+// which it says. The error is only ever Ctrl+C.
+func askDependabot(ctx context.Context, cfg config, pr dependabotPR) (*dependabotWatch, error) {
+	v, err := readDependabotView(ctx, cfg, pr.number)
+	if err != nil {
+		return nil, dependabotSkip(ctx, cfg, pr.number, err)
 	}
-	prev := v.head
-	if v.asked() {
-		if v.settled(prev) {
-			return v, true, nil
-		}
-	} else {
-		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(n), "--body", dependabotRebase); err != nil {
-			return v, false, fmt.Errorf("asking Dependabot to rebase: %w", err)
-		}
-		cfg.logf("Dependabot PR #%d: asked Dependabot to rebase it", n)
+	if v.state != "OPEN" {
+		cfg.logf("Dependabot PR #%d: no longer open", pr.number)
+		return nil, nil
 	}
-	for range dependabotMaxPolls {
-		if err := pauseFor(ctx, cfg, fmt.Sprintf("waiting on Dependabot PR #%d's checks", n), cfg.poll); err != nil {
-			return v, false, err
+	w := &dependabotWatch{pr: pr, v: v, prev: v.head}
+	if !v.asked() {
+		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(pr.number), "--body", dependabotRebase); err != nil {
+			return nil, dependabotSkip(ctx, cfg, pr.number, fmt.Errorf("asking Dependabot to rebase: %w", err))
 		}
-		if v, err = readDependabotView(ctx, cfg, n); err != nil || v.state != "OPEN" {
-			return v, false, err
-		}
-		if v.settled(prev) {
-			return v, true, nil
-		}
-		prev = v.head
+		cfg.logf("Dependabot PR #%d: asked Dependabot to rebase it", pr.number)
+		w.justAsked = true
 	}
-	return v, false, nil
+	return w, nil
+}
+
+// dependabotSkip says a PR is skipped this shift, and passes Ctrl+C through.
+func dependabotSkip(ctx context.Context, cfg config, n int, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	cfg.narrate(sevWarning, "Dependabot PR #%d: %v — skipped this shift", n, err)
+	return nil
+}
+
+// waitDependabot polls every PR together, one -poll apart, until each has
+// settled or dependabotMaxPolls have passed. The cap is on the pass, not on
+// each PR, so many PRs with slow checks still hold the shift's exit, and any
+// issue opened meanwhile, for one bounded wait.
+func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error {
+	cfg := s.cfg
+	for i := 0; ; i++ {
+		left := 0
+		for _, w := range ws {
+			if w.done {
+				continue
+			}
+			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) {
+				s.reportDependabot(w)
+				w.done = true
+				continue
+			}
+			left++
+		}
+		if left == 0 {
+			return nil
+		}
+		if i == dependabotMaxPolls {
+			break
+		}
+		if err := pauseFor(ctx, cfg, "waiting on "+plural(left, "Dependabot PR")+"'s checks", cfg.poll); err != nil {
+			return err
+		}
+		for _, w := range ws {
+			if w.done {
+				continue
+			}
+			v, err := readDependabotView(ctx, cfg, w.pr.number)
+			switch {
+			case err != nil:
+				if err := dependabotSkip(ctx, cfg, w.pr.number, err); err != nil {
+					return err
+				}
+				w.done = true
+			case v.state != "OPEN":
+				cfg.logf("Dependabot PR #%d: no longer open", w.pr.number)
+				w.done = true
+			default:
+				w.prev, w.v = w.v.head, v
+			}
+		}
+	}
+	for _, w := range ws {
+		if !w.done {
+			cfg.logf("Dependabot PR #%d: checks still %s after %s — left for the next shift",
+				w.pr.number, w.v.checks, plural(dependabotMaxPolls, "poll"))
+		}
+	}
+	return nil
+}
+
+// reportDependabot says where one settled PR stands.
+func (s *shift) reportDependabot(w *dependabotWatch) {
+	cfg, n, v := s.cfg, w.pr.number, w.v
+	switch v.checks {
+	case checksPassing:
+		s.dependabotReady = append(s.dependabotReady, w.pr)
+		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", n)
+	case checksFailing:
+		cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human", n, strings.Join(v.failing, ", "))
+	default:
+		cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", n, v.checks)
+	}
 }
 
 // dependabotPassDue is whether pick should run the pass before calling the
@@ -189,29 +269,17 @@ func (s *shift) dependabotPass(ctx context.Context) error {
 		return nil
 	}
 	cfg.logf("Queue empty — checking %s", plural(len(prs), "open Dependabot PR"))
+	var ws []*dependabotWatch
 	for _, pr := range prs {
-		v, settled, err := freshenDependabotPR(ctx, cfg, pr.number)
-		switch {
-		case ctx.Err() != nil:
-			return ctx.Err()
-		case err != nil:
-			cfg.narrate(sevWarning, "Dependabot PR #%d: %v — skipped this shift", pr.number, err)
-		case v.state != "OPEN":
-			cfg.logf("Dependabot PR #%d: no longer open", pr.number)
-		case !settled:
-			cfg.logf("Dependabot PR #%d: checks still %s after %s — left for the next shift",
-				pr.number, v.checks, plural(dependabotMaxPolls, "poll"))
-		case v.checks == checksPassing:
-			s.dependabotReady = append(s.dependabotReady, pr)
-			cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", pr.number)
-		case v.checks == checksFailing:
-			cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human",
-				pr.number, strings.Join(v.failing, ", "))
-		default:
-			cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", pr.number, v.checks)
+		w, err := askDependabot(ctx, cfg, pr)
+		if err != nil {
+			return err
+		}
+		if w != nil {
+			ws = append(ws, w)
 		}
 	}
-	return nil
+	return s.waitDependabot(ctx, ws)
 }
 
 // takeDependabotLock takes the pass's lock. held means another shift has it.

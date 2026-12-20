@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -120,6 +121,40 @@ func TestDependabotPassNamesRedAndLeavesPending(t *testing.T) {
 	}
 	if got := ghCalls(t, calls, "pr view 21"); got != 1+dependabotMaxPolls {
 		t.Errorf("reads of the pending PR = %d, want %d", got, 1+dependabotMaxPolls)
+	}
+}
+
+// Two PRs with checks that never finish share one wait: they're polled
+// together, not one full wait after the other.
+func TestDependabotPassWaitsOnAllPRsTogether(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	a := greenDependabotPR()
+	a.Checks = []string{"PENDING"}
+	b := &fakePR{Number: 21, State: "OPEN", Author: dependabotAuthor, Title: "Bump y",
+		Head: "bbb", Checks: []string{"PENDING"}, CommittedAt: "2026-12-01T00:00:00Z"}
+	st := dependabotRepo(true, a)
+	st.PRs["dependabot/npm/y"] = b
+	cfg, calls := dependabotDrain(t, st, true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	raw, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reads []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "pr view ") {
+			reads = append(reads, strings.Fields(line)[2])
+		}
+	}
+	want := []string{"20", "21"}
+	for range dependabotMaxPolls {
+		want = append(want, "20", "21")
+	}
+	if !slices.Equal(reads, want) {
+		t.Errorf("PR reads = %v, want them taken in turns, %d each", reads, 1+dependabotMaxPolls)
 	}
 }
 
