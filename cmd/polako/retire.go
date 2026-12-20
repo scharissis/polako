@@ -195,28 +195,57 @@ func docPlanStatus(ctx context.Context, cfg config, doc string) (planDocStatus, 
 	return planDocStatusFrom(doc, issues, nil), nil
 }
 
-// retireDecided is the rest of the rule, on what retireFacts read. Only
+// retireDecided is whether the sweep files for d: retireVerdictFor says so.
+func retireDecided(cfg config, d planDocStatus, facts map[int]retireFact, justClosed map[int]bool) bool {
+	return retireVerdictFor(cfg.label, d, facts, justClosed) == retireFiles
+}
+
+// retireVerdict is what the sweep does about a done design, and when it does
+// nothing, why. status reads the same verdict (plansretire.go), so it asks a
+// person to act only on a doc no shift will retire.
+type retireVerdict string
+
+const (
+	retireFiles       retireVerdict = "next_shift"
+	retireFiled       retireVerdict = "filed"
+	retireNotShipped  retireVerdict = "not_shipped"
+	retireNoGateLabel retireVerdict = "no_gate_label"
+	retireUntrusted   retireVerdict = "untrusted_only"
+	// retireUnknown is status's alone: retireFacts failed, so it can't say.
+	retireUnknown retireVerdict = "unknown"
+)
+
+// retireVerdictFor is the rest of the rule, on what retireFacts read. Only
 // trusted authors count, since anyone can paste a footer or the retire
 // marker. A trusted retire issue, open or closed, means one was filed. At
 // least one trusted issue has to have shipped — closed as completed, or
 // just finished by this shift — so a design whose tickets were all closed
-// as not planned isn't retired. With -label, at least one trusted issue
+// as not planned isn't retired. With a label, at least one trusted issue
 // has to carry it: two shifts with disjoint labels then retire different
 // docs rather than racing on the same one.
-func retireDecided(cfg config, d planDocStatus, facts map[int]retireFact, justClosed map[int]bool) bool {
+func retireVerdictFor(label string, d planDocStatus, facts map[int]retireFact, justClosed map[int]bool) retireVerdict {
 	if slices.ContainsFunc(d.retire, func(n int) bool { return facts[n].trusted }) {
-		return false
+		return retireFiled
 	}
-	shipped, inScope := false, cfg.label == ""
+	trusted, shipped, inScope := false, false, label == ""
 	for _, n := range append(slices.Clone(d.open), d.closed...) {
 		f := facts[n]
 		if !f.trusted {
 			continue
 		}
+		trusted = true
 		shipped = shipped || justClosed[n] || f.completed
-		inScope = inScope || slices.Contains(f.labels, cfg.label)
+		inScope = inScope || slices.Contains(f.labels, label)
 	}
-	return shipped && inScope
+	switch {
+	case !trusted:
+		return retireUntrusted
+	case !shipped:
+		return retireNotShipped
+	case !inScope:
+		return retireNoGateLabel
+	}
+	return retireFiles
 }
 
 // retireFact is what retireFacts reads about one issue.

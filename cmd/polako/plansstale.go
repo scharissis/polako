@@ -32,9 +32,9 @@ func markStaleDrafts(plans *planDocsSnapshot, now time.Time) {
 // design and fixes what moved under it.
 func staleDraftAsk(path string, reasons []string) needsYouAsk {
 	return needsYouAsk{
-		say: fmt.Sprintf("%s is stale: %s. Refresh it, plan it as is, or move it to %s/ if it shipped",
-			path, strings.Join(reasons, "; "), planDocsDoneDir),
+		say: fmt.Sprintf("%s is stale: %s. Refresh it, plan it as is, or retire it if it shipped",
+			path, strings.Join(reasons, "; ")),
 		cmds: []string{"polako design -refresh " + path, "polako plan -design " + path,
-			fmt.Sprintf("git mv %s %s/", path, planDocsDoneDir)},
+			"polako plan -retire " + path},
 	}
 }

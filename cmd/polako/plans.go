@@ -107,6 +107,9 @@ type planDocStatus struct {
 	// it by path but can't say whether it was planned by hand, so its plan
 	// ask names them for a person to check.
 	mentions []int
+	// verdict is what a work shift does about a done doc still directly under
+	// docs/designs/ (plansretire.go), empty for every other doc.
+	verdict retireVerdict
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -135,6 +138,9 @@ type planDocsSnapshot struct {
 	// checkout is set when docs/designs was read off disk. Without it the text
 	// table has no done/ folder to point at, so it folds done rows by state.
 	checkout bool
+	// retireLabel is the gate label the verdicts were decided under, for the
+	// ask that names it.
+	retireLabel string
 }
 
 // ghPlanIssue is one row of the plans search:
@@ -383,13 +389,9 @@ func sortedKeys[V any](m map[string]V) []string {
 func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 	var parts []needsYouAsk
 	// A done design moves to docs/designs/done/
-	// (docs/designs/done/plan-conventions.md). A work shift files a retire
-	// issue for it (retire.go); until one exists — no shift has run since, or
-	// its filing failed — this is the notice. Once one exists it's a queue
-	// row like any other, or a human closed it and said no.
-	// With no checkout the paths are footer paths, which never say done/, so
-	// there's no telling whether the move already happened — and status
-	// folds those rows away anyway.
+	// (docs/designs/done/plan-conventions.md), through a retire issue. Only
+	// a doc no work shift will file one for gets an ask (plansretire.go): the
+	// rest are the shift's, or already a queue row a human can close.
 	for _, d := range plans.docs {
 		if d.nameTaken {
 			parts = append(parts, needsYouAsk{
@@ -398,11 +400,8 @@ func planDocClauses(plans planDocsSnapshot) []needsYouAsk {
 			})
 			continue
 		}
-		if plans.checkout && d.state == planDone && !strings.HasPrefix(d.path, planDocsDoneDir+"/") && len(d.retire) == 0 {
-			parts = append(parts, needsYouAsk{
-				say:  fmt.Sprintf("move %s to %s/ and fix inbound links (every issue closed)", d.path, planDocsDoneDir),
-				cmds: []string{fmt.Sprintf("git mv %s %s/", d.path, planDocsDoneDir)},
-			})
+		if ask, ok := retireAsk(d, plans.retireLabel); ok {
+			parts = append(parts, ask)
 		}
 	}
 	// A draft is a design merged into the checkout with nothing proposed from
@@ -687,6 +686,8 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 			state := string(d.state)
 			if d.nameTaken {
 				state = "name taken"
+			} else if d.verdict == retireFiles {
+				state += ", retires next shift"
 			} else if len(d.staleReasons) > 0 && asked[d.path] {
 				state += ", stale"
 			}
@@ -777,6 +778,9 @@ type statusDocPlan struct {
 	StaleReasons []string `json:"stale_reasons,omitempty"`
 	// Drift is a draft's designDrift, stale or not.
 	Drift *statusDocDrift `json:"drift,omitempty"`
+	// Retire is a done doc's retireVerdict: next_shift, filed, or why no
+	// shift retires it.
+	Retire string `json:"retire,omitempty"`
 }
 
 // statusDocDrift is designDrift: pointers as the doc spells them.

@@ -48,17 +48,20 @@ func TestPlanDocsClosedLinksNeverMakeADocDone(t *testing.T) {
 		t.Errorf("quoted.md mentions = %v, want none: a fenced path isn't a link", m)
 	}
 
-	var moves, mentionAsk []needsYouAsk
-	for _, ask := range planDocClauses(snap) {
-		switch {
-		case strings.HasPrefix(ask.say, "move "):
-			moves = append(moves, ask)
-		case strings.Contains(ask.say, "mention"):
-			mentionAsk = append(mentionAsk, ask)
+	markRetireVerdicts(context.Background(), cfg, &snap)
+	for _, d := range snap.docs {
+		if want := map[bool]retireVerdict{true: retireFiles}[d.path == "docs/designs/footer-done.md"]; d.verdict != want {
+			t.Errorf("%s verdict = %q, want %q", d.path, d.verdict, want)
 		}
 	}
-	if len(moves) != 1 || !strings.Contains(moves[0].say, "footer-done.md") {
-		t.Errorf("move asks = %+v, want just footer-done.md's", moves)
+	var mentionAsk []needsYouAsk
+	for _, ask := range planDocClauses(snap) {
+		if strings.Contains(ask.say, "retire") {
+			t.Errorf("ask %q, want no retire ask: footer-done.md retires next shift", ask.say)
+		}
+		if strings.Contains(ask.say, "mention") {
+			mentionAsk = append(mentionAsk, ask)
+		}
 	}
 	wantSay := "propose tickets from this draft (#2 and #3 mention it: check they didn't plan it by hand)"
 	if len(mentionAsk) != 1 || mentionAsk[0].say != wantSay ||
