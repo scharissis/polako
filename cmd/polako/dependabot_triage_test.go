@@ -42,7 +42,9 @@ func TestBumpKind(t *testing.T) {
 		{"one end unread", "Bump foo from 1.2.0 to main", "", bump{bumpMajor, false, true, false}},
 		{"unreadable", "Update the thing", "", bump{bumpMajor, false, true, false}},
 		{"notes only", "Update the thing", notes, bump{bumpMajor, false, true, false}},
-		{"stray body line", "Bump foo from 1.4.0 to 2.0.0", "Updates `bar` from 1.0.0 to 1.0.1\n", bump{bumpMajor, false, false, true}},
+		{"several, ungrouped", "Bump react and @types/react",
+			"Updates `react` from 18.2.0 to 19.0.0\nUpdates `@types/react` from 18.2.1 to 18.3.0\n", bump{bumpMajor, false, false, false}},
+		{"stray body line","Bump foo from 1.4.0 to 2.0.0", "Updates `bar` from 1.0.0 to 1.0.1\n", bump{bumpMajor, false, false, true}},
 	} {
 		if got := bumpKind(c.title, c.body); got != c.want {
 			t.Errorf("%s: bumpKind = %+v, want %+v", c.name, got, c.want)

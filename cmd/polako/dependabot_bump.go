@@ -58,6 +58,10 @@ func bumpKind(title, body string) bump {
 	if len(pairs) != len(bumpAnyUpdate.FindAllStringIndex(body, -1)) {
 		return b
 	}
+	// Dependabot also opens ungrouped PRs for several dependencies ("Bump
+	// react and @types/react"), one Updates line each; the single-dependency
+	// ignore isn't theirs.
+	single := !b.grouped && len(pairs) <= 1
 	if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
 		pairs = append(pairs, m)
 	}
@@ -73,7 +77,7 @@ func bumpKind(title, body string) bump {
 	b.unread = false
 	for _, p := range pairs {
 		if leadingMoved(p[1], p[2]) {
-			b.ignorable = !b.grouped
+			b.ignorable = single
 			return b
 		}
 	}
