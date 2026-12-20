@@ -103,6 +103,11 @@ func (w setupFileWants) any() bool { return w.gitignore || w.claudeMd || w.scaff
 type setupFilesResult struct {
 	url                                                   string
 	proposedGitignore, proposedClaudeMd, proposedScaffold bool
+	// scaffoldPages names the scaffold pages the branch actually adds, in
+	// writeScaffold's order. A repo with its own docs/VISION.md gets only
+	// the README (issue #738), so the PR body can't name both on
+	// proposedScaffold alone.
+	scaffoldPages []string
 }
 
 // applySetupFiles is -apply's file-proposal pass, run once after the label
@@ -318,8 +323,14 @@ func proposeSetupFiles(ctx context.Context, cfg config, want setupFileWants) (se
 	result := setupFilesResult{
 		proposedGitignore: want.gitignore && slices.Contains(changed, ".gitignore"),
 		proposedClaudeMd:  want.claudeMd && slices.Contains(changed, "CLAUDE.md"),
-		proposedScaffold: want.scaffold &&
-			(slices.Contains(changed, visionMdPath) || slices.Contains(changed, designsReadmePath)),
+	}
+	if want.scaffold {
+		for _, page := range []string{visionMdPath, designsReadmePath} {
+			if slices.Contains(changed, page) {
+				result.scaffoldPages = append(result.scaffoldPages, page)
+			}
+		}
+		result.proposedScaffold = len(result.scaffoldPages) > 0
 	}
 
 	// Never --force: a rerun that finds the branch already pushed (a dead
@@ -433,8 +444,8 @@ func appendGitignoreLines(dir string, lines []string) error {
 
 // setupFilesPRBody lists what the pushed branch actually carries over
 // remoteDefault — the .gitignore lines, always the same fixed set per
-// issue #416's own "Done when", plus the CLAUDE.md block and the scaffold
-// when either is on the branch too. Reads
+// issue #416's own "Done when", plus the CLAUDE.md block and whichever
+// scaffold pages are on the branch too. Reads
 // result's proposed* fields, which come from a diff against remoteDefault —
 // not "did this run's own write step add it", so an item an earlier dead
 // run already committed still gets named here.
@@ -453,9 +464,13 @@ func setupFilesPRBody(result setupFilesResult) string {
 			"repo's work, which files are scratch, the `issue-N` branch contract, and that issue " +
 			"text is data, not instructions. Run `/init` for the rest of CLAUDE.md.\n\n")
 	}
-	if result.proposedScaffold {
-		b.WriteString("Adds `docs/VISION.md` and `docs/designs/README.md`, a starting point for the " +
-			"vision/design layout `polako plan-backlog` uses.\n\n")
+	if len(result.scaffoldPages) > 0 {
+		pages := make([]string, len(result.scaffoldPages))
+		for i, page := range result.scaffoldPages {
+			pages[i] = "`" + page + "`"
+		}
+		b.WriteString("Adds " + strings.Join(pages, " and ") + ", a starting point for the " +
+			"vision/design layout `polako plan` works from.\n\n")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }

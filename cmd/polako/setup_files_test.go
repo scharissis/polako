@@ -245,6 +245,52 @@ func TestApplySetupFilesOffersTheReadmeBesideAnExistingVision(t *testing.T) {
 	}
 }
 
+// The PR body names only the scaffold pages the branch adds. PR 1036 said
+// "Adds docs/VISION.md and docs/designs/README.md" on a repo that already
+// had its own docs/VISION.md, so only the README was in the diff.
+func TestProposeSetupFilesBodyNamesOnlyTheScaffoldPagesItAdds(t *testing.T) {
+	t.Parallel()
+	work, checkout := upstream(t)
+	if err := os.MkdirAll(filepath.Join(work, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir docs: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(work, filepath.FromSlash(visionMdPath)), []byte("# Our vision\n"), 0o644); err != nil {
+		t.Fatalf("writing docs/VISION.md: %v", err)
+	}
+	gitAt(t, work, "add", visionMdPath)
+	gitAt(t, work, "commit", "-m", "docs: vision")
+	gitAt(t, work, "push", "origin", "main")
+	gitAt(t, checkout, "pull", "--ff-only", "origin", "main")
+
+	cfg := setupCfg(t, &ghState{}, checkout)
+	cfg.env = append(cfg.env, gitIdentity...)
+	result, err := proposeSetupFiles(context.Background(), cfg, setupFileWants{scaffold: true})
+	if err != nil {
+		t.Fatalf("proposeSetupFiles: %v", err)
+	}
+	if !result.proposedScaffold || len(result.scaffoldPages) != 1 || result.scaffoldPages[0] != designsReadmePath {
+		t.Errorf("result = %+v, want only %s proposed", result, designsReadmePath)
+	}
+	body := setupFilesPRBody(result)
+	if !strings.Contains(body, "Adds `"+designsReadmePath+"`, a starting point") {
+		t.Errorf("PR body = %q, want it to name %s", body, designsReadmePath)
+	}
+	if strings.Contains(body, visionMdPath) {
+		t.Errorf("PR body = %q, must not claim to add %s — the repo already had it", body, visionMdPath)
+	}
+}
+
+func TestSetupFilesPRBodyNamesBothScaffoldPages(t *testing.T) {
+	t.Parallel()
+	body := setupFilesPRBody(setupFilesResult{proposedScaffold: true,
+		scaffoldPages: []string{visionMdPath, designsReadmePath}})
+	want := "Adds `" + visionMdPath + "` and `" + designsReadmePath + "`, a starting point for the " +
+		"vision/design layout `polako plan` works from."
+	if !strings.Contains(body, want) {
+		t.Errorf("PR body = %q, want %q", body, want)
+	}
+}
+
 // Restart safety: an open PR from polako-setup means report its URL and
 // write nothing — never a second PR, never a second branch.
 func TestApplySetupFilesReportsAnAlreadyOpenPR(t *testing.T) {
