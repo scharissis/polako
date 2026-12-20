@@ -51,6 +51,7 @@ func TestRunReportsSurvivingAndCaughtFlips(t *testing.T) {
 	git("config", "diff.mnemonicPrefix", "true")
 	// Over is tested at its boundary, Under is not.
 	write("x.go", "package x\n\nfunc Over(n int) bool { return n > 10 }\n\nfunc Under(n int) bool { return n < 3 }\n")
+	write("off.go", "//go:build never\n\npackage x\n\nfunc Off(n int) bool { return n > 1 }\n")
 	write("x_test.go", `package x
 
 import "testing"
@@ -79,6 +80,7 @@ func TestUnder(t *testing.T) {
 		"caught    x.go:3  n > 10  →  n >= 10",
 		"survived  x.go:5  n < 3  →  n <= 3",
 		"1 of 2 flips survived",
+		"skipped   off.go: go test doesn't build it here", // its flip would survive untested
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("report lacks %q:\n%s", want, got)

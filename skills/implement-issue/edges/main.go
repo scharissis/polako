@@ -62,8 +62,20 @@ func run(w io.Writer, repo, base string, limit int, timeout time.Duration) error
 		return nil
 	}
 	var flips []flip
+	builtIn := map[string]map[string]bool{}
 	for _, f := range changed {
-		found, err := findFlips(filepath.Join(repo, f.path), f.path, f.lines)
+		abs := filepath.Join(repo, filepath.FromSlash(f.path))
+		dir := filepath.Dir(abs)
+		built, seen := builtIn[dir]
+		if !seen {
+			built, _ = builtFiles(dir) // a package go can't list builds nothing
+			builtIn[dir] = built
+		}
+		if !built[filepath.Base(abs)] {
+			fmt.Fprintf(w, "skipped   %s: go test doesn't build it here\n", f.path)
+			continue
+		}
+		found, err := findFlips(abs, f.path, f.lines)
 		if err != nil {
 			fmt.Fprintf(w, "skipped   %s: %v\n", f.path, err)
 			continue

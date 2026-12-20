@@ -6,6 +6,26 @@ import (
 	"time"
 )
 
+// builtFiles asks the go command which files it compiles in dir. A file it
+// leaves out — foo_windows.go on a Mac, a cgo file with no C compiler, a tag
+// GOFLAGS doesn't set — would pass every flip untested, and only go itself
+// sees the build context go test will use.
+func builtFiles(dir string) (map[string]bool, error) {
+	cmd := exec.Command("go", "list", "-f", `{{join .GoFiles "\n"}}{{"\n"}}{{join .CgoFiles "\n"}}`, ".")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	built := map[string]bool{}
+	for _, f := range strings.Split(string(out), "\n") {
+		if f != "" {
+			built[f] = true
+		}
+	}
+	return built, nil
+}
+
 type testResult struct {
 	passed, noTests bool
 }

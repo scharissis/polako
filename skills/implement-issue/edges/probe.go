@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"os"
@@ -108,11 +107,6 @@ var moved = map[token.Token]string{
 }
 
 func findFlips(abs, rel string, lines map[int]bool) ([]flip, error) {
-	// A file this platform doesn't build — foo_windows.go on a Mac — would
-	// pass every flip untested.
-	if ok, err := build.Default.MatchFile(filepath.Dir(abs), filepath.Base(abs)); err != nil || !ok {
-		return nil, errors.New("not built on this platform")
-	}
 	src, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, err
