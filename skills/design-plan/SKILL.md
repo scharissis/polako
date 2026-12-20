@@ -475,7 +475,8 @@ Rules the template doesn't show:
   shipped, a rerun after a crash, the empty case and the huge one. Each
   names where that data comes from, with a pointer or a run, not a guess,
   taken from `## Measured`. A ticket's **Done when.** names the inputs that
-  apply to it.
+  apply to it. With none found, the section says `None found:` and the
+  places Phase 2 looked. A refresh of a doc without the section adds it.
 - Every alternative under `## Considered and not proposed` has a reason.
 - Every `## What exists today` claim has a pointer or a run behind it, taken
   from PLAN.md's `## Measured`. A claim that something is absent names the
