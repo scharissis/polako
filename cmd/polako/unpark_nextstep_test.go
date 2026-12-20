@@ -66,7 +66,7 @@ func TestUnparkOneIssueViewPrintsBudgetNextStep(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"413": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(413, "hit the -max-issue-time cap", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(413, "hit the -max-issue-time cap", "", nil, parkBudget)}},
 		},
 	}
 	cfg := unparkCfg(t, st)
@@ -101,7 +101,7 @@ func TestUnparkPermissionWithEntriesPointsAtAddTools(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused Bash(echo:*)",
+				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused Bash(echo:*)", "",
 					[]string{"Bash(echo:*)"}, parkPermission)}},
 		},
 	}
@@ -141,7 +141,7 @@ func TestUnparkPermissionWithOnlyIgnoredEntry(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused something",
+				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused something", "",
 					[]string{"Bash(gh pr merge:*)"}, parkPermission)}},
 		},
 	}
@@ -175,7 +175,7 @@ func TestUnparkClosedPRNamesAWayOutThatWorks(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"40": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(40, "PR #90 was closed without merging", nil, parkPRClosed)}},
+				Bodies: map[int]string{1: parkCommentBody(40, "PR #90 was closed without merging", "", nil, parkPRClosed)}},
 		},
 		PRs: map[string]*fakePR{"issue-40": {Number: 90, State: "CLOSED"}},
 	}

@@ -642,6 +642,30 @@ func fakeClaude(mode string) int {
 			return 1
 		}
 		return fakeClaude("stream")
+	case "erroredresumes":
+		// Issue #912's shape before limits were known by any signal: the
+		// fresh run gets to the review gate and is cut off (exit 1), and every
+		// resume is refused at the door with words nothing knows, an error
+		// result and exit 0. No limit event, no rate_limit class, so the only
+		// thing that can tell these apart from a run that ended its turn is
+		// the error result itself.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		emit(`{"type":"system","subtype":"init","session_id":"sess-errored","model":"claude-opus-5"}`)
+		if n == 1 {
+			emit(`{"type":"assistant","session_id":"sess-errored","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"code-review"}}],` +
+				`"usage":{"input_tokens":10,"output_tokens":20}}}`)
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-errored",` +
+				`"num_turns":65,"duration_ms":300000,"total_cost_usd":2.96,"result":"The service paused this session"}`)
+			return 1
+		}
+		emit(`{"type":"assistant","session_id":"sess-errored","message":{"content":[{"type":"text","text":"The service paused this session"}]}}`)
+		emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-errored",` +
+			`"num_turns":1,"duration_ms":100,"total_cost_usd":2.96,"result":"The service paused this session"}`)
+		return 0
 	case "limitedthenfixci":
 		// A CI fix run refused over the limit, then the same fix run again
 		// once it lifts, which pushes.

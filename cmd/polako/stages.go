@@ -18,9 +18,10 @@ package main
 //     skipped — only what was observed is said.
 //
 // It keys on tool calls alone, never on assistant prose (the model's words are
-// not a contract). And nothing branches on a stage: these values reach no
-// runReport field, no park reason, no record, no notify payload — they are
-// narration and only narration.
+// not a contract). And nothing branches on a stage: they reach no park reason,
+// no record and no notify payload. The furthest one reached rides on
+// runReport.stage only so a park's thread comment can say how far the runs
+// got (parkNoPRDetail) — narration in one more place, deciding nothing.
 //
 // A `plan` or `health` run is a different shape — it reads, then files issues,
 // and the only file it writes is a scratch issue body — so the implement-issue

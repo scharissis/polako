@@ -86,10 +86,10 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
 			"7": {Open: true, Labels: []string{needsHumanLabel, designLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(7, "it hit -max-issue-time", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(7, "it hit -max-issue-time", "", nil, parkBudget)}},
 			"9": {Open: true, Labels: []string{needsHumanLabel, designLabel}},
 			"13": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", "", nil, parkBudget)}},
 			"22": {Open: true, Labels: []string{needsHumanLabel}},
 		},
 	})

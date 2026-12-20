@@ -189,6 +189,9 @@ type runReport struct {
 	// never reached a model. On a --resume that is the tell for a session the
 	// CLI cannot honour — see processIssue, which stops resuming it.
 	started bool
+	// stage is how far the stage map (stages.go) saw this run get. Narration,
+	// like every stage: it decides nothing, and a park only quotes it.
+	stage stage
 
 	exitCode     int
 	stalled      bool

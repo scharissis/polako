@@ -264,6 +264,12 @@ type config struct {
 	// the tool detail can hold a local absolute path (see runReport.refusals).
 	logPath string
 
+	// repoURL is the repository's web address as gh reports it, filled in by
+	// preflight beside repo: a park links its pushed branch with it, and the
+	// host is whatever gh says, so a GitHub Enterprise repo links right too.
+	// Never recorded.
+	repoURL string
+
 	// Filled in by preflight, recorded with every run: which repository this
 	// is, which CLI produced its numbers, and which release of the skill it
 	// drove. pluginVersion is empty when -skill names a hand-installed skill,
