@@ -162,7 +162,7 @@ func issuePairs(s issuesSummary, plan planCostSummary) [][2]string {
 	terminal := fmt.Sprintf("%d — merged %d (%s)", s.done, merged, rate)
 	rest := maps.Clone(s.terminal)
 	delete(rest, issueMerged)
-	if other := breakdown(rest, []string{issueClosedNoChange, issueClosed, issueNeedsHuman, issueHandedOff}); other != "none" {
+	if other := breakdown(rest, issueOutcomeOrder); other != "none" {
 		terminal += ", " + other
 	}
 	// Said on the line itself, so nobody reads an outcome GitHub supplied as
@@ -278,8 +278,7 @@ func crossCheckWindowLabel(p planCostSummary) string {
 func runPairs(s runsSummary) [][2]string {
 	pairs := [][2]string{
 		{"Total", fmt.Sprintf("%d — %s", s.total,
-			breakdown(s.statuses, []string{"ok", "error", "no-turns", "crash", "stalled",
-				"interrupted", "no-skill", "auth", "limit", "budget"}))},
+			breakdown(s.statuses, runStatusOrder))},
 		{"Reasons", breakdown(s.reasons, []string{reasonImplement, reasonResume, reasonUnfinished,
 			reasonAnswers, reasonRemediate, reasonChecks, reasonReview, reasonComment})},
 		{"Outcomes", breakdown(s.outcomes, []string{outcomeOpenedPR, outcomeClosedIssue, outcomeQuestions, outcomeNothing, outcomeUnknown})},
@@ -537,27 +536,48 @@ func printTableWith(w io.Writer, rpt report, title string, header []string, rows
 	}
 }
 
-// breakdown renders "merged 6, needs human 2" in a fixed order, so the same
-// data prints the same way twice. Keys the caller did not list follow, sorted.
-func breakdown(counts map[string]int, order []string) string {
-	var parts []string
+// The orders the text report and the HTML page both list these in. One copy
+// each, so the two outputs can't drift apart.
+var (
+	issueOutcomeOrder = []string{issueMerged, issueClosedNoChange, issueClosed, issueNeedsHuman, issueHandedOff, inFlight}
+	runStatusOrder    = []string{"ok", "error", "no-turns", "crash", "stalled",
+		"interrupted", "no-skill", "auth", "limit", "budget"}
+)
+
+// orderedKeys is the non-zero keys of counts in a fixed order: the listed ones
+// first, then the rest sorted, which is where a value written by a newer
+// version ends up, then unrecorded ("") last.
+func orderedKeys(counts map[string]int, order []string) []string {
+	keys := make([]string, 0, len(counts))
 	for _, k := range order {
-		if n := counts[k]; n > 0 {
-			parts = append(parts, fmt.Sprintf("%s %d", label(k), n))
+		if k != "" && counts[k] > 0 {
+			keys = append(keys, k)
 		}
 	}
 	var rest []string
-	for k := range counts {
-		if k != "" && !slices.Contains(order, k) {
+	for k, n := range counts {
+		if n > 0 && k != "" && !slices.Contains(order, k) {
 			rest = append(rest, k)
 		}
 	}
 	slices.Sort(rest)
-	for _, k := range rest {
-		parts = append(parts, fmt.Sprintf("%s %d", label(k), counts[k]))
+	keys = append(keys, rest...)
+	if counts[""] > 0 {
+		keys = append(keys, "")
 	}
-	if n := counts[""]; n > 0 {
-		parts = append(parts, fmt.Sprintf("unrecorded %d", n))
+	return keys
+}
+
+// breakdown renders "merged 6, needs human 2" in orderedKeys' order, so the
+// same data prints the same way twice.
+func breakdown(counts map[string]int, order []string) string {
+	var parts []string
+	for _, k := range orderedKeys(counts, order) {
+		name := label(k)
+		if k == "" {
+			name = "unrecorded"
+		}
+		parts = append(parts, fmt.Sprintf("%s %d", name, counts[k]))
 	}
 	if len(parts) == 0 {
 		return "none"

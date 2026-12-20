@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -449,6 +450,39 @@ func TestProportionBarsKeepUnknownValuesNeutral(t *testing.T) {
 	}
 	if bars[1].Label != "Brand new" || bars[1].Tone != "flat" {
 		t.Errorf("an unknown value should be shown, neutral: %+v", bars[1])
+	}
+}
+
+// Every status and outcome the two orders list is one this version knows, so
+// each has a colour. A new one added to an order without a tone case would
+// render neutral by accident.
+func TestToneCoversEveryListedKey(t *testing.T) {
+	t.Parallel()
+	for _, k := range append(slices.Clone(runStatusOrder), issueOutcomeOrder...) {
+		if tone(k) == "flat" {
+			t.Errorf("tone(%q) has no case; add one", k)
+		}
+	}
+}
+
+// The text line and the bars list the same counts in the same order,
+// unrecorded last and an unlisted key just before it.
+func TestBreakdownAndBarsShareOrder(t *testing.T) {
+	t.Parallel()
+	counts := map[string]int{"": 2, "brand_new": 1, "error": 1, "ok": 3}
+	var want []string
+	for _, part := range strings.Split(breakdown(counts, runStatusOrder), ", ") {
+		want = append(want, part[:strings.LastIndex(part, " ")]) // drop the count
+	}
+	var got []string
+	for _, b := range proportionBars(counts, runStatusOrder) {
+		got = append(got, strings.ToLower(b.Label))
+	}
+	if w := []string{"ok", "error", "brand new", "unrecorded"}; !slices.Equal(want, w) {
+		t.Errorf("breakdown order = %v, want %v", want, w)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("bars order = %v, breakdown order = %v", got, want)
 	}
 }
 
