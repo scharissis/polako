@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 // redMinorPR is a single-dependency minor bump whose checks fail.
@@ -309,6 +310,29 @@ func TestDependabotFixedPRIsFreshenedByUpdateBranch(t *testing.T) {
 	}
 	if got := ghCalls(t, calls, "pr comment 20 --body "+dependabotRebase); got != 0 {
 		t.Errorf("asked Dependabot to rebase a branch it no longer manages")
+	}
+}
+
+// The head an update-branch was asked on isn't read as settled until it
+// moves or the ask has had its grace: GitHub makes the merge commit later.
+func TestDependabotUpdateAnswered(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	poll := 5 * time.Minute
+	for _, c := range []struct {
+		name, updated, head string
+		now                 time.Time
+		want                bool
+	}{
+		{"no update", "", "aaa", at, true},
+		{"same head, just asked", "aaa", "aaa", at.Add(poll), false},
+		{"head moved", "aaa", "bbb", at.Add(poll), true},
+		{"same head, past grace", "aaa", "aaa", at.Add(dependabotAskGrace * poll), true},
+	} {
+		w := &dependabotWatch{v: dependabotView{head: c.head}, updatedHead: c.updated, updatedAt: at}
+		if got := w.updateAnswered(poll, c.now); got != c.want {
+			t.Errorf("%s: updateAnswered = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

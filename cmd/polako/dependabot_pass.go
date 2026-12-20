@@ -55,6 +55,17 @@ type dependabotWatch struct {
 	// fixRan is this shift having sent the PR its fix run. The note on
 	// GitHub is the record across shifts; this covers one that didn't post.
 	fixRan bool
+	// updatedHead is the head an update-branch was asked on, and updatedAt
+	// when. GitHub makes the merge commit a moment later, so until the head
+	// moves or the grace runs out, its checks are the old base's.
+	updatedHead string
+	updatedAt   time.Time
+}
+
+// updateAnswered is answered for an update-branch: nothing asked, the head
+// moved, or the ask has had dependabotAskGrace polls.
+func (w *dependabotWatch) updateAnswered(poll time.Duration, now time.Time) bool {
+	return w.updatedHead == "" || w.v.head != w.updatedHead || now.Sub(w.updatedAt) >= dependabotAskGrace*poll
 }
 
 // askDependabot reads one PR and asks for a rebase unless this head has one.
@@ -80,7 +91,7 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[s
 		// `@dependabot recreate` would drop the fix: GitHub freshens it.
 		// A failed update leaves the head's own checks to read.
 		if v.mergeState == "BEHIND" && updateBranch(ctx, cfg, pr.number, v.head) == nil {
-			w.justAsked = true
+			w.updatedHead, w.updatedAt = v.head, time.Now()
 		}
 		return w, ctx.Err()
 	}
@@ -139,7 +150,8 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 			if w.done {
 				continue
 			}
-			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) && w.v.answered(cfg.poll, time.Now()) {
+			now := time.Now()
+			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) && w.v.answered(cfg.poll, now) && w.updateAnswered(cfg.poll, now) {
 				w.done = true
 				if err := s.reportDependabot(ctx, w); err != nil {
 					return err
