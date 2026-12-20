@@ -21,7 +21,7 @@ import (
 func TestReportsAreInSentenceCase(t *testing.T) {
 	t.Parallel()
 	var files []string
-	for _, pattern := range []string{"stats*.go", "tidy.go", "unpark*.go", "update.go"} {
+	for _, pattern := range []string{"stats*.go", "tidy.go", "unpark*.go", "update*.go"} {
 		m, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
