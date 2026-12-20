@@ -94,6 +94,11 @@ type reconInput struct {
 	gate         string
 	branchPrefix string
 	truncated    bool // a listing hit its limit, so some issues or PRs went unread
+	// liveDocs is the slug of every file in the checkout, lower case. An
+	// issue whose marker or plan footer names one of them, other than this
+	// doc, is that doc's and never a guess here. nil when git couldn't list
+	// them: then no issue is ruled out.
+	liveDocs map[string]bool
 	// The operator's answers to plan's guess prompt: issues confirmed as
 	// serving items (issue → upper-case IDs), and guesses they said were
 	// wrong (upper-case ID → issues). Empty for status, which never asks.
@@ -387,18 +392,47 @@ func reconcile(in reconInput) reconResult {
 		}
 	}
 
-	weakGuesses(&res, in.issues, claimed, guessedIssue, in.rejected)
+	weakGuesses(&res, in.issues, claimed, guessedIssue, in.liveDocs, in.rejected)
 	classify(&res, in, byNumber)
 	claimStubs(&res, in.stubs)
 	return res
 }
 
+// ofAnotherDoc reports whether is belongs to another doc still in the
+// checkout: its item marker or its plan footer names that doc, and nothing
+// on it names this one. A title guess never offers such an issue. Two docs
+// on one subject share their words — "stats" and "repo" tied one doc's
+// stats-repo lookup to the other's `-by repo` ticket — and the slug in a
+// marker exists so two docs' items never meet. A doc that's gone keeps its
+// issues guessable: rename one and its issues' markers name the old slug,
+// and a guess is how they find the new one.
+func ofAnotherDoc(is reconIssue, slug string, live map[string]bool) bool {
+	var slugs []string
+	for _, mk := range parseItemMarkers(is.Body) {
+		slugs = append(slugs, mk.slug)
+	}
+	if f, ok := parsePlanFooter(is.Body); ok {
+		slugs = append(slugs, slugFromPath(f.doc))
+	}
+	if slices.ContainsFunc(slugs, func(s string) bool { return strings.EqualFold(s, slug) }) {
+		return false
+	}
+	return slices.ContainsFunc(slugs, func(s string) bool { return live[strings.ToLower(s)] })
+}
+
 // weakGuesses matches what's still unmatched by title alone, best score
 // first and one issue per item, so two items never guess the same issue.
-func weakGuesses(res *reconResult, issues []reconIssue, claimed, guessed map[int]bool, rejected map[string][]int) {
+// Never an issue another doc in live holds (ofAnotherDoc).
+func weakGuesses(res *reconResult, issues []reconIssue, claimed, guessed map[int]bool, live map[string]bool, rejected map[string][]int) {
 	type pair struct {
 		row, issue int
 		score      float64
+	}
+	others := map[int]bool{}
+	for _, is := range issues {
+		if ofAnotherDoc(is, res.doc.slug, live) {
+			others[is.Number] = true
+		}
 	}
 	var pairs []pair
 	for i := range res.rows {
@@ -410,7 +444,7 @@ func weakGuesses(res *reconResult, issues []reconIssue, claimed, guessed map[int
 			continue
 		}
 		for _, is := range issues {
-			if claimed[is.Number] || guessed[is.Number] || is.SubIssues.Total > 0 ||
+			if claimed[is.Number] || guessed[is.Number] || others[is.Number] || is.SubIssues.Total > 0 ||
 				slices.Contains(rejected[strings.ToUpper(res.rows[i].item.id)], is.Number) {
 				continue
 			}

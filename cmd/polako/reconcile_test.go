@@ -395,3 +395,43 @@ func TestStatusDesignRefusesARepoWithoutACheckout(t *testing.T) {
 		t.Errorf("err = %v, want a refusal naming -dir", err)
 	}
 }
+
+// An issue another doc holds is never a title guess for this one's items:
+// the two docs share a subject, so their titles share words. The real case:
+// one stats doc's "Find the stats repo at startup" guessed the other's
+// "add -by repo to polako stats" on "stats" and "repo". A doc that's gone
+// leaves its issues guessable, so a renamed doc still finds them.
+func TestReconcileNeverGuessesAnotherDocsIssue(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/shared-stats.md", "## Drafted tickets\n\n"+
+		"### 1. M1: Find the stats repo at startup\n\nBody.\n\n"+
+		"### 2. M1: Upload a shift's records to the stats repo\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const footer = "Proposed by polako plan from docs/designs/break-stats.md @ abc1234 — edit freely."
+	issues := []reconIssue{
+		{Number: 963, State: "CLOSED", Title: "feat: add -by repo to polako stats",
+			Body: "Body.\n\n<!-- polako:item=break-stats/T1 -->\n" + footer},
+		{Number: 964, State: "OPEN", Title: "feat: upload shift records to the polako stats repo",
+			Body: "Body, filed before markers.\n\n" + footer},
+	}
+	for _, tc := range []struct {
+		name   string
+		live   map[string]bool
+		t1, t2 string
+	}{
+		{"the other doc is in the checkout", map[string]bool{"shared-stats": true, "break-stats": true}, "", ""},
+		{"the other doc is gone", map[string]bool{"shared-stats": true}, "#963?", "#964?"},
+		{"git couldn't list the checkout", nil, "#963?", "#964?"},
+	} {
+		in := reconInput{doc: doc, trustAll: true, branchPrefix: "issue-", issues: issues, liveDocs: tc.live}
+		res := reconcile(in)
+		if got := reconIssueCell(rowByID(t, res, "T1")); got != tc.t1 {
+			t.Errorf("%s: T1 matched %q, want %q", tc.name, got, tc.t1)
+		}
+		if got := reconIssueCell(rowByID(t, res, "T2")); got != tc.t2 {
+			t.Errorf("%s: T2 matched %q, want %q", tc.name, got, tc.t2)
+		}
+	}
+}

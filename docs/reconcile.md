@@ -30,9 +30,12 @@ with no marker is guessed instead, and shows a `?`: its plan footer names
 the doc and its body says "milestone N" or "ticket N", or its title shares
 most of its words with the item's first line. Most of the *title* has to
 be in the item, so a short item can't match a long title on two common
-words. An epic is never guessed — except on a `gh` older
-than 2.94.0, which can't see sub-issues: there it can be, after a warning, so
-read the guesses' titles. A marker whose text now belongs to a later item —
+words. An issue another doc holds is never guessed either: when its marker
+or plan footer names a doc that's still in the checkout, it's that doc's,
+however close its title. If that doc is gone, say renamed, its issues can
+still be guessed, which is how they find the new name. An epic is never
+guessed — except on a `gh` older than 2.94.0, which can't see sub-issues:
+there it can be, after a warning, so read the guesses' titles. A marker whose text now belongs to a later item —
 the doc was renumbered — follows the text. On a public repo, a marker only
 counts on your own issue or one with the gate label; anyone else's is a
 guess.
@@ -77,6 +80,9 @@ Make these changes? [y/N]
 The guess prompt is the one place polako prints issue text: you can't
 confirm a match without its title. Answer `M2` to drop that guess and file M2
 fresh, or `M2=#7` to point it at #7; `N` leaves guessed items alone this run.
+Dropping a guess frees its issue, and another item may then guess it. Plan
+asks about that one too before it shows the changes, so no item is left out
+on a guess you never saw.
 Nothing is written before the second yes, not even the `proposed` label.
 
 Then, in that order:

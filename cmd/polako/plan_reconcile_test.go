@@ -620,7 +620,7 @@ func TestAskGuessesShowsLongTitles(t *testing.T) {
 	row := reconRow{item: docItem{id: "T3", text: "Run the pass in work: rebase and wait after the queue empties\nBody."},
 		matches: []itemMatch{{issue: 55, how: matchWeak}}}
 	var out strings.Builder
-	askGuesses(&out, bufio.NewScanner(strings.NewReader("n\n")), reconResult{rows: []reconRow{row}}, []reconRow{row},
+	askGuesses(&out, bufio.NewScanner(strings.NewReader("n\n")), guessesHead, reconResult{rows: []reconRow{row}}, []reconRow{row},
 		map[int]reconIssue{55: {Number: 55, State: "CLOSED", Title: title}})
 	want := "  T3    Run the pass in work: rebase and wait after the queue empties\n        #55 (closed) " + title + "\n"
 	if !strings.Contains(out.String(), want) {
@@ -752,5 +752,102 @@ func TestPlanReconcilePlacesSeveralIssuesOnAnOldGh(t *testing.T) {
 	}
 	if n := strings.Count(string(calls), "--json title,body,parent"); n != 1 {
 		t.Errorf("asked for parent %d times over 3 issues, want once:\n%s", n, calls)
+	}
+}
+
+// sharedStatsDoc and statsIssueJSON are the real case behind the two tests
+// below: a doc's tickets, and a closed issue whose title shares "stats" and
+// "repo" with both of them.
+const sharedStatsDoc = "# Shared stats\n\n## Drafted tickets\n\n" +
+	"### 1. M1: Find the stats repo at startup\n\nBody.\n\n" +
+	"### 2. M1: Upload a shift's records to the stats repo\n\nBody.\n"
+
+func statsIssueJSON(t *testing.T, body string) string {
+	t.Helper()
+	b, err := json.Marshal([]map[string]any{{"number": 963, "title": "feat: add -by repo to polako stats", "body": body,
+		"state": "CLOSED", "stateReason": "COMPLETED", "labels": []any{}, "milestone": nil,
+		"author": map[string]string{"login": "op"}, "closedByPullRequestsReferences": []any{},
+		"subIssuesSummary": map[string]int{"total": 0}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func filedIssues(st *ghState) int {
+	n := 0
+	for _, is := range st.Issues {
+		if is.Mine {
+			n++
+		}
+	}
+	return n
+}
+
+// An issue another doc in the checkout holds, by marker and footer, is
+// never offered as a guess: plan asks nothing and files both items.
+func TestPlanReconcileLeavesAnotherDocsIssueAlone(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	body := "Body.\n\n<!-- polako:item=break-stats/T1 -->\n" +
+		planFooterPrefix + "docs/designs/break-stats.md @ abc1234 — edit freely."
+	r := newReconPlanRigOf(t, []string{sharedStatsDoc}, statsIssueJSON(t, body))
+	writeFileAt(t, r.checkout, "docs/designs/break-stats.md", "# Break stats down by repository\n")
+	gitAt(t, r.checkout, "add", "-A")
+	gitAt(t, r.checkout, "commit", "-q", "-m", "other doc")
+
+	out, err := r.run(t, planOptions{}, "y\n", true)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "Confirm them?") || !strings.Contains(out, "create      2 issues") {
+		t.Errorf("want no guess and both items filed:\n%s", out)
+	}
+	st := r.state(t)
+	if n := filedIssues(st); n != 2 {
+		t.Errorf("filed %d issues, want 2", n)
+	}
+	if got := st.Issues["963"].Body; got != body {
+		t.Errorf("#963 is the other doc's, yet plan changed it:\n%s", got)
+	}
+}
+
+// Dropping a guess frees its issue, and the next item may guess it by the
+// same words. Plan asks about that guess too, so no item is left out on a
+// guess the operator never saw. A "no" asks once: nothing it frees.
+func TestPlanReconcileAsksAboutAGuessItsAnswerFreed(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	guess := func(id, item string) string {
+		return fmt.Sprintf("  %-5s M1: %s\n        #963 (closed) feat: add -by repo to polako stats\n", id, item)
+	}
+
+	r := newReconPlanRigOf(t, []string{sharedStatsDoc}, statsIssueJSON(t, "Body, by hand."))
+	out, err := r.run(t, planOptions{}, "T1\nT2\ny\n", true)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	first := strings.Index(out, guessesHead+"\n"+guess("T1", "Find the stats repo at startup"))
+	again := strings.Index(out, guessesAgainHead+"\n"+guess("T2", "Upload a shift's records to the stats repo"))
+	if first < 0 || again < first {
+		t.Errorf("want T1's guess asked, then T2's, which dropping T1's made:\n%s", out)
+	}
+	if strings.Contains(out, "leave ") || !strings.Contains(out, "create      2 issues") {
+		t.Errorf("want both items filed and none left on a guess:\n%s", out)
+	}
+	if n := filedIssues(r.state(t)); n != 2 {
+		t.Errorf("filed %d issues, want 2", n)
+	}
+
+	r = newReconPlanRigOf(t, []string{sharedStatsDoc}, statsIssueJSON(t, "Body, by hand."))
+	out, err = r.run(t, planOptions{}, "N\nn\n", true)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if n := strings.Count(out, "Confirm them?"); n != 1 || !strings.Contains(out, "leave       1 item matched only by a guess you didn't confirm: T1") {
+		t.Errorf("a no should ask once and leave T1 (asked %d times):\n%s", n, out)
+	}
+	if w := r.writes(t); len(w) > 0 {
+		t.Errorf("nothing approved, yet plan wrote:\n  %s", strings.Join(w, "\n  "))
 	}
 }

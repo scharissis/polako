@@ -92,7 +92,26 @@ func gatherRecon(ctx context.Context, cfg config, docPath string) (reconInput, e
 
 	in.oldTexts = docTextsAt(ctx, cfg, doc, in.issues)
 	in.stubs = findStubs(ctx, cfg)
+	in.liveDocs = checkoutSlugs(ctx, cfg)
 	return in, nil
+}
+
+// checkoutSlugs is the slug of every file the checkout tracks, lower case:
+// enough to tell an issue another doc still holds from one whose doc is
+// gone (ofAnotherDoc). nil when git won't list them, which rules no issue
+// out.
+func checkoutSlugs(ctx context.Context, cfg config) map[string]bool {
+	out, err := git(ctx, cfg, "ls-files", "-z")
+	if err != nil {
+		return nil
+	}
+	slugs := map[string]bool{}
+	for _, p := range strings.Split(string(out), "\x00") {
+		if p != "" {
+			slugs[strings.ToLower(slugFromPath(p))] = true
+		}
+	}
+	return slugs
 }
 
 // listReconIssues is the issue listing, rollup included while *rollup says
