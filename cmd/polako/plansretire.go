@@ -21,8 +21,8 @@ func retireAsked(d planDocStatus, checkout bool) bool {
 
 // markRetireVerdicts sets each done doc's verdict, from one retireFacts query
 // over all of them, skipped when none is done. cfg.label is the gate label
-// status already scopes by. A query that fails leaves them unknown rather
-// than failing the report.
+// status already scopes by. A query that fails, or a truncated footer search,
+// leaves them unknown rather than failing the report.
 func markRetireVerdicts(ctx context.Context, cfg config, plans *planDocsSnapshot) {
 	var asked []int
 	var idx []int
@@ -39,6 +39,14 @@ func markRetireVerdicts(ctx context.Context, cfg config, plans *planDocsSnapshot
 		return
 	}
 	plans.retireLabel = cfg.label
+	// A truncated search may have dropped an open issue naming the doc, and
+	// the sweep re-asks per doc, so "retires next shift" would be a guess.
+	if plans.truncated {
+		for _, i := range idx {
+			plans.docs[i].verdict = retireUnknown
+		}
+		return
+	}
 	var facts map[int]retireFact
 	if len(asked) > 0 {
 		var err error

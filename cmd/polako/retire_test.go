@@ -401,3 +401,20 @@ func TestStatusRetireVerdictsQueryOnlyWhenDone(t *testing.T) {
 		t.Errorf("ask = %+v, want a plan -retire ask", ask)
 	}
 }
+
+// A truncated footer search may have dropped an issue naming the doc, so
+// status names no definite verdict for it, whatever the issues it did see say.
+func TestStatusRetireVerdictUnknownWhenTruncated(t *testing.T) {
+	t.Parallel()
+	doc := planDocStatus{path: "docs/designs/a.md", state: planDone}
+	plans := planDocsSnapshot{checkout: true, docs: []planDocStatus{doc}}
+	markRetireVerdicts(context.Background(), config{}, &plans)
+	if plans.docs[0].verdict == retireUnknown {
+		t.Fatalf("verdict = unknown untruncated; the test needs a doc that decides without a query")
+	}
+	plans = planDocsSnapshot{checkout: true, truncated: true, docs: []planDocStatus{doc}}
+	markRetireVerdicts(context.Background(), config{}, &plans)
+	if plans.docs[0].verdict != retireUnknown {
+		t.Errorf("verdict = %q, want unknown on a truncated search", plans.docs[0].verdict)
+	}
+}
