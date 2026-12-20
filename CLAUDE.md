@@ -524,7 +524,10 @@ CONTRIBUTING.md's "Improving polako" section.
 ## Trying a change on this repo
 
 Fixtures never show this repo's real shape: #885, #943 and #982 each
-broke on the first real run of the verb they changed. So a change to one
+broke on the first real run of the verb they changed. The replay tests
+(`snapshot_test.go`, CONTRIBUTING.md's "Replays on this repo's data") hold
+status's docs section, reconcile, the retire check and stats' PR lookup to a
+committed snapshot of it, but a snapshot ages. So a change to one
 of these verbs also runs it against this repo before the PR opens. These
 are the only commands safe on real data:
 

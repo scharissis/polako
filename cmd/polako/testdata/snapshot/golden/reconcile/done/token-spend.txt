@@ -1,0 +1,10 @@
+scharissis/polako
+
+docs/designs/done/token-spend.md (token-spend) @ 6eac518 — 5 items: 5 done
+  id  item                                      state  issue  pr    action      note
+  T1  Make a skill that is behind the binar...  done   #254?  #276  mark, move  by title
+  T2  Let the review gate be cheaper on a s...  done   #255?  #319  mark, move  by title
+  T3  A default ceiling, or a preflight tha...  done   #256?  #328  mark, move  by title
+  T4  stats -by reason                          done   #257?  #329  mark, move  by title
+  T5  Settle #227's open questions before t...  done   #258?  #310  mark, move  by title
+#254?, #255?, #256?, #257?, #258? are guesses: no marker ties them to their items, so plan matched them by title.

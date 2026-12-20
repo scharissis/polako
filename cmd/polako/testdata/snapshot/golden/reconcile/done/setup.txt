@@ -1,0 +1,10 @@
+scharissis/polako
+
+docs/designs/done/setup.md (setup) @ 6eac518 — 5 items: 5 done
+  id  item                                      state        issue         pr    action         note
+  T1  polako setup, read-only                   done, stale  #413?, #412?  #479  mark, comment  
+  T2  work preflight refuses a gate label t...  done         #414?         #445  mark           
+  T3  -apply                                    done         #415?         #481  mark           
+  T4  Repo files, through one PR                done         #417?, #416?  #490  mark           
+  T5  The report reads the tree                 done         #418?         #498  mark           
+#413?, #414?, #415?, #417?, #418? are guesses: no marker ties them to their items, so plan matched them by their own words.

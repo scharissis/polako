@@ -117,8 +117,14 @@ func readDocLinks(ctx context.Context, cfg config) (byDoc map[string][]ghPlanIss
 	if err := json.Unmarshal(raw, &resp); err != nil {
 		return nil, false
 	}
+	return docLinksFrom(resp.Data.Search.Nodes, resp.Data.Search.IssueCount)
+}
+
+// docLinksFrom is readDocLinks on the search's answer: its nodes, and how
+// many issues it says matched.
+func docLinksFrom(nodes []ghLinkIssue, issueCount int) (byDoc map[string][]ghPlanIssue, complete bool) {
 	byDoc = map[string][]ghPlanIssue{}
-	for _, is := range resp.Data.Search.Nodes {
+	for _, is := range nodes {
 		row, ok := is.asLink()
 		if !ok {
 			continue
@@ -127,5 +133,5 @@ func readDocLinks(ctx context.Context, cfg config) (byDoc map[string][]ghPlanIss
 			byDoc[doc] = append(byDoc[doc], row)
 		}
 	}
-	return byDoc, resp.Data.Search.IssueCount <= len(resp.Data.Search.Nodes)
+	return byDoc, issueCount <= len(nodes)
 }

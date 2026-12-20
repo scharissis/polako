@@ -317,14 +317,18 @@ func retireFacts(ctx context.Context, cfg config, issues []int) (map[int]retireF
 		if is == nil {
 			continue
 		}
-		f := retireFact{
-			trusted:   trustedReviewer(is.AuthorAssociation),
-			completed: is.StateReason == "" || is.StateReason == "COMPLETED",
-			labels:    is.Labels.Nodes,
-		}
-		facts[n] = f
+		facts[n] = retireFactOf(is.AuthorAssociation, is.StateReason, is.Labels.Nodes)
 	}
 	return facts, nil
+}
+
+// retireFactOf is one issue's fact from what GitHub said about it.
+func retireFactOf(authorAssociation, stateReason string, labels []ghLabel) retireFact {
+	return retireFact{
+		trusted:   trustedReviewer(authorAssociation),
+		completed: stateReason == "" || stateReason == "COMPLETED",
+		labels:    labels,
+	}
 }
 
 // ghLabelsV is a GraphQL labels connection, names only.
