@@ -11,8 +11,8 @@ can't finish, a PR goes red, or it needs you. A short
 process anywhere, rerun it later, and it re-derives where things stand from
 GitHub alone. If a PR already exists for `issue-N`, it never re-runs Claude
 on that issue — it goes straight to waiting. It writes two things locally
-that nothing reads back: a line of numbers per run (see
-[Run data & cost tracking](run-data.md)) and a per-shift log of everything
+that the drain never reads back: a line of numbers per run (see
+[Run data & cost tracking](run-data.md), which names the three readers that render it for you) and a per-shift log of everything
 it narrated (see [The shift log](reference.md#the-shift-log--log)).
 
 **Being interrupted is not failing.** Ctrl+C, a service manager stopping the

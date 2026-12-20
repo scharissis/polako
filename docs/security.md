@@ -223,17 +223,20 @@ skill carries the same posture paragraph `implement-issue` does. See
 | What | Where it goes | Default |
 | --- | --- | --- |
 | [`-post-summary`](run-data.md#putting-it-on-the-pr--post-summary) | One line of run numbers, as a comment on your own merged PR — readable by exactly the people who can already see that PR. | Off. |
-| Ran-on block | One line per provider · model · effort that worked on a PR, in a marked block at the end of that PR's body — a provider name, a model id, an effort level. No cost, tokens or account. Not a new destination: the body already carries the skill's text. | On, no switch. `-dry-run` writes none. |
+| Ran-on block | One line per provider · model · effort that worked on a PR, in a marked block above the closing `Closes #N` and attribution lines of that PR's body — a provider name, a model id, an effort level. No cost, tokens or account. Not a new destination: the body already carries the skill's text. | On, no switch. `-dry-run` writes none. |
 | Evidence images | A PNG a run captured as real output, pushed to the `polako-evidence` orphan branch on your own origin and embedded by commit sha — in the PR body from the skill, in a PR comment from a review remediation — readable by anyone who can already read that repo. | On, for a run whose diff touches browser-rendered files in a repo with a script to serve them, and for a review remediation whose review asks for shots or whose fix changes those files. [`-visual-evidence`](reference.md) on `polako work`, default on, is the off switch — it appends `no-evidence`, the skill's own second argument, to the invocation, and leaves the screenshot steps out of the review prompt. |
 | [`-remote`](reference.md#watching-a-shift-from-anywhere--remote) | Each run's session, registered with Remote Control through the operator's own claude.ai account — watchable and typeable from claude.ai/code or the app, the same visibility an interactive `claude --remote-control` session has. | On. `-remote=false` keeps runs to this machine. |
 
 `plan` and `health` don't change this — neither has a `-post-summary` of its
 own, and neither posts anything anywhere.
 
-Everything else stays local. Run data is written to disk and read by
-nothing but `polako stats`, whose [`-html`](run-data.md#keeping-a-copy--html)
-writes those numbers to a second local file and fetches nothing when
-opened; the [shift log](reference.md#the-shift-log--log) — the one local
+Everything else stays local. Run data is written to disk and has
+[three readers](run-data.md), all of them human-facing
+rendering that decides nothing: `polako stats`, the cost line `plan` and
+`health` print after their label pass, and `status`'s "last shift here"
+line, ready-row price and park reasons. `stats`'s
+[`-html`](run-data.md#keeping-a-copy--html) writes those numbers to a
+second local file and fetches nothing when opened; the [shift log](reference.md#the-shift-log--log) — the one local
 file holding transcript text — is written `0600` to your home directory,
 read back by nothing, turned off with `-log off`; `-notify` runs a command
 of yours on your own machine; the skill half, being a prompt, collects
