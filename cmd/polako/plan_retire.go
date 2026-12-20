@@ -130,7 +130,8 @@ const recentRetireLimit = 30
 // Only a trusted author's retire issue counts, as in the sweep, so a
 // stranger's copy can't block the operator's. Any open issue naming the doc
 // refuses, by footer (trusted or not: it's one close away, and naming it is
-// the fix) or by link, as does an open refresh request for it.
+// the fix) or by link, as does an open refresh request for it, an open PR
+// changing it, or local edits to it in -dir (retirewait.go).
 func retireRefusal(ctx context.Context, cfg config, doc string) error {
 	where, onDefault := defaultBranchHas(ctx, cfg)
 	if !onDefault(doc) {
@@ -181,6 +182,15 @@ func retireRefusal(ctx context.Context, cfg config, doc string) error {
 	}
 	if n != 0 {
 		return fmt.Errorf("#%d asks to refresh %s — finish or close it first", n, doc)
+	}
+	prs, err := openPRsByFile(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("could not list open PRs to check none changes %s: %w — try again", doc, err)
+	}
+	if h := retireHoldFor(ctx, cfg, doc, prs); h.pr != 0 {
+		return fmt.Errorf("PR #%d changes %s, and the move would conflict with it — merge or close it first", h.pr, doc)
+	} else if h.local {
+		return fmt.Errorf("%s has local edits in %s, and the mirror can't fast-forward past the move — commit or stash them first", doc, cfg.dir)
 	}
 	return nil
 }

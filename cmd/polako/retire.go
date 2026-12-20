@@ -12,6 +12,9 @@ package main
 // exists in this checkout, never issue text, and because only footers a
 // trusted author wrote can make a document look done (retireTrust).
 //
+// A doc an open PR changes, or one with local edits in -dir, waits for the
+// next sweep (retirewait.go).
+//
 // Best-effort: nothing here can turn a shift into a failure. A read, a query
 // or a create that fails is a warning and the shift carries on — worst case a
 // finished design sits unmoved, which status still points out.
@@ -119,8 +122,23 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 	}
 
 	var retired []retiredDoc
+	var prs map[string]int // read once, and only once a doc would file
 	for _, d := range candidates {
 		if !retireDecided(cfg, d, facts, justClosed) {
+			continue
+		}
+		if prs == nil {
+			if prs, err = openPRsByFile(ctx, cfg); err != nil {
+				if ctx.Err() != nil {
+					return retired, ctx.Err()
+				}
+				cfg.narrate(sevWarning, "Could not list open PRs to check none changes a finished design (%v) — "+
+					"none retired this pass", err)
+				return retired, nil
+			}
+		}
+		if h := retireHoldFor(ctx, cfg, d.path, prs); h.held() {
+			cfg.logf("Not retiring %s yet: %s", d.path, h.why(cfg.dir))
 			continue
 		}
 		naming := append(slices.Clone(d.open), d.closed...)

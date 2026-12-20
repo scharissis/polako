@@ -110,6 +110,10 @@ type planDocStatus struct {
 	// verdict is what a work shift does about a done doc still directly under
 	// docs/designs/ (plansretire.go), empty for every other doc.
 	verdict retireVerdict
+	// hold is what holds that retire back (retirewait.go), and dir is -dir,
+	// for the ask local edits get.
+	hold retireHold
+	dir  string
 }
 
 // goneDoc is a footer naming a document that no longer exists on disk, with
@@ -686,6 +690,10 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 			state := string(d.state)
 			if d.nameTaken {
 				state = "name taken"
+			} else if d.hold.pr != 0 {
+				state += fmt.Sprintf(", retire waits on #%d", d.hold.pr)
+			} else if d.hold.local {
+				state += ", retire waits on local edits"
 			} else if d.verdict == retireFiles {
 				state += ", retires next shift"
 			} else if len(d.staleReasons) > 0 && asked[d.path] {
@@ -781,6 +789,10 @@ type statusDocPlan struct {
 	// Retire is a done doc's retireVerdict: next_shift, filed, or why no
 	// shift retires it.
 	Retire string `json:"retire,omitempty"`
+	// RetireWaitsOn is the open PR changing that doc, which the retire waits
+	// for; RetireLocalEdits is the same wait on edits in -dir.
+	RetireWaitsOn    int  `json:"retire_waits_on,omitempty"`
+	RetireLocalEdits bool `json:"retire_local_edits,omitempty"`
 }
 
 // statusDocDrift is designDrift: pointers as the doc spells them.
