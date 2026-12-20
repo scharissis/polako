@@ -183,7 +183,10 @@ in the PR body rather than doing it quietly.
 - **The `needs-human` label is orchestration state.** It's the only durable trace of a
   parked issue; the queue excludes it. A park whose label write fails is
   reported, not swallowed — otherwise the next drain just works that issue
-  again. One unfinishable issue parks; it never ends the session, since every
+  again. A park with no PR pushes its `issue-N` branch first when origin
+  lacks its commits (`pushLeftWork`, issues #466 and #912), so the work
+  isn't stranded on one disk; that opens no PR and touches no default
+  branch. One unfinishable issue parks; it never ends the session, since every
   later issue is still workable. Fatal is reserved for conditions nothing can
   succeed at: a bad `-dir`, a `gh` that can't answer, an origin that can't be
   fetched, a `-skill` this install lacks, a token the API refuses.

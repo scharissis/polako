@@ -29,6 +29,9 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 	// -retries 1, so only the reset can reach it and only the ceiling stops it.
 	const ceiling = 3
 	open := func() map[string]*fakeIssue { return map[string]*fakeIssue{"1": {Open: true}} }
+	// What a crash park says once -retries runs out on runs that did no work.
+	const noWorkClause = "; none of them did any work, which usually means a usage limit, an outage " +
+		"or a session that won't resume rather than the issue itself — the CLI's own words are in this shift's log"
 	parkedFor := func(t *testing.T, err error) string {
 		t.Helper()
 		reason, parked := parkReason(err)
@@ -185,7 +188,7 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 			tune:  func(_ *testing.T, cfg *config) { cfg.retries = 1 },
 			runs:  2, // the fresh attempt and the one resume it was allowed
 			check: func(t *testing.T, err error, st *ghState, out string) {
-				if got, want := parkedFor(t, err), "claude crashed and 1 resume attempts failed"; got != want {
+				if got, want := parkedFor(t, err), "claude crashed and 1 resume attempts failed"+noWorkClause; got != want {
 					t.Errorf("park reason = %q, want %q", got, want)
 				}
 			},
@@ -203,8 +206,51 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 			tune:  func(_ *testing.T, cfg *config) { cfg.retries = 3 },
 			runs:  1 + 3, // the fresh attempt and every resume -retries allowed
 			check: func(t *testing.T, err error, st *ghState, out string) {
-				if got, want := parkedFor(t, err), "claude crashed and 3 resume attempts failed"; got != want {
+				if got, want := parkedFor(t, err), "claude crashed and 3 resume attempts failed"+noWorkClause; got != want {
 					t.Errorf("park reason = %q, want %q", got, want)
+				}
+			},
+		},
+		{
+			// Issue #912, replayed with words no signal knows: the fresh run
+			// is cut off in the review gate and every resume is refused at the
+			// door, exiting 0 with an error result. Those used to read as
+			// clean exits, so two quick resumes spent the clean-exit ceiling
+			// and the park said "the run completed without opening a PR". An
+			// error result is a crash: -retries counts the resumes that did no
+			// work, and the park says that, what is on disk, and how far the
+			// work got, with the branch pushed and linked.
+			name:  "an error result is a crash, not a run that ended its turn",
+			mode:  "erroredresumes",
+			state: &ghState{Issues: open()},
+			tune: func(t *testing.T, cfg *config) {
+				leftBehind(t, cfg)
+				cfg.retries = 3
+				cfg.repoURL = "https://github.com/example/repo"
+			},
+			// The cut-off run, whose work starts -retries over, then the four
+			// resumes it takes to spend -retries 3 on tries that do nothing.
+			runs: 1 + 4,
+			check: func(t *testing.T, err error, st *ghState, out string) {
+				want := "claude crashed and 3 resume attempts failed" + noWorkClause +
+					"; branch issue-1 has 1 commit, pushed to origin and its worktree has uncommitted " +
+					"changes in 1 file — the run left work behind, so start there rather than from scratch"
+				if got := parkedFor(t, err); got != want {
+					t.Errorf("park reason = %q, want %q", got, want)
+				}
+				if got := parkCategoryOf(err); got != parkRetries {
+					t.Errorf("park category = %q, want %q", got, parkRetries)
+				}
+				wantDetail := "Furthest it got: running the review gate. The work is on " +
+					"[issue-1](https://github.com/example/repo/compare/main...issue-1); the next run builds on it."
+				if got := parkDetailOf(err); got != wantDetail {
+					t.Errorf("park detail = %q, want %q", got, wantDetail)
+				}
+				if strings.Contains(out, "ended its turn without opening a PR") {
+					t.Errorf("an error result was read as a finished turn\ngot:\n%s", out)
+				}
+				if !strings.Contains(out, "treating it as a crash") {
+					t.Errorf("want the log to say why an exit-0 run is retried as a crash\ngot:\n%s", out)
 				}
 			},
 		},
@@ -250,8 +296,12 @@ func TestProcessIssueDecidesWhatOneRunLeftBehind(t *testing.T) {
 			},
 			runs: 1 + ceiling, // fresh crash, the clean-exit resume, two more crashes
 			check: func(t *testing.T, err error, st *ghState, out string) {
+				// What it left goes on the end, as a clean exit's park does: a
+				// crash loop that follows real work is #912's own shape.
 				want := fmt.Sprintf("claude has been retried %d times on this issue and still has "+
-					"not finished it — each run gets somewhere and then dies, which needs a human", ceiling)
+					"not finished it — each run gets somewhere and then dies, which needs a human; "+
+					"branch issue-1 has 1 commit, pushed to origin and its worktree has uncommitted "+
+					"changes in 1 file — the run left work behind, so start there rather than from scratch", ceiling)
 				if got := parkedFor(t, err); got != want {
 					t.Errorf("park reason = %q, want %q", got, want)
 				}

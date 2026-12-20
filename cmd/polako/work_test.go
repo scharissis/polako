@@ -2219,6 +2219,7 @@ func TestDrainParkSaysWhatTheRunLeftBehind(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "gh-calls.log")
 	setFakeEnv(&cfg, fakeGhLogEnv, calls)
 	leftBehind(t, &cfg)
+	cfg.repoURL = "https://github.com/example/repo"
 	records := t.TempDir()
 	cfg.rec = newRecorder(records)
 
@@ -2243,7 +2244,7 @@ func TestDrainParkSaysWhatTheRunLeftBehind(t *testing.T) {
 	for _, want := range []string{
 		"the run completed without opening a PR; it has been resumed 2 times " +
 			"after ending a turn without opening a PR and has still not opened one, which needs " +
-			"a human; branch issue-1 has 1 commit, not pushed to origin " +
+			"a human; branch issue-1 has 1 commit, pushed to origin " +
 			"and its worktree has uncommitted changes in 1 file — the run left work behind, " +
 			"so start there rather than from scratch",
 		// Where it is goes to the terminal only, beside the resume id and for
@@ -2264,11 +2265,21 @@ func TestDrainParkSaysWhatTheRunLeftBehind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading the fake gh call log: %v", err)
 	}
-	if want := "the run left work behind"; !strings.Contains(string(posted), want) {
-		t.Errorf("no gh call carried %q to the thread\ngot:\n%s", want, posted)
+	for _, want := range []string{
+		"the run left work behind",
+		// Issue #912's other half: the commits were only on one disk. The park
+		// pushes them, and the thread links them.
+		"The work is on [issue-1](https://github.com/example/repo/compare/main...issue-1); the next run builds on it.",
+	} {
+		if !strings.Contains(string(posted), want) {
+			t.Errorf("no gh call carried %q to the thread\ngot:\n%s", want, posted)
+		}
 	}
 	if strings.Contains(string(posted), "checkout-issue-1") {
 		t.Errorf("a gh call carried the operator's local worktree path to the thread\ngot:\n%s", posted)
+	}
+	if remote := gitAt(t, cfg.dir, "ls-remote", "origin", "issue-1"); !strings.Contains(remote, "refs/heads/issue-1") {
+		t.Errorf("the park did not push issue-1 to origin: ls-remote = %q", remote)
 	}
 }
 

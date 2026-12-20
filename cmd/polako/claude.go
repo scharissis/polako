@@ -687,6 +687,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 		w.hbTools.Store(int64(rep.toolUses))
 		w.hbPhase.Store(int64(el.stages.phase()))
 		sink.liveEvent(rep.toolUses, el.stages.phase())
+		rep.stage = el.stages.phase()
 		// An unknown slash command no longer shows up as a zero-turn exit:
 		// the CLI (2.1.85) answers it with an ordinary-looking success
 		// result. The init event's command inventory is the early tell, and

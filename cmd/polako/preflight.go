@@ -142,7 +142,7 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if err := json.Unmarshal(out, &repoView); err != nil {
 		return fmt.Errorf("unreadable `gh repo view` reply (is gh current?): %w", err)
 	}
-	cfg.repo = repoView.NameWithOwner
+	cfg.repo, cfg.repoURL = repoView.NameWithOwner, repoView.URL
 	// As soon as the repository is known, because the file is named after it.
 	// Everything logged from here on lands in the shift log too — including a
 	// preflight refusal, which is often the diagnosis an operator wants.

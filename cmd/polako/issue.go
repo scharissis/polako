@@ -404,6 +404,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	if rep.sessionID != "" {
 		r.st.session = rep.sessionID
 	}
+	r.st.furthest = max(r.st.furthest, rep.stage)
 	if rep.hasResult && rep.reported.id != "" {
 		total := rep.reported
 		r.st.sessionTotal = &total
@@ -528,40 +529,37 @@ func fetchAuthParkReason(cfg config) string {
 // budgetPark builds a budget park's error: cause is overBudget's own sentence
 // (or errBudget's, on the leg that classifies a run the cap killed mid-run),
 // and inspectLeftWork's account of what is on disk is appended the same way
-// parkCleanExit appends it — so the person clearing needs-human knows
-// whether to pick up a real change or start from scratch. #318 is the case
-// that named the gap (issue #466): a run killed at the cap left two commits
-// and 33 dirty files nowhere but its own disk, and the park comment named the
-// cap and nothing else.
-//
-// Unlike every other park, this one writes: a branch inspectLeftWork finds
-// with commits not on its remote-tracking ref gets pushed to origin,
-// best-effort, before the message is built. A budget park is exactly #318's
-// own case — killed by the clock, with nothing durable saying where the work
-// went — and pushing a branch nothing points a PR at yet is not a merge and
-// touches no default branch, so "nothing merges itself" holds; see "What
-// leaves the machine" in CLAUDE.md, which this is the reasoning for. A failed
-// push is folded into the reason rather than swallowed, since that is the one
-// case where the work really is nowhere but this disk.
+// parkNoPR appends it — so the person clearing needs-human knows whether to
+// pick up a real change or start from scratch. #318 is the case that named
+// the gap (issue #466): a run killed at the cap left two commits and 33 dirty
+// files nowhere but its own disk, and the park comment named the cap and
+// nothing else. Like every park with no PR, it pushes the branch first
+// (pushLeftWork).
 func (r *issueLoop) budgetPark(cause string) error {
 	left := inspectLeftWork(r.ctx, r.cfg, r.issue)
 	reason := cause
-	if left.commits > 0 && !left.pushed {
-		if _, err := git(r.ctx, r.cfg, "push", "origin", left.branch); err != nil {
-			reason += fmt.Sprintf("; tried to push branch %s to origin so the work "+
-				"is not only on this machine, but the push failed — push it by hand "+
-				"(`git push origin %s`), then remove needs-human", left.branch, left.branch)
-		} else {
-			left.pushed = true
-		}
+	if failed := pushLeftWork(r.ctx, r.cfg, &left); failed != "" {
+		reason += "; " + failed
 	}
 	if d := left.describe(); d != "" {
 		reason += "; " + d
 	}
-	if w := left.where(); w != "" {
-		return parkAside(parkBudget, w, "%s", reason)
+	return &parkedError{
+		category: parkBudget,
+		reason:   reason,
+		aside:    left.where(),
+		detail:   parkNoPRDetail(r.cfg, r.furthest(), left),
 	}
-	return park(parkBudget, "%s", reason)
+}
+
+// furthest is the furthest stage any run on this issue reached, for a park's
+// thread comment. stageNone without the issue's state, as a loop built by
+// hand for one call has none.
+func (r *issueLoop) furthest() stage {
+	if r.st == nil {
+		return stageNone
+	}
+	return r.st.furthest
 }
 
 // superviseToClose is the loop's PR-exists arm: wait on an open PR through

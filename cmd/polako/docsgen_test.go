@@ -249,7 +249,7 @@ func referenceStatusFixture() (*ghState, string) {
 	return &ghState{
 		Issues: map[string]*fakeIssue{
 			"5": {Open: true, Labels: []string{needsHumanLabel}, UpdatedAt: quiet(12 * 24 * time.Hour), Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(5, "the run was refused `Bash(echo:*)`", []string{"Bash(echo:*)"}, parkPermission)},
+				Bodies: map[int]string{1: parkCommentBody(5, "the run was refused `Bash(echo:*)`", "", []string{"Bash(echo:*)"}, parkPermission)},
 				Title:  "Cache avatars"},
 			"9":  {Open: true, Labels: []string{awaitingAnswerLabel}, Comments: 2, CommentedAt: quiet(26 * time.Hour), Title: "Dark mode"},
 			"12": {Open: true, SubIssues: 5, SubIssuesCompleted: 2, Title: "Search v2"},

@@ -78,12 +78,23 @@ func (a *runAttempt) classifyNoPR(runErr error, wasBlocked bool) (*pullRequest, 
 	// flag waits for is the one that dispatched this very run — so waiting on
 	// it waits forever, while a resume is exactly what unsticks it.
 	asked := blocked && (!wasBlocked || runErr == nil)
+	// An error result is the CLI saying the run broke, whatever the exit
+	// code: the model never ended its turn, so the clean-exit arm's "ran out
+	// of road" reading is wrong for it. #912's resumes were each refused in
+	// under a second and exited 0, and that arm resumed them back to back
+	// and parked the issue as "completed without opening a PR". The crash
+	// arm waits -retry-wait between tries, spends -retries only on tries that
+	// did no work, and parks saying so.
+	crashed := runErr != nil || a.rep.isError
+	if runErr == nil && a.rep.isError && !asked {
+		cfg.logf("The run's result was an error, not a finished turn — treating it as a crash")
+	}
 	switch {
 	case asked:
 		return a.handOffQuestion()
-	case runErr != nil && a.ledger.mayCrashRetry(cfg):
+	case crashed && a.ledger.mayCrashRetry(cfg):
 		return a.resumeCrash()
-	case runErr != nil:
+	case crashed:
 		return nil, a.giveUpAfterCrash()
 	default:
 		return a.afterCleanExit()
@@ -191,10 +202,13 @@ func (a *runAttempt) resumeCrash() (*pullRequest, error) {
 }
 
 // giveUpAfterCrash parks an issue whose run crashed with the retry budgets
-// spent. It always returns a non-nil error.
+// spent. It always returns a non-nil error. Like a clean exit's park, it says
+// what is on disk and pushes it: a crash loop is as likely as anything to
+// follow a run that did the work, and #912's did.
 func (a *runAttempt) giveUpAfterCrash() error {
 	cfg := a.cfg
 	a.record(0, outcomeNothing)
+	left := inspectLeftWork(a.ctx, cfg, a.issue)
 	var reason string
 	if a.ledger.resumes >= cfg.resumeCeiling {
 		// "retried" rather than "resumed": most of these are resumes, but a
@@ -212,6 +226,17 @@ func (a *runAttempt) giveUpAfterCrash() error {
 			"not finished it — %s, which needs a human", a.ledger.resumes, clause)
 	} else {
 		reason = fmt.Sprintf("claude crashed and %d resume attempts failed", cfg.retries)
+		// -retries only runs out on tries that did no work, so the ones it
+		// counted did none; the run just back is checked here. Said out loud,
+		// with what that usually means, because the cause is then rarely the
+		// issue: #912's were a usage limit in words polako didn't know, and
+		// the thread gave a reader nothing to tell. The CLI's words stay in
+		// the shift log, since they can name the operator's time zone or plan.
+		if cfg.retries > 0 && !a.rep.progressed() {
+			reason += "; none of them did any work, which usually means a usage limit, an outage " +
+				"or a session that won't resume rather than the issue itself — the CLI's own words " +
+				"are in this shift's log"
+		}
 	}
 	if dp := a.ledger.deferred; len(dp.refusals) > 0 {
 		// issue #461: a worked-around refusal resumed into this crash loop
@@ -221,14 +246,9 @@ func (a *runAttempt) giveUpAfterCrash() error {
 		// from the other arm.
 		allowlist := resolveTools(a.cfg.tools, a.cfg.addTools)
 		workedAroundReason, entries := permissionParkReasonWorkedAroundAndEntries(dp.refusals, allowlist)
-		return a.parked(0, &parkedError{
-			category: parkPermission,
-			reason:   fmt.Sprintf("%s; %s", workedAroundReason, reason),
-			aside:    deferredRefusalAside(dp),
-			entries:  entries,
-		})
+		return a.parkNoPR(parkPermission, workedAroundReason+"; "+reason, deferredRefusalAside(dp), entries, left)
 	}
-	return a.parked(0, park(parkRetries, "%s", reason))
+	return a.parkNoPR(parkRetries, reason, "", nil, left)
 }
 
 // afterCleanExit handles a clean exit that opened no PR and flagged no
@@ -276,7 +296,7 @@ func (a *runAttempt) afterCleanExit() (*pullRequest, error) {
 		if d := joinRefusalDetails(allRefusals); d != "" {
 			aside = "refused: " + clip(d, 400)
 		}
-		return nil, a.parkCleanExit(parkPermission, reason, aside, entries, left)
+		return nil, a.parkNoPR(parkPermission, reason, aside, entries, left)
 	}
 	if workedAround {
 		// Remembered on the ledger, not just this attempt's own report: if the
@@ -307,7 +327,7 @@ func (a *runAttempt) afterCleanExit() (*pullRequest, error) {
 		return nil, nil
 	}
 
-	// What happened and why we stopped trying; parkCleanExit appends what is
+	// What happened and why we stopped trying; parkNoPR appends what is
 	// there for the person picking it up. With nothing on disk that extra
 	// clause is empty. No longer claims the run asked nothing — only a
 	// question flagged through the proper channel is ruled out by the time
@@ -350,7 +370,7 @@ func (a *runAttempt) afterCleanExit() (*pullRequest, error) {
 	if bound != "" {
 		reason += "; " + bound
 	}
-	return nil, a.parkCleanExit(category, reason, aside, entries, left)
+	return nil, a.parkNoPR(category, reason, aside, entries, left)
 }
 
 // cleanExitDisposition decides what to do with a clean exit that left work
@@ -387,19 +407,24 @@ func (a *runAttempt) cleanExitDisposition(left leftWork) (bound, boundWhy string
 	}
 }
 
-// parkCleanExit parks a clean exit under category, with left's summary of
-// what is on disk appended to reason for the person picking it up. extraAside
-// is one more caller-built clause for the terminal only — a refused
-// command can carry a local absolute path (a worktree path inside a Bash
-// command) exactly the way a worktree's own path can, see leftWork.where(),
-// so it travels here rather than in reason, which is posted to the issue
-// thread verbatim. entries are the thread-safe -add-tools entries a
-// permission park's reason could derive, if any — carried on the
-// parkedError so parkIssue can add its own Refused: footer to the same
-// comment (issue #432).
-func (a *runAttempt) parkCleanExit(category, reason, extraAside string, entries []string, left leftWork) error {
+// parkNoPR parks a run that opened no PR — a clean exit or a crash loop —
+// under category. left's commits are pushed first (pushLeftWork), its summary
+// of what is on disk is appended to reason for the person picking it up, and
+// the thread gets parkNoPRDetail's paragraph. extraAside is one more
+// caller-built clause for the terminal only — a refused command can carry a
+// local absolute path (a worktree path inside a Bash command) exactly the way
+// a worktree's own path can, see leftWork.where(), so it travels here rather
+// than in reason, which is posted to the issue thread verbatim. entries are
+// the thread-safe -add-tools entries a permission park's reason could derive,
+// if any — carried on the parkedError so parkIssue can add its own Refused:
+// footer to the same comment (issue #432).
+func (a *runAttempt) parkNoPR(category, reason, extraAside string, entries []string, left leftWork) error {
 	if a.st.fetchAuthFailed {
 		reason = fetchAuthParkReason(a.cfg) + "; " + reason
+	} else if failed := pushLeftWork(a.ctx, a.cfg, &left); failed != "" {
+		// Not after a fetch git refused on auth: the push would be refused the
+		// same way, and the reason already says to fix git access first.
+		reason += "; " + failed
 	}
 	if d := left.describe(); d != "" {
 		reason += "; " + d
@@ -416,5 +441,6 @@ func (a *runAttempt) parkCleanExit(category, reason, extraAside string, entries 
 		reason:   reason,
 		aside:    strings.Join(asideParts, " — "),
 		entries:  entries,
+		detail:   parkNoPRDetail(a.cfg, a.furthest(), left),
 	})
 }

@@ -112,6 +112,27 @@ The worktree's path is printed beside the park in the terminal, not here —
 this text is posted to the issue thread, and a local path is nobody's
 business but yours.
 
+**A run whose result is an error is a crash, whatever its exit code.** The
+CLI can refuse a resume at the door and still exit 0. Read as a finished
+turn, that spent both resumes in a second and parked #912 as "the run
+completed without opening a PR", when a usage limit was the cause. So it's
+retried after `-retry-wait` like any crash, and `-retries` counts the tries
+that did no work. When they run out, the park says so: "claude crashed and
+3 resume attempts failed; none of them did any work, which usually means a
+usage limit, an outage or a session that won't resume rather than the
+issue itself". The CLI's own words stay in the shift log, since they can
+name your time zone or plan.
+
+**A park with no PR pushes the work and links it.** When `issue-N` has
+commits origin lacks, the park pushes them first, so the work isn't only on
+one machine and the next shift can build on it from anywhere. That opens no
+PR. A push that fails goes in the reason, with the command to run by hand.
+The comment then gets one more paragraph, after the reason: "Furthest it
+got: running the review gate. The work is on issue-N; the next run builds
+on it." The branch name links to its compare page. The stage is the last
+one the terminal narrated, read off the run's tool calls, so take it as a
+guide. A design run gets the link but no stage.
+
 Parking preserves the no-conflict guarantee: only one issue is ever in
 flight, and a parked issue isn't in flight.
 

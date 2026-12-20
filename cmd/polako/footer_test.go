@@ -298,7 +298,7 @@ func TestParkCommentBodyCategoryFooter(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			body := parkCommentBody(16, "some reason", tc.entries, tc.category)
+			body := parkCommentBody(16, "some reason", "", tc.entries, tc.category)
 			if !strings.HasSuffix(body, tc.want) {
 				t.Errorf("parkCommentBody(...) = %q, want suffix %q", body, tc.want)
 			}

@@ -71,6 +71,10 @@ type issueState struct {
 	// only — after a restart the first resume records the session's whole
 	// total, the same as before this field existed.
 	sessionTotal *runningTotal
+	// furthest is the furthest stage any run on this issue reached this
+	// shift, for a park to quote. Across runs, because a resume's narrator
+	// starts over and its first signal can sit below where the work really is.
+	furthest stage
 	// remediationSession is the session of the last remediation run (conflict,
 	// checks or review, dispatched from supervisePR while a PR is open) that
 	// gave up — set on failure, cleared on a successful push (runRemediation),
@@ -105,9 +109,10 @@ type issueState struct {
 	// fetchAuthFailed is set by syncDefaultBranch when the fetch it ran right
 	// before this leg's pickup couldn't authenticate. processIssue reads it to
 	// hold back a new run (issue #595), and the drain to count the failure. A
-	// clean-exit park reads it too, to lead its reason with the real cause
-	// (see parkCleanExit) — issue #425, filed after one such run parked as
-	// "permission refused" when the actual cause was the SSH agent.
+	// park with no PR reads it too, to lead its reason with the real cause and
+	// skip a push that would be refused the same way (see parkNoPR) — issue
+	// #425, filed after one such run parked as "permission refused" when the
+	// actual cause was the SSH agent.
 	fetchAuthFailed bool
 	// claimed is whether this leg's pickup confirmed this account holds the
 	// issue's claim. Only then is a claim that later reads as someone else's a

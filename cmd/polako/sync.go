@@ -115,7 +115,7 @@ func worktreeFor(list, branch string) string {
 // authhold.go: processIssue now holds the run, and the drain waits and tries
 // the pickup again, stopping the shift only after authHoldLimit in a row.
 // #425's point survives: a short outage costs a wait, not the shift.
-// parkCleanExit still leads with the auth cause if a run ever does start
+// parkNoPR still leads with the auth cause if a run ever does start
 // after one.
 //
 // st.fetchAuthFailed is reset to false on every call before anything can

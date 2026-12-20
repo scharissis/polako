@@ -190,7 +190,7 @@ func TestUnparkPrintsNextShiftLine(t *testing.T) {
 			"22": {Open: true, Labels: []string{needsHumanLabel}},
 			"30": {Open: true, Labels: []string{needsHumanLabel}},
 			"55": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(55, "CI on PR #99 is still red", nil, parkChecks)}},
+				Bodies: map[int]string{1: parkCommentBody(55, "CI on PR #99 is still red", "", nil, parkChecks)}},
 		},
 		PRs: map[string]*fakePR{
 			"issue-16": {Number: 84, State: "OPEN", Mergeable: "MERGEABLE", Head: "abc123", Checks: []string{"FAILURE"}},

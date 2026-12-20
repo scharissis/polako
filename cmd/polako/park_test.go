@@ -269,3 +269,65 @@ func TestBudgetParkPushesNothingWithNoCommits(t *testing.T) {
 		t.Errorf("park reason = %q, want the cause alone with nothing appended", reason)
 	}
 }
+
+// The paragraph a park with no PR adds to its thread comment, issue #912's
+// ask: how far the work got and where it is, each said only when polako
+// knows it.
+func TestParkNoPRDetail(t *testing.T) {
+	t.Parallel()
+	pushed := leftWork{branch: "issue-912", base: "main", commits: 2, counted: true, pushed: true}
+	link := "The work is on [issue-912](https://github.com/o/r/compare/main...issue-912); the next run builds on it."
+	work := config{repoURL: "https://github.com/o/r/"}
+	for _, tc := range []struct {
+		name     string
+		cfg      config
+		furthest stage
+		w        leftWork
+		want     string
+	}{
+		{"how far, and the pushed work", work, stageReview, pushed, "Furthest it got: running the review gate. " + link},
+		{"work not on origin gets no link", work, stageImplement,
+			leftWork{branch: "issue-912", base: "main", commits: 2, counted: true}, "Furthest it got: implementing."},
+		{"only uncommitted changes gets no link", work, stageStudy,
+			leftWork{branch: "issue-912", base: "main", dirty: 3}, "Furthest it got: reading the code."},
+		{"no repo address gets no link", config{}, stageNone, pushed, ""},
+		{"no default branch read gets no link", work, stageNone,
+			leftWork{branch: "issue-912", commits: 2, pushed: true}, ""},
+		// The implement-issue map doesn't describe a design run's phases.
+		{"a design run gets no stage line", config{repoURL: work.repoURL, verb: designVerb}, stageImplement, pushed, link},
+		{"nothing known says nothing", work, stageNone, leftWork{}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := parkNoPRDetail(tc.cfg, tc.furthest, tc.w); got != tc.want {
+				t.Errorf("parkNoPRDetail() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// The detail is a paragraph of its own, between the reason and the label
+// line, so everything that reads a park comment back still finds what it
+// reads: unpark's reason stops at the first blank line, and the footer is
+// still last.
+func TestParkCommentBodyCarriesDetailAsItsOwnParagraph(t *testing.T) {
+	t.Parallel()
+	reason := "claude crashed and 3 resume attempts failed"
+	detail := "Furthest it got: running the review gate."
+	body := parkCommentBody(912, reason, detail, nil, parkRetries)
+	want := parkCommentPrefix + reason + "\n\n" + detail + "\n\n" +
+		"Nothing will run on it again until the `needs-human` label is removed — " +
+		"`gh issue edit 912 --remove-label needs-human`.\n\nPark: retries_exhausted"
+	if body != want {
+		t.Errorf("body =\n%s\nwant\n%s", body, want)
+	}
+	if got := parkCommentReason(body); got != reason {
+		t.Errorf("parkCommentReason() = %q, want the reason alone, %q", got, reason)
+	}
+	if got := parseParkCategory(body); got != parkRetries {
+		t.Errorf("parseParkCategory() = %q, want %q", got, parkRetries)
+	}
+	if got := parkCommentBody(912, reason, "", nil, parkRetries); strings.Contains(got, "\n\n\n") {
+		t.Errorf("no detail left an empty paragraph:\n%s", got)
+	}
+}

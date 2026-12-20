@@ -15,7 +15,7 @@ import (
 func alicesPark(author string, assignees ...string) map[string]*fakeIssue {
 	return map[string]*fakeIssue{
 		"12": {Open: true, Labels: []string{needsHumanLabel, claimsLabel}, Assignees: assignees, Comments: 1,
-			Bodies:        map[int]string{1: parkCommentBody(12, "the run hit -max-issue-time", nil, parkBudget)},
+			Bodies:        map[int]string{1: parkCommentBody(12, "the run hit -max-issue-time", "", nil, parkBudget)},
 			CommentLogins: map[int]string{1: author}},
 	}
 }
@@ -157,7 +157,7 @@ func TestStatusTrustsTheClaimHoldersParkComment(t *testing.T) {
 func TestUnparkApplyLeavesATeammatesGrantsOffOurRerunLine(t *testing.T) {
 	t.Parallel()
 	issues := alicesPark("alice", "alice")
-	issues["12"].Bodies[1] = parkCommentBody(12, "the run was refused `Bash(make:*)`", []string{"Bash(make:*)"}, parkPermission)
+	issues["12"].Bodies[1] = parkCommentBody(12, "the run was refused `Bash(make:*)`", "", []string{"Bash(make:*)"}, parkPermission)
 	st := bobClaimsState(issues)
 	cfg := unparkCfg(t, st)
 	items, err := readParkedIssues(context.Background(), cfg, 12, false)
