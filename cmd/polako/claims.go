@@ -42,8 +42,7 @@ const (
 	claimsGateNamed
 )
 
-// readClaims reads the switch with one label lookup — readSwitchMark, the
-// Dependabot switches' reader, mapped onto the enum claims' callers use.
+// readClaims reads the switch with one label lookup.
 func readClaims(ctx context.Context, cfg config) (claimsMode, error) {
 	mark, err := readSwitchMark(ctx, cfg, claimsLabel, claimsLabelDescription)
 	switch mark {
