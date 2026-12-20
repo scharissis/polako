@@ -121,18 +121,29 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	visionIdx := slices.IndexFunc(rows, func(r setupRow) bool { return r.name == visionMdPath })
 
 	var want setupFileWants
+	// The first yes opens the PR; each later question adds to that one.
+	where := func() string {
+		if want.any() {
+			return "to that PR"
+		}
+		return "in a PR"
+	}
 	if gitignoreIdx >= 0 && rows[gitignoreIdx].status == setupMissing {
-		want.gitignore = prompt.confirm(fmt.Sprintf("Propose the missing .gitignore lines through a PR on %q?", setupBranch))
+		want.gitignore = prompt.ask("Propose the missing .gitignore lines "+where()+"?", true)
 	}
 	if claudeIdx >= 0 && rows[claudeIdx].status == setupMissing {
-		want.claudeMd = prompt.confirm(fmt.Sprintf("Propose the CLAUDE.md polako block through a PR on %q?", setupBranch))
+		verb := "Propose"
+		if want.any() {
+			verb = "Add"
+		}
+		want.claudeMd = prompt.ask(verb+" the CLAUDE.md polako block "+where()+"?", true)
 	}
 	// The vision row can read ok and still leave a page to scaffold, so the
 	// question keys off scaffoldOffered; the status check keeps a "couldn't
 	// tell" row (no repo to push to) from asking at all.
 	if visionIdx >= 0 && rows[visionIdx].status != setupUnknown && scaffoldOffered(cfg.dir) {
-		want.scaffold = prompt.confirmDefault(
-			"Also scaffold "+strings.Join(missingScaffoldPages(cfg.dir), " and ")+" through the same PR?", false)
+		want.scaffold = prompt.ask(
+			"Add a starter "+strings.Join(missingScaffoldPages(cfg.dir), " and ")+" "+where()+"?", false)
 	}
 	if !want.any() {
 		return rows
@@ -155,7 +166,7 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	// gets reported and named.
 	pr, err := prForBranch(ctx, cfg, setupBranch)
 	if err != nil {
-		fmt.Fprintf(prompt.out, "  could not check for an existing %s PR (%v) — skipping\n", setupBranch, err)
+		prompt.fail(fmt.Sprintf("Could not check for an existing %s PR (%v), so proposed nothing", setupBranch, err))
 		return rows
 	}
 	if pr != nil && pr.State != "MERGED" {
@@ -165,12 +176,14 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		// proposed" when it isn't. Say the PR itself is open instead, and
 		// tell the human what to do about it; that self-heals once they
 		// merge or close it.
-		verb := "a setup PR is already proposed"
+		// A closed one stays closed: someone declined it, and proposing the
+		// same files again would overrule them. Reopening it is theirs to do.
+		detail := "a setup PR is already proposed — merge or close it, then rerun: " + pr.URL
 		if pr.State == "CLOSED" {
-			verb = "a setup PR was already proposed, then closed without merging"
+			detail = "a setup PR was proposed and closed without merging, so setup won't propose it again — " +
+				"reopen it to take it: " + pr.URL
 		}
-		detail := verb + " — merge or close it, then rerun: " + pr.URL
-		fmt.Fprintf(prompt.out, "  %s: %s\n", verb, pr.URL)
+		prompt.warn(detail)
 		if gitignoreIdx >= 0 && want.gitignore {
 			rows[gitignoreIdx].detail = detail
 		}
@@ -185,7 +198,7 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 
 	result, err := proposeSetupFiles(ctx, cfg, want)
 	if err != nil {
-		fmt.Fprintf(prompt.out, "  could not propose the setup PR (%v)\n", err)
+		prompt.fail(fmt.Sprintf("Could not propose the setup PR (%v)", err))
 		return rows
 	}
 	if want.gitignore {
@@ -204,9 +217,9 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		}
 	}
 	if result.url == "" {
-		fmt.Fprintln(prompt.out, "  nothing left to propose — already on the default branch")
+		prompt.done("Nothing left to propose — the default branch already has it")
 	} else {
-		fmt.Fprintf(prompt.out, "  proposed the setup PR: %s\n", result.url)
+		prompt.done("Opened the setup PR for you to merge: " + result.url)
 	}
 	return rows
 }

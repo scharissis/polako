@@ -9,7 +9,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 )
 
 // rootVisionPath is the other place a vision doc lives: plenty of repos keep
@@ -31,11 +33,68 @@ func setupNextStep(ctx context.Context, cfg config, rows []setupRow, rerun strin
 		// line stays what it always was rather than guessing an empty one.
 		return suggestedWorkLine(cfg)
 	}
+	dir := setupDirFlag(cfg.dir)
 	if doc := setupPlanDoc(cfg.dir); doc != "" {
-		return fmt.Sprintf("polako plan -dir %s -design %s -dry-run", cfg.dir, doc)
+		return fmt.Sprintf("polako plan%s -design %s -dry-run", dir, doc)
 	}
-	return fmt.Sprintf("No issues and no design doc yet — start with `polako design -dir %s -brief \"<idea>\"` "+
-		"or `polako health -dir %s`", cfg.dir, cfg.dir)
+	return fmt.Sprintf("No issues and no design doc yet — start with `polako design%s -brief \"<idea>\"` "+
+		"or `polako health%s`", dir, dir)
+}
+
+// setupDirFlag is " -dir <dir>" for a command the report prints, or "" when
+// the command would find dir without it: run from that folder, with no
+// POLAKO_DIR saying otherwise. Spelling out the folder the operator is
+// already in made every suggestion longer for nothing.
+func setupDirFlag(dir string) string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return " -dir " + dir
+	}
+	return dirFlagFrom(dir, wd, os.Getenv(envVarName("dir")))
+}
+
+// dirFlagFrom is setupDirFlag with the process's state passed in: the
+// folder the command would run in, and POLAKO_DIR, which a bare command
+// would take instead of it.
+func dirFlagFrom(dir, wd, envDir string) string {
+	target := wd
+	if envDir != "" {
+		target = envDir
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(wd, target)
+		}
+	}
+	if sameDir(target, dir) {
+		return ""
+	}
+	return " -dir " + dir
+}
+
+// sameDir reports whether a and b name one directory, however each is
+// spelled: a symlink, or a case-insensitive file system.
+func sameDir(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
+}
+
+// setupNextWhy is a second, dim line under a dry-run suggestion on a
+// terminal: what the dry run does, since "why a dry run?" is the obvious
+// question, and how to go for real. "" for every other line.
+func setupNextWhy(next string) string {
+	if !strings.HasSuffix(next, " -dry-run") {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(next, "polako work"):
+		return "Shows which issue a shift would start on, and runs nothing. Drop -dry-run to start one."
+	case strings.HasPrefix(next, "polako plan"):
+		return "Shows the run plan would make, and files nothing. Drop -dry-run to file the issues."
+	}
+	return ""
 }
 
 // hasOpenIssues asks for one open issue — any at all, held or not. Holds
@@ -100,13 +159,15 @@ func fillBacklogHint(dir string, plans planDocsSnapshot) string {
 }
 
 // setupRerunLine is `polako setup` with the flags that pick what it checks.
+// -label only when the operator named one: a label setup found by its
+// marker, or just created, is found again on the rerun.
 func setupRerunLine(opt setupOptions, cfg config) string {
-	cmd := "polako setup -dir " + cfg.dir
+	cmd := "polako setup" + setupDirFlag(cfg.dir)
 	if opt.repo != "" {
 		cmd += " -repo " + opt.repo
 	}
-	if cfg.label != "" {
-		cmd += " -label " + cfg.label
+	if opt.label != "" {
+		cmd += " -label " + opt.label
 	}
 	if opt.policyLabels {
 		cmd += " -policy-labels"

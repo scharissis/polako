@@ -23,7 +23,9 @@ var designsReadmeTemplate string
 const (
 	visionMdPath      = "docs/VISION.md"
 	designsReadmePath = "docs/designs/README.md"
-	visionAdviceOnly  = "optional — `polako setup -apply` can scaffold them (advice only)"
+	// visionScaffoldable is the fix the vision row offers. No "optional" in
+	// it: the row sits under the Optional heading already.
+	visionScaffoldable = "`polako setup -apply` can scaffold them"
 )
 
 // setupVisionRow is advisory only: the scaffold not existing never fails the
@@ -37,7 +39,7 @@ func setupVisionRow(cfg config) setupRow {
 	}
 	if fileExistsIn(cfg.dir, filepath.FromSlash(visionMdPath)) {
 		return setupRow{name: visionMdPath, status: setupOK,
-			detail: "no " + designsReadmePath + " — optional — `polako setup -apply` can scaffold it (advice only)"}
+			detail: "no " + designsReadmePath + " — `polako setup -apply` can scaffold it"}
 	}
 	// A root VISION.md is the doc this row exists to find, just kept
 	// elsewhere. scaffoldOffered keeps -apply from offering a second one.
@@ -46,7 +48,7 @@ func setupVisionRow(cfg config) setupRow {
 			detail: "found VISION.md at the root — `polako plan -design VISION.md` reads it there"}
 	}
 	return setupRow{name: visionMdPath, status: setupMissing,
-		detail: "missing " + strings.Join(missingScaffoldPages(cfg.dir), ", ") + " — " + visionAdviceOnly}
+		detail: "missing " + strings.Join(missingScaffoldPages(cfg.dir), ", ") + " — " + visionScaffoldable}
 }
 
 // missingScaffoldPages names the scaffold pages dir lacks, in the order

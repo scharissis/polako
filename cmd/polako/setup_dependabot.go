@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 const dependabotRowName = "dependabot"
@@ -101,47 +102,73 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	}
 	fresh := s.dependabot != switchMarked
 	if fresh {
-		if !prompt.confirm("Let polako look after Dependabot PRs here?") {
+		if !prompt.askSwitch("Let polako look after Dependabot PRs here?", true) {
 			return rows
 		}
 		if !setSwitch(ctx, prompt, cfg, dependabotLabel, dependabotLabelColor, dependabotLabelDescription,
-			s.dependabot == switchUnmarked, fmt.Sprintf("set %q", dependabotLabel)) {
+			s.dependabot == switchUnmarked, "turn the Dependabot pass on") {
 			return rows
 		}
 		s.dependabot = switchMarked
-		fmt.Fprintf(prompt.out, "  polako now looks after Dependabot PRs — `gh label delete %s` turns it off\n",
-			dependabotLabel)
+		prompt.switched = true
+		prompt.done(fmt.Sprintf("Turned the Dependabot pass on (the %q label)", dependabotLabel))
 		if s.automerge, err = readSwitchMark(ctx, cfg, automergeLabel, automergeLabelDescription); err != nil {
 			rows[i] = setupRow{name: dependabotRowName, status: setupOK, optional: true, detail: "manual — polako never merges"}
 			return rows
 		}
 	}
+	const autoQuestion = "Let GitHub auto-merge green minor and patch bumps?"
+	autoNow := false
 	switch {
 	case s.automerge == switchGateNamed:
 	case s.automerge == switchMarked && fresh:
 		// Left over from a pass someone turned off. It did nothing alone, but
 		// with the pass back on it would make the repo auto without this
 		// default-no question ever being asked — and -yes would never ask it.
-		if prompt.confirmDefault("Let GitHub auto-merge green minor and patch bumps?", false) {
+		if prompt.askSwitch(autoQuestion, false) {
+			autoNow = true
 			break
 		}
 		if _, err := gh(ctx, cfg, "label", "edit", automergeLabel, "--description", automergeOffDescription); err != nil {
 			if ctx.Err() == nil {
-				fmt.Fprintf(prompt.out, "  could not turn %q off — needs write access to %s\n", automergeLabel, cfg.repo)
+				prompt.fail(fmt.Sprintf("Could not turn %q off — needs write access to %s", automergeLabel, cfg.repo))
 			}
 			break
 		}
 		s.automerge = switchUnmarked
-		fmt.Fprintf(prompt.out, "  left auto-merge off — unmarked the leftover %q label\n", automergeLabel)
+		prompt.switched = true
+		prompt.done(fmt.Sprintf("Left auto-merge off — unmarked the leftover %q label", automergeLabel))
 	case s.automerge != switchMarked &&
-		prompt.confirmDefault("Let GitHub auto-merge green minor and patch bumps?", false) &&
+		prompt.askSwitch(autoQuestion, false) &&
 		setSwitch(ctx, prompt, cfg, automergeLabel, automergeLabelColor, automergeLabelDescription,
-			s.automerge == switchUnmarked, fmt.Sprintf("set %q", automergeLabel)):
+			s.automerge == switchUnmarked, "turn auto-merge on"):
 		s.automerge = switchMarked
-		fmt.Fprintf(prompt.out, "  turned auto-merge on — `gh label delete %s` turns it off\n", automergeLabel)
+		autoNow = true
+		prompt.switched = true
+		prompt.done(fmt.Sprintf("Turned auto-merge on (the %q label)", automergeLabel))
+	}
+	if autoNow {
+		warnAutoMergeOff(ctx, prompt, cfg)
 	}
 	rows[i] = dependabotRow(ctx, cfg, s)
 	return rows
+}
+
+// warnAutoMergeOff says so when the answer that just made the repo auto
+// can't take effect yet: GitHub refuses `gh pr merge --auto` on a repo that
+// doesn't allow auto-merge, and the pass then runs as manual. The row says
+// it too, but the row was printed before the question.
+func warnAutoMergeOff(ctx context.Context, prompt *setupPrompt, cfg config) {
+	allowed, err := readAutoMergeAllowed(ctx, cfg)
+	if err != nil || allowed {
+		return
+	}
+	where := "in its settings"
+	if cfg.repoURL != "" {
+		where = "at " + strings.TrimSuffix(cfg.repoURL, "/") + "/settings"
+	}
+	prompt.warn(fmt.Sprintf("%s doesn't allow auto-merge yet, so bumps still wait for you. "+
+		"Turn on \"Allow auto-merge\" %s", cfg.repo, where))
 }
 
 // setSwitch creates a switch label, or marks one that exists unmarked. A
@@ -158,7 +185,7 @@ func setSwitch(ctx context.Context, prompt *setupPrompt, cfg config, name, color
 		return true
 	}
 	if ctx.Err() == nil {
-		fmt.Fprintf(prompt.out, "  could not %s — needs write access to %s\n", what, cfg.repo)
+		prompt.fail(fmt.Sprintf("Could not %s — needs write access to %s", what, cfg.repo))
 	}
 	return false
 }

@@ -64,7 +64,7 @@ func TestApplySetupFilesProposesAPR(t *testing.T) {
 	if r.status != setupMissing || !strings.Contains(r.detail, "proposed: https://example.invalid/pr/") {
 		t.Errorf(".gitignore row = %+v, want it to name the proposed PR", r)
 	}
-	if !strings.Contains(out.String(), "proposed the setup PR") {
+	if !strings.Contains(out.String(), "Opened the setup PR") {
 		t.Errorf("output = %q, want it to say the fix was proposed", out.String())
 	}
 
@@ -231,7 +231,7 @@ func TestApplySetupFilesOffersTheReadmeBesideAnExistingVision(t *testing.T) {
 	// In order: decline .gitignore, decline CLAUDE.md, accept the scaffold.
 	rows = applySetupFiles(context.Background(), newSetupPrompt(strings.NewReader("n\nn\ny\n"), &out, false), cfg, rows)
 
-	if !strings.Contains(out.String(), "Also scaffold "+designsReadmePath+" through") {
+	if !strings.Contains(out.String(), "Add a starter "+designsReadmePath+" in a PR?") {
 		t.Errorf("output = %q, want the question to name only %s", out.String(), designsReadmePath)
 	}
 	r := findSetupRow(t, rows, visionMdPath)
@@ -432,7 +432,7 @@ func TestApplySetupFilesNothingLeftToAddAfterAMerge(t *testing.T) {
 	if r.status != setupOK {
 		t.Errorf(".gitignore row = %+v, want ok — the lines were already on origin's default branch", r)
 	}
-	if !strings.Contains(out.String(), "nothing left to propose") {
+	if !strings.Contains(out.String(), "Nothing left to propose") {
 		t.Errorf("output = %q, want it to say there was nothing left to add", out.String())
 	}
 }
