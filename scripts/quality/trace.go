@@ -46,17 +46,23 @@ func oldHunks(repo, base, head string) (map[string][]hunk, error) {
 	}
 	files := map[string][]hunk{}
 	cur := ""
+	// A removed line reading "-- x" prints as "--- x", so the old path is
+	// only read in a file's header, before its first hunk.
+	header := false
 	for _, ln := range strings.Split(out, "\n") {
 		switch {
 		case strings.HasPrefix(ln, "diff --git "):
-			cur = ""
-		case strings.HasPrefix(ln, "--- "):
-			cur = ""
+			cur, header = "", true
+		case header && strings.HasPrefix(ln, "--- "):
 			// git ends the path with a tab when it holds a space.
 			if p, ok := strings.CutPrefix(strings.TrimSuffix(ln, "\t"), "--- a/"); ok && counted(p) {
 				cur = p
 			}
-		case cur != "" && strings.HasPrefix(ln, "@@ "):
+		case strings.HasPrefix(ln, "@@ "):
+			header = false
+			if cur == "" {
+				continue
+			}
 			m := hunkHeader.FindStringSubmatch(ln)
 			if m == nil {
 				continue

@@ -177,7 +177,7 @@ func TestOldHunksAwkwardDiff(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	s := &scratch{t: t, dir: t.TempDir()}
 	s.git(0, "init", "-q", "-b", "main")
-	s.write("scripts/my tool.sh", "a", "note", "b", "c")
+	s.write("scripts/my tool.sh", "a", "-- note", "b", "c")
 	s.commit(0, "init")
 	base := s.git(0, "rev-parse", "HEAD")
 	s.write("scripts/my tool.sh", "a", "b", "c2")
