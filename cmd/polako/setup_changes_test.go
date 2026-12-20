@@ -49,6 +49,7 @@ func TestSetupApplyLaysOutTheChangesSection(t *testing.T) {
 	t.Parallel()
 	_, checkout := upstream(t)
 	cfg := setupCfg(t, publicSetupState(), checkout)
+	cfg.env = append(cfg.env, gitIdentity...) // the setup PR's commit
 	var out strings.Builder
 	in := &echoAnswers{out: &out, lines: []string{
 		"",  // gate label name: ready
@@ -110,6 +111,7 @@ func TestSetupApplyYesListsResultsOnly(t *testing.T) {
 	st := publicSetupState()
 	st.Issues = map[string]*fakeIssue{"7": {Open: true}}
 	cfg := setupCfg(t, st, checkout)
+	cfg.env = append(cfg.env, gitIdentity...)
 	var out strings.Builder
 	if err := runSetupChecks(context.Background(), cfg, setupOptions{apply: true, yes: true},
 		strings.NewReader(""), &out, report{tty: true}); err != nil {
@@ -119,6 +121,7 @@ func TestSetupApplyYesListsResultsOnly(t *testing.T) {
 	for _, want := range []string{
 		"\nChanges\n  ✓ Created \"ready\"\n  ✓ Created \"design\"\n",
 		"  ✓ Turned the Dependabot pass on (the \"polako-dependabot\" label)\n",
+		"  ✓ Opened the setup PR for you to merge: ",
 		"\n  Switches are labels on GitHub",
 		"→ Next: polako work -dir " + checkout + " -label ready -dry-run\n",
 	} {

@@ -64,6 +64,7 @@ func setupApplySample(t *testing.T) string {
 	st.Repo, st.URL = "example/my-project", "https://github.com/example/my-project"
 	st.Issues = map[string]*fakeIssue{"12": {Open: true}}
 	cfg := setupCfg(t, st, checkout)
+	cfg.env = append(cfg.env, gitIdentity...) // the setup PR's commit
 	var out strings.Builder
 	in := &echoAnswers{out: &out, lines: []string{"", "", "", "", "y", "y", "", "", ""}}
 	if err := runSetupChecks(context.Background(), cfg, setupOptions{apply: true}, in, &out, report{tty: true}); err != nil {
