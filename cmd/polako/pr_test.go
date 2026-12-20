@@ -548,6 +548,60 @@ func TestChecksPromptTakesABranch(t *testing.T) {
 	}
 }
 
+// The conflicts prompt builds a missing worktree from origin/<branch> and
+// rebases straight after the fetch; the sentence reads the way it did before
+// prWorktreeHow existed (issue #1003).
+func TestConflictsPrompt(t *testing.T) {
+	t.Parallel()
+	p := conflictsPrompt(9, "issue-3")
+	for _, want := range []string{
+		"PR #9 (branch issue-3) has merge conflicts with the remote default branch. ",
+		"Locate the worktree for that branch via `git worktree list`; if none exists, " +
+			"create one as a sibling folder from origin/issue-3. Working in that worktree: fetch, " +
+			"then rebase the branch onto the remote default branch.",
+		"push with --force-with-lease",
+		"`gh pr comment 9 --body-file <file>`",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt is missing %q\ngot: %s", want, p)
+		}
+	}
+	if strings.Contains(p, "remote tip") {
+		t.Errorf("a conflicts run rebases; it has no remote tip step: %s", p)
+	}
+	if p := conflictsPrompt(9, "issue-%d"); !strings.Contains(p, "from origin/issue-%d.") {
+		t.Errorf("a %% in the branch name must reach the prompt as itself:\n%s", p)
+	}
+}
+
+// Every remediation prompt carries the one worktree sentence, so a wording
+// fix to it reaches them all (issue #1003). The literal is today's wording:
+// moving it into a helper must not change it.
+func TestEveryRemediationPromptSharesTheWorktreeSentence(t *testing.T) {
+	t.Parallel()
+	const checkedOut = "Locate the worktree for that branch via `git worktree list`; if none exists, " +
+		"create one as a sibling folder with that branch checked out. Working in that worktree: " +
+		"fetch, and make sure the branch is at its remote tip. Then "
+	if got := prWorktreeHow("issue-3", false) + "Then "; got != checkedOut {
+		t.Fatalf("prWorktreeHow changed its wording:\ngot:  %s\nwant: %s", got, checkedOut)
+	}
+	cfg := config{branchPrefix: "issue-", repo: "o/r"}
+	prompts := map[string]string{
+		"checks":     checksPrompt(9, "issue-3", []string{"test"}),
+		"review":     reviewPrompt(cfg, 3, 9),
+		"comment":    commentPrompt(cfg, 3, 9, []int64{11}),
+		"dependabot": dependabotFixPrompt(9, "issue-3", []string{"test"}),
+	}
+	for name, p := range prompts {
+		if !strings.Contains(p, checkedOut) {
+			t.Errorf("%s prompt is missing the shared worktree sentence:\n%s", name, p)
+		}
+	}
+	if p := conflictsPrompt(9, "issue-3"); !strings.Contains(p, prWorktreeHow("issue-3", true)) {
+		t.Errorf("conflicts prompt is missing the shared worktree sentence:\n%s", p)
+	}
+}
+
 // An issue's red PR still gets the fix run on its issue-N branch.
 func TestRemediateChecksOnAnIssueBranch(t *testing.T) {
 	t.Parallel()
