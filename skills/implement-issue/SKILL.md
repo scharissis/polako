@@ -807,7 +807,8 @@ don't post again, and stop.
         probe:` line. In a repo with Go, run `go -C <skill-dir> run ./edges
         -repo <worktree> -base <base>`, paths as in e below. It moves each
         boundary on a changed line by one and prints the flips the tests
-        pass; background it and poll, like the evals. Write
+        pass. Background it and poll, and edit nothing in `<worktree>`
+        until it ends: it reads each file once. Write
         `Edge probe: done` and each `survived` line into `## Review` as
         "pending": a test that fails on the flip, or "not fixed — <why
         that edge can't happen>", which `## Verification` lists. No Go, or
