@@ -197,6 +197,22 @@ func TestDesignDriftFollowsRenamesAcrossCommits(t *testing.T) {
 	}
 }
 
+func TestFollowRenames(t *testing.T) {
+	t.Parallel()
+	steps := []map[string]string{
+		{"a.go": "b.go", "x.go": "y.go", "y.go": "x.go", "p.go": "q.go"},
+		{"b.go": "c.go", "q.go": ""},
+		{"r.go": "p.go"},
+	}
+	got := followRenames(map[string]bool{"a.go": true, "x.go": true, "p.go": true, "z.go": true}, steps)
+	// a.go chains to c.go; a swap in one commit moves x.go once; p.go's chain
+	// ends at q.go's delete, though a later rename lands on p.go; z.go never moved.
+	want := map[string]string{"a.go": "c.go", "x.go": "y.go"}
+	if len(got) != len(want) || got["a.go"] != want["a.go"] || got["x.go"] != want["x.go"] {
+		t.Errorf("followRenames = %v, want %v", got, want)
+	}
+}
+
 // Through status: the drifted draft is stale with both reasons after
 // #871's, the moved-only one isn't, and -json carries drift on both.
 func TestDriftedDraftIsStale(t *testing.T) {

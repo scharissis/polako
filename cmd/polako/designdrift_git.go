@@ -115,12 +115,12 @@ func readDirectRenames(ctx context.Context, cfg config, base string) (renamed ma
 	return renamed, deleted, nil
 }
 
-// readRenameSteps is each commit's renames from base to HEAD, oldest first.
-// Each commit is judged on its own, so a delete in one and a look-alike add
-// in a later one never pair up.
+// readRenameSteps is each commit's renames and deletes from base to HEAD,
+// oldest first; a delete maps to "". Each commit is judged on its own, so a
+// delete in one and a look-alike add in a later one never pair up.
 func readRenameSteps(ctx context.Context, cfg config, base string) ([]map[string]string, error) {
 	out, err := git(ctx, cfg, "log", "--reverse", "--format=%x01", "-M90%", "-l0", "-z",
-		"--name-status", "--diff-filter=R", base+"..HEAD")
+		"--name-status", "--diff-filter=RD", base+"..HEAD")
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +134,9 @@ func readRenameSteps(ctx context.Context, cfg config, base string) ([]map[string
 		case strings.HasPrefix(t, "R") && i+2 < len(tok) && len(steps) > 0:
 			steps[len(steps)-1][tok[i+1]] = tok[i+2]
 			i += 2
+		case t == "D" && i+1 < len(tok) && len(steps) > 0:
+			steps[len(steps)-1][tok[i+1]] = ""
+			i++
 		}
 	}
 	return steps, nil
@@ -141,6 +144,7 @@ func readRenameSteps(ctx context.Context, cfg config, base string) ([]map[string
 
 // followRenames is where each path ends up after steps, for the paths some
 // step renamed. A step applies at once, so a swap in one commit is no chain.
+// A delete ends a chain: a later file under the same name is a new one.
 func followRenames(paths map[string]bool, steps []map[string]string) map[string]string {
 	cur := map[string]string{}
 	for p := range paths {
@@ -148,7 +152,11 @@ func followRenames(paths map[string]bool, steps []map[string]string) map[string]
 	}
 	for _, step := range steps {
 		for p, at := range cur {
-			if to, ok := step[at]; ok {
+			switch to, ok := step[at]; {
+			case !ok:
+			case to == "":
+				delete(cur, p)
+			default:
 				cur[p] = to
 			}
 		}
