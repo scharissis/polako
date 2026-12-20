@@ -37,8 +37,8 @@ func TestStatusShowsListingDetails(t *testing.T) {
 	for _, want := range []string{
 		"Ready      2 issues — #3 (opus, max), #5\n",
 		"Held back  1 issue — #13 (behind #3, #5; high)\n",
-		"Parked     2 issues — #9 (quiet 12d), #15, labelled needs-human\n",
-		"Proposed   1 issue — #12 (quiet 3d), labelled proposed\n",
+		"Parked     2 issues — #9 (quiet 12d), #15\n",
+		"Proposed   1 issue — #12 (quiet 3d)\n",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
@@ -94,7 +94,7 @@ func TestStatusGatedProposalShowsItsAge(t *testing.T) {
 	}
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if want := "1 issue — #8 (quiet 5d), labelled proposed"; !strings.Contains(out.String(), want) {
+	if want := "1 issue — #8 (quiet 5d)"; !strings.Contains(out.String(), want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
 	}
 }
@@ -107,10 +107,10 @@ func TestParkedRowPutsTheReasonBeforeTheAge(t *testing.T) {
 		idle:    map[int]time.Duration{9: 12 * 24 * time.Hour},
 		runData: statusRunData{parkReasons: map[int]string{9: "budget"}},
 	}
-	for _, p := range queuePairs(snap) {
-		if p[0] == "parked" {
-			if want := "1 issue — #9 (budget, quiet 12d), labelled needs-human"; p[1] != want {
-				t.Errorf("parked row = %q, want %q", p[1], want)
+	for _, r := range queueRows(snap) {
+		if r.label == "parked" {
+			if want := "1 issue — #9 (budget, quiet 12d)"; r.value != want {
+				t.Errorf("parked row = %q, want %q", r.value, want)
 			}
 			return
 		}

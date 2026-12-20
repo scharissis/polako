@@ -105,7 +105,7 @@ func callLiterals(call *ast.CallExpr) []*ast.BasicLit {
 		return nil
 	}
 	switch name {
-	case "printPairs", "printPairsWith":
+	case "printPairs":
 		return []*ast.BasicLit{leftLiteral(arg(2))}
 	case "printTable", "printTableWith":
 		out := []*ast.BasicLit{leftLiteral(arg(2))}

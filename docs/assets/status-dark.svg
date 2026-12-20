@@ -1,22 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-label="Terminal: polako status">
+<svg xmlns="http://www.w3.org/2000/svg" width="909" height="430" viewBox="0 0 909 430" role="img" aria-label="Terminal: polako status">
 <style>
 text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px;fill:#c9d1d9;white-space:pre}
 .b{font-weight:700;fill:#f0f6fc}.d{fill:#7d8590}.r{fill:#ff7b72}.g{fill:#3fb950}.y{fill:#e3b341}.c{fill:#39c5cf}.p{fill:#7d8590}
 .t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px;fill:#7d8590}
 </style>
-<rect x=".5" y=".5" width="1119" height="429" rx="10" fill="#0d1117" stroke="#30363d"/>
-<path d="M.5 10.5a10 10 0 0 1 10-10h1099a10 10 0 0 1 10 10v25.5h-1119z" fill="#161b22"/>
-<line x1=".5" y1="36" x2="1119.5" y2="36" stroke="#30363d"/>
+<rect x=".5" y=".5" width="908" height="429" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M.5 10.5a10 10 0 0 1 10-10h888a10 10 0 0 1 10 10v25.5h-908z" fill="#161b22"/>
+<line x1=".5" y1="36" x2="908.5" y2="36" stroke="#30363d"/>
 <circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
-<text class="t" x="560" y="22" text-anchor="middle">your-repo</text>
+<text class="t" x="454" y="22" text-anchor="middle">your-repo</text>
 <text x="20" y="65" xml:space="preserve"><tspan class="p">$</tspan> polako status</text>
 <text x="20" y="85" xml:space="preserve"><tspan class="b">you/your-repo</tspan></text>
 <text x="20" y="105" xml:space="preserve">  Ready         3 issues — #14 Retry webhook sends on 5xx, #19 Paginate search, #23 Rate-limit login</text>
 <text x="20" y="125" xml:space="preserve">  Held back     1 issue — #31 Lock out after 5 tries (behind #23)</text>
 <text x="20" y="145" xml:space="preserve">  Awaiting you  1 issue — #9 Dark mode (quiet 26h)</text>
-<text x="20" y="165" xml:space="preserve">  <tspan class="y">Parked      </tspan>  1 issue — #5 Cache avatars, labelled needs-human</text>
-<text x="20" y="185" xml:space="preserve">  <tspan class="y">Proposed    </tspan>  <tspan class="y">2 issues — #27 Split config.go, #28 Drop Go 1.22, labelled proposed</tspan></text>
-<text x="20" y="205" xml:space="preserve">  Next          #14 Retry webhook sends on 5xx — its branch already has PR #61, so it would wait on that rather than run the skill again</text>
+<text x="20" y="165" xml:space="preserve">  <tspan class="y">Parked      </tspan>  1 issue — #5 Cache avatars</text>
+<text x="20" y="185" xml:space="preserve">  <tspan class="y">Proposed    </tspan>  2 issues — #27 Split config.go, #28 Drop Go 1.22</text>
+<text x="20" y="205" xml:space="preserve">  Next          #14 — its branch already has PR #61, so it would wait on that rather than run the skill again</text>
 <text x="20" y="225" xml:space="preserve"></text>
 <text x="20" y="245" xml:space="preserve"><tspan class="b">Open PRs on issue branches</tspan></text>
 <text x="20" y="265" xml:space="preserve">  <tspan class="d">PR </tspan>  <tspan class="d">Branch  </tspan>  <tspan class="d">Issue</tspan>  <tspan class="d">Mergeable</tspan>  <tspan class="d">Checks   </tspan>  <tspan class="d">Review</tspan>  <tspan class="d">URL</tspan></text>

@@ -1,18 +1,8 @@
 package main
 
-// `status`'s view of design requests: the row and the needs-you clauses.
+// `status`'s view of design requests: the needs-you clauses.
 
 import "fmt"
-
-// designLine is the `design` row: how many, which, and the label that keeps
-// them out of the queue.
-func designLine(design []designInfo) string {
-	nums := make([]int, len(design))
-	for i, d := range design {
-		nums[i] = d.number
-	}
-	return fmt.Sprintf("%s — %s, labelled %s", plural(len(nums), "issue"), issueRefs(nums), designLabel)
-}
 
 // designClauses is one needs-you clause per design request. A drain never
 // starts one, so a fresh request is the operator's to start; one a design run

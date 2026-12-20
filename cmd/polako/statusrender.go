@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
@@ -23,18 +24,37 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 		fmt.Fprintf(w, "%s\n", note)
 	}
 	text := newStatusText(rpt, snap)
-	printPairsWith(w, rpt, "", sentencePairs(queuePairs(snap)), text.refs)
+	printQueueRows(w, rpt, text, queueRows(snap))
 	printStatusPRs(w, rpt, text, snap)
 	printDependabotPRs(w, rpt, text, snap.dependabot)
 	printPlanDocs(w, rpt, snap.plans)
-	if line := lastShiftLine(snap.runData.lastShift); line != "" {
-		fmt.Fprintf(w, "%s\n", line)
-	}
-	if line := statusPlanLine(snap); line != "" {
-		fmt.Fprintf(w, "%s\n", line)
-	}
+	printLocalRows(w, rpt, snap)
 	if block := formatNeedsYouText(needsYouParts(snap), text); block != "" {
 		fmt.Fprintf(w, "\n%s\n", block)
+	}
+}
+
+// printLocalRows is what this machine adds to GitHub's picture: the last
+// shift it ran here and the plan's usage. Set apart and aligned, so neither
+// reads as a note under the design docs table. Not through rpt.cell: "0
+// parked" is a count, not a park to look at.
+func printLocalRows(w io.Writer, rpt report, snap statusSnapshot) {
+	var rows [][2]string
+	if ls := snap.runData.lastShift; ls != nil {
+		rows = append(rows, [2]string{"Last shift here", lastShiftLine(rpt, ls)})
+	}
+	if snap.usage != nil {
+		if s := usageSummary(*snap.usage); s != "" {
+			rows = append(rows, [2]string{"Usage", sentence(s)})
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	fmt.Fprintln(w)
+	width := pairWidth(rows)
+	for _, r := range rows {
+		fmt.Fprintf(w, "%-*s  %s\n", width, r[0], r[1])
 	}
 }
 
@@ -72,77 +92,115 @@ func statusScope(cfg config, source string) string {
 	return " — " + strings.Join(parts, ", ")
 }
 
-func queuePairs(snap statusSnapshot) [][2]string {
+// queueRows is the queue block. A row's label already says which hold it is,
+// so no row repeats the label that holds it; the needs-you ask that lifts it
+// names the label.
+func queueRows(snap statusSnapshot) []statusRow {
 	q := snap.queues
+	next := statusRow{label: "next", value: nextLine(snap), short: func(int) string { return nextLine(snap) }}
 	if len(q.open()) == 0 && !snap.gate.open() {
-		return [][2]string{
-			{"queue", "nothing open — a shift starting now would find the backlog cleared"},
-			{"next", nextLine(snap)},
+		return []statusRow{
+			{label: "queue", value: "nothing open — a shift starting now would find the backlog cleared"},
+			next,
 		}
 	}
-	pairs := [][2]string{{"ready", queueLine(q) + snap.runData.readySuffix(q.ready, snap.prs)}}
+	rows := []statusRow{{label: "ready", value: "no issue is workable right now"}}
+	if len(q.ready) > 0 {
+		refs := make([]rowRef, len(q.ready))
+		for i, n := range q.ready {
+			refs[i] = rowRef{n: n, note: q.policyNote(n)}
+		}
+		rows[0] = issuesRow("ready", refs, snap.runData.readySuffix(q.ready, snap.prs))
+	}
 	if len(q.heldBack) > 0 {
-		pairs = append(pairs, [2]string{"held back", heldBackLine(q)})
+		refs := make([]rowRef, len(q.heldBack))
+		for i, h := range q.heldBack {
+			refs[i] = rowRef{n: h.number, note: heldBackNote(q, h)}
+		}
+		rows = append(rows, issuesRow("held back", refs, ""))
 	}
 	if len(q.blocked) > 0 {
-		pairs = append(pairs, [2]string{"awaiting you",
-			fmt.Sprintf("%s — %s", plural(len(q.blocked), "issue"), annotatedRefs(q.blocked, snap.quietNote))})
+		refs := make([]rowRef, len(q.blocked))
+		for i, n := range q.blocked {
+			d, ok := snap.quiet[n]
+			refs[i] = rowRef{n: n, quiet: d, hasQuiet: ok}
+		}
+		rows = append(rows, issuesRow("awaiting you", refs, ""))
 	}
 	if len(q.parked) > 0 {
-		pairs = append(pairs, [2]string{"parked",
-			fmt.Sprintf("%s — %s, labelled %s", plural(len(q.parked), "issue"),
-				annotatedRefs(q.parked, snap.runData.parkReason, snap.idleNote), needsHumanLabel)})
+		refs := make([]rowRef, len(q.parked))
+		for i, n := range q.parked {
+			d, ok := snap.idle[n]
+			refs[i] = rowRef{n: n, note: snap.runData.parkReason(n), quiet: d, hasQuiet: ok}
+		}
+		rows = append(rows, issuesRow("parked", refs, ""))
 	}
 	// The curation gate and the containers, said here rather than left to be
 	// inferred from an issue's absence: a batch of proposals nobody has looked at
 	// is exactly the thing a snapshot exists to surface.
 	if len(q.proposed) > 0 {
-		pairs = append(pairs, [2]string{"proposed",
-			fmt.Sprintf("%s — %s, labelled %s", plural(len(q.proposed), "issue"),
-				annotatedRefs(q.proposed, snap.idleNote), proposedLabel)})
+		refs := make([]rowRef, len(q.proposed))
+		for i, n := range q.proposed {
+			d, ok := snap.idle[n]
+			refs[i] = rowRef{n: n, quiet: d, hasQuiet: ok}
+		}
+		rows = append(rows, issuesRow("proposed", refs, ""))
 	}
 	if len(q.design) > 0 {
-		pairs = append(pairs, [2]string{"design", designLine(q.design)})
+		refs := make([]rowRef, len(q.design))
+		for i, d := range q.design {
+			refs[i] = rowRef{n: d.number}
+		}
+		rows = append(rows, issuesRow("design", refs, ""))
 	}
 	if len(q.taken) > 0 {
-		pairs = append(pairs, [2]string{"taken",
-			fmt.Sprintf("%s — %s", plural(len(q.taken), "issue"), takenRefs(q.taken))})
+		refs := make([]rowRef, len(q.taken))
+		for i, t := range q.taken {
+			refs[i] = rowRef{n: t.number, note: takenNote(t)}
+		}
+		rows = append(rows, issuesRow("taken", refs, ""))
 	}
 	if len(q.containers) > 0 {
-		pairs = append(pairs, [2]string{"containers",
-			fmt.Sprintf("%s — %s", plural(len(q.containers), "issue"), containerRefs(q.containers))})
+		refs := make([]rowRef, len(q.containers))
+		for i, c := range q.containers {
+			refs[i] = rowRef{n: c.number, note: containerNote(c)}
+		}
+		rows = append(rows, issuesRow("containers", refs, ""))
 	}
 	if len(snap.gate.outside) > 0 {
-		pairs = append(pairs, [2]string{"outside the gate", outsideGateLine(snap.gate.outside)})
+		rows = append(rows, statusRow{label: "outside the gate", value: outsideGateLine(snap.gate.outside)})
 	}
 	// Last, because it is the answer the rest of the table is context for.
-	pairs = append(pairs, [2]string{"next", nextLine(snap)})
-	return pairs
+	return append(rows, next)
 }
 
-// containerRefs renders each container with its sub-issue rollup, so the
-// containers row tells a finished epic — every child closed — from one still in
-// progress, and a finished one polako will close on its next pass from one a
-// human has held open with needs-human or proposed.
+// containerRefs renders each container with its sub-issue rollup.
 func containerRefs(containers []containerInfo) string {
 	refs := make([]string, len(containers))
 	for i, c := range containers {
-		if c.closed {
-			// Already closed — not a thing left for a shift or a human to
-			// close, so none of the finished/held wording below applies.
-			refs[i] = fmt.Sprintf("#%d (closed)", c.number)
-			continue
-		}
-		ref := fmt.Sprintf("#%d (%d/%d closed", c.number, c.completed, c.total)
-		switch {
-		case c.finished() && c.held:
-			ref += " — yours to close"
-		case c.finished():
-			ref += " — the next shift closes it"
-		}
-		refs[i] = ref + ")"
+		refs[i] = fmt.Sprintf("#%d (%s)", c.number, containerNote(c))
 	}
 	return strings.Join(refs, ", ")
+}
+
+// containerNote is a container's rollup, so a row tells a finished epic —
+// every child closed — from one still in progress, and a finished one polako
+// will close on its next pass from one a human has held open with
+// needs-human or proposed.
+func containerNote(c containerInfo) string {
+	if c.closed {
+		// Already closed — not a thing left for a shift or a human to
+		// close, so none of the finished/held wording below applies.
+		return "closed"
+	}
+	note := fmt.Sprintf("%d/%d closed", c.completed, c.total)
+	switch {
+	case c.finished() && c.held:
+		note += " — yours to close"
+	case c.finished():
+		note += " — the next shift closes it"
+	}
+	return note
 }
 
 // nextLine says what a drain starting now would do first. The cases are the
@@ -323,6 +381,19 @@ type needsYouAsk struct {
 	// cmds are whole shell lines, each runnable as printed, in the order
 	// they're meant to run.
 	cmds []string
+	// issues are the issues an ask built by issuesAsk names, and list is its
+	// say with them swapped for a count. The text report prints list with
+	// the issues under it, one per line, when say won't fit statusWidth.
+	issues []int
+	list   string
+}
+
+// issuesAsk is an ask naming issues between before and after: "curate " and
+// " (drop proposed to queue them)". Not a format string, since after can
+// carry a label, and a label can carry a %.
+func issuesAsk(before string, issues []int, after string) needsYouAsk {
+	return needsYouAsk{say: before + issueRefs(issues) + after, issues: issues,
+		list: before + plural(len(issues), "issue") + after}
 }
 
 // flat is the ask as one line, for -json's needs_you array: the sentence,
@@ -371,6 +442,8 @@ func formatNeedsYou(asks []needsYouAsk, rpt report) string {
 // terminal gets → for the bullet, the mark the shift's own "your turn"
 // lines use; a pipe keeps "-". Each ask's words get their titles and
 // sentence case here; its commands are never touched, so they still paste.
+// An ask naming more issues than one line holds with their titles lists
+// them under it instead (needsYouList).
 func formatNeedsYouText(asks []needsYouAsk, text statusText) string {
 	if len(asks) == 0 {
 		return ""
@@ -383,15 +456,45 @@ func formatNeedsYouText(asks []needsYouAsk, text statusText) string {
 	var b strings.Builder
 	b.WriteString(rpt.bold("Needs you"))
 	for _, a := range asks {
-		b.WriteString("\n  " + bullet + " " + text.refs(sentence(a.say)))
-		if len(a.cmds) > 0 {
-			b.WriteString(":")
+		say := sentence(a.say)
+		if len(a.issues) > 1 && text.width("  - "+say+":") > statusWidth {
+			b.WriteString("\n  " + bullet + " " + text.refs(sentence(a.list)) + ":")
+			needsYouList(&b, text, a.issues)
+		} else {
+			b.WriteString("\n  " + bullet + " " + text.refs(say))
+			if len(a.cmds) > 0 {
+				b.WriteString(":")
+			}
 		}
 		for _, c := range a.cmds {
 			b.WriteString("\n      " + rpt.command(c))
 		}
 	}
 	return b.String()
+}
+
+// needsYouListed caps how many issues an ask lists one per line. A plan run
+// can file thirty; the rest are named by number on one closing line.
+const needsYouListed = 10
+
+// needsYouList writes an ask's issues, one per line with its title, at the
+// commands' indent.
+func needsYouList(b *strings.Builder, text statusText, issues []int) {
+	shown, rest := issues, []int(nil)
+	if len(issues) > needsYouListed {
+		shown, rest = issues[:needsYouListed-1], issues[needsYouListed-1:]
+	}
+	for _, n := range shown {
+		b.WriteString("\n      " + text.listed(n, 6))
+	}
+	if len(rest) == 0 {
+		return
+	}
+	more := fmt.Sprintf("and %d more", len(rest))
+	if ranges := more + ": " + issueRanges(rest); utf8.RuneCountInString("      "+ranges) <= statusWidth {
+		more = ranges
+	}
+	b.WriteString("\n      " + text.numbers(more))
 }
 
 // parkNeedsYouClause is the short "why it parked" phrase the needs-you line
@@ -435,7 +538,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	}
 	slices.Sort(reply)
 	if len(reply) > 0 {
-		parts = append(parts, needsYouAsk{say: "reply on " + issueRefs(reply)})
+		parts = append(parts, issuesAsk("reply on ", reply, ""))
 	}
 	var mergeable, stuck, byHand []string
 	for _, p := range snap.prs {
@@ -506,8 +609,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 		}
 	}
 	if len(undecided) > 0 {
-		parts = append(parts, needsYouAsk{say: fmt.Sprintf("decide what to do about %s (drop %s to requeue)",
-			issueRefs(undecided), needsHumanLabel)})
+		parts = append(parts, issuesAsk("decide what to do about ", undecided, " (drop "+needsHumanLabel+" to requeue)"))
 	}
 	parts = append(parts, perIssue...)
 	// Curation is a person's job by construction — nothing else takes the label
@@ -524,8 +626,8 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 		}
 	}
 	if len(heldEpics) > 0 {
-		parts = append(parts, needsYouAsk{say: fmt.Sprintf("close %s (every sub-issue closed; held open by %s or %s)",
-			issueRefs(heldEpics), needsHumanLabel, proposedLabel)})
+		parts = append(parts, issuesAsk("close ", heldEpics,
+			" (every sub-issue closed; held open by "+needsHumanLabel+" or "+proposedLabel+")"))
 	}
 	return append(parts, planDocClauses(snap.plans)...)
 }

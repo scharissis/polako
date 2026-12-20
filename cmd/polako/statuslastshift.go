@@ -197,11 +197,12 @@ func shiftHint(id, dir string) string {
 	return hint
 }
 
-// lastShiftLine renders the line. The span takes medianDur's minute
-// resolution, since seconds on a multi-hour shift are noise. The hint names
-// the id rather than `-shift last`: without -repo, stats' "last" is the newest
-// shift across every repository, which need not be this one.
-func lastShiftLine(ls *lastShift) string {
+// lastShiftLine is the Last shift here row: what the shift did, then the
+// stats command that opens it, styled as one. The span takes medianDur's
+// minute resolution, since seconds on a multi-hour shift are noise. The hint
+// names the id rather than `-shift last`: without -repo, stats' "last" is the
+// newest shift across every repository, which need not be this one.
+func lastShiftLine(rpt report, ls *lastShift) string {
 	if ls == nil {
 		return ""
 	}
@@ -217,8 +218,8 @@ func lastShiftLine(ls *lastShift) string {
 	if len(ls.models) > 0 {
 		on = ", on " + andList(ls.models)
 	}
-	return fmt.Sprintf("last shift here: %s — %d merged, %d parked, %s%s — %s",
-		when, ls.merged, ls.parked, usd(ls.cost), on, ls.hint)
+	return fmt.Sprintf("%s — %d merged, %d parked, %s%s — %s",
+		when, ls.merged, ls.parked, usd(ls.cost), on, rpt.command(ls.hint))
 }
 
 // statusDocLastShift is last_shift in `status -json`. Started is RFC 3339 in

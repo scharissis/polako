@@ -127,11 +127,11 @@ func curateClauses(snap statusSnapshot) []needsYouAsk {
 	}
 	var parts []needsYouAsk
 	if len(gated) > 0 {
-		parts = append(parts, needsYouAsk{say: fmt.Sprintf("curate %s (drop %s to queue them)", issueRefs(gated), proposedLabel)})
+		parts = append(parts, issuesAsk("curate ", gated, " (drop "+proposedLabel+" to queue them)"))
 	}
 	if len(snap.gate.ungatedProposed) > 0 {
-		parts = append(parts, needsYouAsk{say: fmt.Sprintf("curate %s (drop %s, add %s)",
-			issueRefs(snap.gate.ungatedProposed), proposedLabel, snap.gate.label)})
+		parts = append(parts, issuesAsk("curate ", snap.gate.ungatedProposed,
+			" (drop "+proposedLabel+", add "+snap.gate.label+")"))
 	}
 	return parts
 }

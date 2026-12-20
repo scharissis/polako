@@ -39,8 +39,10 @@ func TestStatusNamesIssuesByTitle(t *testing.T) {
 	for _, want := range []string{
 		"Ready         1 issue — #14 Retry webhook sends on 5xx\n",
 		"Awaiting you  1 issue — #7 Dark mode\n",
-		"Parked        1 issue — #9 Cache avatars, labelled needs-human\n",
-		"Next          #14 Retry webhook sends on 5xx — its branch already has PR #61",
+		"Parked        1 issue — #9 Cache avatars\n",
+		// The title would carry this row past statusWidth, and the Ready
+		// row above already names it.
+		"Next          #14 — its branch already has PR #61",
 		"  - Reply on #7 Dark mode\n",
 		"  - Review and merge PR #61\n",
 		"  - Decide what to do about #9 Cache avatars (drop needs-human to requeue)",
@@ -128,7 +130,7 @@ func TestGatedStatusTitlesWhatReachesPastTheGate(t *testing.T) {
 	}
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	for _, want := range []string{"#1 In the gate", "#14 A proposal", "#15 A design, labelled design"} {
+	for _, want := range []string{"#1 In the gate", "#14 A proposal", "#15 A design\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
 		}

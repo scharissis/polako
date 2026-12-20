@@ -17,10 +17,13 @@ import (
 const titleMax = 50
 
 // cleanTitle makes a title safe and short for one terminal line.
-func cleanTitle(s string) string {
-	out := []rune(safeTitle(s))
-	if len(out) > titleMax {
-		out = append([]rune(strings.TrimRight(string(out[:titleMax-1]), " ")), '…')
+func cleanTitle(s string) string { return cutTitle(safeTitle(s), titleMax) }
+
+// cutTitle cuts an already safe title to max characters, "…" included.
+func cutTitle(s string, max int) string {
+	out := []rune(s)
+	if len(out) > max {
+		out = append([]rune(strings.TrimRight(string(out[:max-1]), " ")), '…')
 	}
 	return string(out)
 }

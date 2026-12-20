@@ -15,9 +15,9 @@ import (
 )
 
 // statusText decorates the text report. titles are the open issues' titles,
-// already cleanTitle'd by the listing; issues and prs are the URLs GitHub
-// gave for each, by number — its own, so the host is right on an Enterprise
-// server too, and nothing here guesses one.
+// safeTitle'd by the listing and cut here to fit; issues and prs are the URLs
+// GitHub gave for each, by number — its own, so the host is right on an
+// Enterprise server too, and nothing here guesses one.
 type statusText struct {
 	rpt    report
 	titles map[int]string
@@ -39,11 +39,32 @@ func newStatusText(rpt report, snap statusSnapshot) statusText {
 
 var issueRefPattern = regexp.MustCompile(`#[0-9]+`)
 
+// statusWidth is the widest a queue row or a needs-you line may run once
+// titles are in. Past it a row drops its titles and an ask lists its issues
+// one per line, so a batch of twenty proposals reads as one short row and a
+// list, not one line that wraps a dozen times. 120 keeps a three-title ready
+// row whole; the tables run about as wide with their URL column.
+const statusWidth = 120
+
 // refs puts the title after each #N naming an open issue, and with links on
 // makes it and each known PR number a link. Issue and PR numbers share one
 // sequence on GitHub, so the two maps never claim the same number. One pass
 // over s, so a title holding "#5" is never decorated again.
-func (t statusText) refs(s string) string {
+func (t statusText) refs(s string) string { return t.decorate(s, true) }
+
+// numbers is refs without the titles: for a row or a line that names more
+// issues than their titles leave room for.
+func (t statusText) numbers(s string) string { return t.decorate(s, false) }
+
+// width is how many columns s takes once refs has added its titles, before
+// any colour or link, which take none.
+func (t statusText) width(s string) int {
+	plain := t
+	plain.rpt = report{}
+	return utf8.RuneCountInString(plain.refs(s))
+}
+
+func (t statusText) decorate(s string, titles bool) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range issueRefPattern.FindAllStringIndex(s, -1) {
@@ -56,8 +77,8 @@ func (t statusText) refs(s string) string {
 		switch {
 		case isIssue:
 			b.WriteString(t.link(t.issues[n], ref))
-			if title != "" && !inPhrase(s, m[0], m[1]) {
-				b.WriteString(" " + title)
+			if titles && title != "" && !inPhrase(s, m[0], m[1]) {
+				b.WriteString(" " + cutTitle(title, titleMax))
 			}
 		case isPR:
 			b.WriteString(t.link(url, ref))
@@ -78,6 +99,17 @@ func inPhrase(s string, start, end int) bool {
 	before := s[:start]
 	return strings.HasPrefix(s[end:], "'") || strings.HasPrefix(s[end:], "–") ||
 		strings.HasSuffix(before, "–") || strings.Count(before, "(") > strings.Count(before, ")")
+}
+
+// listed is issue n on a line of its own at indent: its number, linked,
+// and as much of its title as the rest of statusWidth holds.
+func (t statusText) listed(n, indent int) string {
+	ref := "#" + strconv.Itoa(n)
+	line := t.link(t.issues[n], ref)
+	if title := t.titles[n]; title != "" {
+		line += " " + cutTitle(title, statusWidth-indent-len(ref)-1)
+	}
+	return line
 }
 
 func (t statusText) link(url, text string) string {
@@ -103,15 +135,6 @@ func sentence(s string) string {
 }
 
 var typedWord = regexp.MustCompile(`/|^(gh|git|polako|claude)\b|^[a-z]+-[0-9]+\b`)
-
-// sentencePairs is pairs with both halves in sentence case.
-func sentencePairs(pairs [][2]string) [][2]string {
-	out := make([][2]string, len(pairs))
-	for i, p := range pairs {
-		out[i] = [2]string{sentence(p[0]), sentence(p[1])}
-	}
-	return out
-}
 
 // checksMark is the mark a PR row's checks cell carries on a terminal.
 func checksMark(checks string) string {

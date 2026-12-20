@@ -6,9 +6,7 @@ package main
 // labels will make its run cost. Labels and a timestamp only — no issue text.
 
 import (
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -32,23 +30,6 @@ func idleSpans(q issueQueues, now time.Time) map[int]time.Duration {
 	return idle
 }
 
-// idleNote is one issue's "quiet 12d", or "" with no span to show.
-func (snap statusSnapshot) idleNote(n int) string {
-	if d, ok := snap.idle[n]; ok {
-		return "quiet " + dur(d)
-	}
-	return ""
-}
-
-// quietNote is idleNote's awaiting-you twin: the thread's silence, from its
-// newest comment, rather than the listing's updatedAt.
-func (snap statusSnapshot) quietNote(n int) string {
-	if d, ok := snap.quiet[n]; ok {
-		return "quiet " + dur(d)
-	}
-	return ""
-}
-
 // policyNote is one issue's own model:/effort: labels as `status` shows them
 // — "opus, high" — or "" when neither family resolved. A malformed or doubled
 // label resolves to nothing (parseLabelPolicy), so it shows nothing here
@@ -68,52 +49,16 @@ func (q issueQueues) policyNote(n int) string {
 	return strings.Join(parts, ", ")
 }
 
-// annotatedRefs is issueRefs with each issue's non-empty notes in brackets
-// after it: `#9 (budget, quiet 12d)`.
-func annotatedRefs(numbers []int, notes ...func(int) string) string {
-	refs := make([]string, len(numbers))
-	for i, n := range numbers {
-		refs[i] = annotatedRef(n, notes...)
+// heldBackNote is one held-back issue's brackets: "behind #23; max", the
+// wording heldBackRefs (work.go) uses plus the issue's labels. A semicolon,
+// not a comma, before the labels: the blocker list is itself
+// comma-separated, and `behind #3, #4, high` reads as three.
+func heldBackNote(q issueQueues, h heldBackInfo) string {
+	note := "behind " + issueRefs(h.blockers)
+	if policy := q.policyNote(h.number); policy != "" {
+		note += "; " + policy
 	}
-	return strings.Join(refs, ", ")
-}
-
-func annotatedRef(n int, notes ...func(int) string) string {
-	var parts []string
-	for _, note := range notes {
-		if s := note(n); s != "" {
-			parts = append(parts, s)
-		}
-	}
-	ref := "#" + strconv.Itoa(n)
-	if len(parts) > 0 {
-		ref += " (" + strings.Join(parts, ", ") + ")"
-	}
-	return ref
-}
-
-func queueLine(q issueQueues) string {
-	if len(q.ready) == 0 {
-		return "no issue is workable right now"
-	}
-	return fmt.Sprintf("%s — %s", plural(len(q.ready), "issue"), annotatedRefs(q.ready, q.policyNote))
-}
-
-// heldBackLine renders the held-back row: every otherwise-ready issue this
-// pass put down for an open blockedBy dependency, and what's holding each
-// one — the same wording heldBackRefs (work.go) uses, plus each issue's
-// labels. A semicolon, not a comma, before the labels: the blocker list is
-// itself comma-separated, and `behind #3, #4, high` reads as three.
-func heldBackLine(q issueQueues) string {
-	refs := make([]string, len(q.heldBack))
-	for i, h := range q.heldBack {
-		note := "behind " + issueRefs(h.blockers)
-		if policy := q.policyNote(h.number); policy != "" {
-			note += "; " + policy
-		}
-		refs[i] = fmt.Sprintf("#%d (%s)", h.number, note)
-	}
-	return fmt.Sprintf("%s — %s", plural(len(q.heldBack), "issue"), strings.Join(refs, ", "))
+	return note
 }
 
 // statusDocDetail is one issue's entry in `status -json`'s queue.details: the

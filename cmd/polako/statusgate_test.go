@@ -105,7 +105,7 @@ func TestGatedStatusKeepsProposalsAndOutsideIssues(t *testing.T) {
 	renderStatus(&out, report{}, cfg, snap)
 	printed := out.String()
 	for _, want := range []string{
-		"Proposed          3 issues — #6, #7, #14, labelled proposed",
+		"Proposed          3 issues — #6, #7, #14\n",
 		"Outside the gate  2 issues — #3, #13",
 		"  - Curate #6 (drop proposed to queue them)\n  - Curate #7, #14 (drop proposed, add ready)",
 	} {
