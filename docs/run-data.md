@@ -308,7 +308,7 @@ file, and `-since` can't separate them. So every shift stamps its records
 with a random id, once at startup:
 
 ```
-  shift     7f3a91c4 — polako stats -shift 7f3a91c4
+  Shift     7f3a91c4 — polako stats -shift 7f3a91c4
 ```
 
 Nothing else reads that id back. Two questions it makes exact:
