@@ -29,9 +29,8 @@ func TestWriteUpdateRealRun(t *testing.T) {
 	want := "polako 0.52.0 is the newest release\n" +
 		"\n" +
 		"Plugin  updated 0.51.0 → 0.52.0\n" +
-		"Binary  updated 0.51.0 → 0.52.0 with go install\n" +
+		"Binary  updated 0.51.0 → 0.52.0\n" +
 		"\n" +
-		"Next: restart Claude Code, or run /reload-plugins, to load the new plugin\n" +
 		"What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
@@ -75,9 +74,8 @@ func TestWriteUpdateShowsProgressOnATerminal(t *testing.T) {
 	}
 	got := out.String()
 	for _, want := range []string{
-		"Binary  updating to 0.52.0 with go install…\x1b[0m\r\x1b[2K",
-		"\x1b[32m✓\x1b[0m Binary  updated 0.51.0 → 0.52.0 with go install\n",
-		"\x1b[36m→\x1b[0m Next: restart Claude Code",
+		"Binary  updating to 0.52.0…\x1b[0m\r\x1b[2K",
+		"\x1b[32m✓\x1b[0m Binary  updated 0.51.0 → 0.52.0\n",
 		"\n  What's new since 0.51.0: ",
 	} {
 		if !strings.Contains(got, want) {
@@ -134,7 +132,7 @@ func TestWriteUpdateStopsAtTheFirstFailure(t *testing.T) {
 	if len(ran) != 1 || ran[0] != "Plugin" {
 		t.Errorf("ran %v, want the plugin alone", ran)
 	}
-	if strings.Contains(out.String(), "Binary") || strings.Contains(out.String(), "Next") {
+	if strings.Contains(out.String(), "Binary") || strings.Contains(out.String(), "What's new") {
 		t.Errorf("printed past the failure:\n%s", out.String())
 	}
 }

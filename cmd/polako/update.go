@@ -560,7 +560,7 @@ func pluginHalf(p pluginPlan, published string) updateHalf {
 			h.sev, h.text, h.current = sevSuccess, p.version+", up to date", true
 			return h
 		}
-		h.moving(p.version, published, "", "")
+		h.moving(p.version, published)
 		h.detail = []string{
 			"claude plugin marketplace update " + p.marketplace,
 			fmt.Sprintf("claude plugin update %s --scope %s", p.id, p.scope),
@@ -582,7 +582,7 @@ func binaryHalf(ctx context.Context, cfg config, b binaryPlan, published string)
 			h.sev, h.text, h.current = sevSuccess, b.current+", up to date", true
 			return h
 		}
-		h.moving(b.current, published, " with go install", " with go install")
+		h.moving(b.current, published)
 		h.detail = []string{goInstall}
 		if warn := goInstallWarning(ctx, cfg, b.exe); warn != "" {
 			h.detail = append(h.detail, warn)
@@ -593,7 +593,7 @@ func binaryHalf(ctx context.Context, cfg config, b binaryPlan, published string)
 			h.sev, h.text, h.current = sevSuccess, b.current+", up to date", true
 			return h
 		}
-		h.moving(b.current, published, " from the release", " from the release, checksum verified")
+		h.moving(b.current, published)
 		h.detail = []string{fmt.Sprintf("Downloads %s, checks it against the release's checksums and swaps it in",
 			releaseAssetName(published))}
 	case tierVCS:

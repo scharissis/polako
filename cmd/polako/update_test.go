@@ -976,7 +976,6 @@ func TestRunUpdateEndToEndRunsThePlanWhenBehind(t *testing.T) {
 	for _, want := range []string{
 		"polako 0.24.0 is the newest release\n",
 		"Plugin  updated 0.23.0 → 0.24.0\n",
-		"Next: restart Claude Code, or run /reload-plugins, to load the new plugin\n",
 		"What's new since 0.23.0: " + changelogURL("0.24.0"),
 	} {
 		if !strings.Contains(out.String(), want) {

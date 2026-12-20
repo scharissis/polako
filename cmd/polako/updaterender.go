@@ -41,19 +41,18 @@ type updateHalf struct {
 // while it runs and once it ran. A copy newer than the release is moved back
 // rather than skipped — a reverted publish (docs/releasing.md) has to reach
 // the machines that took it — and has no what's-new to link, so no from.
-// doingHow and doneHow say how the binary moves; the plugin passes "".
-func (h *updateHalf) moving(current, published, doingHow, doneHow string) {
+func (h *updateHalf) moving(current, published string) {
 	h.sev, h.action, h.doneSev = sevWarning, true, sevSuccess
 	if newerRelease(current, published) {
 		h.text = fmt.Sprintf("%s, newer than the release, can move back to %s", current, published)
-		h.doing = "moving back to " + published + doingHow
-		h.doneText = fmt.Sprintf("moved back %s → %s%s", current, published, doneHow)
+		h.doing = "moving back to " + published
+		h.doneText = fmt.Sprintf("moved back %s → %s", current, published)
 		return
 	}
 	h.from = current
 	h.text = fmt.Sprintf("%s, can update to %s", current, published)
-	h.doing = "updating to " + published + doingHow
-	h.doneText = fmt.Sprintf("updated %s → %s%s", current, published, doneHow)
+	h.doing = "updating to " + published
+	h.doneText = fmt.Sprintf("updated %s → %s", current, published)
 }
 
 // newerRelease is whether a names a release strictly after b.
@@ -78,7 +77,6 @@ func writeUpdate(w io.Writer, rpt report, published string, check bool, halves [
 		return nil
 	}
 	fmt.Fprintf(w, "%s\n\n", rpt.bold(fmt.Sprintf("polako %s is the newest release", published)))
-	ran := map[string]bool{}
 	for _, h := range halves {
 		if !h.action || check {
 			writeUpdateRow(w, rpt, h.sev, h.name, h.text, h.detail)
@@ -97,10 +95,9 @@ func writeUpdate(w io.Writer, rpt report, published string, check bool, halves [
 		if err != nil {
 			return err
 		}
-		ran[h.name] = true
 		writeUpdateRow(w, rpt, h.doneSev, h.name, h.doneText, h.doneDetail)
 	}
-	if next := updateNext(halves, check, ran); next != "" {
+	if next := updateNext(halves, check); next != "" {
 		fmt.Fprintf(w, "\n%s\n", setupNextLine(rpt, "Next: "+next))
 	} else {
 		fmt.Fprintln(w)
@@ -143,14 +140,13 @@ func writeUpdateRow(w io.Writer, rpt report, sev severity, name, text string, de
 	}
 }
 
-// updateNext is the one thing left for you, or "". A real run that moved the
-// plugin needs Claude Code to load it; a check that found work needs the
-// real run; a missing plugin needs installing. Nothing else does: every
-// other row's fix sits under it already.
-func updateNext(halves []updateHalf, check bool, ran map[string]bool) string {
-	if ran["Plugin"] {
-		return "restart Claude Code, or run /reload-plugins, to load the new plugin"
-	}
+// updateNext is the one thing left for you, or "". A check that found work
+// needs the real run; a missing plugin needs installing. Nothing else does:
+// every other row's fix sits under it already. A real run that moved the
+// plugin needs nothing either: each polako run starts a fresh claude, which
+// loads the installed copy. Only a Claude Code session already open keeps
+// the old one, and docs/install.md says so rather than every run.
+func updateNext(halves []updateHalf, check bool) string {
 	if check {
 		var todo []string
 		for _, h := range halves {

@@ -64,19 +64,22 @@ plugin side resolves to:
 polako update
 ```
 
-It says what moved, then what's left for you:
+It says what moved, and links what changed since your version:
 
 <!-- polako:gen update -->
 ```
 polako 0.52.0 is the newest release
 
 Plugin  updated 0.51.0 → 0.52.0
-Binary  updated 0.51.0 → 0.52.0 with go install
+Binary  updated 0.51.0 → 0.52.0
 
-Next: restart Claude Code, or run /reload-plugins, to load the new plugin
 What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md
 ```
 <!-- /polako:gen -->
+
+Each polako run starts a fresh `claude`, so the next one loads the new
+plugin. A Claude Code session you already have open keeps the old one until
+`/reload-plugins` or a restart.
 
 Run it between shifts, not during one — `work` never updates itself, so
 there's no point mid-shift where swapping the binary or the plugin under it
