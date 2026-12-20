@@ -1,0 +1,65 @@
+package main
+
+// A word budget for each shipped SKILL.md — sizebudget_test.go's twin for the
+// skill half. implement-issue grew from 125 lines to over 11,000 words in four
+// months, and PRs that changed a SKILL.md needed a follow-up fix within 30
+// days 42% of the time, against 26% for the rest (issue #1015). Go files had a
+// budget that made growth a visible choice; skills had none.
+//
+// The budget is not a ceiling to aim at. Raising one is a one-line change on
+// purpose: the reviewer sees the number move and can ask whether the words
+// bought anything.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// skillWordBudget holds each skill's count the day this test landed plus about
+// 3%, rounded up to the next hundred. Words are strings.Fields over the whole
+// file, frontmatter included — the same count `wc -w` gives.
+var skillWordBudget = map[string]int{
+	"implement-issue": 12000,
+	"design-plan":     5100,
+	"review-health":   4400,
+	"plan-backlog":    3300,
+}
+
+func TestSkillsStayWithinWordBudget(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(repoRoot(), "skills")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("reading %s: %v", dir, err)
+	}
+	seen := map[string]bool{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, e.Name(), "SKILL.md")); err != nil {
+			continue
+		}
+		name := e.Name()
+		seen[name] = true
+		words := len(strings.Fields(readRepoFile(t, "skills", name, "SKILL.md")))
+		budget, ok := skillWordBudget[name]
+		if !ok {
+			t.Errorf("skills/%s/SKILL.md has no word budget. Add it to skillWordBudget at its count (%d words) plus a little headroom.",
+				name, words)
+			continue
+		}
+		if words > budget {
+			t.Errorf("skills/%s/SKILL.md is %d words, over its %d-word budget. Cut first what the binary or a test already enforces: "+
+				"a rule a check holds doesn't need prose to hold it too. Raise the budget only if the new words earn it, and say why in the PR.",
+				name, words, budget)
+		}
+	}
+	for name := range skillWordBudget {
+		if !seen[name] {
+			t.Errorf("skillWordBudget lists %q, which has no skills/%s/SKILL.md. Remove the stale entry.", name, name)
+		}
+	}
+}
