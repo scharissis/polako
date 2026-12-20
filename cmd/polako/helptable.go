@@ -27,7 +27,7 @@ var verbHelps = map[string]verbHelpSpec{
 		env: "POST_SUMMARY=1",
 		groups: []flagGroup{
 			{"Choosing issues", []string{"label"},
-				[]string{"once", "skip", "strict-order", "ungated", "dir"}},
+				[]string{"once", "skip", "strict-order", "ungated", "dependabot", "dir"}},
 			{"Models and cost", []string{"model", "max-session-cost"},
 				[]string{"effort", "remediation-model", "remediation-effort", "model-by-size", "effort-by-size",
 					"max-cost", "max-session-usage", "max-week-usage"}},

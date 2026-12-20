@@ -218,6 +218,10 @@ type config struct {
 	// also gates a review remediation's screenshot steps (reviewShoots). See
 	// issueRun and docs/security.md's evidence-ref section.
 	visualEvidence bool
+	// dependabot lets this shift run the Dependabot pass (dependabot_pass.go)
+	// once its queue empties. Only an off switch: the repo's own marked label
+	// decides whether there is a pass at all.
+	dependabot bool
 	// designRefresh is the draft a design run refreshes, design-plan's
 	// `$refresh` argument: issueRun appends it after the issue number. Set
 	// per issue by designPreflight and issueConfig, never by a flag directly.
@@ -535,6 +539,8 @@ func registerWorkFlags(fs *flag.FlagSet, cfg *config, w *workFlags, local *local
 		"resolve the next issue, print the claude invocation it would get, and exit without running or writing anything")
 	fs.BoolVar(&cfg.visualEvidence, "visual-evidence", true,
 		"let the skill, and a review remediation asked for them, publish before/after screenshots to the polako-evidence ref (false appends no-evidence to the skill invocation and drops the review prompt's screenshot steps)")
+	fs.BoolVar(&cfg.dependabot, "dependabot", true,
+		"once the queue empties, ask Dependabot to rebase its open PRs and wait on their checks, where polako setup turned that on (false skips it this shift)")
 	fs.Usage = verbUsageFunc(fs, "work")
 }
 

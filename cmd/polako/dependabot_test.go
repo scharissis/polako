@@ -2,9 +2,329 @@ package main
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
+
+// dependabotRepo is a pretend repo with one green Dependabot PR, the pass's
+// switch on or off.
+func dependabotRepo(on bool, pr *fakePR) *ghState {
+	st := &ghState{PRs: map[string]*fakePR{"dependabot/github_actions/x": pr}}
+	if on {
+		st.Labels = []string{dependabotLabel}
+		st.LabelDescriptions = map[string]string{dependabotLabel: dependabotLabelDescription}
+	}
+	return st
+}
+
+func greenDependabotPR() *fakePR {
+	return &fakePR{Number: 20, State: "OPEN", Author: dependabotAuthor, Title: "Bump x from 1 to 2",
+		Head: "aaa", Checks: []string{"SUCCESS"}, CommittedAt: "2026-12-01T00:00:00Z"}
+}
+
+func dependabotDrain(t *testing.T, st *ghState, flag bool) (cfg config, calls string) {
+	t.Helper()
+	cfg, _ = drainConfig(t, "stream", st)
+	cfg.dependabot = flag
+	calls = filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+	return cfg, calls
+}
+
+// Switch on: one rebase ask per head, across a restart, and the exit summary
+// names the green PR. Never update-branch, which would orphan it.
+func TestDependabotPassAsksOncePerHeadAcrossARestart(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, calls := dependabotDrain(t, dependabotRepo(true, greenDependabotPR()), true)
+	for range 2 {
+		if err := drain(context.Background(), cfg); err != nil {
+			t.Fatalf("drain: %v", err)
+		}
+	}
+	if got := ghCalls(t, calls, "pr comment 20 --body "+dependabotRebase); got != 1 {
+		t.Errorf("rebase asks = %d, want 1 across two shifts", got)
+	}
+	if got := ghCalls(t, calls, "api -X PUT"); got != 0 {
+		t.Errorf("the pass called update-branch %d times; it must never", got)
+	}
+	out := buf.String()
+	if want := "Dependabot PR #20 Bump x from 1 to 2 — ready to merge"; strings.Count(out, want) != 2 {
+		t.Errorf("each shift's summary should name the green PR once (%q)\ngot:\n%s", want, out)
+	}
+	if !strings.Contains(out, "No open issues — backlog cleared") {
+		t.Errorf("the pass must not replace the empty-queue report\ngot:\n%s", out)
+	}
+}
+
+// An ask covers its head until the base moves: a merge to main after it is
+// one more ask, so the PR's checks run against today's main.
+func TestDependabotPassAsksAgainOnceTheBaseMoves(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	st := dependabotRepo(true, greenDependabotPR())
+	st.BaseCommittedAt = "2026-12-01T12:00:00Z"
+	cfg, path := drainConfig(t, "stream", st)
+	cfg.dependabot = true
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+	for range 2 {
+		if err := drain(context.Background(), cfg); err != nil {
+			t.Fatalf("drain: %v", err)
+		}
+	}
+	if got := ghCalls(t, calls, "pr comment 20"); got != 1 {
+		t.Fatalf("asks before the base moved = %d, want 1", got)
+	}
+	moved := finalGhState(t, path)
+	moved.BaseCommittedAt = time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	if err := writeGhState(path, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := ghCalls(t, calls, "pr comment 20"); got != 2 {
+		t.Errorf("asks after the base moved = %d, want 2", got)
+	}
+}
+
+// -dependabot=false: not even the switch is read.
+func TestDependabotPassOffByFlagMakesNoCall(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, calls := dependabotDrain(t, dependabotRepo(true, greenDependabotPR()), false)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	for _, call := range []string{"pr list --author", "api repos/{owner}/{repo}/labels/" + dependabotLabel, "pr view 20", "pr comment"} {
+		if got := ghCalls(t, calls, call); got != 0 {
+			t.Errorf("%q called %d times with -dependabot=false", call, got)
+		}
+	}
+}
+
+// Switch off: the label is read, and nothing about a PR.
+func TestDependabotPassOffBySwitchMakesNoPRCall(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, calls := dependabotDrain(t, dependabotRepo(false, greenDependabotPR()), true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := ghCalls(t, calls, "api repos/{owner}/{repo}/labels/"+dependabotLabel); got != 1 {
+		t.Errorf("switch reads = %d, want 1", got)
+	}
+	for _, call := range []string{"pr list --author", "pr view 20", "pr comment"} {
+		if got := ghCalls(t, calls, call); got != 0 {
+			t.Errorf("%q called %d times with the switch off", call, got)
+		}
+	}
+}
+
+// A red PR is named for a human, never ready; a pending one is waited on up
+// to the cap and then left.
+func TestDependabotPassNamesRedAndLeavesPending(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	red := greenDependabotPR()
+	red.Checks = []string{"test:FAILURE"}
+	pending := &fakePR{Number: 21, State: "OPEN", Author: dependabotAuthor, Title: "Bump y",
+		Head: "bbb", Checks: []string{"PENDING"}, CommittedAt: "2026-12-01T00:00:00Z"}
+	st := dependabotRepo(true, red)
+	st.PRs["dependabot/npm/y"] = pending
+	cfg, calls := dependabotDrain(t, st, true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "ready to merge") {
+		t.Errorf("neither PR is green\ngot:\n%s", out)
+	}
+	for _, want := range []string{"Dependabot PR #20: checks failing (test) — left for a human",
+		"Dependabot PR #21: checks still pending after 12 polls — left for the next shift"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log is missing %q\ngot:\n%s", want, out)
+		}
+	}
+	if got := ghCalls(t, calls, "pr view 21"); got != 1+dependabotMaxPolls {
+		t.Errorf("reads of the pending PR = %d, want %d", got, 1+dependabotMaxPolls)
+	}
+}
+
+// Green but conflicting isn't ready: GitHub would refuse the merge.
+func TestDependabotPassLeavesAConflictingPR(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	pr := greenDependabotPR()
+	pr.Mergeable = "CONFLICTING"
+	cfg, _ := dependabotDrain(t, dependabotRepo(true, pr), true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "ready to merge") || !strings.Contains(out, "Dependabot PR #20: has conflicts") {
+		t.Errorf("a conflicting PR should be left for a human, not called ready\ngot:\n%s", out)
+	}
+}
+
+// Two PRs with checks that never finish share one wait: they're polled
+// together, not one full wait after the other.
+func TestDependabotPassWaitsOnAllPRsTogether(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	a := greenDependabotPR()
+	a.Checks = []string{"PENDING"}
+	b := &fakePR{Number: 21, State: "OPEN", Author: dependabotAuthor, Title: "Bump y",
+		Head: "bbb", Checks: []string{"PENDING"}, CommittedAt: "2026-12-01T00:00:00Z"}
+	st := dependabotRepo(true, a)
+	st.PRs["dependabot/npm/y"] = b
+	cfg, calls := dependabotDrain(t, st, true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	raw, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reads []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "pr view ") {
+			reads = append(reads, strings.Fields(line)[2])
+		}
+	}
+	want := []string{"20", "21"}
+	for range dependabotMaxPolls {
+		want = append(want, "20", "21")
+	}
+	if !slices.Equal(reads, want) {
+		t.Errorf("PR reads = %v, want them taken in turns, %d each", reads, 1+dependabotMaxPolls)
+	}
+}
+
+// A second shift in the same checkout skips the pass while the first holds
+// its lock.
+func TestDependabotPassSkipsWhileAnotherShiftHoldsIt(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, calls := dependabotDrain(t, dependabotRepo(true, greenDependabotPR()), true)
+	if out, err := exec.Command("git", "init", "-q", cfg.dir).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	dir, err := queueLockDir(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("queueLockDir: %v", err)
+	}
+	other, held, err := takeNamedLock(dir, dependabotLockName)
+	if err != nil || held {
+		t.Fatalf("taking the lock first: held %v, err %v", held, err)
+	}
+	defer other.Close()
+
+	if err := newShift(cfg).dependabotPass(context.Background()); err != nil {
+		t.Fatalf("dependabotPass: %v", err)
+	}
+	if got := ghCalls(t, calls, "pr list --author"); got != 0 {
+		t.Errorf("listed Dependabot PRs %d times while another shift held the pass", got)
+	}
+	if !strings.Contains(buf.String(), "Another shift in this checkout is running the Dependabot pass") {
+		t.Errorf("the skip should say why\ngot:\n%s", buf.String())
+	}
+	// Its own lock doesn't read as a queue: a shift on any queue still starts.
+	if _, err := takeQueueLock(dir, "", "me", true); err != nil {
+		t.Errorf("an unfiltered queue read the pass's lock as an overlap: %v", err)
+	}
+}
+
+// An ask counts only from someone Dependabot takes commands from, and only
+// once it's newer than the head.
+func TestDependabotViewAsked(t *testing.T) {
+	t.Parallel()
+	view := func(comments string) dependabotView {
+		t.Helper()
+		v, err := parseDependabotView([]byte(`{"state":"OPEN","headRefOid":"aaa","statusCheckRollup":[],
+			"commits":[{"committedDate":"2026-12-02T00:00:00Z"}],"comments":[` + comments + `]}`))
+		if err != nil {
+			t.Fatalf("parseDependabotView: %v", err)
+		}
+		return v
+	}
+	ask := func(assoc, body, at string) string {
+		return `{"authorAssociation":"` + assoc + `","body":"` + body + `","createdAt":"` + at + `"}`
+	}
+	for _, c := range []struct {
+		name, comments string
+		want           bool
+	}{
+		{"none", "", false},
+		{"owner after the head", ask("OWNER", "@dependabot rebase", "2026-12-03T00:00:00Z"), true},
+		{"before the head", ask("OWNER", "@dependabot rebase", "2026-12-01T00:00:00Z"), false},
+		{"outsider", ask("NONE", "@dependabot rebase", "2026-12-03T00:00:00Z"), false},
+		{"other words", ask("OWNER", "@dependabot recreate", "2026-12-03T00:00:00Z"), false},
+	} {
+		if got := view(c.comments).asked(); got != c.want {
+			t.Errorf("%s: asked = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A head older than the ask isn't taken as the rebase's answer until the ask
+// has had its grace: Dependabot may still be about to replace it.
+func TestDependabotViewAnswered(t *testing.T) {
+	t.Parallel()
+	asked := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	head := asked.Add(-time.Hour)
+	poll := 5 * time.Minute
+	for _, c := range []struct {
+		name          string
+		headAt, askAt time.Time
+		now           time.Time
+		want          bool
+	}{
+		{"no ask", head, time.Time{}, asked, true},
+		{"pushed since the ask", asked.Add(time.Minute), asked, asked.Add(time.Minute), true},
+		{"ask one poll old", head, asked, asked.Add(poll), false},
+		{"ask past its grace", head, asked, asked.Add(dependabotAskGrace * poll), true},
+	} {
+		v := dependabotView{headAt: c.headAt, askedAt: c.askAt}
+		if got := v.answered(poll, c.now); got != c.want {
+			t.Errorf("%s: answered = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDependabotViewSettled(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		checks, head, prev string
+		want               bool
+	}{
+		{checksPassing, "a", "b", true},
+		{checksFailing, "a", "a", true},
+		{checksHuman, "a", "a", true},
+		{checksPending, "a", "a", false},
+		{checksNone, "a", "a", true},
+		{checksNone, "b", "a", false},
+	} {
+		if got := (dependabotView{checks: c.checks, head: c.head}).settled(c.prev); got != c.want {
+			t.Errorf("settled(%s, head %s, prev %s) = %v, want %v", c.checks, c.head, c.prev, got, c.want)
+		}
+	}
+}
+
+func TestDependabotReadyLines(t *testing.T) {
+	t.Parallel()
+	lines := dependabotReadyLines([]dependabotPR{{number: 795, title: "Bump the actions group", url: "https://x/pull/795"}})
+	if len(lines) != 1 || lines[0].text != "Dependabot PR #795 Bump the actions group — ready to merge: https://x/pull/795" ||
+		lines[0].sev != sevTurn {
+		t.Errorf("lines = %+v", lines)
+	}
+}
 
 // The parser keeps the repo's own Dependabot PRs, in number order, each with
 // the same check verdict the issue-branch table would give it.
