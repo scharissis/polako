@@ -132,7 +132,36 @@ func upstream(t *testing.T) (work, checkout string) {
 			t.Fatalf("rewriting %s: %v", cfgPath, err)
 		}
 	}
+	// Registered after TempDir, so it runs before the removal.
+	t.Cleanup(func() { assertNoQueueLockHeld(t, work, checkout) })
 	return work, checkout
+}
+
+// assertNoQueueLockHeld fails a test that ends still holding a queue lock in
+// one of its clones — a successful preflight takes one, and only run releases
+// it. On Linux a leaked lock costs nothing, but Windows can't delete a file
+// that is still open, so TempDir's cleanup fails the test whenever the
+// garbage collector hasn't closed the file inside its two-second retry: the
+// 0.54.0 publish went red that way. A probe from a second handle sees the
+// lock on every platform, so the leak fails here, every time.
+func assertNoQueueLockHeld(t *testing.T, clones ...string) {
+	t.Helper()
+	for _, clone := range clones {
+		dir := filepath.Join(clone, ".git", "polako")
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue // no shift ever locked this clone
+		}
+		for _, e := range entries {
+			_, held, err := probeQueueLock(filepath.Join(dir, e.Name()))
+			if err != nil {
+				t.Errorf("probing queue lock %s: %v", e.Name(), err)
+			} else if held {
+				t.Errorf("the test still holds queue lock %s in %s: close the config's queueLock "+
+					"after a preflight that succeeds, as run does", e.Name(), clone)
+			}
+		}
+	}
 }
 
 // The whole point: a merge someone else made on GitHub has to be under the

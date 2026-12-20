@@ -212,6 +212,7 @@ func TestPreflightRefusesALabelTheRepoDoesNotHave(t *testing.T) {
 	if err := preflight(context.Background(), &gated); err != nil {
 		t.Fatalf("a label the repository has should satisfy preflight: %v", err)
 	}
+	gated.queueLock.Close() // as run would
 }
 
 // A dry run still says a real run would refuse — the same carve-out
