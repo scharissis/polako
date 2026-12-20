@@ -134,7 +134,8 @@ closed`, ready, not `proposed`, with the shift's `-label` if it has one:
 this shift or the next works it, and you merge the PR. Any retire issue
 for a doc, open or closed, stops another, so closing one unmerged is how
 you say no. Only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR`
-opened count. Best-effort: a failed search or create is a warning. The
+opened count. It waits while an open PR or an uncommitted edit in `-dir`
+touches the doc. Best-effort: a failed search, PR list or create is a warning. The
 exit summary names it, under the epic that triggered it if one did:
 
     epic    #113: all 6 sub-issues closed — closed it
