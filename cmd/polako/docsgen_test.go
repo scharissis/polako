@@ -51,6 +51,17 @@ var docsGenerators = map[string]func(t *testing.T) string{
 	"footer-merge": func(t *testing.T) string {
 		return footerSample(liveModel(footerMergeFixture()))
 	},
+	"update":       func(t *testing.T) string { return updateSample(t, false) },
+	"update-check": func(t *testing.T) string { return updateSample(t, true) },
+}
+
+// updateSample is `polako update` on updateFixture, as a pipe prints it.
+func updateSample(t *testing.T, check bool) string {
+	var out strings.Builder
+	if err := writeUpdate(&out, report{}, "0.52.0", check, updateFixture(), noopRun); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
 }
 
 // footerSample is the live footer as a person reads it, plain, without the

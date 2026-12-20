@@ -116,8 +116,8 @@ workflow says so in a comment on the PR and leaves it to you.
    hand otherwise. It moves the
    `ref` in [`marketplace.json`](../.claude-plugin/marketplace.json) to the
    new tag, and merging that one line is what moves plugin installs onto the
-   release — `polako update` too, which reads that `ref` and reports the
-   previous release as `Published:` until this merges. It doesn't gate
+   release — `polako update` too, which reads that `ref` and names the
+   previous release as the newest until this merges. It doesn't gate
    everything: the `vX.Y.Z` tag and GitHub release went public in step 2, so
    `go install ...@latest` and the Releases page already serve X.Y.Z. The
    check is the
