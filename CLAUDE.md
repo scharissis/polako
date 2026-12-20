@@ -537,6 +537,19 @@ go -C <worktree> run ./cmd/polako work -dry-run
 Never `stats`, and never `status` without `-metrics off`: both put run-data
 records into the transcript, and the transcript leaves the machine.
 
+## Before you open a PR
+
+A session working by hand has no review gate. From Aug 24 to Nov 20, 40% of
+its merged features needed a fix within 30 days, against 30% of runs'
+features, and 3.2 fixes per 1,000 lines against 1.8. Only 15 PRs, but both
+counts point the same way. So before `gh pr create`:
+
+- A fix starts from a failing test. The PR quotes the red run and names the
+  PR it repairs.
+- Run `/code-review` on the diff and fix what it finds.
+- Changed a verb listed above? Run it on this repo with those commands.
+- Changed a `SKILL.md`? Run its eval cases, as "Checking your work" says.
+
 <!-- polako:begin -->
 ## polako
 
