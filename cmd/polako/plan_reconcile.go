@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -113,8 +114,29 @@ func planReconcile(ctx context.Context, cfg config, opt planOptions, in io.Reade
 		for _, is := range rin.issues {
 			byNumber[is.Number] = is
 		}
-		rin.confirmed, rin.rejected = askGuesses(out, scan, res, guessed, byNumber)
-		res = reconcile(rin)
+		// Dropping a guess frees its issue, and matching again can hand it
+		// to another item by title — one that was never on the list. So
+		// each new guess is asked about too, round after round, until
+		// every guess left is one the operator has seen. A round asks only
+		// pairs no earlier round did, so it ends.
+		rin.confirmed, rin.rejected = map[int][]string{}, map[string][]int{}
+		asked := map[guessPair]bool{}
+		head := guessesHead
+		for len(guessed) > 0 {
+			confirmed, rejected := askGuesses(out, scan, head, res, guessed, byNumber)
+			for n, ids := range confirmed {
+				rin.confirmed[n] = append(rin.confirmed[n], ids...)
+			}
+			for id, ns := range rejected {
+				rin.rejected[id] = append(rin.rejected[id], ns...)
+			}
+			for _, r := range guessed {
+				asked[pairOf(r)] = true
+			}
+			res = reconcile(rin)
+			guessed = slices.DeleteFunc(guessedRows(res), func(r reconRow) bool { return asked[pairOf(r)] })
+			head = guessesAgainHead
+		}
 	}
 	changes := planChanges(res, mode)
 	cfg, opt = withItemsCap(cfg, opt, len(changes.creates))
@@ -159,6 +181,17 @@ func withItemsCap(cfg config, opt planOptions, creates int) (config, planOptions
 	opt.maxIssues = planItemsCap(creates, opt)
 	cfg.maxIssues = opt.maxIssues
 	return cfg, opt
+}
+
+// guessPair is one guess as the operator saw it: an item and its issue.
+type guessPair struct {
+	id    string
+	issue int
+}
+
+func pairOf(r reconRow) guessPair {
+	p, _ := r.primary()
+	return guessPair{strings.ToUpper(r.item.id), p.issue}
 }
 
 // guessedRows is the rows matched only by a guess.
@@ -214,8 +247,11 @@ func appliedLine(a reconApplied) string {
 // stdin confirms nothing. The prompt spells that as ID and #N, never a
 // sample ID: any real-looking one is some doc's real row, and reads as a
 // hint that its guess is wrong.
-func askGuesses(out io.Writer, scan *bufio.Scanner, res reconResult, guessed []reconRow, byNumber map[int]reconIssue) (confirmed map[int][]string, rejected map[string][]int) {
-	fmt.Fprint(out, "\nThe guesses — is each issue really its item?\n")
+//
+// head opens the list: guessesHead the first time, guessesAgainHead for
+// guesses an earlier answer made.
+func askGuesses(out io.Writer, scan *bufio.Scanner, head string, res reconResult, guessed []reconRow, byNumber map[int]reconIssue) (confirmed map[int][]string, rejected map[string][]int) {
+	fmt.Fprint(out, "\n"+head+"\n")
 	for _, r := range guessed {
 		p, _ := r.primary()
 		is := byNumber[p.issue]
@@ -242,6 +278,11 @@ func askGuesses(out io.Writer, scan *bufio.Scanner, res reconResult, guessed []r
 	fmt.Fprintln(out, "confirming none")
 	return nil, nil
 }
+
+const (
+	guessesHead      = "The guesses — is each issue really its item?"
+	guessesAgainHead = "Your answer changed what these items guess — is each issue really its item?"
+)
 
 type guessAnswer struct {
 	confirmed map[int][]string // issue → upper-case IDs it serves
