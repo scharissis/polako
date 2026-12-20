@@ -82,7 +82,7 @@ func printIssueInvocation(ctx context.Context, cfg config, issue int, out io.Wri
 	// Restart safety is the first thing an issue is put through, and the answer
 	// an operator most wants from a dry run: an issue whose branch already has
 	// a PR never gets a claude run at all.
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	pr, err := prForBranch(ctx, cfg, branch)
 	if err != nil {
 		return err

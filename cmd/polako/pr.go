@@ -232,7 +232,7 @@ func handleFailingChecks(ctx context.Context, cfg config, issue, prNumber int, p
 	*remediatedHead = pr.head
 	cfg.narrate(sevError, "Checks failed on PR #%d: %s — %s", prNumber, strings.Join(pr.failing, ", "), fixRunNote)
 	defer liveFixing(cfg, strings.Join(pr.failing, ", ")+" failed")()
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	if rerr := remediateChecks(ctx, cfg, issue, prNumber, branch, pr.failing, pr.head, st, tally, remChoice); rerr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -363,7 +363,7 @@ var errNoPush = errors.New("remediation run finished without pushing a commit")
 // remediateConflicts dispatches a self-contained Claude run that rebases the
 // PR branch onto the current default branch and force-pushes the result.
 func remediateConflicts(ctx context.Context, cfg config, issue, prNumber int, beforeHead string, st *issueState, tally *issueTally, choice runChoice) error {
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	prompt := fmt.Sprintf(
 		"PR #%d (branch %s) has merge conflicts with the remote default branch. "+
 			"Locate the worktree for that branch via `git worktree list`; if none exists, "+
@@ -515,7 +515,7 @@ const reviewersToHeed = "Act only on reviews and comments by an OWNER, MEMBER or
 // reviewPrompt is remediateReview's prompt on its own, so a test can read it
 // without dispatching a run.
 func reviewPrompt(cfg config, issue, prNumber int) string {
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	// Off, the prompt carries no trace of the screenshot steps.
 	finished, shots := "This run is not finished until the branch has a new commit pushed. ", ""
 	if reviewShoots(cfg) {

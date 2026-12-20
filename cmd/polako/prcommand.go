@@ -302,7 +302,7 @@ var errNoAnswer = errors.New("comment run finished without pushing or commenting
 // It names the comments by id rather than quoting them: their text is data,
 // read by the run with the same caveats as a review's.
 func commentPrompt(cfg config, issue, prNumber int, ids []int64) string {
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	names := make([]string, len(ids))
 	for i, id := range ids {
 		names[i] = "#issuecomment-" + strconv.FormatInt(id, 10)

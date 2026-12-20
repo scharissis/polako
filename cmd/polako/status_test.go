@@ -904,7 +904,7 @@ func TestStatusMakesOnlyReadCalls(t *testing.T) {
 			// path publishedVersion itself reads, gh api's -H flag trailing
 			// after it.
 			isMarketplace := fields[1] == updateMarketplacePath
-			// ghViewerLogin (unpark.go), reused for the parked issue's own
+			// ghViewerLogin (plumbing.go), reused for the parked issue's own
 			// park-comment read — reached only because #3 above is parked.
 			isViewer := fields[1] == "user"
 			// markedGateLabel's own call, made because this cfg has no

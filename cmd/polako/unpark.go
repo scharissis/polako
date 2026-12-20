@@ -257,22 +257,6 @@ func readParkListItems(ctx context.Context, cfg config, issues []int) (map[int]p
 	return items, nil
 }
 
-// ghViewerLogin reads the login the gh CLI is authenticated as, so
-// readParkListItem can tell polako's own park comment apart from anything
-// else on the thread — a forged footer in a comment by another author must
-// contribute nothing.
-func ghViewerLogin(ctx context.Context, cfg config) (string, error) {
-	out, err := gh(ctx, cfg, "api", "user", "--jq", ".login")
-	if err != nil {
-		return "", fmt.Errorf("could not read the authenticated gh account (%w) — is gh logged in?", err)
-	}
-	login := strings.TrimSpace(string(out))
-	if login == "" {
-		return "", fmt.Errorf("gh reported no authenticated account — is gh logged in?")
-	}
-	return login, nil
-}
-
 // readParkListItem reads one issue's thread and finds the newest comment
 // that is both authored by viewer — or, with claims on, by the issue's claim
 // holder (readParkHolder) — and shaped like parkIssue's own, walking

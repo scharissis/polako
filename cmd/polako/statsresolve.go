@@ -170,7 +170,7 @@ func prQueries(byRepo map[string][]*issueStats, branchPrefix string) []prQuery {
 		for c := range slices.Chunk(list, statsQueryIssues) {
 			q := prQuery{repo: repo, issues: c}
 			for _, is := range c {
-				q.branches = append(q.branches, fmt.Sprintf("%s%d", branchPrefix, is.key.issue))
+				q.branches = append(q.branches, issueBranch(branchPrefix, is.key.issue))
 			}
 			queries = append(queries, q)
 		}

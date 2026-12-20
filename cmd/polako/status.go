@@ -43,7 +43,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -678,28 +677,6 @@ func branchPRs(raw []byte, prefix string, q issueQueues) ([]statusPR, error) {
 		return a.number - b.number
 	})
 	return out, nil
-}
-
-// issueForBranch reads the issue number back out of a branch name. It is the
-// other end of the naming contract the skill holds up: the supervisor finds a
-// PR by its head branch, and this finds the issue by the same rule, so
-// -branch-prefix keeps working here too.
-//
-// An empty prefix would match every branch in the repository and read the whole
-// name as a number, so it matches nothing instead.
-func issueForBranch(branch, prefix string) (int, bool) {
-	if prefix == "" {
-		return 0, false
-	}
-	rest, ok := strings.CutPrefix(branch, prefix)
-	if !ok {
-		return 0, false
-	}
-	n, err := strconv.Atoi(rest)
-	if err != nil || n <= 0 {
-		return 0, false
-	}
-	return n, true
 }
 
 // The text report (renderStatus and the rows under it) lives in
