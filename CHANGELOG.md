@@ -13,6 +13,26 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.54.0]
+
+### What's Changed
+* feat: add -by repo to polako stats by @scharissis in https://github.com/scharissis/polako/pull/977 (closes #963)
+* feat: show the by-repo table on the stats html page for several repos by @scharissis in https://github.com/scharissis/polako/pull/979 (closes #964)
+* fix: plan never guesses another doc's issue, and asks about every guess it holds by @scharissis in https://github.com/scharissis/polako/pull/982
+* feat: list open Dependabot PRs in polako status by @scharissis in https://github.com/scharissis/polako/pull/981 (closes #968)
+* feat: add the Dependabot switches to polako setup by @scharissis in https://github.com/scharissis/polako/pull/983 (closes #969)
+* feat: rebase and wait on Dependabot PRs after work's queue empties by @scharissis in https://github.com/scharissis/polako/pull/984 (closes #970)
+* feat: show the shift's tokens in the live footer by @scharissis in https://github.com/scharissis/polako/pull/985
+* feat: file an issue for red Dependabot PRs and note major bumps by @scharissis in https://github.com/scharissis/polako/pull/986 (closes #971)
+* feat: auto-merge green minor and patch Dependabot PRs in auto mode by @scharissis in https://github.com/scharissis/polako/pull/987 (closes #972)
+* feat: run one fix on a red Dependabot branch in auto mode by @scharissis in https://github.com/scharissis/polako/pull/988 (closes #973)
+* fix: a renamed file that kept changing doesn't make a design stale by @scharissis in https://github.com/scharissis/polako/pull/990 (closes #975)
+* docs: move break-stats-down-by-repository design to done/ by @scharissis in https://github.com/scharissis/polako/pull/991 (closes #980)
+* docs: move should-we-add-dependabot-support-to design to done/ by @scharissis in https://github.com/scharissis/polako/pull/992 (closes #989)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.53.0...v0.54.0
+
 ## [0.53.0]
 
 ### What's Changed
