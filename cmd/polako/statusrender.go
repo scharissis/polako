@@ -260,37 +260,6 @@ func printStatusPRs(w io.Writer, rpt report, text statusText, snap statusSnapsho
 	}
 }
 
-// printDependabotPRs is the open Dependabot PRs, which no issue branch
-// covers, laid out like the issue-branch table. Absent when there are none.
-func printDependabotPRs(w io.Writer, rpt report, text statusText, prs []dependabotPR) {
-	if len(prs) == 0 {
-		return
-	}
-	rows := make([][]string, 0, len(prs))
-	for _, p := range prs {
-		checks := p.checksCell()
-		if m := checksMark(p.checks); m != "" {
-			checks = rpt.mark(m, checks)
-		}
-		row := []string{"#" + strconv.Itoa(p.number), cleanTitle(p.title), checks}
-		if !rpt.links {
-			row = append(row, p.url)
-		}
-		rows = append(rows, row)
-	}
-	header := []string{"PR", "Title", "Checks"}
-	if !rpt.links {
-		header = append(header, "URL")
-	}
-	link := func(r, col int, cell string) string {
-		if col == 0 {
-			return text.link(prs[r].url, cell)
-		}
-		return cell
-	}
-	printTableWith(w, rpt, "Open Dependabot PRs", header, rows, len(header), link)
-}
-
 // unknownCell is what every column of a PR whose state was not read says. It is
 // deliberately not "none" or "passing": nobody looked, and a snapshot must not
 // invent the answer it went there for.
