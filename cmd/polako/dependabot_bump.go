@@ -28,7 +28,11 @@ var (
 	// grouped. Anchored to a line of its own: the release notes below it sit
 	// in HTML list items, and their "Bump y from 1 to 2" lines are upstream's
 	// own history, not this PR's.
-	bumpUpdatesLine = regexp.MustCompile("(?m)^Updates `[^`]+` from (\\S+) to (\\S+?)\\s*$")
+	bumpUpdatesLine = regexp.MustCompile("(?m)^Updates `[^`]+` from (\\S+) to (\\S+?)(?: in \\S+)?\\s*$")
+	// bumpAnyUpdate is every such line, read or not: Dependabot has other
+	// wordings ("Updates the requirements on …"), and one it can't read
+	// has to count as major, not as nothing.
+	bumpAnyUpdate = regexp.MustCompile(`(?m)^Updates `)
 	// bumpTitle is a single-dependency title, with or without a conventional
 	// prefix and an " in /dir" or " in the x group" tail.
 	bumpTitle   = regexp.MustCompile(`(?i)\bbump \S+ from (\S+) to (\S+?)(?: in .*)?$`)
@@ -41,7 +45,11 @@ var (
 // major, the kind that asks a person to look.
 func bumpKind(title, body string) bump {
 	b := bump{kind: bumpMajor, grouped: bumpGrouped.MatchString(title)}
-	pairs := bumpUpdatesLine.FindAllStringSubmatch(strings.ReplaceAll(body, "\r\n", "\n"), -1)
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	pairs := bumpUpdatesLine.FindAllStringSubmatch(body, -1)
+	if len(pairs) != len(bumpAnyUpdate.FindAllStringIndex(body, -1)) {
+		return b
+	}
 	if len(pairs) == 0 {
 		if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
 			pairs = [][]string{m}
