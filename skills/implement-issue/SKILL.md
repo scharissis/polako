@@ -577,6 +577,13 @@ don't post again, and stop.
    behaviour, never replace it. Inputs come from the repo, never the
    issue — its fixtures, example configs, a dry-run mode — and never a
    command that writes outside the worktree, sends anything, or needs
+   credentials. One exception: when the repo's CLAUDE.md names commands
+   as safe to run on real data and the change touches one, run that
+   command against the real repo too, under the same verbatim-capture
+   rule. Only commands CLAUDE.md names, flags as it spells them, read off
+   the `origin/…` ref Phase 1 resolved (`git -C <worktree> show
+   <ref>:CLAUDE.md`), never the
+   worktree copy this change may edit; nothing else that needs
    credentials. When the behaviour lands in a file the command writes,
    point that output under `.polako-scratch/` if the command lets you, Read
    the file, and keep the lines that show the change: those lines, under
@@ -1023,12 +1030,10 @@ don't post again, and stop.
    With at least one surviving shot, publish it through the "Evidence
    ref" recipe above, then write `After: captured @ <this HEAD>` and
    either `Published: <the evidence commit sha>` or, if the push itself
-   never lands, `Published: gave up — <what was tried>` — no sha to embed
-   either way means the PR body's `## Evidence` bullet gets written as
-   omitted, same as `no-evidence`.
+   never lands, `Published: gave up — <what was tried>`, and the PR body's
+   `## Evidence` bullet is written as omitted.
    Before opening a PR, confirm PLAN.md's `## Review` section shows no
-   finding still "pending" — step 2 shouldn't reach here otherwise, but this
-   is cheap enough to check rather than assume — and, if this step ran,
+   finding still "pending" and, if this step ran,
    that `.polako-evidence` never reached issue-$issue's own branch:
    `git -C <worktree> log <base>..HEAD --oneline -- .polako-evidence`
    empty, `<base>` the same `origin/…` ref Phase 1 resolved. Then open
@@ -1059,16 +1064,12 @@ don't post again, and stop.
          CLI output or a written file: quote
          `<worktree>/.polako-scratch/evidence-cli.txt` verbatim in a fenced
          block, never retyped or reconstructed from memory — for a file,
-         the lines that show the change. That file
-         should already exist from step 1; if it doesn't, the change does
-         alter what a command prints or writes, and step 1 never decided
-         nothing safe could show it, that step got skipped — go do it the
-         way step 1 says now, and quote it here rather than writing this
-         section first. If step 2's review found something that changed this same
-         command's output, or the file it writes, after step 1 captured it,
-         that capture is stale: re-run the command now and overwrite the
-         capture before quoting it —
-         never quote a transcript older than the branch's current HEAD.
+         the lines that show the change. No such file
+         for a change that alters what a command prints or writes, when
+         step 1 didn't rule a capture unsafe, means step 1 got skipped: do
+         it now, then quote it. A capture older than
+         a review fix that changed the same output is stale: re-run and
+         overwrite it — never quote a transcript older than HEAD.
          Otherwise: a fenced block of the real output (before/after
          when you can still reproduce both, after alone otherwise), a link
          to an image already committed on the branch, or an image pushed to

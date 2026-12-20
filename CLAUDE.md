@@ -521,6 +521,22 @@ fresh `-run-tag` and earns a row in `docs/experiments.md` — see
 `docs/continuous-improvement.md` for the full ritual, linked from
 CONTRIBUTING.md's "Improving polako" section.
 
+## Trying a change on this repo
+
+Fixtures never show this repo's real shape: #885, #943 and #982 each
+broke on the first real run of the verb they changed. So a change to one
+of these verbs also runs it against this repo before the PR opens. These
+are the only commands safe on real data:
+
+```bash
+go -C <worktree> run ./cmd/polako status -metrics off
+go -C <worktree> run ./cmd/polako status -metrics off -design <doc>
+go -C <worktree> run ./cmd/polako work -dry-run
+```
+
+Never `stats`, and never `status` without `-metrics off`: both put run-data
+records into the transcript, and the transcript leaves the machine.
+
 <!-- polako:begin -->
 ## polako
 
