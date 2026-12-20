@@ -13,7 +13,10 @@ Where that repo has prompts, it runs Claude Code's own
 Both have a supervisor verb: `plan` and `health`. A fourth skill,
 `design-plan`, writes the document `plan` consumes: it works one design
 request into a plan document under `docs/designs/`, behind a PR a human
-merges; its verb is `design`. Four skills, ten verbs. The binary's other six
+merges; its verb is `design`. A fifth, `spec-check`, has no verb: the
+`implement-issue` review gate runs it on every diff, forking a plugin agent
+that can only Read, Grep and Glob to check the issue's ask and the inputs no
+test tries. Five skills, ten verbs. The binary's other six
 verbs start no runs: `status` reads GitHub (plus one line of local run data),
 `stats` reads the run data (and asks GitHub how in-flight and parked issues'
 PRs ended), `tidy` reclaims finished worktrees and branches, `unpark` lists

@@ -212,7 +212,7 @@ func TestSkillNamesTheHabitsTheGrantRefuses(t *testing.T) {
 }
 
 // evalSkills are the shipped skills whose eval cases run under the grant.
-var evalSkills = []string{"implement-issue", "design-plan", "plan-backlog", "review-health"}
+var evalSkills = []string{"implement-issue", "design-plan", "plan-backlog", "review-health", "spec-check"}
 
 // plan-vision's and review-health's cases both reached for `gh repo view` to
 // name the repository (2026-09-26), and neither verb grants it. Each skill

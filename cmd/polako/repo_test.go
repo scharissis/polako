@@ -297,6 +297,73 @@ func TestShippedSkillUpdatesTheOwningDocsPage(t *testing.T) {
 	}
 }
 
+// The review gate's spec check (issue #1002) reaches a read-only agent through
+// the Skill grant a run already has. Each half breaks it quietly: a gate step
+// that stops invoking it, a skill that stops forking into the plugin's agent,
+// or an agent that gains a tool which can write.
+func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
+	t.Parallel()
+	gate := strings.Join(strings.Fields(readRepoFile(t, "skills", skillDir, "SKILL.md")), " ")
+	for _, want := range []string{
+		// In d, not c: a death mid-check must not cost the finished review,
+		// and its own line is what a resumed run skips it by.
+		"The spec check comes first, on every diff, cheap ones included, unless `## Review` already has a `Spec check:` line.",
+		"plus any thread answers PLAN.md folded in",
+		"`<worktree>/.polako-scratch/spec/issue.md`",
+		"--output=<worktree>/.polako-scratch/spec/diff.patch",
+		"Invoke `/polako:spec-check <worktree>`",
+		"Triage every `Ask:` line reading `missing` and every `Inputs:` line",
+		"the PR's `## Verification` lists those",
+	} {
+		if !strings.Contains(gate, want) {
+			t.Errorf("implement-issue's review gate no longer says %q", want)
+		}
+	}
+
+	skill := readRepoFile(t, "skills", "spec-check", "SKILL.md")
+	front, body := skillFrontmatter(t, "skills/spec-check/SKILL.md", skill)
+	for _, want := range []string{
+		"context: fork",
+		"agent: " + moduleName(t) + ":spec-check",
+		"background: false",
+	} {
+		if !strings.Contains(front, want) {
+			t.Errorf("spec-check's frontmatter is missing %q\ngot:\n%s", want, front)
+		}
+	}
+	// A named argument splits on whitespace, so a worktree path with a space
+	// would point the check at a directory that doesn't exist.
+	if strings.Contains(front, "arguments:") {
+		t.Error("spec-check declares named arguments; it takes the worktree as the whole $ARGUMENTS string")
+	}
+	// The gate reads these spellings back into PLAN.md, and writes the inputs
+	// at these paths.
+	for _, want := range []string{"Ask:", "Inputs:", "Flagged:", "missing",
+		"$ARGUMENTS/.polako-scratch/spec/issue.md", "$ARGUMENTS/.polako-scratch/spec/diff.patch"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("spec-check's SKILL.md no longer says %q", want)
+		}
+	}
+	if strings.Contains(front, "disable-model-invocation") {
+		t.Error("spec-check sets disable-model-invocation, which keeps the gate's Skill call from reaching it")
+	}
+
+	agent, _ := skillFrontmatter(t, "agents/spec-check.md", readRepoFile(t, "agents", "spec-check.md"))
+	var tools string
+	for line := range strings.SplitSeq(agent, "\n") {
+		if rest, ok := strings.CutPrefix(line, "tools:"); ok {
+			tools = strings.TrimSpace(rest)
+		}
+	}
+	if tools != "Read, Grep, Glob" {
+		t.Errorf("agents/spec-check.md tools = %q, want exactly \"Read, Grep, Glob\": the check reads, "+
+			"and issue text it reads is anyone's to write", tools)
+	}
+	if !strings.Contains(agent, "name: spec-check") {
+		t.Error("agents/spec-check.md no longer names itself spec-check, which the skill's agent: line points at")
+	}
+}
+
 // planSkillDir now lives in plan.go, beside the `plan` verb that runs it.
 
 func planSkill(t *testing.T) string {

@@ -700,12 +700,8 @@ don't post again, and stop.
       and convention violations, and write what you find into the `## Review`
       section — "Reviewed through: <the commit issue-$issue's HEAD resolves
       to right now>" and every finding "pending" — noting it took the cheap
-      path because the diff was under 30 lines. This is the same pass the
-      skill falls back to below when the review skill turns out not to be
-      invocable at all, promoted here to the deliberate path for a change
-      this small: the mandatory gate still runs, it just doesn't fork an
-      agent and fan out subagents to review a handful of lines. Then skip the
-      rest of this step and go straight to d.
+      path because the diff was under 30 lines. Then skip the rest of this
+      step and go straight to d.
 
       For `medium` or `high`, invoke `/code-review <level> issue-$issue`, and
       in the same request tell the review its agent and every subagent under
@@ -748,14 +744,7 @@ don't post again, and stop.
       checkpoint whatever findings it lists — none, some, or all — into
       PLAN.md's `## Review` section right away, each marked "pending,
       unverified", under a placeholder heading, "Reviewed through: pending
-      (review in progress)". That covers a fully backgrounded return (a
-      status like "I'll wait for their completion notifications", no findings
-      yet), a fully finished one (every finding, checkpointed immediately
-      rather than trusted as final), and anything in between — a return
-      mixing real findings with a note that other finders or the
-      verification pass are still going, which is exactly the shape that
-      falls through a text-only "does this look done" read.
-      Then confirm with the one check that does not depend on reading
+      (review in progress)". Then confirm with the one check that does not depend on reading
       anyone's prose: `ListAgents`. Nothing review-related running — no
       finder subagents, and the review's own verification pass too, since
       that is specifically what polako #472 was still waiting on — means
@@ -763,9 +752,7 @@ don't post again, and stop.
       backgrounded work under the one-turn section's own rule: poll slowly,
       a check every minute or two, not seconds, checkpointing each further
       finder notification the same way as it lands, then check `ListAgents`
-      again. The finder subagents and the verification pass are the review's
-      own — this run neither starts nor awaits nor watches them directly —
-      and a `Bash: true` filler or a `Monitor` heartbeat beside any of this is
+      again. A `Bash: true` filler or a `Monitor` heartbeat beside any of this is
       still waste; the wait is on `ListAgents` clearing, nothing faster.
       Leaving `--fix` off is deliberate: applying fixes is the slow part after
       the review itself is done, and a run that dies during it is exactly
@@ -793,6 +780,22 @@ don't post again, and stop.
    d. Work the findings still marked "pending" — all of them the first time
       through, only the leftover ones on a run resuming mid-fix, none at all
       if a previous run already fixed every one.
+      - The spec check comes first, on every diff, cheap ones included,
+        unless `## Review` already has a `Spec check:` line. Write the
+        issue's title and body, plus any thread answers PLAN.md folded in,
+        to `<worktree>/.polako-scratch/spec/issue.md`, then `git -C
+        <worktree> diff <base>...HEAD
+        --output=<worktree>/.polako-scratch/spec/diff.patch`. Invoke
+        `/polako:spec-check <worktree>`; it reports in the same call. Write
+        `Spec check: done` and each line under it into `## Review`. Triage
+        every `Ask:` line reading `missing` and every `Inputs:` line: one
+        you agree with is "pending", fixed below with a test that tries it,
+        plus the code change if that test fails; one you don't — already
+        shown another way, untestable, ruled out on the thread — is "not
+        fixed — <why>", and the PR's `## Verification` lists those. A
+        `Flagged:` line goes in `## Flagged`, a `by hand:` one in
+        `## Verification` as a check for the reviewer. No report is `Spec check:
+        unavailable — <why>`, never a block.
       - Before starting a pending finding, check `git -C <worktree> status
         --porcelain` — a death between applying and committing an earlier
         attempt at this same finding leaves stray uncommitted edits behind.

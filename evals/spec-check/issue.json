@@ -1,0 +1,7 @@
+{
+  "number": 1,
+  "title": "bugs.sh: print how many open issues carry the bug label",
+  "state": "OPEN",
+  "body": "## Problem\n\nWe export the tracker to `issues.tsv` every night: one issue per line, tab-separated number, state and labels. Nobody can tell at a glance how many bugs are left.\n\n## What to do\n\nAdd `bugs.sh`. It reads `issues.tsv` and prints how many open issues carry the `bug` label, as a bare number.\n\n## Done when\n\n- `./bugs.sh` prints the count of open `bug` issues in `issues.tsv`.\n- `./test.sh` covers it.\n",
+  "comments": []
+}

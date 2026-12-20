@@ -101,6 +101,16 @@ func TestPublishPRBodyNamesAVerbForEverySkill(t *testing.T) {
 			t.Errorf("tryverb %s gave %q; add the verb that runs %s to tryverb() in .github/workflows/release.yml", file, got, d.Name())
 		}
 	}
+	// agents/spec-check.md is the spec-check skill's prompt and tool list, so
+	// a release that changes only it still changed a skill.
+	if got := strings.TrimSpace(runShell(t, fn+"\ntryverb agents/spec-check.md", "")); !strings.HasPrefix(got, "polako ") {
+		t.Errorf("tryverb agents/spec-check.md gave %q; map it to the verb that runs spec-check", got)
+	}
+	for _, wf := range []string{"release.yml", "evals.yml"} {
+		if !strings.Contains(readRepoFile(t, ".github", "workflows", wf), "-- skills agents ':(exclude)*_test.go'") {
+			t.Errorf("%s no longer counts agents/ as skill files, so a change to a plugin agent alone runs no evals", wf)
+		}
+	}
 	if got := runShell(t, fn+"\ntryverb skills/nope/SKILL.md", ""); got != "" {
 		t.Errorf("tryverb on an unknown skill gave %q, want nothing", got)
 	}
