@@ -326,7 +326,17 @@ in the PR body rather than doing it quietly.
 - **Nothing merges itself.** The supervisor may open, update and repair PRs,
   but never merge one or commit to the default branch. Merging is one of the
   two deliberate human touchpoints; answering questions on an issue thread is
-  the other.
+  the other. One exception, opted into per repo: with both Dependabot
+  switches marked and the repo allowing auto-merge, `work`'s Dependabot pass
+  turns on GitHub auto-merge for a green minor or patch Dependabot PR
+  (`dependabot_auto.go`) — `gh pr merge --auto --match-head-commit`,
+  squash where the repo allows it, pinned to the head whose checks it read, once per
+  head, with a marked note so a person who turns it off isn't overruled on
+  that head. GitHub merges it once the required checks pass — or, with
+  nothing left to wait on, gh merges it at that call, which polako reads
+  back rather than assumes. Never one of polako's own PRs, and never a
+  major, which in that mode gets `@dependabot ignore this major version`
+  instead (single dependency, leading number moved) or manual's note.
 - **The main checkout mirrors origin; it's never authored in.** A drain
   fast-forwards `-dir`'s default branch before picking up an issue and after
   every merge it sees, because whatever resolves "this branch's base" reads

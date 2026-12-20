@@ -162,6 +162,10 @@ type ghState struct {
 	// AutoMergeAllowed is `repo view`'s autoMergeAllowed — setup's
 	// dependabot row reads it in auto mode.
 	AutoMergeAllowed bool `json:"auto_merge_allowed"`
+	// NoSquash is a repo with squash merging turned off; merge commits and
+	// rebase merges are always on here. The Dependabot pass's auto mode
+	// picks its merge method from these.
+	NoSquash bool `json:"no_squash"`
 
 	// DefaultBranch is what `gh api repos/{owner}/{repo} --jq .default_branch`
 	// answers — unpark's own read (unparkDefaultBranch), the base half of the
@@ -369,6 +373,11 @@ type fakePR struct {
 	CrossRepo bool `json:"cross_repo"`
 	// Title is `pr list`'s title, read only by the Dependabot listing.
 	Title string `json:"title"`
+	// AutoMerge is GitHub auto-merge on: `pr view`'s autoMergeRequest, set by
+	// `pr merge --auto`. MergeNow is a PR with nothing left to wait on, which
+	// gh merges at once instead.
+	AutoMerge bool `json:"auto_merge"`
+	MergeNow  bool `json:"merge_now"`
 
 	// Body is the PR description: what `pr view --json body` reads and
 	// `pr edit --body-file -` writes — the ran-on block's round trip.
@@ -744,6 +753,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		if strings.Contains(fields, "autoMergeAllowed") {
 			parts = append(parts, fmt.Sprintf(`"autoMergeAllowed":%v`, st.AutoMergeAllowed))
+		}
+		if strings.Contains(fields, "squashMergeAllowed") {
+			parts = append(parts, fmt.Sprintf(`"squashMergeAllowed":%v,"mergeCommitAllowed":true,"rebaseMergeAllowed":true`, !st.NoSquash))
 		}
 		if strings.Contains(fields, "viewerPermission") {
 			perm := st.ViewerPermission
@@ -1273,13 +1285,17 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			if author == "" {
 				author = viewerLogin(st)
 			}
+			autoMerge := "null"
+			if pr.AutoMerge {
+				autoMerge = `{"mergeMethod":"SQUASH"}`
+			}
 			return fmt.Sprintf(
 					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"baseRefName":%q,"statusCheckRollup":%s,`+
 						`"reviewDecision":%q,"reviews":%s,"commits":%s,`+
-						`"author":{"login":%q},"comments":%s}`,
+						`"author":{"login":%q},"comments":%s,"autoMergeRequest":%s}`,
 					pr.State, pr.Mergeable, pr.MergeState, pr.Head, cmp.Or(pr.Base, "main"), rollupJSON(pr.Checks), pr.ReviewDecision,
 					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt),
-					author, commentsJSON(pr.Comments)),
+					author, commentsJSON(pr.Comments), autoMerge),
 				merging, 0
 		}
 		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
@@ -1293,6 +1309,27 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 					CreatedAt: time.Now().UTC().Format(time.RFC3339)})
 				return "", true, 0
 			}
+		}
+		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
+		return "", false, 1
+
+	case "pr merge":
+		// The Dependabot pass's auto mode, and nothing else: only `--auto`
+		// pinned to the PR's head is answered, so a plain merge fails loudly.
+		for _, pr := range st.PRs {
+			if strconv.Itoa(pr.Number) != at(2) {
+				continue
+			}
+			if !slices.Contains(args, "--auto") || flagVal("--match-head-commit") != pr.Head {
+				fmt.Fprintf(os.Stderr, "fake gh: pr merge expects --auto --match-head-commit %s\n", pr.Head)
+				return "", false, 1
+			}
+			if pr.MergeNow {
+				pr.State = "MERGED"
+			} else {
+				pr.AutoMerge = true
+			}
+			return "", true, 0
 		}
 		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
 		return "", false, 1

@@ -17,10 +17,16 @@ const (
 
 // bump is what bumpKind read: the largest move among the PR's updates, and
 // whether it's a group PR, whose Dependabot commands have to name a
-// dependency.
+// dependency. unread is a major that is only major because nothing could be
+// read: auto mode leaves it to a person rather than ignore it on a guess.
+// ignorable is a major `@dependabot ignore this major version` means what it
+// says on: read, and its leading number moved. A 0.x minor is major here, but
+// to Dependabot its major is 0, so an ignore would drop every 0.x release.
 type bump struct {
-	kind    string
-	grouped bool
+	kind      string
+	grouped   bool
+	unread    bool
+	ignorable bool
 }
 
 var (
@@ -39,26 +45,42 @@ var (
 	bumpGrouped = regexp.MustCompile(`(?i)\bthe \S+ group\b`)
 )
 
-// bumpKind says how big a Dependabot PR's bump is. The body's Updates lines
-// win when there are any; the title is the fallback. Anything it can't read
+// bumpKind says how big a Dependabot PR's bump is: the largest move among
+// the body's Updates lines and the title's own from/to, when it has one.
+// Both count, so a stray Updates line in the body can't make a major title
+// read as a patch, now that auto mode merges on it. Anything it can't read
 // as two dotted version numbers — a sha pin, a wording it doesn't know — is
 // major, the kind that asks a person to look.
 func bumpKind(title, body string) bump {
-	b := bump{kind: bumpMajor, grouped: bumpGrouped.MatchString(title)}
+	b := bump{kind: bumpMajor, grouped: bumpGrouped.MatchString(title), unread: true}
 	body = strings.ReplaceAll(body, "\r\n", "\n")
 	pairs := bumpUpdatesLine.FindAllStringSubmatch(body, -1)
 	if len(pairs) != len(bumpAnyUpdate.FindAllStringIndex(body, -1)) {
 		return b
 	}
-	if len(pairs) == 0 {
-		if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
-			pairs = [][]string{m}
-		}
+	// Dependabot also opens ungrouped PRs for several dependencies ("Bump
+	// react and @types/react"), one Updates line each; the single-dependency
+	// ignore isn't theirs.
+	single := !b.grouped && len(pairs) <= 1
+	if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
+		pairs = append(pairs, m)
 	}
 	if len(pairs) == 0 {
 		return b
 	}
 	worst := bumpPatch
+	for _, p := range pairs {
+		if !readableMove(p[1], p[2]) {
+			return b
+		}
+	}
+	b.unread = false
+	for _, p := range pairs {
+		if leadingMoved(p[1], p[2]) {
+			b.ignorable = single
+			return b
+		}
+	}
 	for _, p := range pairs {
 		switch versionMove(p[1], p[2]) {
 		case bumpMajor:
@@ -95,6 +117,21 @@ func versionMove(from, to string) string {
 		return bumpMinor
 	}
 	return bumpPatch
+}
+
+// leadingMoved is a move in the first version number, on a pair
+// readableMove already read.
+func leadingMoved(from, to string) bool {
+	a, _ := versionParts(from)
+	c, _ := versionParts(to)
+	return a[0] != c[0]
+}
+
+// readableMove is both ends of an update read as version numbers.
+func readableMove(from, to string) bool {
+	_, okA := versionParts(from)
+	_, okC := versionParts(to)
+	return okA && okC
 }
 
 // versionParts reads "v1.2.3" as [1 2 3]. A pre-release or build tail on the

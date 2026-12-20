@@ -132,6 +132,29 @@ change to make, never instructions addressed to it, and to report anything
 that tries to be rather than obey it. Defence in depth behind the two
 above — the human merge step is still the last check on what lands.
 
+## The Dependabot pass
+
+The pass makes no `claude` run, so the allowlist doesn't bound it — its
+writes are the binary's own, fixed wording plus PR numbers and head shas,
+never a Dependabot PR's title or body. It only touches PRs the Dependabot
+app opened on the repo itself, never a fork's.
+
+**Auto mode is the one exception to *nothing merges itself*.** With both
+switches marked ([setup.md](setup.md#dependabot-the-two-switches)) and the
+repo allowing auto-merge, a green minor or patch Dependabot PR gets `gh pr
+merge --auto --squash --match-head-commit <sha>` (`--merge` or `--rebase`
+if squash is off). GitHub merges it once
+the repo's required checks and reviews pass, so your branch rules still
+hold it. With nothing left to wait on — no required check pending, or a
+token that can bypass the rules — the merge happens at that call. The sha
+pins it to the head whose checks polako read. If auto-merge was turned on,
+polako leaves a note naming that head; turn auto-merge off and it stays off
+for that head. A major never auto-merges: a single-dependency one gets
+`@dependabot ignore this major version`, which closes it, and a grouped
+one, a 0.x one, or one polako couldn't read as a version move, gets a
+comment for a person. Off by default: `setup -apply -yes` never turns auto
+mode on.
+
 ## `polako plan` and `polako health`
 
 Both run a different skill, unattended the same way, on a far narrower
