@@ -803,6 +803,15 @@ don't post again, and stop.
         `Flagged:` line goes in `## Flagged`, a `by hand:` one in
         `## Verification` as a check for the reviewer. No report is `Spec check:
         unavailable — <why>`, never a block.
+      - The edge probe comes next, unless `## Review` already has an `Edge
+        probe:` line. In a repo with Go, run `go -C <skill-dir> run ./edges
+        -repo <worktree> -base <base>`, paths as in e below. It moves each
+        boundary on a changed line by one and prints the flips the tests
+        pass; background it and poll, like the evals. Write
+        `Edge probe: done` and each `survived` line into `## Review` as
+        "pending": a test that fails on the flip, or "not fixed — <why
+        that edge can't happen>", which `## Verification` lists. No Go, or
+        the helper errors: `Edge probe: skipped — <why>`, never a block.
       - Before starting a pending finding, check `git -C <worktree> status
         --porcelain` — a death between applying and committing an earlier
         attempt at this same finding leaves stray uncommitted edits behind.
