@@ -1064,8 +1064,9 @@ don't post again, and stop.
          `<worktree>/.polako-scratch/evidence-cli.txt` verbatim in a fenced
          block, never retyped or reconstructed from memory — for a file,
          the lines that show the change. No such file
-         for a change that alters what a command prints or writes means
-         step 1 got skipped: do it now, then quote it. A capture older than
+         for a change that alters what a command prints or writes, when
+         step 1 didn't rule a capture unsafe, means step 1 got skipped: do
+         it now, then quote it. A capture older than
          a review fix that changed the same output is stale: re-run and
          overwrite it — never quote a transcript older than HEAD.
          Otherwise: a fenced block of the real output (before/after
