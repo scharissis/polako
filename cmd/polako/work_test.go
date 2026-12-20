@@ -159,6 +159,9 @@ type ghState struct {
 	// and claimsGate read it. Empty answers ADMIN, the operator on their own
 	// repository. "NONE" stands for GitHub reporting nothing.
 	ViewerPermission string `json:"viewer_permission"`
+	// AutoMergeAllowed is `repo view`'s autoMergeAllowed — setup's
+	// dependabot row reads it in auto mode.
+	AutoMergeAllowed bool `json:"auto_merge_allowed"`
 
 	// DefaultBranch is what `gh api repos/{owner}/{repo} --jq .default_branch`
 	// answers — unpark's own read (unparkDefaultBranch), the base half of the
@@ -731,6 +734,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		if strings.Contains(fields, "deleteBranchOnMerge") {
 			parts = append(parts, fmt.Sprintf(`"deleteBranchOnMerge":%v`, st.DeleteBranchOnMerge))
+		}
+		if strings.Contains(fields, "autoMergeAllowed") {
+			parts = append(parts, fmt.Sprintf(`"autoMergeAllowed":%v`, st.AutoMergeAllowed))
 		}
 		if strings.Contains(fields, "viewerPermission") {
 			perm := st.ViewerPermission
