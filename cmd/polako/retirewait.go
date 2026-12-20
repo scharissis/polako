@@ -12,6 +12,11 @@ package main
 // `plan -retire` refuses. Edits in other clones or on unpushed branches are
 // out of reach, and git's rename detection carries them across a rebase onto
 // the moved file anyway.
+//
+// Only the doc itself (and its done/ path) holds, not the files whose links
+// the retire PR fixes. A local edit to one of those wedges the fast-forward
+// past any merge that touches it, retire's or not, and a PR on one conflicts
+// with a few link lines at most: the doc is what the move is about.
 
 import (
 	"context"
