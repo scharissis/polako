@@ -400,15 +400,23 @@ func TestReclaimSkipsABranchNotMergedIntoTheDefaultBranch(t *testing.T) {
 // still gets to clear the label at their desk.
 func TestReclaimLeavesAHeldIssueAlone(t *testing.T) {
 	t.Parallel()
-	for _, label := range []string{needsHumanLabel, proposedLabel} {
-		t.Run(label, func(t *testing.T) {
+	// The mis-cased pair is held too: GitHub matches label names
+	// case-insensitively, and so does the queue.
+	for _, tc := range []struct{ label, held string }{
+		{needsHumanLabel, needsHumanLabel},
+		{proposedLabel, proposedLabel},
+		{"Needs-Human", needsHumanLabel},
+		{"Proposed", proposedLabel},
+	} {
+		label := tc.held
+		t.Run(tc.label, func(t *testing.T) {
 			_, checkout := upstream(t)
 			mergeIssueBranch(t, checkout, "issue-1", "feature-1")
 			wt := filepath.Join(t.TempDir(), "issue-1-worktree")
 			gitAt(t, checkout, "worktree", "add", wt, "issue-1")
 
 			cfg := tidyCfg(t, &ghState{
-				Issues: map[string]*fakeIssue{"1": {Open: true, Labels: []string{label}}},
+				Issues: map[string]*fakeIssue{"1": {Open: true, Labels: []string{tc.label}}},
 				PRs:    map[string]*fakePR{"issue-1": {Number: 9, State: "MERGED"}},
 			}, checkout)
 

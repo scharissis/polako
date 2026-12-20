@@ -324,6 +324,9 @@ func TestStatusRetireVerdicts(t *testing.T) {
 	}{
 		{"files", map[string]*fakeIssue{"1": {Labels: []string{"ready"}, Body: planFooterLine("docs/designs/foo.md")}},
 			retireFiles, "done, retires next shift", ""},
+		// GitHub matches label names case-insensitively, so Ready is ready.
+		{"mis-cased gate label", map[string]*fakeIssue{"1": {Labels: []string{"Ready"}, Body: planFooterLine("docs/designs/foo.md")}},
+			retireFiles, "done, retires next shift", ""},
 		{"filed", map[string]*fakeIssue{
 			"1": {Labels: []string{"ready"}, Body: planFooterLine("docs/designs/foo.md")},
 			// Closed: an open one keeps the doc active until it merges.

@@ -409,17 +409,15 @@ func issueFinished(ctx context.Context, cfg config, issue int, branch string) (w
 		return "", "", nil, err
 	}
 	var v struct {
-		State  string `json:"state"`
-		Labels []struct {
-			Name string `json:"name"`
-		} `json:"labels"`
+		State  string    `json:"state"`
+		Labels []ghLabel `json:"labels"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
 		return "", "", nil, fmt.Errorf("parsing issue state: %w", err)
 	}
-	for _, l := range v.Labels {
-		if l.Name == needsHumanLabel || l.Name == proposedLabel {
-			return "", l.Name, nil, nil
+	for _, hold := range []string{needsHumanLabel, proposedLabel} {
+		if hasLabel(v.Labels, hold) {
+			return "", hold, nil, nil
 		}
 	}
 
