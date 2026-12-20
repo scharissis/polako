@@ -812,9 +812,9 @@ don't post again, and stop.
         `Edge probe: done` and each `survived` line into `## Review` as
         "pending": a test that fails on the flip, or "not fixed — <why>"
         (the edge can't happen, both sides give the same result, or
-        another package's test pins it), which `## Verification` lists.
-        No Go, or the helper errors: `Edge probe: skipped — <why>`, never
-        a block.
+        another package's test pins it), which `## Verification` lists,
+        with its `skipped` and `untried` lines. No Go, `trying 0`, or the
+        helper errors: `Edge probe: skipped — <why>`, never a block.
       - Before starting a pending finding, check `git -C <worktree> status
         --porcelain` — a death between applying and committing an earlier
         attempt at this same finding leaves stray uncommitted edits behind.

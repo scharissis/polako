@@ -1241,6 +1241,8 @@ func TestReviewGateProbesEdges(t *testing.T) {
 		"each `survived` line into `## Review` as \"pending\"",
 		"which `## Verification` lists",
 		"both sides give the same result",
+		"with its `skipped` and `untried` lines", // or `done` hides a probe that tried nothing
+		"`trying 0`",
 		"`Edge probe: skipped — <why>`, never a block",
 	} {
 		if !strings.Contains(flat, want) {
