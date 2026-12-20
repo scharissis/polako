@@ -45,10 +45,11 @@ const (
 	byShift   = "shift"
 	byReason  = "reason"
 	byVersion = "version"
+	byRepo    = "repo"
 )
 
 // byGroups is the whitelist and the order the error message lists them in.
-var byGroups = []string{byIssue, byModel, byTag, byShift, byReason, byVersion}
+var byGroups = []string{byIssue, byModel, byTag, byShift, byReason, byVersion, byRepo}
 
 // The -window values. Each resolves to a from/periodEnd pair rather than a
 // bare cutoff — the calendar boundary is what the header's progress line

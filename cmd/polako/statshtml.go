@@ -190,7 +190,7 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 	// exists for. Any other -by adds a third, so no flag an operator typed
 	// alongside -html turns out to have meant nothing.
 	rep.Tables = append(rep.Tables, groupTable(ds, issues, byShift))
-	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion {
+	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion || opt.by == byRepo {
 		rep.Tables = append(rep.Tables, groupTable(ds, issues, opt.by))
 	}
 	rep.Tables = append(rep.Tables, perIssueTable(issues))

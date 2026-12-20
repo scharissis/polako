@@ -1,7 +1,7 @@
 package main
 
 // The `-by` breakdown: grouping run records by whatever configuration or
-// provenance value is under test (model, tag, shift, reason, version) and rendering
+// provenance value is under test (model, tag, shift, reason, version, repo) and rendering
 // one row per group. Split out of stats.go (issue #149's accretion debt) as
 // a verbatim, self-contained unit — nothing here reaches back into the rest
 // of that file beyond the shared types and helpers every renderer uses.
@@ -27,7 +27,7 @@ func printGroupTable(w io.Writer, rpt report, ds dataset, issues []*issueStats, 
 }
 
 // groupHeader names the first column after whatever is being grouped by, so
-// the same builder serves -by model, -by tag, -by shift and -by reason.
+// the same builder serves every -by kind but issue.
 func groupHeader(by string) []string {
 	return []string{sentence(by), "Issues", "Merged", "Runs", "Cost", "$/merged", "Tokens"}
 }
@@ -111,6 +111,7 @@ type statGroup struct {
 // runs span two models or two tags counts under each — the point of the
 // breakdown is comparing batches, and a batch is normally one of both, so
 // spanningCount's footnote appears only when that assumption does not hold.
+// By repo it can't fire at all: the repo is half of an issue's key.
 // By drain it holds far less often: an issue picked up by one drain and
 // finished by the next is the ordinary shape of a restart. By reason,
 // spanning is the common case rather than the exception — see groupRows.
@@ -132,6 +133,8 @@ func groupTotals(ds dataset, by string) (groups map[string]*statGroup, order []s
 			// The plugin's version, not the binary's: Claude Code caches a
 			// plugin by version, so this is the one that pins the skill's text.
 			name = r.PluginVersion
+		case byRepo:
+			name = r.Repo
 		default:
 			name = r.Tag
 		}
