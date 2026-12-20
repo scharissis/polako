@@ -105,7 +105,8 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	if err != nil || s.dependabot == switchGateNamed {
 		return rows
 	}
-	if s.dependabot != switchMarked {
+	fresh := s.dependabot != switchMarked
+	if fresh {
 		if !prompt.confirm("Let polako look after Dependabot PRs here?") {
 			return rows
 		}
@@ -121,10 +122,27 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 			return rows
 		}
 	}
-	if s.automerge != switchMarked && s.automerge != switchGateNamed &&
+	switch {
+	case s.automerge == switchGateNamed:
+	case s.automerge == switchMarked && fresh:
+		// Left over from a pass someone turned off. It did nothing alone, but
+		// with the pass back on it would make the repo auto without this
+		// default-no question ever being asked — and -yes would never ask it.
+		if prompt.confirmDefault("Let GitHub auto-merge green minor and patch bumps?", false) {
+			break
+		}
+		if _, err := gh(ctx, cfg, "label", "edit", automergeLabel, "--description", automergeOffDescription); err != nil {
+			if ctx.Err() == nil {
+				fmt.Fprintf(prompt.out, "  could not turn %q off — needs write access to %s\n", automergeLabel, cfg.repo)
+			}
+			break
+		}
+		s.automerge = switchUnmarked
+		fmt.Fprintf(prompt.out, "  left auto-merge off — unmarked the leftover %q label\n", automergeLabel)
+	case s.automerge != switchMarked &&
 		prompt.confirmDefault("Let GitHub auto-merge green minor and patch bumps?", false) &&
 		setSwitch(ctx, prompt, cfg, automergeLabel, automergeLabelColor, automergeLabelDescription,
-			s.automerge == switchUnmarked) {
+			s.automerge == switchUnmarked):
 		s.automerge = switchMarked
 		fmt.Fprintf(prompt.out, "  turned auto-merge on — `gh label delete %s` turns it off\n", automergeLabel)
 	}

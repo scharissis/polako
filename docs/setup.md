@@ -340,7 +340,9 @@ Let GitHub auto-merge green minor and patch bumps? [y/N]
 The first defaults to yes, so `-apply -yes` creates `polako-dependabot` and
 nothing more. The second is asked only once the first is on, and defaults to
 no. A no to the first leaves both labels as they are. Either question marks
-an unmarked label instead of creating one.
+an unmarked label instead of creating one. A marked `polako-automerge` left
+over from turning the pass off still gets the second question when the first
+turns it back on; a no unmarks it, so `-yes` never brings auto back.
 
 In `auto`, the row also checks the repo allows auto-merge
 (`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's

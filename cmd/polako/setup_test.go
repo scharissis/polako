@@ -955,6 +955,36 @@ func TestSetupApplyNoLeavesBothLabels(t *testing.T) {
 	}
 }
 
+// A marked polako-automerge left behind when the pass was turned off doesn't
+// make -apply -yes turn auto-merge back on: the question is asked, and its
+// default no unmarks the leftover.
+func TestSetupApplyYesUnmarksALeftoverAutoMerge(t *testing.T) {
+	t.Parallel()
+	st := dependabotState(map[string]string{automergeLabel: automergeLabelDescription})
+	st.AutoMergeAllowed = true
+	cfg := setupCfg(t, st, t.TempDir())
+
+	rows := []setupRow{setupDependabotRow(context.Background(), cfg, "")}
+	var out strings.Builder
+	rows = applyDependabot(context.Background(), newSetupPrompt(strings.NewReader(""), &out, true), cfg, rows)
+	if mode, err := readDependabot(context.Background(), cfg); err != nil || mode != dependabotManual {
+		t.Errorf("mode after -apply -yes = %v, %v; want manual", mode, err)
+	}
+	if r := findSetupRow(t, rows, dependabotRowName); !strings.HasPrefix(r.detail, "manual") {
+		t.Errorf("row = %+v, want manual", r)
+	}
+
+	// Answered yes, the leftover stays and the repo is auto.
+	st = dependabotState(map[string]string{automergeLabel: automergeLabelDescription})
+	st.AutoMergeAllowed = true
+	cfg = setupCfg(t, st, t.TempDir())
+	rows = []setupRow{setupDependabotRow(context.Background(), cfg, "")}
+	applyDependabot(context.Background(), newSetupPrompt(strings.NewReader("y\ny\n"), &out, false), cfg, rows)
+	if mode, _ := readDependabot(context.Background(), cfg); mode != dependabotAuto {
+		t.Errorf("mode after yes to both = %v, want auto", mode)
+	}
+}
+
 // Unmarked labels of either name are marked, not created, on a yes.
 func TestSetupApplyMarksUnmarkedSwitchLabels(t *testing.T) {
 	t.Parallel()

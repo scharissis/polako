@@ -19,6 +19,9 @@ const (
 	automergeLabel            = "polako-automerge"
 	automergeLabelColor       = "B60205"
 	automergeLabelDescription = "GitHub auto-merges green Dependabot minor and patch bumps (`polako setup`)"
+	// automergeOffDescription unmarks a leftover polako-automerge, so it
+	// reads as not set (setup_dependabot.go).
+	automergeOffDescription = "auto-merge is off — `polako setup -apply` turns it on"
 )
 
 type dependabotMode int
