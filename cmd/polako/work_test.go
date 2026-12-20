@@ -378,6 +378,13 @@ type fakePR struct {
 	// gh merges at once instead.
 	AutoMerge bool `json:"auto_merge"`
 	MergeNow  bool `json:"merge_now"`
+	// PushedBy is a commit on top of Dependabot's by that login: `pr view`
+	// lists both, with their authors. The "fixci" fake CLI sets it on a
+	// Dependabot PR it fixes. Assignees are `pr view`'s, and RaceAssignee
+	// a teammate assigned just ahead of the next `pr edit --add-assignee @me`.
+	PushedBy     string   `json:"pushed_by"`
+	Assignees    []string `json:"assignees"`
+	RaceAssignee string   `json:"race_assignee"`
 
 	// Body is the PR description: what `pr view --json body` reads and
 	// `pr edit --body-file -` writes — the ran-on block's round trip.
@@ -1289,13 +1296,17 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			if pr.AutoMerge {
 				autoMerge = `{"mergeMethod":"SQUASH"}`
 			}
+			assignees := make([]string, len(pr.Assignees))
+			for i, a := range pr.Assignees {
+				assignees[i] = fmt.Sprintf(`{"login":%q}`, a)
+			}
 			return fmt.Sprintf(
 					`{"state":%q,"mergeable":%q,"mergeStateStatus":%q,"headRefOid":%q,"baseRefName":%q,"statusCheckRollup":%s,`+
 						`"reviewDecision":%q,"reviews":%s,"commits":%s,`+
-						`"author":{"login":%q},"comments":%s,"autoMergeRequest":%s}`,
+						`"author":{"login":%q},"comments":%s,"autoMergeRequest":%s,"assignees":[%s]}`,
 					pr.State, pr.Mergeable, pr.MergeState, pr.Head, cmp.Or(pr.Base, "main"), rollupJSON(pr.Checks), pr.ReviewDecision,
-					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt),
-					author, commentsJSON(pr.Comments), autoMerge),
+					reviewsJSON(pr.Reviews), commitsJSON(pr.CommittedAt, pr.PushedBy),
+					author, commentsJSON(pr.Comments), autoMerge, strings.Join(assignees, ",")),
 				merging, 0
 		}
 		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
@@ -1335,6 +1346,26 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		return "", false, 1
 
 	case "pr edit":
+		// The Dependabot fix run's claim: this account, and nobody else.
+		if a, r := flagVal("--add-assignee"), flagVal("--remove-assignee"); a != "" || r != "" {
+			for _, pr := range st.PRs {
+				if strconv.Itoa(pr.Number) != at(2) {
+					continue
+				}
+				if a == "@me" {
+					if pr.RaceAssignee != "" {
+						pr.Assignees = append(pr.Assignees, pr.RaceAssignee)
+					}
+					pr.Assignees = append(pr.Assignees, viewerLogin(st))
+				}
+				if r == "@me" {
+					pr.Assignees = slices.DeleteFunc(pr.Assignees, func(s string) bool { return s == viewerLogin(st) })
+				}
+				return "", true, 0
+			}
+			fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
+			return "", false, 1
+		}
 		// The ran-on block's write: the whole body, on stdin.
 		if flagVal("--body-file") != "-" {
 			fmt.Fprintf(os.Stderr, "fake gh: pr edit expects --body-file -\n")
@@ -1775,11 +1806,16 @@ func answerReactions(st *ghState, args []string, write bool) (string, bool, int)
 // commitsJSON renders the commits half. Only the newest date matters, so one
 // commit says everything two would; an empty date stands for a PR whose commits
 // GitHub did not report.
-func commitsJSON(committedAt string) string {
+func commitsJSON(committedAt, pushedBy string) string {
 	if committedAt == "" {
 		return "[]"
 	}
-	return fmt.Sprintf(`[{"committedDate":%q}]`, committedAt)
+	if pushedBy == "" {
+		return fmt.Sprintf(`[{"committedDate":%q}]`, committedAt)
+	}
+	// Dependabot's own commit, then the one pushed on top of it.
+	return fmt.Sprintf(`[{"committedDate":%q,"authors":[{"login":"","name":"dependabot[bot]"}]},`+
+		`{"committedDate":%q,"authors":[{"login":%q,"name":%q}]}]`, committedAt, committedAt, pushedBy, pushedBy)
 }
 
 // listIssues renders `gh issue list --json ...` in ascending order, which is

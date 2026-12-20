@@ -7,9 +7,12 @@ package main
 // `@dependabot rebase` comment per head, plus ticket 4's: a note on a major
 // bump and a `proposed` issue for a red one (dependabot_triage.go); and in
 // auto mode ticket 5's: auto-merge on a green minor or patch head, with a
-// note, and an ignore on a single-dependency major (dependabot_auto.go).
-// It never calls updateBranch: a push by anyone but Dependabot makes
-// Dependabot stop managing the PR.
+// note, and an ignore on a single-dependency major (dependabot_auto.go); and
+// ticket 6's: one fix run on a red minor or patch, then an ignore
+// (dependabot_fix.go). It calls updateBranch only on an auto-mode PR that
+// already holds a commit Dependabot didn't make: a push by anyone else makes
+// Dependabot stop managing the PR, so until then the rebase ask keeps it
+// Dependabot's.
 
 import (
 	"context"
@@ -69,6 +72,15 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[s
 		return nil, ignoreMajor(ctx, cfg, pr.number, v)
 	}
 	w := &dependabotWatch{pr: pr, v: v, prev: v.head, method: method}
+	if method != "" && v.foreign {
+		// Dependabot won't rebase a branch its fix run pushed to, and
+		// `@dependabot recreate` would drop the fix: GitHub freshens it.
+		// A failed update leaves the head's own checks to read.
+		if v.mergeState == "BEHIND" && updateBranch(ctx, cfg, pr.number, v.head) == nil {
+			w.justAsked = true
+		}
+		return w, ctx.Err()
+	}
 	if v.askDue(baseMovedAt(ctx, cfg, v.base, bases)) {
 		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(pr.number), "--body", dependabotRebase); err != nil {
 			return nil, dependabotSkip(ctx, cfg, pr.number, fmt.Errorf("asking Dependabot to rebase: %w", err))
@@ -129,6 +141,10 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 				if err := s.reportDependabot(ctx, w); err != nil {
 					return err
 				}
+				// A pushed fix puts the PR back on the wait.
+				if !w.done {
+					left++
+				}
 				continue
 			}
 			left++
@@ -172,9 +188,9 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 
 // reportDependabot says where one settled PR stands, and makes manual mode's
 // writes: a major bump's note and a red head's issue. Auto mode turns on
-// auto-merge for a green minor or patch instead of calling it ready; its
-// majors that reach here are the grouped and unread ones, which get the
-// note. A red PR is manual's in both, until the fix-run ticket. The error is
+// auto-merge for a green minor or patch instead of calling it ready, and
+// sends a red one its fix run; its majors that reach here are the grouped and
+// unread ones, which get the note, and a red one manual's issue. The error is
 // only ever Ctrl+C.
 func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error {
 	cfg, n, v := s.cfg, w.pr.number, w.v
@@ -200,6 +216,8 @@ func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error 
 		}
 		s.dependabotReady = append(s.dependabotReady, w.pr)
 		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", n)
+	case v.checks == checksFailing && w.method != "" && !major:
+		return s.fixDependabot(ctx, w)
 	case v.checks == checksFailing:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human", n, strings.Join(v.failing, ", "))
 		return fileDependabotIssue(ctx, cfg, n, v)

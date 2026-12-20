@@ -22,11 +22,15 @@ const (
 // ignorable is a major `@dependabot ignore this major version` means what it
 // says on: read, and its leading number moved. A 0.x minor is major here, but
 // to Dependabot its major is 0, so an ignore would drop every 0.x release.
+//
+// single is one dependency, read: the only PR whose Dependabot commands
+// needn't name it, so the only one auto mode ever asks to ignore.
 type bump struct {
 	kind      string
 	grouped   bool
 	unread    bool
 	ignorable bool
+	single    bool
 }
 
 var (
@@ -74,7 +78,7 @@ func bumpKind(title, body string) bump {
 			return b
 		}
 	}
-	b.unread = false
+	b.unread, b.single = false, single
 	for _, p := range pairs {
 		if leadingMoved(p[1], p[2]) {
 			b.ignorable = single

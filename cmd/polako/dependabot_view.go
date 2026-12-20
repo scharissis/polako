@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +30,18 @@ type dependabotView struct {
 	// it on; autoMerged the heads a trusted auto-merge note names.
 	autoMerge  bool
 	autoMerged []string
-	// ignoreAsked is a trusted `@dependabot ignore this major version`
-	// already on the PR, which Dependabot hasn't acted on yet.
+	// ignoreAsked is a trusted `@dependabot ignore this … version` already
+	// on the PR, which Dependabot hasn't acted on yet.
 	ignoreAsked bool
+	// fixed is the heads a trusted fix-run note names (dependabot_fix.go).
+	fixed []string
+	// foreign is a commit on the branch Dependabot didn't author: someone,
+	// polako's fix run most likely, pushed to it, and Dependabot won't rebase
+	// it any more.
+	foreign bool
+	// mergeState is GitHub's mergeStateStatus; only BEHIND decides anything.
+	mergeState string
+	assignees  []string
 }
 
 // asked reports a rebase already asked for this head. GitHub's own dates are
@@ -76,7 +86,7 @@ func (v dependabotView) answered(poll time.Duration, now time.Time) bool {
 
 func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView, error) {
 	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading Dependabot PR #%d", n), func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,baseRefName,statusCheckRollup,commits,comments,autoMergeRequest")
+		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,mergeStateStatus,headRefOid,baseRefName,statusCheckRollup,commits,comments,autoMergeRequest,assignees")
 	})
 	if err != nil {
 		return dependabotView{}, err
@@ -94,25 +104,35 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 		HeadRefOid string      `json:"headRefOid"`
 		BaseRef    string      `json:"baseRefName"`
 		Rollup     []checkNode `json:"statusCheckRollup"`
+		MergeState string      `json:"mergeStateStatus"`
 		Commits    []struct {
-			CommittedDate string `json:"committedDate"`
+			CommittedDate string        `json:"committedDate"`
+			Authors       []commitActor `json:"authors"`
 		} `json:"commits"`
 		Comments []prComment `json:"comments"`
 		// null when auto-merge is off.
 		AutoMergeRequest json.RawMessage `json:"autoMergeRequest"`
+		Assignees        []ghLogin       `json:"assignees"`
 	}
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return dependabotView{}, fmt.Errorf("parsing Dependabot PR: %w", err)
 	}
 	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef,
-		autoMerge: len(p.AutoMergeRequest) > 0 && string(p.AutoMergeRequest) != "null"}
+		mergeState: p.MergeState, autoMerge: len(p.AutoMergeRequest) > 0 && string(p.AutoMergeRequest) != "null"}
 	v.checks, v.failing = classifyChecks(p.Rollup)
 	for i, name := range v.failing {
 		v.failing[i] = safeTitle(name)
 	}
+	for _, a := range p.Assignees {
+		v.assignees = append(v.assignees, a.Login)
+	}
 	for _, c := range p.Commits {
 		if at, err := time.Parse(time.RFC3339, c.CommittedDate); err == nil && at.After(v.headAt) {
 			v.headAt = at
+		}
+		// A commit gh names no author for says nothing either way.
+		if len(c.Authors) > 0 && !slices.ContainsFunc(c.Authors, commitActor.isDependabot) {
+			v.foreign = true
 		}
 	}
 	for _, c := range p.Comments {
@@ -125,7 +145,10 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 		if sha, ok := autoMergeNoteHead(c.Body); ok {
 			v.autoMerged = append(v.autoMerged, sha)
 		}
-		if strings.TrimSpace(c.Body) == dependabotIgnoreMajor {
+		if sha, ok := fixNoteHead(c.Body); ok {
+			v.fixed = append(v.fixed, sha)
+		}
+		if slices.Contains(dependabotIgnores, strings.TrimSpace(c.Body)) {
 			v.ignoreAsked = true
 		}
 		if strings.TrimSpace(c.Body) != dependabotRebase {

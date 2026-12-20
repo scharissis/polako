@@ -1146,9 +1146,10 @@ func fakeClaude(mode string) int {
 			`"num_turns":3,"total_cost_usd":0.5,"result":"Opened a PR for the design.",` +
 			`"usage":{"input_tokens":100,"output_tokens":200}}`)
 		return 0
-	case "fixci":
-		// A CI remediation that found the cause and pushed.
-		if err := fakeCIFix(); err != nil {
+	case "fixci", "fixcired":
+		// A CI remediation that found the cause and pushed — or, fixcired,
+		// pushed something that left it red.
+		if err := fakeCIFix(mode == "fixcired"); err != nil {
 			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
 			return 1
 		}
@@ -1509,8 +1510,9 @@ func fakeConflictFix() error {
 // changes from `pr view`'s side. It fixes every red PR rather than the one this
 // invocation was dispatched for, because the remediation prompt is prose and
 // carries no issue number promptIssue could pick out — and the tests that use
-// this mode have one PR.
-func fakeCIFix() error {
+// this mode have one PR. stillRed is a push that didn't fix it ("fixcired").
+// On a Dependabot PR the push is the viewer's commit on top of Dependabot's.
+func fakeCIFix(stillRed bool) error {
 	path := os.Getenv(fakeGhEnv)
 	st, err := readGhState(path)
 	if err != nil {
@@ -1521,7 +1523,12 @@ func fakeCIFix() error {
 			continue
 		}
 		pr.Head += "+" // the push
-		pr.Checks = []string{"SUCCESS"}
+		if !stillRed {
+			pr.Checks = []string{"SUCCESS"}
+		}
+		if pr.Author == dependabotAuthor {
+			pr.PushedBy = viewerLogin(st)
+		}
 	}
 	return writeGhState(path, st)
 }
