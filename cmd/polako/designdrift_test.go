@@ -113,6 +113,90 @@ func TestDesignDriftClassifiesPointers(t *testing.T) {
 	}
 }
 
+// A rename followed by edits past -M90% reads as a delete and an add in the
+// direct diff; following renames commit by commit (issue #975) still calls
+// it a move, through a chain of two too. A delete then a later look-alike
+// add stays gone and new.
+func TestDesignDriftFollowsRenamesAcrossCommits(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitAt(t, dir, "init", "-q")
+	writeDriftFile(t, dir, "cmd/drain.go", "package cmd\n\ntype shift struct{}\n\nfunc (s *shift) pick() {}\n")
+	writeDriftFile(t, dir, "cmd/a.go", "package cmd\n\n// a moves twice.\nfunc chained() {}\n")
+	writeDriftFile(t, dir, "cmd/look.go", lookalikeHead+"func look() {}\n")
+	gitAt(t, dir, "add", ".")
+	gitAt(t, dir, "commit", "-q", "-m", "base")
+	base := gitAt(t, dir, "rev-parse", "HEAD")
+
+	gitAt(t, dir, "mv", "cmd/drain.go", "cmd/work.go")
+	gitAt(t, dir, "mv", "cmd/a.go", "cmd/b.go")
+	gitAt(t, dir, "rm", "-q", "cmd/look.go")
+	gitAt(t, dir, "commit", "-q", "-m", "rename")
+
+	gitAt(t, dir, "mv", "cmd/b.go", "cmd/c.go")
+	gitAt(t, dir, "commit", "-q", "-m", "rename again")
+
+	// Both now far below 90% like their baseline selves.
+	writeDriftFile(t, dir, "cmd/c.go", "package cmd\n\n// a moves twice.\nfunc chained() {}\n\nfunc more() {}\n\nfunc andMore() {}\n\nfunc yetMore() {}\n")
+	writeDriftFile(t, dir, "cmd/work.go", "package cmd\n\ntype shift struct{}\n\nfunc (s *shift) pick() {}\n\n"+
+		"func (s *shift) run() {}\n\nfunc (s *shift) park() {}\n\nfunc (s *shift) wait() {}\n\nfunc (s *shift) stop() {}\n")
+	writeDriftFile(t, dir, "cmd/twin.go", lookalikeHead+"func twin() {}\n")
+	measured := "Measured on this worktree at `" + base[:7] + "`, 2026-12-19.\n\n"
+	writeDriftFile(t, dir, "docs/designs/old.md", "# Old names\n\n"+measured+
+		"- `drain.go:(*shift).pick`\n- `cmd/a.go`\n- `look.go`\n")
+	writeDriftFile(t, dir, "docs/designs/new.md", "# New names\n\n"+measured+
+		"- `work.go:(*shift).pick`\n- `cmd/c.go`\n- `twin.go`\n")
+	gitAt(t, dir, "add", ".")
+	gitAt(t, dir, "commit", "-q", "-m", "edit")
+
+	cfg := config{dir: dir}
+	head, err := readGitTree(context.Background(), cfg, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(doc string) designDrift {
+		t.Helper()
+		text, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(doc)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, ok := readDesignDrift(context.Background(), cfg, doc, string(text), head)
+		if !ok {
+			t.Fatal("readDesignDrift: not ok")
+		}
+		return d
+	}
+
+	old := read("docs/designs/old.md")
+	if want := []string{"drain.go:(*shift).pick", "cmd/a.go"}; !slices.Equal(old.moved, want) {
+		t.Errorf("old.md moved = %q, want %q", old.moved, want)
+	}
+	if want := []string{"look.go"}; !slices.Equal(old.gone, want) {
+		t.Errorf("old.md gone = %q, want %q", old.gone, want)
+	}
+	if len(old.new) != 0 {
+		t.Errorf("old.md new = %q, want none", old.new)
+	}
+
+	nu := read("docs/designs/new.md")
+	if want := []string{"twin.go"}; !slices.Equal(nu.new, want) {
+		t.Errorf("new.md new = %q, want %q: work.go and c.go are rename targets", nu.new, want)
+	}
+	if len(nu.gone) != 0 {
+		t.Errorf("new.md gone = %q, want none", nu.gone)
+	}
+
+	plans := planDocsSnapshot{checkout: true, docs: []planDocStatus{
+		{path: "docs/designs/old.md", state: planDraft},
+	}}
+	writeDriftFile(t, dir, "docs/designs/old.md", "# Old names\n\n"+measured+"- `drain.go:(*shift).pick`\n- `cmd/a.go`\n")
+	gitAt(t, dir, "commit", "-q", "-am", "drop look.go")
+	markDriftedDrafts(context.Background(), cfg, &plans)
+	if got := plans.docs[0].staleReasons; got != nil {
+		t.Errorf("old.md staleReasons = %q, want none: renames alone aren't stale", got)
+	}
+}
+
 // Through status: the drifted draft is stale with both reasons after
 // #871's, the moved-only one isn't, and -json carries drift on both.
 func TestDriftedDraftIsStale(t *testing.T) {

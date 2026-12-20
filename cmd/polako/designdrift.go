@@ -102,7 +102,7 @@ func readDesignDrift(ctx context.Context, cfg config, doc, text string, head git
 	if err != nil {
 		return designDrift{}, false
 	}
-	renamed, deleted, err := readRenames(ctx, cfg, base)
+	renamed, deleted, err := readRenames(ctx, cfg, base, head)
 	if err != nil {
 		return designDrift{}, false
 	}
