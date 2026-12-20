@@ -73,12 +73,12 @@ Pointing an unattended agent at a new repository is a leap of faith. `-dry-run` 
 ```bash
 $ polako work -dir ../my-project -dry-run
 polako 0.42.0 · example/my-project — all open issues, /polako:implement-issue, polling every 5m
-  dry-run  resolving the next issue only — no claude run, no GitHub write, no run data
-  model    Claude Code's default, effort default
-  remote   on — runs show in your claude.ai account to watch and type into (-remote=false keeps them local)
-ready: #12, #14, #19
-waiting on an answer: #9
-issue #12 would be worked next; the invocation follows on stdout
+  Dry run  resolving the next issue only — no claude run, no GitHub write, no run data
+  Model    Claude Code's default, effort default
+  Remote   on — runs show in your claude.ai account to watch and type into (-remote=false keeps them local)
+Ready: #12, #14, #19
+Waiting on an answer: #9
+Issue #12 would be worked next; the invocation follows on stdout
 -remote is on, so the prompt travels on stdin, not argv: /polako:implement-issue 12
 claude -p --input-format stream-json --permission-mode acceptEdits -n 'polako example/my-project#12' --allowedTools '…' --output-format stream-json --verbose
 ```
@@ -95,7 +95,7 @@ actually do with it instead — wait on an open one, close behind a merged
 one, or park behind one closed unmerged:
 
 ```
-issue #12 already has PR #40 (OPEN) on branch issue-12 — it would wait on that PR rather than run claude: https://github.com/example/my-project/pull/40
+Issue #12 already has PR #40 (OPEN) on branch issue-12 — it would wait on that PR rather than run claude: https://github.com/example/my-project/pull/40
 ```
 
 ### Being told when it needs you: `-notify`
@@ -167,7 +167,7 @@ unwatched" — `-remote=false` keeps runs to this machine.
 Each shift writes one complete log of itself to a file, named at startup:
 
 ```
-  log  ~/.polako/logs/example--my-project--3f9a1c02.log — full transcript, local (-log off)
+  Log  ~/.polako/logs/example--my-project--3f9a1c02.log — full transcript, local (-log off)
 ```
 
 The file holds everything the shift narrates, timestamped: every terminal

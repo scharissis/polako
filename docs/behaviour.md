@@ -11,9 +11,9 @@ can't finish, a PR goes red, or it needs you. A short
 process anywhere, rerun it later, and it re-derives where things stand from
 GitHub alone. If a PR already exists for `issue-N`, it never re-runs Claude
 on that issue — it goes straight to waiting. It writes two things locally
-that nothing reads back: a line of numbers per run (see
-[Run data & cost tracking](run-data.md)) and a per-shift log of everything
-it narrated (see [The shift log](reference.md#the-shift-log--log)).
+that the drain never reads back: a line of numbers per run (see
+[Run data & cost tracking](run-data.md), which names the three readers
+that render it for you) and a per-shift log of everything it narrated (see [The shift log](reference.md#the-shift-log--log)).
 
 **Being interrupted is not failing.** Ctrl+C, a service manager stopping the
 unit, a shutdown — all take the running `claude` down with the supervisor,
@@ -84,7 +84,7 @@ inclusion, so an issue carrying both the `-label` gate label *and*
 `proposed` stays out:
 
 ```
-ignoring 3 proposed issue(s) awaiting curation — remove the proposed label to queue them
+Ignoring 3 proposed issue(s) awaiting curation — remove the proposed label to queue them
 ```
 
 **An issue with sub-issues is a container, and containers are never
@@ -241,7 +241,7 @@ Actions, a CI reporter, a stale-bot nudge — are read and skipped, and the
 log says so:
 
 ```
-issue #16 still awaiting a reply (2 new comment(s), none of them from a person)
+Issue #16 still awaiting a reply (2 new comment(s), none of them from a person)
 ```
 
 Comments from the account polako authenticates as are *not* skipped, since
