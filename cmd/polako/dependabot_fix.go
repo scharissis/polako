@@ -77,6 +77,11 @@ func dependabotFixPrompt(n int, branch string, failing []string) string {
 func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 	cfg, n, v := s.cfg, w.pr.number, w.v
 	if len(v.fixed) > 0 || w.fixRan {
+		// The ignore closes the PR, so it's the holder's call like the run.
+		if o := othersAssigned(cfg, v.assignees); len(o) > 0 {
+			cfg.logf("Dependabot PR #%d: still red, and assigned to %s — leaving it to them", n, strings.Join(o, ", "))
+			return nil
+		}
 		return giveUpFix(ctx, cfg, w.pr, v)
 	}
 	if v.head == "" {
@@ -172,6 +177,17 @@ func giveUpFix(ctx context.Context, cfg config, pr dependabotPR, v dependabotVie
 	return fileDependabotIssue(ctx, cfg, n, v)
 }
 
+// othersAssigned is everyone but this account among a PR's assignees, with
+// claims on; nobody with them off.
+func othersAssigned(cfg config, assignees []string) []string {
+	if !cfg.claims || cfg.claimsViewer == "" {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(assignees), func(login string) bool {
+		return strings.EqualFold(login, cfg.claimsViewer)
+	})
+}
+
 // claimDependabot is claim.go's rule on a PR: with claims on, a PR someone
 // else is assigned to is theirs, and a free one is assigned to this account
 // before its run, the first assignment winning. polako adds and removes only
@@ -182,9 +198,7 @@ func claimDependabot(ctx context.Context, cfg config, n int, v dependabotView) (
 		return true, nil
 	}
 	isMe := func(login string) bool { return strings.EqualFold(login, cfg.claimsViewer) }
-	others := func(as []string) []string {
-		return slices.DeleteFunc(slices.Clone(as), isMe)
-	}
+	others := func(as []string) []string { return othersAssigned(cfg, as) }
 	if o := others(v.assignees); len(o) > 0 {
 		cfg.logf("Dependabot PR #%d: assigned to %s — leaving its fix to them", n, strings.Join(o, ", "))
 		return false, nil

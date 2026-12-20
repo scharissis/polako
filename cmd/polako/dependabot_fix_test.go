@@ -294,6 +294,31 @@ func TestDependabotFixClaims(t *testing.T) {
 	}
 }
 
+// With claims on, a PR that had its run and is now someone else's gets no
+// ignore: closing it is the holder's call.
+func TestDependabotGiveUpLeavesAClaimedPR(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	pr := redMinorPR()
+	pr.Assignees = []string{"alice"}
+	pr.Comments = []fakeComment{{Author: fakeViewerLogin, Body: "ran\n\n<!-- " + fixNotePrefix + "aaa -->",
+		CreatedAt: "2026-12-02T00:00:00Z"}}
+	cfg, path, _, args := fixDrain(t, "fixci", pr)
+	cfg.claims, cfg.claimsViewer = true, fakeViewerLogin
+	if err := newShift(cfg).dependabotPass(context.Background()); err != nil {
+		t.Fatalf("dependabotPass: %v", err)
+	}
+	if got := fixRuns(args()); got != 0 {
+		t.Errorf("fix runs = %d, want 0", got)
+	}
+	if got := countComments(t, path, "@dependabot ignore"); got != 0 {
+		t.Errorf("ignored a PR alice holds")
+	}
+	if got := len(filedDependabotIssues(t, path)); got != 0 {
+		t.Errorf("filed %d issues for a PR alice holds", got)
+	}
+}
+
 // A PR its fix run pushed to is freshened with update-branch when it falls
 // behind, never with a rebase ask Dependabot would refuse.
 func TestDependabotFixedPRIsFreshenedByUpdateBranch(t *testing.T) {
