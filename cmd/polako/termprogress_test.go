@@ -37,7 +37,7 @@ func TestProgressSequences(t *testing.T) {
 func TestProgressThroughAShift(t *testing.T) {
 	t.Parallel()
 	u, term, file := liveTestUIOn(t, map[string]string{"WT_SESSION": "x"})
-	u.liveIssue(14, "you/your-repo", 0)
+	u.liveIssue(14, "you/your-repo", 0, 0)
 	done := u.liveRunStart(false)
 	done()
 	u.liveParked()

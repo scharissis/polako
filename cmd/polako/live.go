@@ -278,7 +278,7 @@ func (u *ui) liveRunStart(design bool) (restore func()) {
 // clock that says "active" resets, and the tool count and phase catch up.
 // Redrawn at most every liveEventFloor, since a busy run streams many
 // events a second; the ticker paints whatever a burst left.
-func (u *ui) liveEvent(tools int, phase stage) {
+func (u *ui) liveEvent(tools int, tokens int64, phase stage) {
 	if !u.liveOn.Load() {
 		return
 	}
@@ -292,7 +292,7 @@ func (u *ui) liveEvent(tools int, phase stage) {
 	a := &f.now.act
 	a.events++
 	a.last = now
-	a.tools = tools
+	a.tools, a.tokens = tools, tokens
 	if phase > a.phase && phase != stageAsking {
 		a.phase = phase
 	}
@@ -303,10 +303,11 @@ func (u *ui) liveEvent(tools int, phase stage) {
 }
 
 // liveIssue says which issue the shift is on now, and what it has spent
-// before it; 0 between issues. The PR and the activity start over.
-func (u *ui) liveIssue(issue int, repo string, spent float64) {
+// before it, in dollars and tokens; 0 between issues. The PR and the
+// activity start over.
+func (u *ui) liveIssue(issue int, repo string, spent float64, tokens int64) {
 	u.liveUpdate(func(n *shiftNow) {
-		n.issue, n.repo, n.spent = issue, repo, spent
+		n.issue, n.repo, n.spent, n.tokens = issue, repo, spent, tokens
 		n.pr, n.prURL = 0, ""
 		n.act = activity{}
 	})
@@ -345,9 +346,17 @@ func (u *ui) livePR(number int, url string) {
 	u.liveUpdate(func(n *shiftNow) { n.pr, n.prURL = number, url })
 }
 
-// liveSpent adds a finished run's cost to the shift's spend.
-func (u *ui) liveSpent(cost float64) {
-	u.liveUpdate(func(n *shiftNow) { n.spent += cost })
+// liveSpent adds a finished run's cost and tokens to the shift's. The run's
+// streamed count goes in the same move: the run row is still up until its
+// caller restores the footer, and showing both would count the run twice.
+func (u *ui) liveSpent(cost float64, tokens int64) {
+	u.liveUpdate(func(n *shiftNow) {
+		n.spent += cost
+		n.tokens += tokens
+		if n.act.kind == liveRun {
+			n.act.tokens = 0
+		}
+	})
 }
 
 // liveStep is a progress line the footer already shows — a stage the

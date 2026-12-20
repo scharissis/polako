@@ -40,6 +40,7 @@ type issueResult struct {
 	// no cost at all. Both come off the tally the issue was carrying, so an
 	// issue this process only waited on contributes an honest zero.
 	cost         float64
+	tokens       int64
 	approximated int
 }
 
@@ -305,7 +306,7 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 // it died on is not among them — unfinished is not an outcome — so a run
 // that dies on its first issue has nothing to summarize and says nothing.
 func (s *shift) finish(ctx context.Context, err error) error {
-	s.cfg.sink().liveIssue(0, s.cfg.repo, 0) // the summary is history; nothing is happening now
+	s.cfg.sink().liveIssue(0, s.cfg.repo, 0, 0) // the summary is history; nothing is happening now
 	results := append(s.results, stillWaiting(s.states)...)
 	lines := drainSummary(results, s.titles, s.cfg.repo, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
@@ -516,7 +517,7 @@ func drain(ctx context.Context, cfg config) error {
 			continue // the queue moved while waiting — ask GitHub again
 		}
 		s.cfg.narrate(sevSection, "=== Issue #%d ===", issue)
-		s.cfg.sink().liveIssue(issue, s.cfg.repo, sessionSpend(s.results, s.states))
+		s.cfg.sink().liveIssue(issue, s.cfg.repo, sessionSpend(s.results, s.states), sessionTokens(s.results, s.states))
 
 		st := s.states[issue]
 		if st == nil {
@@ -573,7 +574,7 @@ func drain(ctx context.Context, cfg config) error {
 // spend carries an issue's tally into the result the summary is built from —
 // the last moment it is readable, since the state is dropped immediately after.
 func spend(st *issueState, r issueResult) issueResult {
-	r.cost, r.approximated = st.tally.costUSD, st.tally.approximated
+	r.cost, r.tokens, r.approximated = st.tally.costUSD, st.tally.tokens.total(), st.tally.approximated
 	return r
 }
 
@@ -588,6 +589,18 @@ func sessionSpend(results []issueResult, states map[int]*issueState) float64 {
 	}
 	for _, st := range states {
 		total += st.tally.costUSD
+	}
+	return total
+}
+
+// sessionTokens is sessionSpend in tokens, for the live footer.
+func sessionTokens(results []issueResult, states map[int]*issueState) int64 {
+	var total int64
+	for _, r := range results {
+		total += r.tokens
+	}
+	for _, st := range states {
+		total += st.tally.tokens.total()
 	}
 	return total
 }

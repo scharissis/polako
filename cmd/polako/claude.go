@@ -686,7 +686,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 		el.event(ev)
 		w.hbTools.Store(int64(rep.toolUses))
 		w.hbPhase.Store(int64(el.stages.phase()))
-		sink.liveEvent(rep.toolUses, el.stages.phase())
+		sink.liveEvent(rep.toolUses, rep.observed.total(), el.stages.phase())
 		rep.stage = el.stages.phase()
 		// An unknown slash command no longer shows up as a zero-turn exit:
 		// the CLI (2.1.85) answers it with an ordinary-looking success
@@ -732,8 +732,11 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 		sev, line := finishLine(rep)
 		cfg.narrate(sev, "%s", line)
 		cfg.detailf("%s", finishDetail(rep))
-		cfg.sink().liveSpent(rep.costUSD)
 	}
+	// Every run, a crash too: its tokens are the streamed tally, and the
+	// issue's tally counts them, so the footer does as well.
+	tokens, _ := rep.spentTokens()
+	cfg.sink().liveSpent(rep.costUSD, tokens.total())
 	// polako never waits on the control_response — no reply, in whichever
 	// direction, by the time the stream ends is not an error, only a run this
 	// invocation asked to be watchable that stayed unwatched. Said once here

@@ -775,8 +775,10 @@ func finishDetail(rep *runReport) string {
 // calls it has made, and the phase the stage recognizer last named (dropped
 // until one is recognised). Elapsed is rounded to the minute — this line is a
 // reassurance, not a measurement, and the issue that asked for it renders it
-// that way. Not cost and not tokens: both read zero until the result event,
-// and a number that is always $0.00 mid-run is worse than no number.
+// that way. Not cost: it reads zero until the result event, and a number
+// that is always $0.00 mid-run is worse than no number. Not tokens either,
+// though the streamed tally has them: they are the live footer's, and this
+// line stays the short one it always was.
 func heartbeatLine(elapsed time.Duration, toolUses int, phase stage) string {
 	line := fmt.Sprintf("Still working — %s in, %s",
 		dur(elapsed.Round(time.Minute)), plural(toolUses, "tool call"))
