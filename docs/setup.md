@@ -359,6 +359,16 @@ update-branch, either of which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips
 it for one shift.
 
+In `auto`, the pass turns on GitHub auto-merge for a green minor or patch PR
+(`gh pr merge --auto --squash --match-head-commit`, pinned to the head it
+read) instead of calling it ready, and leaves a note; GitHub merges it once
+the required checks pass. Turn auto-merge off on the PR and polako leaves it
+off for that head. A single-dependency major gets `@dependabot ignore this
+major version`, which closes it; a grouped one, or one polako can't read,
+gets manual's comment. A red PR is handled as in manual. This is the one
+exception to "nothing merges itself" — see [security.md](security.md#the-dependabot-pass).
+
 In `auto`, the row also checks the repo allows auto-merge
 (`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's
-settings; setup never changes it. To switch either off, `gh label delete` it.
+settings; setup never changes it. Until then the pass runs as manual, and
+says so once a shift. To switch either off, `gh label delete` it.
