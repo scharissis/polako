@@ -1,8 +1,9 @@
 package main
 
-// Open Dependabot PRs, which no issue-N branch covers. status lists them
-// today; the Dependabot pass in docs/designs/should-we-add-dependabot-support-to.md
-// is meant to reuse the same read.
+// Open Dependabot PRs, which no issue-N branch covers. status lists them,
+// and the Dependabot pass (dependabot_pass.go,
+// docs/designs/done/should-we-add-dependabot-support-to.md) works from the
+// same read.
 
 import (
 	"context"

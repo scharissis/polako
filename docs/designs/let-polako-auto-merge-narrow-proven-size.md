@@ -67,7 +67,7 @@ Measured at `1f0eee5` and re-checked at `19eb533`, 2026-12-19.
   --grep` finds dcf3a13 (#850) and 88c23a7 (#849), so the checker can be
   replayed with git alone.
 - **The Dependabot design uses `polako-automerge`** as a repo switch and
-  GitHub's `--auto` (`docs/designs/should-we-add-dependabot-support-to.md`).
+  GitHub's `--auto` (`docs/designs/done/should-we-add-dependabot-support-to.md`).
   Different trade; this design keeps clear of that name.
 - **Lines that say nothing merges**, at `19eb533`: `CLAUDE.md:288–290` and
   `:297`; `docs/VISION.md:3–4`, `:9–11`; `README.md:14`, `:314–315`;

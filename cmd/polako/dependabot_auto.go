@@ -1,7 +1,7 @@
 package main
 
 // Auto mode's two answers (ticket 5 of
-// docs/designs/should-we-add-dependabot-support-to.md): a green minor or
+// docs/designs/done/should-we-add-dependabot-support-to.md): a green minor or
 // patch bump gets GitHub auto-merge, and a single-dependency major gets
 // `@dependabot ignore this major version`. This is the one place polako lets
 // a PR merge without a person: CLAUDE.md's *nothing merges itself* names it.
