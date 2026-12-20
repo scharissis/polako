@@ -102,6 +102,7 @@ func TestALockedAgentCannotStopAShiftThatSignsGitInWithGh(t *testing.T) {
 	if err := preflight(context.Background(), &cfg); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
+	defer cfg.queueLock.Close() // as run would
 	if !cfg.signsGitInWithGh() {
 		t.Fatalf("git still signs in with the SSH key, want gh's token:\n%s", buf)
 	}
@@ -145,6 +146,7 @@ func TestALockedAgentStopsAShiftThatKeepsTheSSHKey(t *testing.T) {
 	if err := preflight(context.Background(), &cfg); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
+	defer cfg.queueLock.Close() // as run would
 	st := &issueState{}
 	if err := syncDefaultBranch(context.Background(), cfg, st); err != nil {
 		t.Fatalf("syncDefaultBranch: %v", err)

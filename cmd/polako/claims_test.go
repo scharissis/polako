@@ -45,6 +45,7 @@ func TestPreflightWithClaimsOffReadsOnlyTheSwitch(t *testing.T) {
 	if err := preflight(context.Background(), &cfg); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
+	defer cfg.queueLock.Close() // as run would
 	if cfg.claims || cfg.claimsViewer != "" {
 		t.Errorf("claims = %v, viewer %q; want off", cfg.claims, cfg.claimsViewer)
 	}
@@ -68,6 +69,7 @@ func TestPreflightIgnoresAnUnmarkedPolakoLabel(t *testing.T) {
 	if err := preflight(context.Background(), &cfg); err != nil {
 		t.Fatalf("an unmarked polako label refused the shift: %v", err)
 	}
+	defer cfg.queueLock.Close() // as run would
 	if cfg.claims {
 		t.Error("claims read as on from an unmarked label")
 	}
@@ -122,6 +124,7 @@ func TestPreflightWithClaimsOnLetsATriageAccountThrough(t *testing.T) {
 	if err := preflight(context.Background(), &cfg); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
+	defer cfg.queueLock.Close() // as run would
 	if !cfg.claims || cfg.claimsViewer != "bob" {
 		t.Errorf("claims = %v, viewer %q; want on as bob", cfg.claims, cfg.claimsViewer)
 	}
