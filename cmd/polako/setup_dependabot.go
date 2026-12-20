@@ -90,13 +90,7 @@ func readAutoMergeAllowed(ctx context.Context, cfg config) (bool, error) {
 // only once the first is on — a yes now, or an earlier run's. A no to the
 // first leaves both labels as they are.
 func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows []setupRow) []setupRow {
-	i := -1
-	for j, r := range rows {
-		if r.name == dependabotRowName {
-			i = j
-			break
-		}
-	}
+	i := rowIndex(rows, dependabotRowName)
 	if i < 0 || rows[i].status != setupOK {
 		return rows
 	}
@@ -111,7 +105,7 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 			return rows
 		}
 		if !setSwitch(ctx, prompt, cfg, dependabotLabel, dependabotLabelColor, dependabotLabelDescription,
-			s.dependabot == switchUnmarked) {
+			s.dependabot == switchUnmarked, fmt.Sprintf("set %q", dependabotLabel)) {
 			return rows
 		}
 		s.dependabot = switchMarked
@@ -142,7 +136,7 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	case s.automerge != switchMarked &&
 		prompt.confirmDefault("Let GitHub auto-merge green minor and patch bumps?", false) &&
 		setSwitch(ctx, prompt, cfg, automergeLabel, automergeLabelColor, automergeLabelDescription,
-			s.automerge == switchUnmarked):
+			s.automerge == switchUnmarked, fmt.Sprintf("set %q", automergeLabel)):
 		s.automerge = switchMarked
 		fmt.Fprintf(prompt.out, "  turned auto-merge on — `gh label delete %s` turns it off\n", automergeLabel)
 	}
@@ -151,8 +145,9 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 }
 
 // setSwitch creates a switch label, or marks one that exists unmarked. A
-// failure is said here, except Ctrl+C, which runSetup reports.
-func setSwitch(ctx context.Context, prompt *setupPrompt, cfg config, name, color, marker string, exists bool) bool {
+// failure is said here, as "could not <what>", except Ctrl+C, which runSetup
+// reports. Claims (setup_claims.go) shares it.
+func setSwitch(ctx context.Context, prompt *setupPrompt, cfg config, name, color, marker string, exists bool, what string) bool {
 	var err error
 	if exists {
 		_, err = gh(ctx, cfg, "label", "edit", name, "--description", marker)
@@ -163,7 +158,17 @@ func setSwitch(ctx context.Context, prompt *setupPrompt, cfg config, name, color
 		return true
 	}
 	if ctx.Err() == nil {
-		fmt.Fprintf(prompt.out, "  could not set %q — needs write access to %s\n", name, cfg.repo)
+		fmt.Fprintf(prompt.out, "  could not %s — needs write access to %s\n", what, cfg.repo)
 	}
 	return false
+}
+
+// rowIndex is the index of the row named name, or -1.
+func rowIndex(rows []setupRow, name string) int {
+	for i, r := range rows {
+		if r.name == name {
+			return i
+		}
+	}
+	return -1
 }
