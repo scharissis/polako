@@ -1,0 +1,110 @@
+package main
+
+// Auto mode's two answers (ticket 5 of
+// docs/designs/should-we-add-dependabot-support-to.md): a green minor or
+// patch bump gets GitHub auto-merge, and a single-dependency major gets
+// `@dependabot ignore this major version`. This is the one place polako lets
+// a PR merge without a person: CLAUDE.md's *nothing merges itself* names it.
+// GitHub does the merge, once the repo's required checks pass, so a branch
+// rule still holds it; `--match-head-commit` pins it to the head whose
+// checks polako read. Every write is fixed wording plus the head sha.
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+)
+
+// dependabotIgnoreMajor closes a single-dependency PR and stops Dependabot
+// offering that major again. A grouped PR takes only forms that name the
+// dependency, which is PR text, so it never gets one.
+const dependabotIgnoreMajor = "@dependabot ignore this major version"
+
+// autoMergeNotePrefix starts the marker on the comment polako leaves when it
+// turns auto-merge on. It names the head, so a person who turns auto-merge
+// off again isn't overruled on that same head.
+const autoMergeNotePrefix = "polako:dependabot-automerge="
+
+var autoMergeNoteRE = regexp.MustCompile(`<!-- ` + regexp.QuoteMeta(autoMergeNotePrefix) + `([0-9a-f]+) -->`)
+
+func autoMergeNoteHead(body string) (string, bool) {
+	m := autoMergeNoteRE.FindStringSubmatch(body)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}
+
+// dependabotAutoOn is whether this pass runs auto mode: the switch says auto
+// and the repo allows auto-merge. Anything less runs manual, with one line
+// saying why.
+func dependabotAutoOn(ctx context.Context, cfg config, mode dependabotMode) bool {
+	if mode != dependabotAuto {
+		return false
+	}
+	ok, err := readAutoMergeAllowed(ctx, cfg)
+	switch {
+	case err != nil:
+		cfg.narrate(sevWarning, "Dependabot pass: couldn't read whether this repo allows auto-merge (%v) — running as manual this shift", err)
+		return false
+	case !ok:
+		cfg.narrate(sevWarning, "Dependabot pass: auto mode is on, but this repo doesn't allow auto-merge — running as manual. "+
+			"Turn on \"Allow auto-merge\" in the repo's settings to use it")
+		return false
+	}
+	return true
+}
+
+// autoIgnores is whether auto mode answers this bump with an ignore: a
+// major it actually read, on a single-dependency PR.
+func autoIgnores(b bump) bool {
+	return b.kind == bumpMajor && !b.grouped && !b.unread
+}
+
+// ignoreMajor asks Dependabot to drop a major bump, once: an ask already on
+// the PR is left for Dependabot to act on. The error is only ever Ctrl+C.
+func ignoreMajor(ctx context.Context, cfg config, n int, v dependabotView) error {
+	if v.ignoreAsked {
+		cfg.detailf("Dependabot PR #%d: already asked Dependabot to ignore this major", n)
+		return nil
+	}
+	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(n), "--body", dependabotIgnoreMajor); err != nil {
+		return dependabotSkip(ctx, cfg, n, fmt.Errorf("asking Dependabot to ignore the major: %w", err))
+	}
+	cfg.logf("Dependabot PR #%d: major bump — asked Dependabot to ignore this major, which closes it", n)
+	return nil
+}
+
+// enableAutoMerge turns GitHub auto-merge on for a green minor or patch
+// head, once per head. on false — the call failed, or a person turned
+// auto-merge off on this head — falls back to manual's "ready to merge".
+// The error is only ever Ctrl+C.
+func enableAutoMerge(ctx context.Context, cfg config, n int, v dependabotView) (on bool, err error) {
+	if v.head == "" {
+		return false, nil
+	}
+	if v.autoMerge {
+		cfg.logf("Dependabot PR #%d: checks passing, auto-merge already on", n)
+		return true, nil
+	}
+	if slices.Contains(v.autoMerged, v.head) {
+		cfg.detailf("Dependabot PR #%d: auto-merge was turned off after polako turned it on for this head — leaving it off", n)
+		return false, nil
+	}
+	if _, err := gh(ctx, cfg, "pr", "merge", strconv.Itoa(n), "--auto", "--squash", "--match-head-commit", v.head); err != nil {
+		return false, dependabotSkip(ctx, cfg, n, fmt.Errorf("turning on auto-merge: %w", err))
+	}
+	cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — turned on auto-merge; GitHub merges it once required checks pass", n)
+	body := "polako turned on auto-merge for this minor or patch bump, at head " + shortSHA(v.head) +
+		". Turn auto-merge off to stop it; polako won't turn it back on for this head.\n\n" +
+		fmt.Sprintf("<!-- %s%s -->", autoMergeNotePrefix, v.head)
+	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(n), "--body", body); err != nil {
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		cfg.detailf("Dependabot PR #%d: couldn't leave the auto-merge note (%v)", n, err)
+	}
+	return true, nil
+}

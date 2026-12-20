@@ -5,7 +5,9 @@ package main
 // its open PRs and wait on their checks, so the exit summary can name the
 // green ones as ready to merge. Its whole write surface is one
 // `@dependabot rebase` comment per head, plus ticket 4's: a note on a major
-// bump and a `proposed` issue for a red one (dependabot_triage.go).
+// bump and a `proposed` issue for a red one (dependabot_triage.go); and in
+// auto mode ticket 5's: auto-merge on a green minor or patch head, with a
+// note, and an ignore on a single-dependency major (dependabot_auto.go).
 // It never calls updateBranch: a push by anyone but Dependabot makes
 // Dependabot stop managing the PR.
 
@@ -45,12 +47,15 @@ type dependabotWatch struct {
 	// the rebase, so it can't settle the PR.
 	justAsked bool
 	done      bool
+	// auto is this pass running auto mode (dependabotAutoOn).
+	auto bool
 }
 
 // askDependabot reads one PR and asks for a rebase unless this head has one.
-// nil is nothing to wait on: the PR closed, or a read or the ask failed,
-// which it says. The error is only ever Ctrl+C.
-func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time) (*dependabotWatch, error) {
+// nil is nothing to wait on: the PR closed, auto mode asked Dependabot to
+// ignore it, or a read or the ask failed, which it says. The error is only
+// ever Ctrl+C.
+func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time, auto bool) (*dependabotWatch, error) {
 	v, err := readDependabotView(ctx, cfg, pr.number)
 	if err != nil {
 		return nil, dependabotSkip(ctx, cfg, pr.number, err)
@@ -59,7 +64,11 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[s
 		cfg.logf("Dependabot PR #%d: no longer open", pr.number)
 		return nil, nil
 	}
-	w := &dependabotWatch{pr: pr, v: v, prev: v.head}
+	// The ignore closes the PR whatever its checks say, so nothing to wait on.
+	if auto && autoIgnores(pr.bump) {
+		return nil, ignoreMajor(ctx, cfg, pr.number, v)
+	}
+	w := &dependabotWatch{pr: pr, v: v, prev: v.head, auto: auto}
 	if v.askDue(baseMovedAt(ctx, cfg, v.base, bases)) {
 		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(pr.number), "--body", dependabotRebase); err != nil {
 			return nil, dependabotSkip(ctx, cfg, pr.number, fmt.Errorf("asking Dependabot to rebase: %w", err))
@@ -162,8 +171,11 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 }
 
 // reportDependabot says where one settled PR stands, and makes manual mode's
-// writes: a major bump's note and a red head's issue. Auto mode does the same
-// until it has its own answers. The error is only ever Ctrl+C.
+// writes: a major bump's note and a red head's issue. Auto mode turns on
+// auto-merge for a green minor or patch instead of calling it ready; its
+// majors that reach here are the grouped and unread ones, which get the
+// note. A red PR is manual's in both, until the fix-run ticket. The error is
+// only ever Ctrl+C.
 func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error {
 	cfg, n, v := s.cfg, w.pr.number, w.v
 	major := w.pr.bump.kind == bumpMajor
@@ -180,6 +192,12 @@ func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error 
 	case v.checks == checksPassing && major:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks passing, but a major bump — left for a human", n)
 	case v.checks == checksPassing:
+		if w.auto {
+			on, err := enableAutoMerge(ctx, cfg, n, v)
+			if err != nil || on {
+				return err
+			}
+		}
 		s.dependabotReady = append(s.dependabotReady, w.pr)
 		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", n)
 	case v.checks == checksFailing:
@@ -235,10 +253,14 @@ func (s *shift) dependabotPass(ctx context.Context) error {
 		return nil
 	}
 	cfg.logf("Queue empty — checking %s", plural(len(prs), "open Dependabot PR"))
+	auto := dependabotAutoOn(ctx, cfg, mode)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	var ws []*dependabotWatch
 	bases := map[string]time.Time{}
 	for _, pr := range prs {
-		w, err := askDependabot(ctx, cfg, pr, bases)
+		w, err := askDependabot(ctx, cfg, pr, bases, auto)
 		if err != nil {
 			return err
 		}

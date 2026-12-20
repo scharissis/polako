@@ -25,6 +25,13 @@ type dependabotView struct {
 	headAt, askedAt time.Time
 	// noted is the heads a trusted major-bump note already names.
 	noted []string
+	// autoMerge is GitHub auto-merge already on for the PR, whoever turned
+	// it on; autoMerged the heads a trusted auto-merge note names.
+	autoMerge  bool
+	autoMerged []string
+	// ignoreAsked is a trusted `@dependabot ignore this major version`
+	// already on the PR, which Dependabot hasn't acted on yet.
+	ignoreAsked bool
 }
 
 // asked reports a rebase already asked for this head. GitHub's own dates are
@@ -69,7 +76,7 @@ func (v dependabotView) answered(poll time.Duration, now time.Time) bool {
 
 func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView, error) {
 	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading Dependabot PR #%d", n), func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,baseRefName,statusCheckRollup,commits,comments")
+		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,baseRefName,statusCheckRollup,commits,comments,autoMergeRequest")
 	})
 	if err != nil {
 		return dependabotView{}, err
@@ -77,9 +84,9 @@ func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView,
 	return parseDependabotView(raw)
 }
 
-// parseDependabotView counts an ask or a major note only from an OWNER,
-// MEMBER or COLLABORATOR, the people Dependabot itself takes commands from,
-// so a passer-by's comment can't hold either back.
+// parseDependabotView counts an ask or a note only from an OWNER, MEMBER or
+// COLLABORATOR, the people Dependabot itself takes commands from, so a
+// passer-by's comment can't hold any of them back.
 func parseDependabotView(raw []byte) (dependabotView, error) {
 	var p struct {
 		State      string      `json:"state"`
@@ -91,11 +98,14 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 			CommittedDate string `json:"committedDate"`
 		} `json:"commits"`
 		Comments []prComment `json:"comments"`
+		// null when auto-merge is off.
+		AutoMergeRequest json.RawMessage `json:"autoMergeRequest"`
 	}
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return dependabotView{}, fmt.Errorf("parsing Dependabot PR: %w", err)
 	}
-	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef}
+	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef,
+		autoMerge: len(p.AutoMergeRequest) > 0 && string(p.AutoMergeRequest) != "null"}
 	v.checks, v.failing = classifyChecks(p.Rollup)
 	for i, name := range v.failing {
 		v.failing[i] = safeTitle(name)
@@ -111,6 +121,12 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 		}
 		if sha, ok := majorNoteHead(c.Body); ok {
 			v.noted = append(v.noted, sha)
+		}
+		if sha, ok := autoMergeNoteHead(c.Body); ok {
+			v.autoMerged = append(v.autoMerged, sha)
+		}
+		if strings.TrimSpace(c.Body) == dependabotIgnoreMajor {
+			v.ignoreAsked = true
 		}
 		if strings.TrimSpace(c.Body) != dependabotRebase {
 			continue

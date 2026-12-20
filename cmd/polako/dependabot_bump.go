@@ -17,10 +17,12 @@ const (
 
 // bump is what bumpKind read: the largest move among the PR's updates, and
 // whether it's a group PR, whose Dependabot commands have to name a
-// dependency.
+// dependency. unread is a major that is only major because nothing could be
+// read: auto mode leaves it to a person rather than ignore it on a guess.
 type bump struct {
 	kind    string
 	grouped bool
+	unread  bool
 }
 
 var (
@@ -44,7 +46,7 @@ var (
 // as two dotted version numbers — a sha pin, a wording it doesn't know — is
 // major, the kind that asks a person to look.
 func bumpKind(title, body string) bump {
-	b := bump{kind: bumpMajor, grouped: bumpGrouped.MatchString(title)}
+	b := bump{kind: bumpMajor, grouped: bumpGrouped.MatchString(title), unread: true}
 	body = strings.ReplaceAll(body, "\r\n", "\n")
 	pairs := bumpUpdatesLine.FindAllStringSubmatch(body, -1)
 	if len(pairs) != len(bumpAnyUpdate.FindAllStringIndex(body, -1)) {
@@ -59,6 +61,12 @@ func bumpKind(title, body string) bump {
 		return b
 	}
 	worst := bumpPatch
+	for _, p := range pairs {
+		if !readableMove(p[1], p[2]) {
+			return b
+		}
+	}
+	b.unread = false
 	for _, p := range pairs {
 		switch versionMove(p[1], p[2]) {
 		case bumpMajor:
@@ -95,6 +103,13 @@ func versionMove(from, to string) string {
 		return bumpMinor
 	}
 	return bumpPatch
+}
+
+// readableMove is both ends of an update read as version numbers.
+func readableMove(from, to string) bool {
+	_, okA := versionParts(from)
+	_, okC := versionParts(to)
+	return okA && okC
 }
 
 // versionParts reads "v1.2.3" as [1 2 3]. A pre-release or build tail on the
