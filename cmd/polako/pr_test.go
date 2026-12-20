@@ -501,3 +501,40 @@ func TestParsePRFactsToleratesAPRThatNeverMerged(t *testing.T) {
 		t.Error("junk from gh must be an error, so the outcome is recorded without it")
 	}
 }
+
+// The checks prompt names the branch it was handed, so a branch polako didn't
+// name — a Dependabot one — works; nothing in it is built from an issue.
+func TestChecksPromptTakesABranch(t *testing.T) {
+	t.Parallel()
+	p := checksPrompt(20, "dependabot/npm/x-1.1", []string{"test", "lint"})
+	for _, want := range []string{"Checks on PR #20 (branch dependabot/npm/x-1.1) are failing: test, lint.",
+		"`gh pr checks 20`", "`gh run list --branch dependabot/npm/x-1.1`"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt is missing %q\ngot: %s", want, p)
+		}
+	}
+	if strings.Contains(p, "issue-") {
+		t.Errorf("prompt names an issue branch: %s", p)
+	}
+}
+
+// An issue's red PR still gets the fix run on its issue-N branch.
+func TestRemediateChecksOnAnIssueBranch(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, path := drainConfig(t, "fixci", &ghState{PRs: map[string]*fakePR{
+		"issue-7": {Number: 70, State: "OPEN", Head: "h1", Checks: []string{"FAILURE"}},
+	}})
+	args := watchClaudeArgs(t, &cfg)
+	err := remediateChecks(context.Background(), cfg, 7, 70, "issue-7", []string{"check-1"}, "h1",
+		&issueState{}, &issueTally{}, newRunPolicy(cfg).choose(reasonChecks))
+	if err != nil {
+		t.Fatalf("remediateChecks: %v", err)
+	}
+	if got := args(); len(got) != 1 || !strings.Contains(got[0], "PR #70 (branch issue-7)") {
+		t.Errorf("runs = %q, want one on issue-7", got)
+	}
+	if head := finalGhState(t, path).PRs["issue-7"].Head; head != "h1+" {
+		t.Errorf("head = %q, want the fix pushed", head)
+	}
+}
