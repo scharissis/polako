@@ -142,15 +142,17 @@ app opened on the repo itself, never a fork's.
 **Auto mode is the one exception to *nothing merges itself*.** With both
 switches marked ([setup.md](setup.md#dependabot-the-two-switches)) and the
 repo allowing auto-merge, a green minor or patch Dependabot PR gets `gh pr
-merge --auto --squash --match-head-commit <sha>`. GitHub, not polako, does
-the merge, once the repo's required checks pass, so your branch rules still
-hold it — but a token that can bypass them may see GitHub merge at once.
-The sha pins it to the head whose checks polako read. polako leaves a note
-naming that head; turn auto-merge off and it stays off for that head. A
-major never auto-merges: a single-dependency one gets `@dependabot ignore
-this major version`, which closes it, and a grouped one, or one polako
-couldn't read as a version move, gets a comment for a person. Off by
-default: `setup -apply -yes` never turns auto mode on.
+merge --auto --squash --match-head-commit <sha>`. GitHub merges it once
+the repo's required checks and reviews pass, so your branch rules still
+hold it. With nothing left to wait on — no required check pending, or a
+token that can bypass the rules — the merge happens at that call. The sha
+pins it to the head whose checks polako read. If auto-merge was turned on,
+polako leaves a note naming that head; turn auto-merge off and it stays off
+for that head. A major never auto-merges: a single-dependency one gets
+`@dependabot ignore this major version`, which closes it, and a grouped
+one, a 0.x one, or one polako couldn't read as a version move, gets a
+comment for a person. Off by default: `setup -apply -yes` never turns auto
+mode on.
 
 ## `polako plan` and `polako health`
 

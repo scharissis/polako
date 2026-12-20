@@ -5,9 +5,10 @@ package main
 // patch bump gets GitHub auto-merge, and a single-dependency major gets
 // `@dependabot ignore this major version`. This is the one place polako lets
 // a PR merge without a person: CLAUDE.md's *nothing merges itself* names it.
-// GitHub does the merge, once the repo's required checks pass, so a branch
-// rule still holds it; `--match-head-commit` pins it to the head whose
-// checks polako read. Every write is fixed wording plus the head sha.
+// GitHub does the merge once the repo's required checks pass, so a branch
+// rule still holds it, or at the call itself when nothing is left to wait
+// on; `--match-head-commit` pins it to the head whose checks polako read.
+// Every write is fixed wording plus the head sha.
 
 import (
 	"context"
@@ -97,6 +98,21 @@ func enableAutoMerge(ctx context.Context, cfg config, n int, v dependabotView) (
 	}
 	if _, err := gh(ctx, cfg, "pr", "merge", strconv.Itoa(n), "--auto", "--squash", "--match-head-commit", v.head); err != nil {
 		return false, dependabotSkip(ctx, cfg, n, fmt.Errorf("turning on auto-merge: %w", err))
+	}
+	// With nothing left for GitHub to wait on, gh may merge at once rather
+	// than turn auto-merge on. Which one happened is read back, not assumed,
+	// so the note is never false.
+	after, err := readDependabotView(ctx, cfg, n)
+	switch {
+	case err != nil:
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — asked GitHub to merge it (couldn't read back how: %v)", n, err)
+		return true, nil
+	case after.state == "MERGED":
+		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — merged, with nothing left to wait on", n)
+		return true, nil
 	}
 	cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — turned on auto-merge; GitHub merges it once required checks pass", n)
 	body := "polako turned on auto-merge for this minor or patch bump, at head " + shortSHA(v.head) +

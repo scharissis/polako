@@ -375,6 +375,26 @@ func TestDependabotAutoMergesAGreenMinorOncePerHead(t *testing.T) {
 	}
 }
 
+// A PR gh merges at once, with nothing left to wait on, gets no note
+// claiming auto-merge is on.
+func TestDependabotAutoMergedAtOnceGetsNoNote(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	pr := greenDependabotPR()
+	pr.MergeNow = true
+	cfg, path := drainConfig(t, "stream", autoDependabotRepo(pr, true))
+	cfg.dependabot = true
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := countComments(t, path, autoMergeNotePrefix); got != 0 {
+		t.Errorf("auto-merge notes = %d on a merged PR, want 0", got)
+	}
+	if out := buf.String(); !strings.Contains(out, "Dependabot PR #20: checks passing — merged, with nothing left to wait on") {
+		t.Errorf("want the merged line\ngot:\n%s", out)
+	}
+}
+
 // Manual mode never calls merge, whatever the repo allows.
 func TestDependabotManualModeNeverMerges(t *testing.T) {
 	t.Parallel()

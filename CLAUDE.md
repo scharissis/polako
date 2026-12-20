@@ -332,10 +332,11 @@ in the PR body rather than doing it quietly.
   (`dependabot_auto.go`) — `gh pr merge --auto --squash
   --match-head-commit`, pinned to the head whose checks it read, once per
   head, with a marked note so a person who turns it off isn't overruled on
-  that head. GitHub merges it once the required checks pass; polako never
-  merges a PR itself, never one of its own, and never a major, which in
-  that mode gets `@dependabot ignore this major version` instead (single
-  dependency, versions read) or manual's note.
+  that head. GitHub merges it once the required checks pass — or, with
+  nothing left to wait on, gh merges it at that call, which polako reads
+  back rather than assumes. Never one of polako's own PRs, and never a
+  major, which in that mode gets `@dependabot ignore this major version`
+  instead (single dependency, leading number moved) or manual's note.
 - **The main checkout mirrors origin; it's never authored in.** A drain
   fast-forwards `-dir`'s default branch before picking up an issue and after
   every merge it sees, because whatever resolves "this branch's base" reads

@@ -370,8 +370,10 @@ type fakePR struct {
 	// Title is `pr list`'s title, read only by the Dependabot listing.
 	Title string `json:"title"`
 	// AutoMerge is GitHub auto-merge on: `pr view`'s autoMergeRequest, set by
-	// `pr merge --auto`.
+	// `pr merge --auto`. MergeNow is a PR with nothing left to wait on, which
+	// gh merges at once instead.
 	AutoMerge bool `json:"auto_merge"`
+	MergeNow  bool `json:"merge_now"`
 
 	// Body is the PR description: what `pr view --json body` reads and
 	// `pr edit --body-file -` writes — the ran-on block's round trip.
@@ -1315,7 +1317,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				fmt.Fprintf(os.Stderr, "fake gh: pr merge expects --auto --match-head-commit %s\n", pr.Head)
 				return "", false, 1
 			}
-			pr.AutoMerge = true
+			if pr.MergeNow {
+				pr.State = "MERGED"
+			} else {
+				pr.AutoMerge = true
+			}
 			return "", true, 0
 		}
 		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
