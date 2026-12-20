@@ -43,3 +43,43 @@ func TestCLIEvidenceShowsTheBehaviourNotTheFlag(t *testing.T) {
 		}
 	}
 }
+
+// issue #1004: #885, #943 and #982 each broke on the first real run of the
+// verb they changed, because the evidence step only ran fixtures. The
+// amendment lets a run try the real repo, but only through commands the
+// repo's CLAUDE.md names — a run that picked its own would carry credentials
+// and run-data into a transcript that leaves the machine.
+func TestEvidenceTriesNamedVerbsOnTheRealRepo(t *testing.T) {
+	t.Parallel()
+	skill := strings.Join(strings.Fields(readRepoFile(t, "skills", skillDir, "SKILL.md")), " ")
+	for _, want := range []struct{ text, why string }{
+		{"when the repo's CLAUDE.md names commands as safe to run on real data",
+			"the exception must hang off the repo's own list, never the run's choice"},
+		{"run that command against the real repo too",
+			"fixtures never show the real repo's shape"},
+		{"under the same verbatim-capture rule",
+			"a real-repo capture is quoted like any other, never retyped"},
+		{"Only commands CLAUDE.md names",
+			"without the limit, the exception swallows the no-credentials rule"},
+		{"nothing else that needs credentials",
+			"the rest of the credential ban still stands"},
+	} {
+		if !strings.Contains(skill, want.text) {
+			t.Errorf("SKILL.md's evidence step no longer says %q — %s", want.text, want.why)
+		}
+	}
+
+	claude := strings.Join(strings.Fields(readRepoFile(t, "CLAUDE.md")), " ")
+	for _, want := range []struct{ text, why string }{
+		{"## Trying a change on this repo", "the skill looks for the repo's named list"},
+		{"go -C <worktree> run ./cmd/polako status -metrics off", "status without run data is safe"},
+		{"go -C <worktree> run ./cmd/polako status -metrics off -design <doc>", "the reconcile view is safe too"},
+		{"go -C <worktree> run ./cmd/polako work -dry-run", "a dry run starts nothing and records nothing"},
+		{"Never `stats`, and never `status` without `-metrics off`",
+			"both put run-data records into a transcript that leaves the machine"},
+	} {
+		if !strings.Contains(claude, want.text) {
+			t.Errorf("CLAUDE.md no longer says %q — %s", want.text, want.why)
+		}
+	}
+}

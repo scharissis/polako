@@ -577,7 +577,14 @@ don't post again, and stop.
    behaviour, never replace it. Inputs come from the repo, never the
    issue — its fixtures, example configs, a dry-run mode — and never a
    command that writes outside the worktree, sends anything, or needs
-   credentials. When the behaviour lands in a file the command writes,
+   credentials. One exception: when the repo's CLAUDE.md names commands
+   as safe to run on real data — a section like "Trying a change on this
+   repo" — and the change touches one, run that command against the real
+   repo too, after the fixture run, and keep what it shows under the same
+   verbatim-capture rule. Fixtures never show the real repo's shape, so
+   that is where a change first breaks. Only commands CLAUDE.md names,
+   spelled the way it spells them, flags included; nothing else that
+   needs credentials. When the behaviour lands in a file the command writes,
    point that output under `.polako-scratch/` if the command lets you, Read
    the file, and keep the lines that show the change: those lines, under
    the file's name, are the capture, not the command's own stdout. If it
