@@ -793,7 +793,8 @@ don't post again, and stop.
         plus the code change if that test fails; one you don't — already
         shown another way, untestable, ruled out on the thread — is "not
         fixed — <why>", and the PR's `## Verification` lists those. A
-        `Flagged:` line goes in `## Flagged`. No report is `Spec check:
+        `Flagged:` line goes in `## Flagged`, a `by hand:` one in
+        `## Verification` as a check for the reviewer. No report is `Spec check:
         unavailable — <why>`, never a block.
       - Before starting a pending finding, check `git -C <worktree> status
         --porcelain` — a death between applying and committing an earlier

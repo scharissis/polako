@@ -36,7 +36,10 @@ list, a checklist, "should" lines — and, when it has none, the concrete
 behaviours its body describes. For each, name the test (file and test name)
 or the captured output that shows it working. A test that only runs the code
 without checking the asked-for result doesn't count. If nothing shows it,
-write `missing`.
+write `missing`. If only a person can show it — a real terminal on stdin, a
+click in a browser, a reply from a live service — write `by hand: <how>`
+instead: the caller can't fake that state, and trying costs it a refused
+command.
 
 ## 2. Inputs no test tries
 
@@ -62,7 +65,7 @@ Reply with exactly this shape, and nothing before or after it:
 
     ## Spec check
     Ask:
-    - <criterion> — <test file:name, or capture> | missing
+    - <criterion> — <test file:name, or capture> | missing | by hand: <how>
     Inputs:
     - <input> — <changed file:line> — <what goes wrong>
     Flagged:
