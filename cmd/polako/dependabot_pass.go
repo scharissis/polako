@@ -25,9 +25,9 @@ const (
 	// overlap: it keeps two shifts in one checkout from both running the
 	// pass, and nothing else.
 	dependabotLockName = "dependabot.lock"
-	// dependabotMaxPolls bounds the wait on one PR's checks. A suite still
-	// running after this many -poll intervals is the next shift's to read,
-	// not a reason to hold this one's exit.
+	// dependabotMaxPolls bounds the pass's wait on checks, all PRs at once. A
+	// suite still running after this many -poll intervals is the next
+	// shift's to read, not a reason to hold this one's exit.
 	dependabotMaxPolls = 12
 	// dependabotAskGrace is how many -poll intervals an ask gets before the
 	// head it was made on is taken as Dependabot's answer: it had nothing to
