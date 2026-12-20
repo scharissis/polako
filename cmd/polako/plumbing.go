@@ -29,6 +29,21 @@ func ghStdin(ctx context.Context, cfg config, stdin string, args ...string) ([]b
 	return captureIn(ctx, cfg.dir, cfg.env, strings.NewReader(stdin), cfg.ghBin, ghArgs(cfg.ghRepo, args)...)
 }
 
+// ghViewerLogin reads the login the gh CLI is authenticated as. Callers use it
+// to tell polako's own comments and claims apart from anyone else's — a
+// forged footer in a comment by another author must contribute nothing.
+func ghViewerLogin(ctx context.Context, cfg config) (string, error) {
+	out, err := gh(ctx, cfg, "api", "user", "--jq", ".login")
+	if err != nil {
+		return "", fmt.Errorf("could not read the authenticated gh account (%w) — is gh logged in?", err)
+	}
+	login := strings.TrimSpace(string(out))
+	if login == "" {
+		return "", fmt.Errorf("gh reported no authenticated account — is gh logged in?")
+	}
+	return login, nil
+}
+
 // parseRepoFlag validates -repo's shape: owner/name, both halves non-empty.
 // tidyConfig, statusConfig and setupConfig each let -repo name the
 // repository outright instead of resolving it from -dir, and all three

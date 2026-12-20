@@ -280,7 +280,7 @@ func designPreflight(ctx context.Context, cfg *config, opt designOptions) (int, 
 		// it, and restart safety would supervise that code PR as if it were the
 		// design. Every design run labels its issue before it starts, so a
 		// labelled issue's PR is safe to take over.
-		pr, err := prForBranch(ctx, *cfg, fmt.Sprintf("%s%d", cfg.branchPrefix, issue))
+		pr, err := prForBranch(ctx, *cfg, issueBranch(cfg.branchPrefix, issue))
 		if err != nil {
 			return 0, err
 		}
@@ -483,7 +483,7 @@ func designHandOff(ctx context.Context, cfg config, issue int, st *issueState) {
 		return
 	}
 	merged, doc := "its PR merged", ""
-	if pr, err := prForBranch(ctx, cfg, fmt.Sprintf("%s%d", cfg.branchPrefix, issue)); err == nil && pr != nil {
+	if pr, err := prForBranch(ctx, cfg, issueBranch(cfg.branchPrefix, issue)); err == nil && pr != nil {
 		merged = fmt.Sprintf("PR #%d merged", pr.Number)
 		doc = designDocOf(ctx, cfg, pr.Number)
 	}

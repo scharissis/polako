@@ -46,7 +46,7 @@ type parkWork struct {
 // or merged) is read no further: its checks are not what a human is
 // deciding on, and the reason column already says why the issue parked.
 func readParkWork(ctx context.Context, cfg config, issue int, def string) parkWork {
-	branch := fmt.Sprintf("%s%d", cfg.branchPrefix, issue)
+	branch := issueBranch(cfg.branchPrefix, issue)
 	w := parkWork{branch: branch}
 	pr, err := prForBranch(ctx, cfg, branch)
 	if err != nil {

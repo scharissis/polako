@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -144,7 +143,7 @@ func designWasStarted(ctx context.Context, cfg config, issue int) (bool, error) 
 	}) {
 		return true, nil
 	}
-	pr, err := prForBranch(ctx, cfg, cfg.branchPrefix+strconv.Itoa(issue))
+	pr, err := prForBranch(ctx, cfg, issueBranch(cfg.branchPrefix, issue))
 	return pr != nil, err
 }
 

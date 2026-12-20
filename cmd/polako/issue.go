@@ -256,7 +256,7 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 		ctx:    ctx,
 		cfg:    cfg,
 		issue:  issue,
-		branch: fmt.Sprintf("%s%d", cfg.branchPrefix, issue),
+		branch: issueBranch(cfg.branchPrefix, issue),
 		st:     st,
 		tally:  &st.tally,
 		policy: newRunPolicy(cfg),

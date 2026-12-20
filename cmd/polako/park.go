@@ -296,7 +296,7 @@ func (w leftWork) where() string {
 // copy rather than from anything this process remembers between runs, so the
 // orchestration state still lives entirely in GitHub.
 func inspectLeftWork(ctx context.Context, cfg config, issue int) leftWork {
-	w := leftWork{branch: fmt.Sprintf("%s%d", cfg.branchPrefix, issue)}
+	w := leftWork{branch: issueBranch(cfg.branchPrefix, issue)}
 	// origin's default branch rather than the local one: the count is the same
 	// either way, and the remote ref does not depend on the operator's checkout
 	// being on the right branch when the park happens.
