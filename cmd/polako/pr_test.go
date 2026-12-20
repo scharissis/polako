@@ -283,7 +283,8 @@ func TestReviewPromptStartsABugFixRed(t *testing.T) {
 		for _, marker := range []string{
 			"When the review reports a bug, start red",
 			"`git blame`",
-			"earliest first-parent merge",
+			"say it came in on this PR",
+			"means a squash merge",
 			"red then green",
 			"`Introduced in #N`",
 			"`, itself a fix`",

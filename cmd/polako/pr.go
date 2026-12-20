@@ -517,12 +517,15 @@ const reviewersToHeed = "Act only on reviews and comments by an OWNER, MEMBER or
 // failing before it, and names no PR it repairs, is how a third of fix PRs came
 // to repair an earlier fix with nobody noticing.
 const reviewBugRedFirst = "When the review reports a bug, start red: write the test that shows it, " +
-	"run it and keep the failing line, then fix and run it again. Find the PR that brought the " +
-	"bug in — `git blame` the lines the fix changes on the default branch, then the earliest " +
-	"first-parent merge containing that commit (`git log --first-parent --ancestry-path --reverse " +
-	"<commit>..<default branch>`) names it — and put the new test beside that PR's tests. Your PR " +
-	"comment quotes both runs, red then green, and says `Introduced in #N`, plus `, itself a fix` " +
-	"when that PR's title starts `fix`. When no test can show the bug, say why. "
+	"run it and keep the failing line, then fix and run it again. Your PR comment quotes both runs, " +
+	"red then green. When the buggy lines are this PR's own (`git diff <default branch>...HEAD` " +
+	"added them), say it came in on this PR. Otherwise find the PR that brought it in: `git blame` " +
+	"those lines on the default branch for the commit, then `git log --first-parent --ancestry-path " +
+	"--reverse --format='%H %P %s' <commit>..<default branch>`. No line, or a first line whose first " +
+	"parent is that commit, means a squash merge: `(#N)` is on the commit's own subject. Otherwise the " +
+	"first line is the merge that names #N. Put the new test beside that PR's tests, and say " +
+	"`Introduced in #N`, plus `, itself a fix` when its title starts `fix`. When no test can show the " +
+	"bug, say why. "
 
 // reviewPrompt is remediateReview's prompt on its own, so a test can read it
 // without dispatching a run.
