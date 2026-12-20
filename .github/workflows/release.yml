@@ -205,7 +205,7 @@ jobs:
             deepen=--unshallow
           fi
           if git fetch -q "$deepen" origin "refs/tags/$current:refs/tags/$current" 2>/dev/null &&
-            skills=$(git diff --name-only "refs/tags/$current" "$GITHUB_SHA" -- skills ':(exclude)*_test.go'); then
+            skills=$(git diff --name-only "refs/tags/$current" "$GITHUB_SHA" -- skills agents ':(exclude)*_test.go'); then
             known=true
           fi
           skillDoc="https://github.com/$GITHUB_REPOSITORY/blob/main/docs/releasing.md#smoke-testing-the-skill"
@@ -235,7 +235,7 @@ jobs:
           # file outside a known skill. release_body_test.go runs this copy.
           tryverb() {
             case "$1" in
-            skills/implement-issue/*|skills/spec-check/*) echo 'polako work -once' ;;
+            skills/implement-issue/*|skills/spec-check/*|agents/spec-check.md) echo 'polako work -once' ;;
             skills/design-plan/*) echo 'polako design' ;;
             skills/plan-backlog/*) echo 'polako plan' ;;
             skills/review-health/*) echo 'polako health' ;;

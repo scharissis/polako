@@ -96,8 +96,10 @@ jobs:
             echo "::error::can't find tag $tag or $prev here — re-run once both tags are pushed"
             exit 1
           fi
-          skills=$(git diff --name-only "refs/tags/$prev" "refs/tags/$tag" -- skills ':(exclude)*_test.go' \
-            | cut -d/ -f2 | sort -u | paste -sd' ' -)
+          # A plugin agent counts as the skill of the same name: agents/spec-check.md
+          # is the spec-check skill's whole prompt and tool list.
+          skills=$(git diff --name-only "refs/tags/$prev" "refs/tags/$tag" -- skills agents ':(exclude)*_test.go' \
+            | sed 's#^agents/\([^/]*\)\.md$#skills/\1/#' | cut -d/ -f2 | sort -u | paste -sd' ' -)
           sha=$(git rev-parse "refs/tags/$tag^{commit}")
           # The cases come from the tag, so a release is graded by its own
           # harness and cases, not by whatever main holds now. The reporting
