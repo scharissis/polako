@@ -1,0 +1,141 @@
+package main
+
+// Manual mode's two writes beyond the rebase ask (ticket 4 of
+// docs/designs/should-we-add-dependabot-support-to.md): a red PR gets one
+// `proposed` issue per head, a major bump one comment per head. Both are
+// fixed wording plus GitHub's own identifiers — PR number, head sha, check
+// names — never the PR's title or body, which carry upstream's text. Neither
+// touches Dependabot's branch.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// dependabotMarkerPrefix starts the marker a red PR's issue carries,
+// <!-- polako:dependabot=PR@SHA -->: the dedup, found by search.
+const dependabotMarkerPrefix = "polako:dependabot="
+
+// majorNotePrefix starts the marker on a major bump's comment, keyed on the
+// head so a new head can be noted again.
+const majorNotePrefix = "polako:dependabot-major="
+
+var majorNoteRE = regexp.MustCompile(`<!-- ` + regexp.QuoteMeta(majorNotePrefix) + `([0-9a-f]+) -->`)
+
+func dependabotMarker(n int, head string) string {
+	return fmt.Sprintf("<!-- %s%d@%s -->", dependabotMarkerPrefix, n, head)
+}
+
+// majorNoteHead is the head a major note names, if the comment is one.
+func majorNoteHead(body string) (string, bool) {
+	m := majorNoteRE.FindStringSubmatch(body)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}
+
+// noteMajor comments once per head on a major bump. The error is only ever
+// Ctrl+C; anything else logs and moves on.
+func noteMajor(ctx context.Context, cfg config, n int, v dependabotView) error {
+	if v.head == "" || slices.Contains(v.noted, v.head) {
+		return nil
+	}
+	body := "This is a major version bump, or one polako couldn't read as minor or patch, " +
+		"so it needs a person to look before it merges. polako won't merge it or push to its branch.\n\n" +
+		fmt.Sprintf("<!-- %s%s -->", majorNotePrefix, v.head)
+	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(n), "--body", body); err != nil {
+		return dependabotSkip(ctx, cfg, n, fmt.Errorf("commenting on the major bump: %w", err))
+	}
+	cfg.logf("Dependabot PR #%d: major bump — commented that it needs a person", n)
+	return nil
+}
+
+// fileDependabotIssue files the one `proposed` issue a red head gets, unless
+// an issue already carries its marker. The error is only ever Ctrl+C.
+func fileDependabotIssue(ctx context.Context, cfg config, n int, v dependabotView) error {
+	if v.head == "" {
+		return nil
+	}
+	marker := dependabotMarker(n, v.head)
+	found, err := dependabotIssueFor(ctx, cfg, marker)
+	if err != nil {
+		return dependabotSkip(ctx, cfg, n, fmt.Errorf("looking for its issue: %w", err))
+	}
+	if found != 0 {
+		cfg.detailf("Dependabot PR #%d: #%d already covers this head", n, found)
+		return nil
+	}
+	raw, err := gh(ctx, cfg, "issue", "create", "--title", fmt.Sprintf("fix: checks fail on Dependabot PR #%d", n),
+		"--body", dependabotIssueBody(n, v.head, v.failing, marker), "--label", proposedLabel)
+	if err != nil {
+		return dependabotSkip(ctx, cfg, n, fmt.Errorf("filing its issue: %w", err))
+	}
+	if issue, err := issueNumberFromCreateOutput(raw); err == nil {
+		cfg.logf("Dependabot PR #%d: filed #%d, proposed, for its failing checks", n, issue)
+	} else {
+		cfg.logf("Dependabot PR #%d: filed a proposed issue for its failing checks", n)
+	}
+	return nil
+}
+
+// dependabotIssueFor is an issue, open or closed, whose body carries marker,
+// or 0. Search is fuzzy, so each hit's body is checked for the exact marker.
+// A closed one counts: a person closing it said no for this head.
+func dependabotIssueFor(ctx context.Context, cfg config, marker string) (int, error) {
+	phrase := strings.TrimSuffix(strings.TrimPrefix(marker, "<!-- "), " -->")
+	raw, err := retryRead(ctx, cfg, "looking for a Dependabot PR's issue", func() ([]byte, error) {
+		return gh(ctx, cfg, "issue", "list", "--state", "all", "--search", `"`+phrase+`" in:body`,
+			"--json", "number,body", "--limit", "20")
+	})
+	if err != nil {
+		return 0, err
+	}
+	var hits []struct {
+		Number int    `json:"number"`
+		Body   string `json:"body"`
+	}
+	if err := json.Unmarshal(raw, &hits); err != nil {
+		return 0, fmt.Errorf("parsing the issue search: %w", err)
+	}
+	for _, h := range hits {
+		if strings.Contains(h.Body, marker) {
+			return h.Number, nil
+		}
+	}
+	return 0, nil
+}
+
+// dependabotIssueBody is fixed wording plus identifiers. Check names come
+// from the repo's own workflows or apps it installed; backticks and line
+// breaks are dropped so one can't break out of its code span.
+func dependabotIssueBody(n int, head string, failing []string, marker string) string {
+	names := make([]string, 0, len(failing))
+	for _, f := range failing {
+		f = strings.NewReplacer("`", "", "\n", " ", "\r", " ").Replace(f)
+		if f != "" {
+			names = append(names, "`"+f+"`")
+		}
+	}
+	checks := "its checks"
+	if len(names) > 0 {
+		checks = strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("Dependabot PR #%d fails %s on head %s.\n\n"+
+		"Find out why and fix it on the default branch, so the bump passes once Dependabot rebases it. "+
+		"Don't push to the Dependabot branch: Dependabot stops managing a PR once anyone else does.\n\n"+
+		"Filed by polako's Dependabot pass. Remove `proposed` to queue it; close it to leave this head alone.\n\n%s",
+		n, checks, shortSHA(head), marker)
+}
+
+func shortSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
+}

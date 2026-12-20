@@ -23,6 +23,8 @@ type dependabotView struct {
 	// headAt is the newest commit's date; askedAt the newest trusted
 	// `@dependabot rebase` comment's.
 	headAt, askedAt time.Time
+	// noted is the heads a trusted major-bump note already names.
+	noted []string
 }
 
 // asked reports a rebase already asked for this head. GitHub's own dates are
@@ -75,9 +77,9 @@ func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView,
 	return parseDependabotView(raw)
 }
 
-// parseDependabotView counts an ask only from an OWNER, MEMBER or
-// COLLABORATOR, the people Dependabot itself takes commands from, so a
-// passer-by's comment can't hold a rebase back.
+// parseDependabotView counts an ask or a major note only from an OWNER,
+// MEMBER or COLLABORATOR, the people Dependabot itself takes commands from,
+// so a passer-by's comment can't hold either back.
 func parseDependabotView(raw []byte) (dependabotView, error) {
 	var p struct {
 		State      string      `json:"state"`
@@ -104,7 +106,13 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 		}
 	}
 	for _, c := range p.Comments {
-		if !trustedReviewer(c.AuthorAssociation) || strings.TrimSpace(c.Body) != dependabotRebase {
+		if !trustedReviewer(c.AuthorAssociation) {
+			continue
+		}
+		if sha, ok := majorNoteHead(c.Body); ok {
+			v.noted = append(v.noted, sha)
+		}
+		if strings.TrimSpace(c.Body) != dependabotRebase {
 			continue
 		}
 		if at, err := time.Parse(time.RFC3339, c.CreatedAt); err == nil && at.After(v.askedAt) {

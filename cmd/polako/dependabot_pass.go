@@ -4,8 +4,10 @@ package main
 // ticket 3): once a shift's queue empties, ask Dependabot to rebase each of
 // its open PRs and wait on their checks, so the exit summary can name the
 // green ones as ready to merge. Its whole write surface is one
-// `@dependabot rebase` comment per head. It never calls updateBranch: a push
-// by anyone but Dependabot makes Dependabot stop managing the PR.
+// `@dependabot rebase` comment per head, plus ticket 4's per head: a note on
+// a major bump and a `proposed` issue for a red one (dependabot_triage.go).
+// It never calls updateBranch: a push by anyone but Dependabot makes
+// Dependabot stop managing the PR.
 
 import (
 	"context"
@@ -114,8 +116,10 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 				continue
 			}
 			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) && w.v.answered(cfg.poll, time.Now()) {
-				s.reportDependabot(w)
 				w.done = true
+				if err := s.reportDependabot(ctx, w); err != nil {
+					return err
+				}
 				continue
 			}
 			left++
@@ -157,22 +161,34 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 	return nil
 }
 
-// reportDependabot says where one settled PR stands.
-func (s *shift) reportDependabot(w *dependabotWatch) {
+// reportDependabot says where one settled PR stands, and makes manual mode's
+// writes: a major bump's note and a red head's issue. Auto mode does the same
+// until it has its own answers. The error is only ever Ctrl+C.
+func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error {
 	cfg, n, v := s.cfg, w.pr.number, w.v
+	major := w.pr.bump.kind == bumpMajor
+	if major {
+		if err := noteMajor(ctx, cfg, n, v); err != nil {
+			return err
+		}
+	}
 	switch {
 	case v.mergeable == "CONFLICTING":
 		// A rebase Dependabot couldn't do leaves the old head and its green
 		// checks behind, and GitHub refuses the merge.
 		cfg.narrate(sevWarning, "Dependabot PR #%d: has conflicts Dependabot couldn't resolve — left for a human", n)
+	case v.checks == checksPassing && major:
+		cfg.narrate(sevWarning, "Dependabot PR #%d: checks passing, but a major bump — left for a human", n)
 	case v.checks == checksPassing:
 		s.dependabotReady = append(s.dependabotReady, w.pr)
 		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", n)
 	case v.checks == checksFailing:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human", n, strings.Join(v.failing, ", "))
+		return fileDependabotIssue(ctx, cfg, n, v)
 	default:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", n, v.checks)
 	}
+	return nil
 }
 
 // dependabotPassDue is whether pick should run the pass before calling the
