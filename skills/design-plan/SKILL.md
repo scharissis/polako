@@ -311,6 +311,11 @@ and misses what's half there. So measure first:
 - Record every finding as a pointer (`file:function`, or `file:line` when
   there's no function) or as a run with its result described in words.
   A finding with neither is a guess; drop it or go measure it.
+- Look for the awkward real data the feature will meet — records closed,
+  deleted or made by another tool, ones from before it ships, a rerun after
+  a crash, the empty case — and record each with the pointer or run that
+  shows it exists, under `Inputs:` in `## Measured`. These become the doc's
+  `## Inputs to try`.
 - An absence is a finding too, and it needs the run that showed it. Not
   "there is no `docs/` directory" but "`git ls-files docs/` prints
   nothing" or "a Glob for `docs/**` finds no files". Nothing has a
@@ -427,6 +432,11 @@ proposed`.
     - **<surface>.** <what it reads, what it writes, and which of the repo's
       rules or invariants that touches>
 
+    ## Inputs to try
+
+    - **<awkward real input>.** <where it comes from (a pointer or a run),
+      and what the feature has to do with it>
+
     ## Drafted tickets
 
     Ordered by dependency. Sizes are the shape of the work, not money.
@@ -459,6 +469,14 @@ Rules the template doesn't show:
   `/polako:implement-issue` can produce unattended without stopping to
   ask.** A ticket that needs a decision nobody has made isn't a ticket yet
   — decide it in Phase 3 or name it under `## Left open`.
+- `## Inputs to try` lists the awkward real data the feature will meet —
+  the inputs nobody writes down until one breaks it: closed or deleted
+  records, ones another tool or doc made, ones from before the change
+  shipped, a rerun after a crash, the empty case and the huge one. Each
+  names where that data comes from, with a pointer or a run, not a guess,
+  taken from `## Measured`. A ticket's **Done when.** names the inputs that
+  apply to it. With none found, the section says `None found:` and the
+  places Phase 2 looked. A refresh of a doc without the section adds it.
 - Every alternative under `## Considered and not proposed` has a reason.
 - Every `## What exists today` claim has a pointer or a run behind it, taken
   from PLAN.md's `## Measured`. A claim that something is absent names the
@@ -479,7 +497,8 @@ HEAD resolves to right now>", then one line per check, "ok" or what failed.
    no `Status:` or `Tracking:` line.
 2. Every `## What exists today` claim has a pointer or a described run,
    an absence claim ("no `docs/`", "nothing calls X") included.
-3. Every alternative has a reason.
+3. Every alternative has a reason, and every input to try says where it
+   comes from.
 4. Every ticket has **Problem.**, **Shape.**, **Done when.** and an
    `Estimate:` line, names its files, and passes the sizing contract.
 5. The branch changes nothing outside `docs/designs/`: `git -C <worktree>

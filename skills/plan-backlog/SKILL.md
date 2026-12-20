@@ -261,7 +261,7 @@ run longer, because it is the design record for its children:
 
     ## Summary — what this proposes and why, 2–4 sentences
     ## Why now — the line(s) of the document this serves, one to three sentences
-    ## Acceptance criteria — no more than five bullets, each one a checkable outcome
+    ## Acceptance criteria — no more than five bullets, each one a checkable outcome, plus up to three "Try:" items
     ## Pointers — files, functions, prior art, a line each
     ## Out of scope — a sentence or two per item, omit the section if there is nothing to exclude
 
@@ -270,6 +270,19 @@ run longer, because it is the design record for its children:
 
     <!-- polako:item=VISION/M7 -->
     Proposed by polako plan from docs/VISION.md @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.
+
+Acceptance criteria also carry the inputs to try that apply to this issue,
+as items starting "Try:" — at most three, on top of the five:
+
+    - Try: <the input> — <what should happen>
+
+These are the awkward real data the change will meet. Take them from the
+document's `## Inputs to try` section when it has one, keeping only the ones
+this issue's change meets. Without one, take only an input Phase 1 found in
+the code — closed or deleted records, ones another tool made, a rerun after
+a crash, the empty case — whose outcome the document or the code already
+settles. A "Try:" item checks decided behaviour, never adds new behaviour.
+None apply: no "Try:" items.
 
 The `Depends on:` line is there only for a child that has blockers, and it names
 the same numbers the `--blocked-by` argument does. The marker line is there

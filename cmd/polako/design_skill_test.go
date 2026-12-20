@@ -227,6 +227,7 @@ func TestDesignSkillSpellsTheDocumentTemplate(t *testing.T) {
 		"## What exists today",
 		"## The answer in one paragraph",
 		"## What this may read and write",
+		"## Inputs to try",
 		"## Drafted tickets",
 		"### 1. <imperative title>",
 		"**Problem.**",
@@ -242,6 +243,19 @@ func TestDesignSkillSpellsTheDocumentTemplate(t *testing.T) {
 			continue
 		}
 		at += n + len(part)
+	}
+	// Issue #1008: the inputs nobody wrote down were what broke #885, #943 and
+	// #982. The list is only worth having if each entry is real data and the
+	// tickets carry it forward.
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, rule := range []string{
+		"`## Inputs to try` lists the awkward real data the feature will meet",
+		"Each names where that data comes from, with a pointer or a run",
+		"A ticket's **Done when.** names the inputs that apply to it.",
+	} {
+		if !strings.Contains(flat, rule) {
+			t.Errorf("SKILL.md no longer says %q", rule)
+		}
 	}
 	if !strings.Contains(skill, "No `Status:` or `Tracking:` line") {
 		t.Error("SKILL.md no longer forbids a `Status:` or `Tracking:` line — `polako status` derives both")
