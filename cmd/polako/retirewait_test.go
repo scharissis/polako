@@ -37,6 +37,8 @@ func TestRetireWaitsOnAnOpenPRChangingTheDoc(t *testing.T) {
 		Issues: map[string]*fakeIssue{"10": {Body: planFooterLine("docs/designs/foo.md")}},
 		PRs: map[string]*fakePR{
 			"issue-30": {Number: 30, State: "OPEN", Files: []string{"docs/designs/other.md"}},
+			// A fork's PR never holds, however low its number.
+			"fork": {Number: 5, State: "OPEN", CrossRepo: true, Files: []string{"docs/designs/foo.md"}},
 			"issue-21": {Number: 21, State: "OPEN", Files: []string{"README.md", "docs/designs/foo.md"}},
 			"issue-20": {Number: 20, State: "OPEN", Files: []string{"docs/designs/foo.md"}},
 		},

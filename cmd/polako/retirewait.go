@@ -28,10 +28,13 @@ const retireOpenPRLimit = 200
 // openPRsByFile maps each path an open PR changes to the lowest-numbered such
 // PR, from one listing. gh reads a PR's first 100 files, so a doc buried in a
 // bigger PR is missed: that PR then pays a remediation run, today's cost.
+// A fork's PR never holds: anyone can open one on a public repo and leave it,
+// the same reason retire counts only trusted authors' footers. A branch on
+// the repo itself takes write access to push.
 func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
 	raw, err := retryRead(ctx, cfg, "listing open pull requests", func() ([]byte, error) {
 		return gh(ctx, cfg, "pr", "list", "--state", "open", "--limit", strconv.Itoa(retireOpenPRLimit+1),
-			"--json", "number,files")
+			"--json", "number,files,isCrossRepository")
 	})
 	if err != nil {
 		return nil, err
@@ -41,6 +44,7 @@ func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
 		Files  []struct {
 			Path string `json:"path"`
 		} `json:"files"`
+		CrossRepo bool `json:"isCrossRepository"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil, fmt.Errorf("unreadable `gh pr list` reply (is gh current?): %w", err)
@@ -50,6 +54,9 @@ func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
 	}
 	byFile := map[string]int{}
 	for _, r := range rows {
+		if r.CrossRepo {
+			continue
+		}
 		for _, f := range r.Files {
 			if n, ok := byFile[f.Path]; !ok || r.Number < n {
 				byFile[f.Path] = r.Number
