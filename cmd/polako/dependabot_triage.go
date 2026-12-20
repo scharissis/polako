@@ -1,7 +1,7 @@
 package main
 
 // Manual mode's two writes beyond the rebase ask (ticket 4 of
-// docs/designs/should-we-add-dependabot-support-to.md): a red PR gets a
+// docs/designs/done/should-we-add-dependabot-support-to.md): a red PR gets a
 // `proposed` issue, a major bump one comment. Both are
 // fixed wording plus GitHub's own identifiers — PR number, head sha, check
 // names — never the PR's title or body, which carry upstream's text. Neither

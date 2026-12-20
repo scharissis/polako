@@ -1,7 +1,7 @@
 package main
 
 // Auto mode's answer to a red minor or patch bump (ticket 6 of
-// docs/designs/should-we-add-dependabot-support-to.md): one fix run on
+// docs/designs/done/should-we-add-dependabot-support-to.md): one fix run on
 // Dependabot's own branch, then an ignore if it's still red. A marked note on
 // the PR is the whole record of the run, so a restart reads the same answer.
 // Majors never get one: auto mode won't merge them, so a fix buys nothing.

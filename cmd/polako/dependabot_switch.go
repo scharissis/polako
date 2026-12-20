@@ -1,7 +1,7 @@
 package main
 
-// The Dependabot switches (docs/designs/should-we-add-dependabot-support-to.md,
-// ticket 2): whether polako looks after a repo's Dependabot PRs, and whether
+// The Dependabot switches
+// (docs/designs/done/should-we-add-dependabot-support-to.md, ticket 2): whether polako looks after a repo's Dependabot PRs, and whether
 // GitHub may auto-merge the green minor and patch bumps. Two marked labels,
 // the claims precedent (claims.go): the switch lives in GitHub, so it is the
 // same for every teammate, and the marker, not the name, is what turns it on.

@@ -1,7 +1,7 @@
 package main
 
-// The Dependabot pass (docs/designs/should-we-add-dependabot-support-to.md,
-// ticket 3): once a shift's queue empties, ask Dependabot to rebase each of
+// The Dependabot pass
+// (docs/designs/done/should-we-add-dependabot-support-to.md, ticket 3): once a shift's queue empties, ask Dependabot to rebase each of
 // its open PRs and wait on their checks, so the exit summary can name the
 // green ones as ready to merge. Its whole write surface is one
 // `@dependabot rebase` comment per head, plus ticket 4's: a note on a major
