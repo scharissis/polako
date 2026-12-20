@@ -4,11 +4,8 @@ package main
 // skill half. implement-issue grew from 125 lines to over 11,000 words in four
 // months, and PRs that changed a SKILL.md needed a follow-up fix within 30
 // days 42% of the time, against 26% for the rest (issue #1015). Go files had a
-// budget that made growth a visible choice; skills had none.
-//
-// The budget is not a ceiling to aim at. Raising one is a one-line change on
-// purpose: the reviewer sees the number move and can ask whether the words
-// bought anything.
+// budget that made growth a visible choice; skills had none. Raising one is a
+// one-line change on purpose, so the reviewer sees the number move.
 
 import (
 	"os"
