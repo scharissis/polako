@@ -16,7 +16,8 @@ import (
 func dependabotRepo(on bool, pr *fakePR) *ghState {
 	st := &ghState{PRs: map[string]*fakePR{"dependabot/github_actions/x": pr}}
 	if on {
-		st.Labels = []string{dependabotLabel, proposedLabel}
+		// No `proposed`: a red PR's issue has to declare it first.
+		st.Labels = []string{dependabotLabel}
 		st.LabelDescriptions = map[string]string{dependabotLabel: dependabotLabelDescription}
 	}
 	return st

@@ -71,6 +71,7 @@ func fileDependabotIssue(ctx context.Context, cfg config, n int, v dependabotVie
 		cfg.detailf("Dependabot PR #%d: #%d already covers this head", n, found)
 		return nil
 	}
+	declareProposedLabel(ctx, cfg)
 	raw, err := gh(ctx, cfg, "issue", "create", "--title", fmt.Sprintf("fix: checks fail on Dependabot PR #%d", n),
 		"--body", dependabotIssueBody(n, v.head, v.failing, marker), "--label", proposedLabel)
 	if err != nil {
