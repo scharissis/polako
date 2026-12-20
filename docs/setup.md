@@ -353,9 +353,9 @@ failing checks, with a `<!-- polako:dependabot=PR@SHA -->` marker. While it
 is open, no second one is filed, whatever the head; closing it leaves that
 head alone, and a later red head gets a new one. A major bump, or one polako
 can't read as minor or patch, gets one comment saying it needs a person, and
-is never called ready. Neither copies the PR's title or body. polako never
-pushes to a Dependabot branch or uses
-update-branch, either of which would stop Dependabot managing the PR. One
+is never called ready. Neither copies the PR's title or body. In manual,
+polako never pushes to a Dependabot branch or uses update-branch, either of
+which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips
 it for one shift.
 
@@ -366,8 +366,20 @@ the required checks pass, or at once if nothing is left to wait on. Turn
 auto-merge off on the PR and polako leaves it off for that head. A
 single-dependency major gets `@dependabot ignore this major version`, which
 closes it; a grouped one, a 0.x one, or one polako can't read, gets
-manual's comment. A red PR is handled as in manual. This is the one
+manual's comment. This is the one
 exception to "nothing merges itself" — see [security.md](security.md#the-dependabot-pass).
+
+A red minor or patch PR in `auto` gets one fix run on its own branch, the
+same run a red issue PR gets, then a note marking that it had it. The run's
+prompt carries the PR number, branch and failing check names, never the PR's
+text. Green after the push, it auto-merges as above. Still red, a
+single-dependency PR gets `@dependabot ignore this minor version` (or
+`patch`), which closes it; a grouped one, or one still open after the ask,
+gets manual's issue. No second run. Once polako has pushed, Dependabot no
+longer rebases the PR, so the pass freshens it with update-branch when it
+falls behind, and never asks for `@dependabot recreate`, which would drop the
+fix. With claims on, the run assigns the PR to you first, and a PR someone
+else is assigned to gets no run. A red major is handled as in manual.
 
 In `auto`, the row also checks the repo allows auto-merge
 (`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's
