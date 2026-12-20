@@ -320,11 +320,17 @@ func designIssueTitle(brief string, s briefSummary, ok bool) string {
 // fileDesignIssue files the request -brief carries as a design issue and
 // returns its number — like a refresh request, never `proposed`:
 // the operator authored it at the command line, and the design label already
-// keeps work off it. Same shape as fileRetireIssue, retry included.
+// keeps work off it.
 func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error) {
 	sum, ok := summarizeBrief(ctx, cfg, brief)
-	args := []string{"issue", "create", "--title", designIssueTitle(brief, sum, ok),
-		"--body", designIssueBody(brief, sum, ok), "--label", designLabel}
+	return fileDesignLabelledIssue(ctx, cfg, designIssueTitle(brief, sum, ok), designIssueBody(brief, sum, ok))
+}
+
+// fileDesignLabelledIssue files an issue labelled `design`, claimed when
+// claims are on, and returns its number. -brief and -refresh both file
+// through it.
+func fileDesignLabelledIssue(ctx context.Context, cfg config, title, body string) (int, error) {
+	args := []string{"issue", "create", "--title", title, "--body", body, "--label", designLabel}
 	if cfg.claims && cfg.claimsViewer != "" {
 		// Filed already claimed, so no other shift can take it in the gap
 		// before this one's claim (claimIssue then finds it held).
@@ -334,7 +340,7 @@ func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error)
 	if err != nil {
 		// A repository that has never had a design run has no `design` label
 		// yet, and GitHub refuses to attach one that doesn't exist. Declare it
-		// and retry the one call that failed, as fileRetireIssue does.
+		// and retry the one call that failed.
 		l := labelByName(designLabel)
 		if cerr := ensureLabel(ctx, cfg, l.name, l.color, l.description); cerr == nil {
 			raw, err = gh(ctx, cfg, args...)
