@@ -5,7 +5,9 @@ package main
 // PR that changes the doc. And once it merges, uncommitted edits to the doc
 // in -dir make the mirror's --ff-only refuse (syncDefaultBranch), so every
 // later run starts from a stale base until a person sorts it out. Both clear
-// without polako: the PR merges or closes, the person commits or stashes. So
+// without polako: the PR merges or closes, the person stashes or moves the
+// edits to a branch — never a commit on the mirror's default branch, which
+// wedges the fast-forward the same way. So
 // the sweep waits and tries again next time, status shows the wait, and
 // `plan -retire` refuses. Edits in other clones or on unpushed branches are
 // out of reach, and git's rename detection carries them across a rebase onto

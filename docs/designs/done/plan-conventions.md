@@ -114,7 +114,8 @@ the sweep skips such a doc, logs `Not retiring <doc> yet: PR #N changes it`
 (or `: it has local edits in <dir>`), and tries again next sweep. One `gh pr
 list` per sweep; if it fails, nothing is filed that pass. `status` shows
 the wait: `done, retire waits on #N` with no ask, since the merge clears
-it, or a `needs you` ask to commit or stash the edits. Edits in other
+it, or a `needs you` ask to stash the edits or commit them on a branch (a
+commit on the mirror's default branch wedges it the same way). Edits in other
 clones or unpushed branches are out of reach; git's rename detection
 carries them across a rebase anyway.
 

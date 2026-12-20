@@ -63,7 +63,7 @@ func TestRetireWaitsOnAnOpenPRChangingTheDoc(t *testing.T) {
 	}
 }
 
-// Uncommitted edits to the doc in -dir hold the filing; committing them
+// Uncommitted edits to the doc in -dir hold the filing; stashing them
 // clears it.
 func TestRetireWaitsOnLocalEdits(t *testing.T) {
 	t.Parallel()
@@ -83,10 +83,10 @@ func TestRetireWaitsOnLocalEdits(t *testing.T) {
 		t.Errorf("log is missing %q:\n%s", want, buf.String())
 	}
 
-	gitAt(t, cfg.dir, "commit", "-q", "-am", "edit")
+	gitAt(t, cfg.dir, "stash", "-q")
 	got, err = retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
 	if err != nil || len(got) != 1 {
-		t.Errorf("retireFinishedDocs = %v, %v, want one filed once the edits are committed", got, err)
+		t.Errorf("retireFinishedDocs = %v, %v, want one filed once the edits are stashed", got, err)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestStatusShowsTheRetireWait(t *testing.T) {
 		{name: "open PR", prs: map[string]*fakePR{"issue-20": {Number: 20, State: "OPEN", Files: []string{"docs/designs/foo.md"}}},
 			row: "done, retire waits on #20"},
 		{name: "local edits", edit: true, row: "done, retire waits on local edits",
-			ask: "commit or stash your edits to docs/designs/foo.md in %s: its retire waits on them"},
+			ask: "stash your edits to docs/designs/foo.md in %s, or commit them on a branch of their own: its retire waits on them"},
 		{name: "neither", row: "done, retires next shift"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

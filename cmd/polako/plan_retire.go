@@ -190,7 +190,7 @@ func retireRefusal(ctx context.Context, cfg config, doc string) error {
 	if h := retireHoldFor(ctx, cfg, doc, prs); h.pr != 0 {
 		return fmt.Errorf("PR #%d changes %s, and the move would conflict with it — merge or close it first", h.pr, doc)
 	} else if h.local {
-		return fmt.Errorf("%s has local edits in %s, and the mirror can't fast-forward past the move — commit or stash them first", doc, cfg.dir)
+		return fmt.Errorf("%s has local edits in %s, and the mirror can't fast-forward past the move — stash them, or commit them on a branch of their own, first", doc, cfg.dir)
 	}
 	return nil
 }

@@ -101,7 +101,7 @@ func retireAsk(d planDocStatus, label string) (needsYouAsk, bool) {
 	case d.hold.pr != 0:
 		return needsYouAsk{}, false
 	case d.hold.local:
-		return needsYouAsk{say: fmt.Sprintf("commit or stash your edits to %s in %s: its retire waits on them", d.path, d.dir)}, true
+		return needsYouAsk{say: fmt.Sprintf("stash your edits to %s in %s, or commit them on a branch of their own: its retire waits on them", d.path, d.dir)}, true
 	}
 	var say string
 	switch d.verdict {
