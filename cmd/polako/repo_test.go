@@ -1649,6 +1649,50 @@ func TestPRBodyKeepsItsSectionsAndClosingLine(t *testing.T) {
 	}
 }
 
+// issue #1001: 30% of fix PRs repaired an earlier fix, and none showed a test
+// that failed before the change or named the code it repaired. Each line here
+// is one half of that contract: the red run, the green run, the PR that
+// brought the bug in, and the escape hatch for a bug no test can show.
+func TestSkillStartsABugFixRed(t *testing.T) {
+	t.Parallel()
+	skill := readRepoFile(t, "skills", skillDir, "SKILL.md")
+
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, marker := range []string{
+		"**A bug fix starts red.**",
+		"before touching the code that has the bug",
+		"`git -C <worktree> blame -L <from>,<to> <base> -- <file>`",
+		"`git -C <worktree> log --first-parent --ancestry-path --reverse --format='%H %P %s' <commit>..<base>`",
+		"the earliest first-parent merge that contains it",
+		"a title starting `fix` makes #N itself a fix",
+		"beside #N's own tests",
+		"`<worktree>/.polako-scratch/evidence-red.txt` with Write",
+		"`<worktree>/.polako-scratch/evidence-green.txt`",
+		"name the case that fails on the base and passes after",
+		"When no test can show the bug",
+		"`Introduced in #N` in `## Summary`, with `, itself a fix` after it when #N was one",
+		"both runs, red on the base and green after",
+	} {
+		if !strings.Contains(flat, marker) {
+			t.Errorf("SKILL.md's red-first rule no longer says %q (issue #1001)", marker)
+		}
+	}
+
+	// The PR body spec has to ask for it too, or the rule's output has
+	// nowhere to land.
+	start := strings.Index(skill, "## Summary — what changed and why")
+	end := strings.Index(skill, "End the body with `Closes #$issue`")
+	if start < 0 || end < start {
+		t.Fatal("SKILL.md's PR body spec no longer runs from `## Summary` to the `Closes #$issue` line")
+	}
+	spec := strings.Join(strings.Fields(skill[start:end]), " ")
+	for _, marker := range []string{"A bug fix adds `Introduced in #N`", "red on the base, then green after"} {
+		if !strings.Contains(spec, marker) {
+			t.Errorf("SKILL.md's PR body spec no longer says %q (issue #1001)", marker)
+		}
+	}
+}
+
 // issue #272: the skill writes two things a human reads before acting — the PR
 // body at the merge gate, and a blocked run's question on the thread — and the
 // house style for both is stated once in polako's CLAUDE.md, which is not
