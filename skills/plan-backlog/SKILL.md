@@ -261,7 +261,7 @@ run longer, because it is the design record for its children:
 
     ## Summary — what this proposes and why, 2–4 sentences
     ## Why now — the line(s) of the document this serves, one to three sentences
-    ## Acceptance criteria — no more than five bullets, each one a checkable outcome
+    ## Acceptance criteria — no more than five bullets, each one a checkable outcome, plus up to three "Try:" items
     ## Pointers — files, functions, prior art, a line each
     ## Out of scope — a sentence or two per item, omit the section if there is nothing to exclude
 
