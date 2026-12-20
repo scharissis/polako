@@ -86,13 +86,14 @@ func switchNameTakenDetail(name string) string {
 }
 
 // nameTakenDetail is the row detail for a gate label named like a switch
-// label, or "" for any other name.
+// label, or "" for any other name. Case-blind, as GitHub's label names are:
+// `Polako` is the claims label.
 func nameTakenDetail(name string) string {
-	switch name {
+	switch strings.ToLower(name) {
 	case claimsLabel:
 		return claimsNameTakenDetail
 	case dependabotLabel, automergeLabel:
-		return switchNameTakenDetail(name)
+		return switchNameTakenDetail(strings.ToLower(name))
 	}
 	return ""
 }

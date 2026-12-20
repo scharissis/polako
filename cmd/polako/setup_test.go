@@ -1022,6 +1022,18 @@ func TestSetupApplyManualAsksOnlyAboutAutoMerge(t *testing.T) {
 	}
 }
 
+func TestNameTakenDetailIgnoresCase(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"polako", "Polako", "Polako-Dependabot", "POLAKO-AUTOMERGE"} {
+		if nameTakenDetail(name) == "" {
+			t.Errorf("nameTakenDetail(%q) = \"\", want it taken", name)
+		}
+	}
+	if d := nameTakenDetail("ready"); d != "" {
+		t.Errorf("nameTakenDetail(ready) = %q, want \"\"", d)
+	}
+}
+
 // The full report carries the row, and a -label named like a switch fails it
 // rather than marking one label twice.
 func TestSetupReportHasDependabotRowAndRefusesASwitchAsGate(t *testing.T) {
