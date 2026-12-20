@@ -110,9 +110,24 @@ func dependabotIssueFor(ctx context.Context, cfg config, n int, marker string) (
 	if err := json.Unmarshal(raw, &hits); err != nil {
 		return 0, fmt.Errorf("parsing the issue search: %w", err)
 	}
+	var marked []int
 	for _, h := range hits {
 		if strings.Contains(h.Body, marker) {
-			return h.Number, nil
+			marked = append(marked, h.Number)
+		}
+	}
+	if len(marked) == 0 {
+		return 0, nil
+	}
+	// A head sha is public, so anyone could file and close a look-alike to
+	// keep the real one from being filed: only a trusted author's counts.
+	facts, err := retireFacts(ctx, cfg, marked)
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range marked {
+		if facts[m].trusted {
+			return m, nil
 		}
 	}
 	return 0, nil

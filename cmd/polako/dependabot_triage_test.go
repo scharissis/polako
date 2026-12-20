@@ -101,6 +101,25 @@ func TestDependabotRedSkipsAClosedIssueForTheHead(t *testing.T) {
 	}
 }
 
+// A look-alike from someone untrusted doesn't hold the real issue back.
+func TestDependabotRedIgnoresAnUntrustedLookAlike(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	pr := greenDependabotPR()
+	pr.Checks = []string{"test:FAILURE"}
+	st := dependabotRepo(true, pr)
+	st.Issues = map[string]*fakeIssue{"5": {Title: "fix: " + dependabotIssueTitle(20),
+		Body: dependabotMarker(20, "aaa"), Association: "NONE"}}
+	cfg, path := drainConfig(t, "stream", st)
+	cfg.dependabot = true
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if n := len(finalGhState(t, path).Issues); n != 2 {
+		t.Errorf("issues = %d, want the look-alike and the real one", n)
+	}
+}
+
 // A major bump gets one note per head across two drains, and isn't called
 // ready even when green.
 func TestDependabotMajorGetsOneNote(t *testing.T) {
