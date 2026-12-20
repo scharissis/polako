@@ -235,7 +235,7 @@ jobs:
           # file outside a known skill. release_body_test.go runs this copy.
           tryverb() {
             case "$1" in
-            skills/implement-issue/*) echo 'polako work -once' ;;
+            skills/implement-issue/*|skills/spec-check/*) echo 'polako work -once' ;;
             skills/design-plan/*) echo 'polako design' ;;
             skills/plan-backlog/*) echo 'polako plan' ;;
             skills/review-health/*) echo 'polako health' ;;

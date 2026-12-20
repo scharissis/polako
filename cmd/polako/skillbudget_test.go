@@ -22,6 +22,7 @@ var skillWordBudget = map[string]int{
 	"design-plan":     5100,
 	"review-health":   4400,
 	"plan-backlog":    3300,
+	"spec-check":      600,
 }
 
 func TestSkillsStayWithinWordBudget(t *testing.T) {

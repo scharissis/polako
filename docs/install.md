@@ -19,9 +19,10 @@ claude plugin install polako@scharissis
 `polako` is the plugin, `scharissis` the marketplace it came from — the name
 declared in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json),
 not the GitHub username, though here they happen to match. The plugin ships
-four skills — `implement-issue`, `plan-backlog`, `review-health` and
-`design-plan` — for a few dozen tokens of always-on context; a skill's body
-loads only when it fires.
+five skills — `implement-issue`, `plan-backlog`, `review-health`,
+`design-plan` and `spec-check`, which implement-issue's review gate runs
+through a read-only `spec-check` agent the plugin also ships — for a few
+dozen tokens of always-on context; a skill's body loads only when it fires.
 
 Restart Claude Code, and `/polako:implement-issue 48`,
 `/polako:plan-backlog docs/VISION.md`, `/polako:review-health .` and

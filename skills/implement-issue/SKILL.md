@@ -698,14 +698,9 @@ don't post again, and stop.
       `cheap` never invokes the review skill. Do a single self-review pass
       instead: re-read the full diff critically for correctness, edge cases,
       and convention violations, and write what you find into the `## Review`
-      section — "Reviewed through: <the commit issue-$issue's HEAD resolves
-      to right now>" and every finding "pending" — noting it took the cheap
-      path because the diff was under 30 lines. This is the same pass the
-      skill falls back to below when the review skill turns out not to be
-      invocable at all, promoted here to the deliberate path for a change
-      this small: the mandatory gate still runs, it just doesn't fork an
-      agent and fan out subagents to review a handful of lines. Then skip the
-      rest of this step and go straight to d.
+      section — every finding "pending" — noting it took the cheap path
+      because the diff was under 30 lines. Then skip to the spec check at
+      the end of this step.
 
       For `medium` or `high`, invoke `/code-review <level> issue-$issue`, and
       in the same request tell the review its agent and every subagent under
@@ -748,14 +743,9 @@ don't post again, and stop.
       checkpoint whatever findings it lists — none, some, or all — into
       PLAN.md's `## Review` section right away, each marked "pending,
       unverified", under a placeholder heading, "Reviewed through: pending
-      (review in progress)". That covers a fully backgrounded return (a
-      status like "I'll wait for their completion notifications", no findings
-      yet), a fully finished one (every finding, checkpointed immediately
-      rather than trusted as final), and anything in between — a return
-      mixing real findings with a note that other finders or the
-      verification pass are still going, which is exactly the shape that
-      falls through a text-only "does this look done" read.
-      Then confirm with the one check that does not depend on reading
+      (review in progress)". A return mixing real findings with a note that
+      other finders are still going is the shape a "does this look done"
+      read misses. Then confirm with the one check that does not depend on reading
       anyone's prose: `ListAgents`. Nothing review-related running — no
       finder subagents, and the review's own verification pass too, since
       that is specifically what polako #472 was still waiting on — means
@@ -763,15 +753,14 @@ don't post again, and stop.
       backgrounded work under the one-turn section's own rule: poll slowly,
       a check every minute or two, not seconds, checkpointing each further
       finder notification the same way as it lands, then check `ListAgents`
-      again. The finder subagents and the verification pass are the review's
-      own — this run neither starts nor awaits nor watches them directly —
-      and a `Bash: true` filler or a `Monitor` heartbeat beside any of this is
+      again. A `Bash: true` filler or a `Monitor` heartbeat beside any of this is
       still waste; the wait is on `ListAgents` clearing, nothing faster.
       Leaving `--fix` off is deliberate: applying fixes is the slow part after
       the review itself is done, and a run that dies during it is exactly
       what left polako issue #216's gate with nothing to resume from. So once
-      `ListAgents` confirms nothing review-related is left running, finalize
-      before fixing anything: write "Reviewed through: <the commit
+      `ListAgents` confirms nothing review-related is left running, run the
+      spec check below, then finalize before fixing anything: write
+      "Reviewed through: <the commit
       issue-$issue's HEAD resolves to right now>" over the placeholder
       heading, and flip every "pending, unverified" line checkpointed above to
       plain "pending" — d only ever acts on that spelling. That is the
@@ -787,9 +776,21 @@ don't post again, and stop.
       self-review pass the `cheap` path above uses instead (a has already run
       by the time this step is reached, so there is nothing extra to
       remember to do first), writing the `## Review` section the same way —
-      "Reviewed through", each finding "pending" — noting it was a
-      substitute pass because the skill was unavailable, not because the
-      diff took the cheap path.
+      each finding "pending" — noting it was a substitute pass because the
+      skill was unavailable, not because the diff took the cheap path.
+
+      The spec check runs on every diff, cheap ones included, after the
+      review and before "Reviewed through" is written. Write the issue's title and body, as Phase 0 read them, to
+      `<worktree>/.polako-scratch/spec/issue.md`, then `git -C <worktree>
+      diff <base>...HEAD --output=<worktree>/.polako-scratch/spec/diff.patch`.
+      Invoke `/polako:spec-check <worktree>`; its read-only agent checks
+      the ask and hunts untested inputs, and reports in the same call. An `Ask:` line reading `missing`,
+      and each `Inputs:` line you agree with, is a "pending" finding whose
+      fix in d is a test that tries it, plus the code change if that test
+      fails. One you disagree with is "not fixed — <why>", and the PR's
+      `## Verification` lists those. A `Flagged:` line goes in `## Flagged`.
+      No report is "spec check: unavailable — <why>", never a block. Then
+      write "Reviewed through: <HEAD's sha>" and go to d.
    d. Work the findings still marked "pending" — all of them the first time
       through, only the leftover ones on a run resuming mid-fix, none at all
       if a previous run already fixed every one.
