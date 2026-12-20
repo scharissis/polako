@@ -41,6 +41,7 @@ func TestBumpKind(t *testing.T) {
 		{"one end unread", "Bump foo from 1.2.0 to main", "", bump{bumpMajor, false, true}},
 		{"unreadable", "Update the thing", "", bump{bumpMajor, false, true}},
 		{"notes only", "Update the thing", notes, bump{bumpMajor, false, true}},
+		{"stray body line", "Bump foo from 1.4.0 to 2.0.0", "Updates `bar` from 1.0.0 to 1.0.1\n", bump{bumpMajor, false, false}},
 	} {
 		if got := bumpKind(c.title, c.body); got != c.want {
 			t.Errorf("%s: bumpKind = %+v, want %+v", c.name, got, c.want)

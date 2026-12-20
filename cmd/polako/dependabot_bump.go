@@ -41,8 +41,10 @@ var (
 	bumpGrouped = regexp.MustCompile(`(?i)\bthe \S+ group\b`)
 )
 
-// bumpKind says how big a Dependabot PR's bump is. The body's Updates lines
-// win when there are any; the title is the fallback. Anything it can't read
+// bumpKind says how big a Dependabot PR's bump is: the largest move among
+// the body's Updates lines and the title's own from/to, when it has one.
+// Both count, so a stray Updates line in the body can't make a major title
+// read as a patch, now that auto mode merges on it. Anything it can't read
 // as two dotted version numbers — a sha pin, a wording it doesn't know — is
 // major, the kind that asks a person to look.
 func bumpKind(title, body string) bump {
@@ -52,10 +54,8 @@ func bumpKind(title, body string) bump {
 	if len(pairs) != len(bumpAnyUpdate.FindAllStringIndex(body, -1)) {
 		return b
 	}
-	if len(pairs) == 0 {
-		if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
-			pairs = [][]string{m}
-		}
+	if m := bumpTitle.FindStringSubmatch(strings.TrimSpace(title)); m != nil {
+		pairs = append(pairs, m)
 	}
 	if len(pairs) == 0 {
 		return b
