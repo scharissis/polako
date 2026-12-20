@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 )
@@ -94,10 +95,14 @@ type retireHold struct {
 func (h retireHold) held() bool { return h.pr != 0 || h.local }
 
 // retireHoldFor checks doc against prs, from openPRsByFile, then -dir. A PR
-// wins: it's the one that clears without anyone's hand.
+// wins: it's the one that clears without anyone's hand. A PR adding the
+// doc's done/ path holds it too: GitHub lists a rename by its new path
+// alone, and that one is a retire already under way by hand.
 func retireHoldFor(ctx context.Context, cfg config, doc string, prs map[string]int) retireHold {
-	if n := prs[doc]; n != 0 {
-		return retireHold{pr: n}
+	for _, p := range []string{doc, planDocsDoneDir + "/" + path.Base(doc)} {
+		if n := prs[p]; n != 0 {
+			return retireHold{pr: n}
+		}
 	}
 	return retireHold{local: docLocalEdits(ctx, cfg, doc)}
 }

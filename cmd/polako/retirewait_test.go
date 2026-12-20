@@ -148,6 +148,8 @@ func TestPlanRetireRefusesWhileHeld(t *testing.T) {
 	}{
 		{name: "open PR", prs: map[string]*fakePR{"issue-20": {Number: 20, State: "OPEN", Files: []string{"docs/designs/foo.md"}}},
 			want: "PR #20 changes docs/designs/foo.md"},
+		{name: "PR moving it by hand", prs: map[string]*fakePR{"move": {Number: 22, State: "OPEN", Files: []string{"docs/designs/done/foo.md"}}},
+			want: "PR #22 changes docs/designs/foo.md"},
 		{name: "local edits", edit: true, want: "docs/designs/foo.md has local edits in "},
 		{name: "PR read fails", fail: true, want: "could not list open PRs to check none changes docs/designs/foo.md"},
 	} {
