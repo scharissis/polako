@@ -63,12 +63,14 @@ func autoIgnores(b bump) bool {
 	return b.kind == bumpMajor && b.ignorable
 }
 
-// ignoreMajor asks Dependabot to drop a major bump, once: an ask already on
-// the PR is left for Dependabot to act on. The error is only ever Ctrl+C.
+// ignoreMajor asks Dependabot to drop a major bump, once. Dependabot closes
+// the PR within moments, so one still open behind an earlier ask is one it
+// refused or never saw: that gets manual's note and a warning, for a person.
+// The error is only ever Ctrl+C.
 func ignoreMajor(ctx context.Context, cfg config, n int, v dependabotView) error {
 	if v.ignoreAsked {
-		cfg.detailf("Dependabot PR #%d: already asked Dependabot to ignore this major", n)
-		return nil
+		cfg.narrate(sevWarning, "Dependabot PR #%d: still open after asking Dependabot to ignore this major — left for a human", n)
+		return noteMajor(ctx, cfg, n, v)
 	}
 	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(n), "--body", dependabotIgnoreMajor); err != nil {
 		return dependabotSkip(ctx, cfg, n, fmt.Errorf("asking Dependabot to ignore the major: %w", err))

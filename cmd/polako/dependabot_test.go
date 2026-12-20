@@ -432,7 +432,8 @@ func TestDependabotAutoLeavesAHumansOffAlone(t *testing.T) {
 }
 
 // Auto mode on a single-dependency major asks Dependabot to ignore it, once,
-// with no rebase ask and no note. A grouped major, or one bumpKind couldn't
+// with no rebase ask. The fake never closes it, so the second shift finds it
+// open behind the ask and notes it for a person. A grouped major, or one bumpKind couldn't
 // read, gets manual's note and never an ignore: its command would have to
 // name the dependency, or would act on a guess.
 func TestDependabotAutoMajor(t *testing.T) {
@@ -446,7 +447,7 @@ func TestDependabotAutoMajor(t *testing.T) {
 		{"sha pin", "Bump x from 1a2b3c4 to 5d6e7f8", "", false},
 		{"0.x minor", "Bump x from 0.17.0 to 0.23.0", "", false},
 	} {
-		captureLog(t)
+		buf := captureLog(t)
 		pr := greenDependabotPR()
 		pr.Title, pr.Body = c.title, c.body
 		cfg, path := drainConfig(t, "stream", autoDependabotRepo(pr, true))
@@ -459,8 +460,11 @@ func TestDependabotAutoMajor(t *testing.T) {
 			}
 		}
 		ignores, notes := countComments(t, path, "@dependabot ignore"), countComments(t, path, majorNotePrefix)
-		if c.ignore && (ignores != 1 || notes != 0) {
-			t.Errorf("%s: ignores = %d, notes = %d, want 1 and 0", c.name, ignores, notes)
+		if c.ignore && (ignores != 1 || notes != 1) {
+			t.Errorf("%s: ignores = %d, notes = %d, want 1 and 1", c.name, ignores, notes)
+		}
+		if c.ignore && !strings.Contains(buf.String(), "still open after asking Dependabot to ignore this major") {
+			t.Errorf("%s: the second shift should warn\ngot:\n%s", c.name, buf.String())
 		}
 		if !c.ignore && (ignores != 0 || notes != 1) {
 			t.Errorf("%s: ignores = %d, notes = %d, want 0 and 1", c.name, ignores, notes)
