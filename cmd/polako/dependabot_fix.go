@@ -82,13 +82,19 @@ func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 	if v.head == "" {
 		return nil
 	}
+	if spent := sessionSpend(s.results, s.states); cfg.maxSessionCost > 0 && spent >= cfg.maxSessionCost {
+		cfg.narrate(sevWarning, "Dependabot PR #%d: this shift has spent %s of its -max-session-cost of %s — no fix run",
+			n, usd(spent), usd(cfg.maxSessionCost))
+		return nil
+	}
 	if mine, err := claimDependabot(ctx, cfg, n, v); err != nil || !mine {
 		return err
 	}
 	cfg.narrate(sevError, "Dependabot PR #%d: checks failed (%s) — %s", n, strings.Join(v.failing, ", "), fixRunNote)
 	restore := liveFixing(cfg, strings.Join(v.failing, ", ")+" failed")
+	st := s.dependabotState()
 	err := runRemediation(ctx, cfg, 0, n, reasonChecks, newRunPolicy(cfg).choose(reasonChecks),
-		dependabotFixPrompt(n, w.pr.branch, v.failing), "", v.head, &issueState{}, &issueTally{})
+		dependabotFixPrompt(n, w.pr.branch, v.failing), "", v.head, st, &st.tally)
 	restore()
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -127,6 +133,20 @@ func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 	}
 	w.prev, w.v, w.done, w.justAsked = v.head, after, false, false
 	return nil
+}
+
+// dependabotState is what the shift's fix runs share: their tally, under
+// states' key 0, which no issue has, so sessionSpend and the footer count
+// them with everything else. ranOn stays per PR: each run writes its own
+// PR's block.
+func (s *shift) dependabotState() *issueState {
+	st := s.states[0]
+	if st == nil {
+		st = &issueState{}
+		s.states[0] = st
+	}
+	st.ranOn, st.ranOnSent = nil, ""
+	return st
 }
 
 // giveUpFix is a red PR whose fix run already had its go. A single

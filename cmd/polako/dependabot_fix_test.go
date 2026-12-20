@@ -139,6 +139,36 @@ func TestDependabotCutOffFixRunLeavesNoNote(t *testing.T) {
 	}
 }
 
+// Fix runs count toward -max-session-cost, and a spent budget sends none.
+func TestDependabotFixRunsRespectTheSessionBudget(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, _, _, args := fixDrain(t, "fixcired", redMinorPR())
+	cfg.maxSessionCost = 100
+	s := newShift(cfg)
+	if err := s.dependabotPass(context.Background()); err != nil {
+		t.Fatalf("dependabotPass: %v", err)
+	}
+	if got := fixRuns(args()); got != 1 {
+		t.Fatalf("fix runs = %d, want 1 under budget", got)
+	}
+	if spent := sessionSpend(s.results, s.states); spent <= 0 {
+		t.Errorf("session spend = %v, want the fix run's cost in it", spent)
+	}
+
+	captureLog(t)
+	cfg, _, _, args = fixDrain(t, "fixci", redMinorPR())
+	cfg.maxSessionCost = 1
+	s = newShift(cfg)
+	s.states[7] = &issueState{tally: issueTally{costUSD: 2}}
+	if err := s.dependabotPass(context.Background()); err != nil {
+		t.Fatalf("dependabotPass: %v", err)
+	}
+	if got := fixRuns(args()); got != 0 {
+		t.Errorf("fix runs = %d past the budget, want 0", got)
+	}
+}
+
 // Manual mode and a red major never get a run.
 func TestDependabotFixOnlyForAutoMinorOrPatch(t *testing.T) {
 	t.Parallel()
