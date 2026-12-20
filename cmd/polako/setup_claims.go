@@ -90,13 +90,7 @@ func listPolakoPRs(ctx context.Context, cfg config) ([]polakoPR, error) {
 // assigning them every issue and refusing tokens that can't. Marking an
 // existing unmarked label turns claims on too, so it asks the same question.
 func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []setupRow) []setupRow {
-	i := -1
-	for j, r := range rows {
-		if r.name == claimsRowName {
-			i = j
-			break
-		}
-	}
+	i := rowIndex(rows, claimsRowName)
 	if i < 0 || rows[i].status != setupOK {
 		return rows
 	}
@@ -107,17 +101,8 @@ func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 	if !prompt.confirmDefault("Will several people run polako here? (turns on claims)", false) {
 		return rows
 	}
-	var err error
-	if unmarked {
-		_, err = gh(ctx, cfg, "label", "edit", claimsLabel, "--description", claimsLabelDescription)
-	} else {
-		err = ensureLabel(ctx, cfg, claimsLabel, claimsLabelColor, claimsLabelDescription)
-	}
-	if err != nil {
-		if ctx.Err() != nil {
-			return rows // Ctrl+C, not a missing permission: runSetup says so
-		}
-		fmt.Fprintf(prompt.out, "  could not turn claims on — needs write access to %s\n", cfg.repo)
+	if !setSwitch(ctx, prompt, cfg, claimsLabel, claimsLabelColor, claimsLabelDescription, unmarked,
+		"turn claims on") {
 		return rows
 	}
 	rows[i] = setupRow{name: claimsRowName, status: setupOK, detail: "on"}
