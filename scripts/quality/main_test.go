@@ -170,6 +170,39 @@ func TestSince(t *testing.T) {
 	}
 }
 
+// A path with a space, and a removed line that prints as "--- note", both
+// once looked like a file header to the diff parser.
+func TestOldHunksAwkwardDiff(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	s := &scratch{t: t, dir: t.TempDir()}
+	s.git(0, "init", "-q", "-b", "main")
+	s.write("scripts/my tool.sh", "a", "note", "b", "c")
+	s.commit(0, "init")
+	base := s.git(0, "rev-parse", "HEAD")
+	s.write("scripts/my tool.sh", "a", "b", "c2")
+	s.commit(1, "fix: edit")
+
+	got, err := oldHunks(s.dir, base, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]hunk{"scripts/my tool.sh": {{start: 2, end: 2}, {start: 4, end: 4}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("oldHunks = %+v, want %+v", got, want)
+	}
+	files, err := changedFiles(s.dir, &pr{base: base, head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(files, []string{"scripts/my tool.sh"}) {
+		t.Errorf("changedFiles = %q, want the one path", files)
+	}
+	if _, _, err := blameLines(s.dir, base, "scripts/my tool.sh", want["scripts/my tool.sh"]); err != nil {
+		t.Errorf("blame of a path with a space: %v", err)
+	}
+}
+
 func TestShallowRefuses(t *testing.T) {
 	dir := history(t)
 	shallow := filepath.Join(t.TempDir(), "shallow")

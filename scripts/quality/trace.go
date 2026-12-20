@@ -52,7 +52,8 @@ func oldHunks(repo, base, head string) (map[string][]hunk, error) {
 			cur = ""
 		case strings.HasPrefix(ln, "--- "):
 			cur = ""
-			if p, ok := strings.CutPrefix(ln, "--- a/"); ok && counted(p) {
+			// git ends the path with a tab when it holds a space.
+			if p, ok := strings.CutPrefix(strings.TrimSuffix(ln, "\t"), "--- a/"); ok && counted(p) {
 				cur = p
 			}
 		case cur != "" && strings.HasPrefix(ln, "@@ "):
@@ -78,13 +79,13 @@ func oldHunks(repo, base, head string) (map[string][]hunk, error) {
 
 // changedFiles lists the counted files a PR's own diff touches.
 func changedFiles(repo string, p *pr) ([]string, error) {
-	out, err := git(repo, append(diffFlags, "--name-only", p.base, p.head)...)
+	out, err := git(repo, append(diffFlags, "--name-only", "-z", p.base, p.head)...)
 	if err != nil {
 		return nil, err
 	}
 	var files []string
-	for _, f := range strings.Fields(out) {
-		if counted(f) {
+	for _, f := range strings.Split(out, "\x00") {
+		if f != "" && counted(f) {
 			files = append(files, f)
 		}
 	}
