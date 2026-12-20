@@ -183,6 +183,11 @@ sys.exit(1)
     # deliverable is a file on this branch.
     git -C "$repo" diff --name-status "main...$head" > "$record/pr-files.txt" 2>&1 || true
     git -C "$repo" diff "main...$head" > "$record/pr-diff.txt" 2>&1 || true
+    # A case that grades the branch by running it (fix-from-red) does so
+    # here, while the head is known and before the run can tidy anything.
+    if [ -f "$fixtures/on-pr.sh" ]; then
+      bash "$fixtures/on-pr.sh" "$record" "$repo" "$head" || true
+    fi
   fi
   # Same reasoning as body_of: record whatever was given, including nothing, and
   # let the graders be the ones to object.

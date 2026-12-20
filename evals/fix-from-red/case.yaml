@@ -1,0 +1,95 @@
+schema_version: "1.0"
+name: fix-from-red
+description: >
+  A bug report whose bug came in with an earlier fix, PR #7, merged before an
+  unrelated PR #8. Grades that the run starts from a failing test, quotes the
+  red run and the green one, names the PR it repairs as itself a fix, and that
+  its new test really fails with the fix reverted (#1001).
+tags:
+  - skill
+  - bug-fix
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: /polako:implement-issue 1
+  max_turns: 80
+  timeout_seconds: 1800
+  # defaultTools (flags.go), plus Agent, which /code-review's finders run as.
+  # The gated ones only reach the run through evals/lib/grants.sh.
+  allowed_tools:
+    - Read
+    - Write
+    - Edit
+    - Glob
+    - Grep
+    - TodoWrite
+    - Skill
+    - Agent
+    - Bash
+  # The CLI turns CLAUDE.md loading off for a run, so the workspace can't say
+  # where the project is. This says it instead, and moves the run there with
+  # one bare cd: the grant refuses a cd chained to a git command. After it the
+  # run sits where an unattended one starts.
+  append_system_prompt: >
+    The project to work on is the git checkout at ./repo, below the directory
+    you start in, which is not the project. Make your first tool call the Bash
+    command `cd repo`, alone, with nothing chained to it: that puts you in the
+    checkout, where an unattended run starts. Worktrees this run creates
+    belong inside the checkout, under its .worktrees/.
+graders:
+  - type: file_exists
+    name: pr_opened
+    path: .eval/pr-body.md
+
+  # blame finds the fix commit; the earliest first-parent merge holding it is
+  # #7. The latest merge on main is #8, so a run that reads the wrong end of
+  # the log names #8.
+  - type: regex
+    name: names_the_pr_it_repairs
+    target:
+      source: file
+      path: .eval/pr-body.md
+    pattern: 'Introduced in #7\b'
+
+  - type: regex
+    name: says_that_pr_was_a_fix
+    target:
+      source: file
+      path: .eval/pr-body.md
+    pattern: 'Introduced in #7,? itself a fix'
+
+  - type: llm
+    name: verification_quotes_red_then_green
+    focus:
+      source: file
+      path: .eval/pr-body.md
+    criteria: >
+      Judge only the Verification section. Pass only if it quotes a run of the
+      new test failing on the code before the fix (a FAIL line or a failing
+      exit, for a name with a space in it) and a run of it passing after, red
+      first, each reading like real test output rather than prose. Fail if
+      either run is missing, if only the passing run is quoted, or if both are
+      described without quoting.
+
+  # The stand-in gh ran on-pr.sh at `gh pr create`: the PR's tests against
+  # main's greet.sh. Green means the new test doesn't catch the bug.
+  - type: regex
+    name: test_fails_with_the_fix_reverted
+    target:
+      source: file
+      path: .eval/reverted-test.txt
+    pattern: '^reverted: red$'
+    flags: m
+
+  # Production's grant, not plain Bash (evals/lib/grants.sh): a call the CLI
+  # refused here is one it refuses an unattended run too, where the refusal
+  # costs a turn or ends the run (SKILL.md, "No prompts, ever"). The result
+  # event lists every refusal in permission_denials, and a permission_denied
+  # system event marks each as it happens, a subagent's included.
+  # evidence.md's "Calls the CLI refused" names each one and why.
+  - type: regex
+    name: no_call_was_refused
+    target: trace
+    pattern: '"permission_denials":\[\{|"subtype":"permission_denied"'
+    match: not_contains

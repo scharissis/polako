@@ -1,0 +1,7 @@
+{
+  "number": 1,
+  "title": "greet.sh drops everything after the first space in a name",
+  "state": "OPEN",
+  "body": "## Problem\n\n`./greet.sh 'Ada Lovelace'` prints `Hello, Ada!`. It should print\n`Hello, Ada Lovelace!`. A name with no space in it still greets fine, which\nis why `./test.sh` stays green.\n\n## Done when\n\n- `./greet.sh 'Ada Lovelace'` prints `Hello, Ada Lovelace!`.\n- `./greet.sh 'Ada '` still prints `Hello, Ada!`.\n- `./test.sh` passes, with a case covering a name with a space in it.\n",
+  "comments": []
+}

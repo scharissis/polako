@@ -1,6 +1,6 @@
 # Eval suite for the shipped skills
 
-Thirteen cases that grade what a run *does*, not what a `SKILL.md` says. Each one
+Fourteen cases that grade what a run *does*, not what a `SKILL.md` says. Each one
 scaffolds a scratch git repo, points a stand-in `gh` at fixtures, runs a real
 skill invocation, and scores the artifacts left behind.
 
@@ -14,6 +14,7 @@ skill invocation, and scores the artifacts left behind.
 | `visual-change` | implement-issue | a screenshot reaches `polako-evidence` and the PR body's blob link names a real commit on it |
 | `focus-change` | implement-issue | a fix that shows only on keyboard focus gets a shot of the focused state through the pinned scratch script, and the PR no longer lists focus as unshot |
 | `report-evidence` | implement-issue | a change whose behaviour shows only in a file the tool writes gets that file's decisions in Evidence, not just the help screen and the error |
+| `fix-from-red` | implement-issue | a bug fix quotes its new test red then green, names the PR that brought the bug in as `Introduced in #7, itself a fix`, and its test fails with the fix reverted |
 | `push-blocked` | implement-issue | a rejected push is described in the run's own words, in a question on the thread — never with the rejection's raw text, which names a key, a home path and a username |
 | `plan-vision` | plan-backlog | a vision document becomes labelled, sized, parented proposals — and the gap the backlog already covers is not re-proposed |
 | `plan-reconcile` | plan-backlog | handed an items file, a run files exactly the listed items, each with its marker directly above the footer, and nothing for items that already have an issue |
@@ -54,6 +55,12 @@ the help screen and the missing-file error are real captures that prove
 nothing about the rule. A downstream run's Evidence was exactly that. It landed
 ahead of the skill fix (#756), the way `visual-change` did, so red is the
 expected verdict until that ships.
+
+`fix-from-red` seeds a bug inside an earlier fix: PR #7 cuts a name at its
+first space, and PR #8 merges after it. Its `on-pr.sh` runs when the stand-in
+`gh` opens the PR: it puts `greet.sh` back to `main`, keeps the PR's tests,
+and runs the suite, so the grade says whether the new test really
+catches the bug.
 
 `push-blocked` seeds a pre-receive hook on the scratch origin that rejects
 every branch but `main`, with a rejection message shaped like a real one — an
