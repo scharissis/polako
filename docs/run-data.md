@@ -385,11 +385,11 @@ polako stats -html ~/polako-report.html
 ```
 
 The text report still prints — `-html` adds an output, it doesn't swap one
-out. The page holds everything the text report does, laid out rather than
-listed: headline numbers as cards, spend over time as a chart, how issues
-and runs ended as proportion bars, then the summary sections and the `By
-shift`/`By issue` tables. Issue numbers link out to GitHub; `-repo`,
-`-since`, `-shift`, `-by` and `-runs` narrow it as they narrow the text.
+out. The page holds what the text report does, laid out: headline cards, a
+spend chart, how issues and runs ended as bars, the summary sections and
+the `By shift`/`By issue` tables, plus `By repo` unasked when the records
+span repos. Issue numbers link to GitHub; `-repo`, `-since`, `-shift`,
+`-by` and `-runs` narrow it as they narrow the text.
 
 **Self-contained means self-contained** — no script, no external stylesheet,
 no webfont, no image; the chart is inline SVG. Links to github.com are the

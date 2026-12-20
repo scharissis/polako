@@ -50,12 +50,45 @@ func TestStatsByRepoInJSONAndHTML(t *testing.T) {
 	}
 
 	page := htmlReportOf(t, dir, "-by", byRepo)
-	for _, want := range []string{"By repo", "b/b", "a/a"} {
+	for _, want := range []string{"b/b", "a/a"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("-html -by repo page lacks %q", want)
 		}
 	}
 	if strings.Contains(page, "more than one repo") {
 		t.Error("-html -by repo page has a spanning footnote")
+	}
+}
+
+// fixtureOneRepo is fixtureRepos's a/a half on its own.
+const fixtureOneRepo = `{"v":1,"kind":"run","ts":"2026-09-01T09:00:00Z","repo":"a/a","issue":1,"reason":"implement","status":"ok","cost_usd":1}
+{"v":1,"kind":"issue","ts":"2026-09-02T10:00:00Z","repo":"a/a","issue":1,"outcome":"merged"}
+`
+
+// The HTML page shows By repo unasked once the records span repos, and
+// never twice when -by repo is given too.
+func TestStatsHTMLByRepoTable(t *testing.T) {
+	t.Parallel()
+	several := writeRecords(t, fixtureRepos)
+	one := writeRecords(t, fixtureOneRepo)
+	for _, tc := range []struct {
+		name string
+		dir  string
+		args []string
+		want int
+	}{
+		{"two repos", several, nil, 1},
+		{"two repos, -by repo", several, []string{"-by", byRepo}, 1},
+		{"one repo", one, nil, 0},
+		{"one repo, -by repo", one, []string{"-by", byRepo}, 1},
+		{"-repo narrows to one", several, []string{"-repo", "a/a"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			page := htmlReportOf(t, tc.dir, tc.args...)
+			if got := strings.Count(page, "<h2>By repo</h2>"); got != tc.want {
+				t.Errorf("By repo tables = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }

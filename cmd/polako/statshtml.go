@@ -187,10 +187,15 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 	}
 
 	// By shift and by issue always: they are the two breakdowns this page
-	// exists for. Any other -by adds a third, so no flag an operator typed
-	// alongside -html turns out to have meant nothing.
+	// exists for. By repo joins them whenever the data spans repos, since
+	// that is the first question then. Any other -by adds a table, so no
+	// flag an operator typed alongside -html turns out to have meant
+	// nothing — -by repo on one repo included, and never twice.
 	rep.Tables = append(rep.Tables, groupTable(ds, issues, byShift))
-	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion || opt.by == byRepo {
+	if len(summary.source.repos) > 1 || opt.by == byRepo {
+		rep.Tables = append(rep.Tables, groupTable(ds, issues, byRepo))
+	}
+	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion {
 		rep.Tables = append(rep.Tables, groupTable(ds, issues, opt.by))
 	}
 	rep.Tables = append(rep.Tables, perIssueTable(issues))
