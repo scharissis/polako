@@ -156,7 +156,12 @@ in the PR body rather than doing it quietly.
   `polako` claims label only on a yes to a default-no question, so `-yes`
   never turns claims on (`claims.go` — the marked label is the per-repo
   switch, and with it on `work` and `design` refuse an account below
-  Triage), and proposes repo files
+  Triage), creates or marks the two Dependabot switches the same way
+  (`dependabot_switch.go`) — `polako-dependabot` behind a default-*yes*
+  question, so `-yes` turns it on, and `polako-automerge` behind a
+  default-no one asked only once the first is on, so `-yes` never turns
+  auto-merge on; it reads `autoMergeAllowed` and never changes it — and
+  proposes repo files
   (issues #416 and #417) through one commit on a
   `polako-setup` branch, built in a worktree
   at `.worktrees/polako-setup`, pushed, behind one PR a human merges — the
