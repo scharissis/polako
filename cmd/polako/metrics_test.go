@@ -861,32 +861,30 @@ func TestRecordRunReturnsTheRecordEvenWithMetricsOff(t *testing.T) {
 	}
 }
 
-func TestSummaryCommentReportsTheNumbersAndSaysWhatTheyCover(t *testing.T) {
+func TestCostBlockReportsTheNumbersAndSaysWhatTheyAre(t *testing.T) {
 	t.Parallel()
-	got := summaryComment(issueTally{runs: 3, questions: 1, costUSD: 6.12, wallMS: 8040000,
+	got := spliceCost("", "3fa2c1d0", issueTally{runs: 3, questions: 1, costUSD: 6.12, wallMS: 8040000,
 		tokens: tokenCounts{In: 2000, Out: 40000, CacheRead: 12000000, CacheWrite: 400000}})
-	for _, want := range []string{"3 runs", "1 question round", "12.4M tokens", "$6.12", "2h14m"} {
+	for _, want := range []string{"Shift 3fa2c1d0", "3 runs", "12.4M tokens", "$6.12", "2h14m of run time"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("summary is missing %q:\n%s", want, got)
+			t.Errorf("cost block is missing %q:\n%s", want, got)
 		}
 	}
-	// It is posted where other people read it, so it says which runs it
-	// covers and that the dollars are the CLI's pricing rather than a bill.
-	for _, want := range []string{"this shift supervised", "API-equivalent pricing"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("summary does not say %q:\n%s", want, got)
-		}
+	// It is in a body other people read, so it says the dollars are the CLI's
+	// pricing rather than a bill.
+	if !strings.Contains(got, "API-equivalent pricing") {
+		t.Errorf("cost block does not say what the dollars are:\n%s", got)
 	}
 	// Every run reported a result, so there is nothing to qualify.
 	if strings.Contains(got, "undercount") {
-		t.Errorf("summary hedges numbers that came from result events:\n%s", got)
+		t.Errorf("cost block hedges numbers that came from result events:\n%s", got)
 	}
 }
 
 // The bias this guards against is the same one the recorder guards against,
 // one audience further out: a run that crashed, stalled or was interrupted
 // reports no cost at all, and an unqualified $0.00 on a PR reads as free work.
-func TestSummaryCommentSaysWhenItsNumbersAreUndercounts(t *testing.T) {
+func TestCostBlockSaysWhenItsNumbersAreUndercounts(t *testing.T) {
 	t.Parallel()
 	var tally issueTally
 	tally.add(runRecord{Outcome: outcomeNothing, UsageSource: usageObserved,
@@ -894,20 +892,17 @@ func TestSummaryCommentSaysWhenItsNumbersAreUndercounts(t *testing.T) {
 	tally.add(runRecord{Outcome: outcomeOpenedPR, UsageSource: usageResult, CostUSD: 3.00,
 		Tokens: tokenCounts{In: 2500, Out: 42000}})
 
-	got := summaryComment(tally)
-	if !strings.Contains(got, "1 of them never reported a cost") {
-		t.Errorf("summary does not own up to the crashed run:\n%s", got)
-	}
-	if !strings.Contains(got, "undercounts") {
-		t.Errorf("summary does not say the numbers are low:\n%s", got)
+	got := spliceCost("", "s1", tally)
+	if !strings.Contains(got, "1 reported no cost, so that is an undercount") {
+		t.Errorf("cost block does not own up to the crashed run:\n%s", got)
 	}
 }
 
 // -post-summary is the one path that shows run data to anybody but the
-// operator, so it keeps the discipline the records keep: what the run said
-// never reaches it. The recorder is off here, which is also the combination
+// operator, so its cost block keeps the discipline the records keep: what the
+// run said never reaches it. The recorder is off here, which is also the combination
 // the README offers to an operator who wants no local files at all.
-func TestSummaryCommentNeverCarriesWhatTheRunSaid(t *testing.T) {
+func TestCostBlockNeverCarriesWhatTheRunSaid(t *testing.T) {
 	t.Parallel()
 	captureLog(t)
 	cfg := fakeClaudeConfig(t, "stream")
@@ -921,16 +916,16 @@ func TestSummaryCommentNeverCarriesWhatTheRunSaid(t *testing.T) {
 	tally.add(cfg.rec.recordRun(cfg, runContext{issue: 7, reason: reasonImplement,
 		outcome: outcomeOpenedPR, started: time.Now(), ended: time.Now()}, rep))
 
-	body := summaryComment(tally)
+	body := spliceCost("", "s1", tally)
 	for _, leaked := range []string{"Reading the issue", "go test ./...", "Bash", "compact", "Opened a PR"} {
 		if strings.Contains(body, leaked) {
-			t.Errorf("summary carries %q from the stream:\n%s", leaked, body)
+			t.Errorf("cost block carries %q from the stream:\n%s", leaked, body)
 		}
 	}
 	// The numbers the canned result reported, which is all it may carry.
 	for _, want := range []string{"1 run", "$0.50"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("summary is missing %q:\n%s", want, body)
+			t.Errorf("cost block is missing %q:\n%s", want, body)
 		}
 	}
 }

@@ -73,8 +73,8 @@ in the PR body rather than doing it quietly.
   operator-chosen labels only — never issue, comment or PR text. A read from
   these files anywhere else turns telemetry back into state.
   No run-data record leaves the machine except by explicit request:
-  `-post-summary`, default off, comments those same numbers on the
-  operator's own merged PR. `stats` does name each record's repository to
+  `-post-summary`, default off, keeps those same numbers in a marked
+  `## Cost` block in the operator's own PR's body (`prcost.go`). `stats` does name each record's repository to
   GitHub, on by default (issue #621), and with it each in-flight or parked
   issue's PR number and `issue-N` branch name, in one GraphQL query per 25
   issues, to learn how those PRs ended and how big they were. Those are
@@ -131,9 +131,16 @@ in the PR body rather than doing it quietly.
   `<!-- polako:ran-on -->` markers — identifiers only, never cost, tokens
   or account; on with no switch, as the operator asked; best-effort like
   `-post-summary`; and nothing read from the body enters a record or the
-  shift log. A new destination beyond these
-  three, or widening `-post-summary`, is a change to argue for out loud,
-  not slip in.
+  shift log. `-post-summary` was widened on purpose (from a comment at
+  merge to that body block, rewritten in the ran-on block's edit): same
+  switch, same default off, same PR, so a reviewer sees the cost before
+  merging. Each shift owns one line, keyed by shift id, so the figure
+  outlives a restart with GitHub as the store; lines are read back only to
+  add up the block's own total, never into a record, a cap or the log,
+  since anyone who can edit the body can change them. Never on a
+  Dependabot PR, whose runs share one tally. A new destination beyond these
+  three, or widening `-post-summary` further, is a change to argue for out
+  loud, not slip in.
 - **`update` runs only between shifts, and its write surface is the two
   release channels.** `work` never updates itself — a shift's binary and
   skill don't change under it by polako's hand. Checking what's published is

@@ -20,6 +20,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // designSkillDir is the skill under skills/ a design run invokes.
@@ -447,8 +448,8 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 	// the last run left a worktree nothing else revisits.
 	tidySweep(ctx, cfg, 0)
 	cfg.narrate(sevSection, "=== Issue #%d ===", issue)
-	cfg.sink().liveIssue(issue, cfg.repo, 0, 0)
-	st := &issueState{}
+	cfg.sink().liveIssue(issue, cfg.repo, spendSoFar{}, spendSoFar{})
+	st := &issueState{pickedUp: time.Now()}
 	err := processIssue(ctx, cfg, issue, st)
 	reason, parked := parkReason(err)
 	if deferred, ok := deferReason(err); ok {
@@ -458,21 +459,25 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 		s.states[issue] = st
 		cfg.narrate(sevTurn, "Your turn: answer the question on #%d — the next polako work shift "+
 			"picks it up, or rerun polako design -issue %d", issue, issue)
+		issueCostLine(cfg, issue, st, false)
 		err = nil
 	} else if parked {
 		s.results = append(s.results, spend(st, issueResult{
 			issue: issue, parked: true, reason: reason, parkEntries: parkEntriesOf(err),
 		}))
 		parkAndMoveOn(ctx, cfg, issue, st, reason, err)
+		issueCostLine(cfg, issue, st, true)
 		err = nil
 	} else if errors.Is(err, errHandedOff) {
 		s.results = append(s.results, spend(st, issueResult{issue: issue, handedOff: true}))
+		issueCostLine(cfg, issue, st, true)
 		err = nil
 	} else if err != nil {
 		resumeHint(cfg, issue, st)
 		err = fmt.Errorf("issue #%d: %w", issue, err)
 	} else {
 		s.results = append(s.results, spend(st, issueResult{issue: issue, closedNoChange: st.closedNoChange}))
+		issueCostLine(cfg, issue, st, true)
 		designHandOff(ctx, cfg, issue, st)
 	}
 	return s.finish(ctx, err)

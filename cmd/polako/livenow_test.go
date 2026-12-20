@@ -13,7 +13,7 @@ var liveNow = time.Date(2026, 12, 19, 16, 48, 0, 0, time.UTC)
 func liveModel(act activity) shiftNow {
 	return shiftNow{
 		issue: 14, pr: 61, prURL: "https://github.com/you/your-repo/pull/61", repo: "you/your-repo",
-		spent: 4.90, tokens: 6_200_000, heartbeat: 5 * time.Minute, stall: 15 * time.Minute, act: act,
+		shift: spendSoFar{4.90, 6_200_000}, own: spendSoFar{1.20, 2_100_000}, heartbeat: 5 * time.Minute, stall: 15 * time.Minute, act: act,
 	}
 }
 
@@ -54,10 +54,10 @@ func TestFooterRowsGolden(t *testing.T) {
 		{"idle", liveModel(activity{}), nil},
 		{"working", liveModel(working), []string{"",
 			"⠼ #14 implementing · 18m · 41 tool calls · active 3s ago",
-			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    $4.90 · 6.2M tokens so far"}},
+			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens"}},
 		{"quiet", liveModel(quiet), []string{"",
 			"⠼ #14 implementing · 18m · 41 tool calls · quiet 7m — the stall limit restarts it at 15m",
-			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    $4.90 · 6.2M tokens so far"}},
+			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens"}},
 		{"starting", shiftNow{act: activity{kind: liveRun, start: liveNow, last: liveNow, stepper: true}}, []string{"",
 			"⠋ starting · 0s · 0 tool calls · active just now",
 			"  issue ·  branch ·  code ·  plan ·  build ·  review ·  PR ·"}},
@@ -65,25 +65,25 @@ func TestFooterRowsGolden(t *testing.T) {
 			tools: 3, phase: stageStudy, stepper: true, seen: seenStages(stageContext, stageStudy), tokens: 840_000}},
 			[]string{"",
 				"⠋ #14 reading the code · 2m · 3 tool calls · active just now",
-				"  issue ✓  branch -  code ●  plan ·  build ·  review ·  PR ·    840k tokens so far"}},
+				"  issue ✓  branch -  code ●  plan ·  build ·  review ·  PR ·    #14 840k tokens"}},
 		{"later run", func() shiftNow {
 			n := liveModel(footerWorkingFixture())
 			n.act.tokens = 1_300_000
 			return n
 		}(), []string{"",
 			"⠼ #14 implementing · 18m · 41 tool calls · active 3s ago",
-			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    $4.90 · 7.5M tokens so far"}},
+			"  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    #14 $1.20 · 3.4M tokens    shift $4.90 · 7.5M tokens"}},
 		{"design run", liveModel(activity{kind: liveRun, start: ago(4 * time.Minute), last: liveNow,
 			tools: 1, phase: stageStudy}), []string{"",
 			"⠋ #14 reading the code · 4m · 1 tool call · active just now",
-			"  $4.90 · 6.2M tokens so far"}},
+			"  #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens"}},
 		{"fixing", liveModel(activity{kind: liveRun, start: ago(8 * time.Minute), last: ago(12 * time.Second),
 			events: 3, tools: 14, phase: stageImplement, fix: "test-mac failed"}), []string{"",
 			"⠸ #14 fixing PR #61 · test-mac failed · 8m · 14 tool calls · active 12s ago",
-			"  https://github.com/you/your-repo/pull/61    $4.90 · 6.2M tokens so far"}},
+			"  https://github.com/you/your-repo/pull/61    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens"}},
 		{"your merge", liveModel(footerMergeFixture()), []string{"",
 			"→ Your turn: review and merge PR #61 · checks passing, no conflicts · waiting 41m",
-			"  https://github.com/you/your-repo/pull/61    next check in 3m    $4.90 · 6.2M tokens so far"}},
+			"  https://github.com/you/your-repo/pull/61    next check in 3m    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens"}},
 		{"your answer", liveModel(activity{kind: liveAnswer, issues: []int{19}, since: ago(14 * time.Minute),
 			next: liveNow.Add(5 * time.Minute)}), []string{"",
 			"→ Your turn: answer the question on #19 · waiting 14m",

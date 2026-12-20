@@ -659,7 +659,7 @@ func commentBaseline(comments []issueComment) int64 {
 // excluded. The drain writes three issue comments and none of them can end a
 // live wait: the question is what the baseline is taken after, parking removes
 // awaitingAnswerLabel on its way past, and "Shipped in #N" closes the issue.
-// -post-summary comments on the PR, not here. Meanwhile the drain authenticates
+// -post-summary writes to the PR, not here. Meanwhile the drain authenticates
 // as whoever's `gh` credentials it was started with — usually the very person
 // being asked — so filtering the account out would swallow the answer and wait
 // forever. A wait that never ends is worse than a run that ends it early.

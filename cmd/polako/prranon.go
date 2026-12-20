@@ -5,7 +5,8 @@ package main
 // can't write it — no event reports effort, and the provider is a CLI setting
 // — so the binary does, after the run that opens the PR and after each
 // remediation that pushes to it. Identifiers only: no cost, no tokens, no
-// account; those stay behind -post-summary.
+// account. Cost has its own block (prcost.go), behind -post-summary, written
+// in the same edit.
 
 import (
 	"context"
@@ -108,21 +109,11 @@ func parseRanOn(line string) (prRanOn, bool) {
 
 // spliceRanOn returns body with ours merged into its block. Lines already in
 // the block stay, so a restarted supervisor or a later remediation adds to it
-// rather than replacing it. Everything outside the markers is left byte for
-// byte, bar the blank lines around a block that moves. A block goes above the
-// body's closing trailers — the skill's `Closes #N`, the attribution — so
-// those still end the PR; with no trailers, at the end. A block with only
-// whitespace after it is moved there, which is how one written before #673,
-// at the very end, gets its place; one with text after it stays put. A
-// marker counts only on a line of its own, and the last complete block wins,
-// so a PR body that quotes the markers in prose or code — this feature's own
-// PRs do — is just text.
+// rather than replacing it.
 func spliceRanOn(body string, ours []prRanOn) string {
-	begin, end := ranOnMarkers(body)
-	var lines []prRanOn
-	if begin >= 0 {
-		for _, l := range strings.Split(body[begin+len(ranOnBegin):end], "\n") {
-			l = strings.TrimRight(l, "\r")
+	return spliceBlock(body, ranOnBegin, ranOnEnd, func(inner []string) string {
+		var lines []prRanOn
+		for _, l := range inner {
 			if t := strings.TrimSpace(l); t == "" || t == ranOnHeading {
 				continue
 			}
@@ -132,16 +123,38 @@ func spliceRanOn(body string, ours []prRanOn) string {
 			}
 			lines = mergeRanOn(lines, p)
 		}
+		for _, l := range ours {
+			lines = mergeRanOn(lines, l)
+		}
+		return renderRanOn(lines)
+	})
+}
+
+// spliceBlock returns body with the block between begin and end rebuilt:
+// build gets the lines the block holds now, none when there is no block, and
+// returns the whole new block, markers included. Everything outside the
+// markers is left byte for byte, bar the blank lines around a block that
+// moves. A block goes above the body's closing trailers — the skill's
+// `Closes #N`, the attribution — so those still end the PR; with no
+// trailers, at the end. A block with only whitespace after it is moved there,
+// which is how one written before #673, at the very end, gets its place; one
+// with text after it stays put. A marker counts only on a line of its own,
+// and the last complete block wins, so a PR body that quotes the markers in
+// prose or code — this feature's own PRs do — is just text.
+func spliceBlock(body, beginMark, endMark string, build func(inner []string) string) string {
+	begin, end := blockMarkers(body, beginMark, endMark)
+	var inner []string
+	if begin >= 0 {
+		for _, l := range strings.Split(body[begin+len(beginMark):end], "\n") {
+			inner = append(inner, strings.TrimRight(l, "\r"))
+		}
 	}
-	for _, l := range ours {
-		lines = mergeRanOn(lines, l)
-	}
-	block := renderRanOn(lines)
+	block := build(inner)
 	// after is how the body ended past a block being moved, restored so the
 	// move doesn't also change the body's last byte.
 	after := ""
 	if begin >= 0 {
-		after = body[end+len(ranOnEnd):]
+		after = body[end+len(endMark):]
 		if strings.TrimSpace(after) != "" {
 			return body[:begin] + block + after
 		}
@@ -208,19 +221,19 @@ func blankLineBefore(s string) string {
 	return ""
 }
 
-// ranOnMarkers finds the last begin line followed by an end line, returning
+// blockMarkers finds the last begin line followed by an end line, returning
 // the offset where each marker starts; (-1, -1) when there is no such pair.
-func ranOnMarkers(body string) (begin, end int) {
+func blockMarkers(body, beginMark, endMark string) (begin, end int) {
 	begin, end = -1, -1
 	cand := -1
 	for off := 0; off < len(body); {
 		line, _, _ := strings.Cut(body[off:], "\n")
 		switch strings.TrimSpace(line) {
-		case ranOnBegin:
-			cand = off + strings.Index(line, ranOnBegin)
-		case ranOnEnd:
+		case beginMark:
+			cand = off + strings.Index(line, beginMark)
+		case endMark:
 			if cand >= 0 {
-				begin, end = cand, off+strings.Index(line, ranOnEnd)
+				begin, end = cand, off+strings.Index(line, endMark)
 				cand = -1
 			}
 		}
@@ -267,27 +280,47 @@ func ranOnHint(err error) string {
 	return ""
 }
 
-// writeRanOn puts the issue's lines on its PR. Best-effort like postSummary:
-// a write that fails for good is one warning, never a park or a stopped
-// shift. The body goes to gh on stdin, never argv — a failed call's error
-// quotes its argv, and nothing from the body may reach the shift log.
+// writeRanOn puts the issue's lines on its PR, and under -post-summary what
+// this shift's runs on the issue cost (prcost.go): both blocks in one edit.
+// issue is 0 for a Dependabot PR, whose runs share one tally (states' key
+// 0), so no cost block can be told apart there and none is written.
+// Best-effort: a write that fails for good is one warning, never a park or
+// a stopped shift. The body goes to gh on stdin, never argv — a failed
+// call's error quotes its argv, and nothing from the body may reach the
+// shift log.
 //
 // It is the one write that retries (see retryRead for why the rest don't).
-// Nothing after it would: it runs after the run that opens the PR and after
-// a remediation that pushes, so a one-run issue gets no second call. And
-// repeating is safe: every try reads the body first, and spliceRanOn hands
-// back a body that already holds these lines unchanged, so a try after an
-// edit that landed sends nothing. That read is also how a lost reply is
-// told from a lost write — GitHub can save the edit and then answer 502 —
-// which is why a failed last edit gets one more read before the warning.
-func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
-	if cfg.dryRun || prNumber == 0 || len(st.ranOn) == 0 {
+// Nothing after it would: it runs after the run that opens the PR, after a
+// remediation that pushes, and once more at merge, so a one-run issue gets
+// few calls. And repeating is safe: every try reads the body first, and the
+// splices hand back a body that already holds these lines unchanged, so a
+// try after an edit that landed sends nothing. That read is also how a lost
+// reply is told from a lost write — GitHub can save the edit and then answer
+// 502 — which is why a failed last edit gets one more read before the
+// warning.
+func writeRanOn(ctx context.Context, cfg config, issue, prNumber int, st *issueState) {
+	cost := cfg.postSummary && issue > 0 && st.tally.runs > 0
+	if cfg.dryRun || prNumber == 0 || (len(st.ranOn) == 0 && !cost) {
 		return
 	}
 	// Nothing new since this process last wrote: skip the read and the edit.
 	sent := fmt.Sprint(prNumber, st.ranOn)
+	what := "which provider, model and effort ran on it"
+	if cost {
+		sent += fmt.Sprint(st.tally)
+		what = "what ran on it and what it cost"
+	}
 	if sent == st.ranOnSent {
 		return
+	}
+	splice := func(body string) string {
+		if len(st.ranOn) > 0 {
+			body = spliceRanOn(body, st.ranOn)
+		}
+		if cost {
+			body = spliceCost(body, cfg.shiftID, st.tally)
+		}
+		return body
 	}
 	n := strconv.Itoa(prNumber)
 	// editErr is the last edit's failure, kept past the read that follows it:
@@ -303,13 +336,13 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 		}
 		readOK := err == nil
 		if readOK {
-			next := spliceRanOn(v.Body, st.ranOn)
+			next := splice(v.Body)
 			if next == v.Body {
 				st.ranOnSent = sent
 				// Already there before this call asked: nothing was written,
 				// so nothing is logged.
 				if editErr != nil {
-					cfg.detailf("Noted on PR #%d which provider, model and effort ran on it", prNumber)
+					cfg.detailf("Noted on PR #%d %s", prNumber, what)
 				}
 				return
 			}
@@ -317,7 +350,7 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 				err = editErr
 			} else if _, err = ghStdin(ctx, cfg, next, "pr", "edit", n, "--body-file", "-"); err == nil {
 				st.ranOnSent = sent
-				cfg.detailf("Noted on PR #%d which provider, model and effort ran on it", prNumber)
+				cfg.detailf("Noted on PR #%d %s", prNumber, what)
 				return
 			} else {
 				editErr = err
@@ -330,8 +363,8 @@ func writeRanOn(ctx context.Context, cfg config, prNumber int, st *issueState) {
 		// last try never got as far as an edit.
 		last := attempt > ghReads || (attempt == ghReads && !readOK)
 		if last || ghRefused(err) {
-			cfg.narrate(sevWarning, "Could not note on PR #%d which provider, model and effort ran on it (%v) — "+
-				"the shift continues%s", prNumber, err, ranOnHint(err))
+			cfg.narrate(sevWarning, "Could not note on PR #%d %s (%v) — "+
+				"the shift continues%s", prNumber, what, err, ranOnHint(err))
 			return
 		}
 		if attempt < ghReads {

@@ -4,7 +4,7 @@ package main
 // the branch conflicting, its checks red or a reviewer asking for changes,
 // dispatch a self-contained remediation run (never a merge — that is the
 // human's). parsePRStatus (prstatus.go) reduces one `pr view` payload to the
-// handful of facts the poll acts on; postSummary and waitForReply are the
+// handful of facts the poll acts on; waitForReply is the
 // after-merge tail.
 
 import (
@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -449,8 +448,9 @@ func runRemediation(ctx context.Context, cfg config, issue, prNumber int, reason
 	}, rep)
 	tally.add(rec)
 	noteRanOn(st, rec, rep)
+	noteIssueRunning(cfg, issue, *tally)
 	if err == nil {
-		writeRanOn(ctx, cfg, prNumber, st)
+		writeRanOn(ctx, cfg, issue, prNumber, st)
 	}
 	return err
 }
@@ -608,29 +608,4 @@ func remediationMaySayWhy(prNumber int) string {
 // permission prompt hangs in silence until the stall watchdog kills it.
 func prReviewTools(repo string, prNumber int) string {
 	return fmt.Sprintf("Bash(gh api repos/%s/pulls/%d/comments:*)", repo, prNumber)
-}
-
-// postSummary puts one line of numbers on a merged PR, if -post-summary asked
-// for it. This is the only thing in the program that shows run data to anybody
-// but the operator, which is why it is off by default, carries numbers only,
-// and goes no further than the PR it describes — to exactly the people who
-// could already see that PR.
-//
-// Best-effort like the rest of run data: a comment that could not be posted is
-// a log line, never a failed drain.
-func postSummary(ctx context.Context, cfg config, prNumber int, tally issueTally) {
-	if !cfg.postSummary || prNumber == 0 {
-		return
-	}
-	if tally.runs == 0 {
-		// This drain only waited on a PR an earlier one opened, so it has
-		// nothing to report — and "0 runs, $0.00" would read as a free PR.
-		cfg.logf("-post-summary: no runs for PR #%d in this shift — leaving it uncommented", prNumber)
-		return
-	}
-	if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(prNumber), "--body", summaryComment(tally)); err != nil {
-		cfg.narrate(sevWarning, "Could not comment the run summary on PR #%d (%v) — the shift continues", prNumber, err)
-		return
-	}
-	cfg.logf("Commented the run summary on PR #%d", prNumber)
 }

@@ -302,12 +302,13 @@ func (u *ui) liveEvent(tools int, tokens int64, phase stage) {
 	}
 }
 
-// liveIssue says which issue the shift is on now, and what it has spent
-// before it, in dollars and tokens; 0 between issues. The PR and the
-// activity start over.
-func (u *ui) liveIssue(issue int, repo string, spent float64, tokens int64) {
+// liveIssue says which issue the shift is on now, what the shift has spent
+// so far, and how much of that went on this issue — something only when the
+// issue was put down earlier in the shift; issue 0 between issues. The PR
+// and the activity start over.
+func (u *ui) liveIssue(issue int, repo string, shift, own spendSoFar) {
 	u.liveUpdate(func(n *shiftNow) {
-		n.issue, n.repo, n.spent, n.tokens = issue, repo, spent, tokens
+		n.issue, n.repo, n.shift, n.own = issue, repo, shift, own
 		n.pr, n.prURL = 0, ""
 		n.act = activity{}
 	})
@@ -346,13 +347,16 @@ func (u *ui) livePR(number int, url string) {
 	u.liveUpdate(func(n *shiftNow) { n.pr, n.prURL = number, url })
 }
 
-// liveSpent adds a finished run's cost and tokens to the shift's. The run's
+// liveSpent adds a finished run's cost and tokens to the shift's and the
+// issue's. The run's
 // streamed count goes in the same move: the run row is still up until its
 // caller restores the footer, and showing both would count the run twice.
 func (u *ui) liveSpent(cost float64, tokens int64) {
 	u.liveUpdate(func(n *shiftNow) {
-		n.spent += cost
-		n.tokens += tokens
+		n.shift.cost += cost
+		n.shift.tokens += tokens
+		n.own.cost += cost
+		n.own.tokens += tokens
 		if n.act.kind == liveRun {
 			n.act.tokens = 0
 		}

@@ -30,6 +30,7 @@ func (a *runAttempt) record(prNumber int, outcome string) {
 	rec := a.cfg.rec.recordRun(a.cfg, a.rc, a.rep)
 	a.tally.add(rec)
 	noteRanOn(a.st, rec, a.rep)
+	noteIssueRunning(a.cfg, a.issue, *a.tally)
 }
 
 // classifyNoPR decides what a run that opened no PR means: a dead end to park

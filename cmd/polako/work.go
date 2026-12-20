@@ -51,7 +51,11 @@ type issueResult struct {
 // process — most of all the tally, which is what -post-summary reports and
 // which would otherwise be lost every time an issue is put down for an answer.
 type issueState struct {
-	tally    issueTally
+	tally issueTally
+	// pickedUp is when this shift first picked the issue up, for the cost
+	// line's "since pickup": the wall clock a person waited, review and
+	// replies included, where the tally's run time is only the machine's.
+	pickedUp time.Time
 	answered bool  // a reply landed, so the next run folds it in
 	awaiting bool  // this drain left it flagged for a human
 	baseline int64 // newest comment on the thread when the question was flagged
@@ -309,7 +313,7 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 // it died on is not among them — unfinished is not an outcome — so a run
 // that dies on its first issue has nothing to summarize and says nothing.
 func (s *shift) finish(ctx context.Context, err error) error {
-	s.cfg.sink().liveIssue(0, s.cfg.repo, 0, 0) // the summary is history; nothing is happening now
+	s.cfg.sink().liveIssue(0, s.cfg.repo, spendSoFar{}, spendSoFar{}) // the summary is history; nothing is happening now
 	results := append(s.results, stillWaiting(s.states)...)
 	lines := drainSummary(results, s.titles, s.cfg.repo, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
@@ -458,6 +462,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 			next = "reply there, then start the shift again"
 		}
 		s.cfg.narrate(sevTurn, "Waiting on your answer on #%d — %s", issue, next)
+		issueCostLine(s.cfg, issue, st, false)
 	case parked:
 		s.skip[issue] = true
 		s.results = append(s.results, spend(st, issueResult{
@@ -465,6 +470,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		}))
 		delete(s.states, issue)
 		parkAndMoveOn(ctx, s.issueConfig(issue), issue, st, reason, err)
+		issueCostLine(s.cfg, issue, st, true)
 	case errors.Is(err, errHandedOff):
 		// Not in skip: assigned back to this account, it's this shift's to
 		// work again (pickSkip).
@@ -474,6 +480,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		s.handedOff[issue] = true
 		s.results = append(s.results, spend(st, issueResult{issue: issue, handedOff: true}))
 		delete(s.states, issue)
+		issueCostLine(s.cfg, issue, st, true)
 	case err != nil:
 		// Ctrl+C mid-issue, or a fatal error: neither prints the park's
 		// resume hint, yet both leave a run's transcript on disk that
@@ -484,6 +491,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 	default:
 		s.results = append(s.results, spend(st, issueResult{issue: issue, closedNoChange: st.closedNoChange}))
 		delete(s.states, issue)
+		issueCostLine(s.cfg, issue, st, true)
 		s.designDone(ctx, issue, st)
 		// It may have been a design's last open issue.
 		s.retireDue = true
@@ -526,13 +534,17 @@ func drain(ctx context.Context, cfg config) error {
 			continue // the queue moved while waiting — ask GitHub again
 		}
 		s.cfg.narrate(sevSection, "=== Issue #%d ===", issue)
-		s.cfg.sink().liveIssue(issue, s.cfg.repo, sessionSpend(s.results, s.states), sessionTokens(s.results, s.states))
-
 		st := s.states[issue]
 		if st == nil {
 			st = &issueState{}
 			s.states[issue] = st
 		}
+		if st.pickedUp.IsZero() {
+			st.pickedUp = time.Now()
+		}
+		s.cfg.sink().liveIssue(issue, s.cfg.repo,
+			spendSoFar{sessionSpend(s.results, s.states), sessionTokens(s.results, s.states)},
+			spendSoFar{st.tally.costUSD, st.tally.tokens.total()})
 		// Working it is the end of waiting on it. Left standing, the flag would
 		// have every exit from here that is neither a merge nor a park — Ctrl+C
 		// while its PR is open, a fatal error — end by telling the operator to
