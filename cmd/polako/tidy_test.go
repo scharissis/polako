@@ -888,6 +888,31 @@ func TestRenderTidyReportsBothHalves(t *testing.T) {
 	}
 }
 
+// A sweep with only one half prints only that half: no heading and no empty
+// table for the other.
+func TestRenderTidyLeavesOutAnEmptyHalf(t *testing.T) {
+	t.Parallel()
+	cfg := config{repo: "example/repo", branchPrefix: "issue-"}
+	cases := []struct {
+		name    string
+		results []tidyResult
+		absent  string
+	}{
+		{"nothing reclaimed", []tidyResult{{issue: 2, branch: "issue-2", reason: "still open"}}, "Reclaimed"},
+		{"nothing skipped", []tidyResult{{issue: 1, branch: "issue-1", reclaimed: true, why: "closed"}}, "Skipped"},
+	}
+	for _, tc := range cases {
+		var out strings.Builder
+		renderTidy(&out, report{}, cfg, true, tc.results)
+		printed := out.String()
+		for _, bad := range []string{tc.absent, "No runs in this window"} {
+			if strings.Contains(printed, bad) {
+				t.Errorf("%s: report has %q\ngot:\n%s", tc.name, bad, printed)
+			}
+		}
+	}
+}
+
 // Ctrl+C before or during the sweep's fetch is not a missing or unreachable
 // origin: no warning about either, and no sweep carrying on without it.
 func TestReclaimStopsOnACancelledFetch(t *testing.T) {

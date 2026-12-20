@@ -13,6 +13,17 @@ import (
 	"testing"
 )
 
+// A path can be one character long; only a line too short to hold a path
+// at all is blank.
+func TestPorcelainPathShortLines(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{"?? a": "a", " M b\r": "b", "?? ": "", "": ""} {
+		if got := porcelainPath(line); got != want {
+			t.Errorf("porcelainPath(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
+
 // gitIdentity fixes the author and committer by environment rather than config,
 // so nothing is written outside the temp dirs and the machine's own git config
 // cannot change the result.
