@@ -428,6 +428,12 @@ func rollUpIssues(ds dataset) []*issueStats {
 		return is
 	}
 	for _, r := range ds.runs {
+		// Issue 0 is a run on no issue — the Dependabot pass's fix run. Its
+		// cost stays in the run totals; rolled up, it would read as one issue
+		// that never settles, and stats would ask GitHub about branch issue-0.
+		if r.Issue == 0 {
+			continue
+		}
 		is := get(issueKey{r.Repo, r.Issue})
 		is.runs = append(is.runs, r) // ds.runs is already in timestamp order
 		is.cost += r.CostUSD

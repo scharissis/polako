@@ -718,6 +718,17 @@ func TestStatsOrdersRunsByTimestampNotAttempt(t *testing.T) {
 	}
 }
 
+// A run on no issue — the Dependabot pass's fix run — is not an issue that
+// never settles.
+func TestRollUpSkipsRunsOnNoIssue(t *testing.T) {
+	t.Parallel()
+	ds := dataset{runs: []runRecord{{Repo: "r/r", Issue: 0, PR: 20, CostUSD: 1}, {Repo: "r/r", Issue: 3, CostUSD: 2}}}
+	got := rollUpIssues(ds)
+	if len(got) != 1 || got[0].key.issue != 3 {
+		t.Errorf("rolled up %d issues, want only #3", len(got))
+	}
+}
+
 func TestMergeSpanIgnoresAnAbandonedPR(t *testing.T) {
 	t.Parallel()
 	merged := issueRecord{TS: "2026-08-20T15:00:00Z", PR: 34, Outcome: issueMerged}

@@ -134,10 +134,14 @@ above — the human merge step is still the last check on what lands.
 
 ## The Dependabot pass
 
-The pass makes no `claude` run, so the allowlist doesn't bound it — its
-writes are the binary's own, fixed wording plus PR numbers and head shas,
-never a Dependabot PR's title or body. It only touches PRs the Dependabot
-app opened on the repo itself, never a fork's.
+Its writes are the binary's own, fixed wording plus PR numbers and head
+shas, never a Dependabot PR's title or body. It only touches PRs the
+Dependabot app opened on the repo itself, never a fork's. The one `claude`
+run it makes is auto mode's fix run on a red minor or patch PR: the same
+checks remediation an issue PR gets, under the same allowlist, pushing to
+Dependabot's branch. Its prompt holds the PR number, branch and failing
+check names only, so upstream's release notes reach it only as data it
+reads itself. One per PR: still red after it, the pass gives up.
 
 **Auto mode is the one exception to *nothing merges itself*.** With both
 switches marked ([setup.md](setup.md#dependabot-the-two-switches)) and the

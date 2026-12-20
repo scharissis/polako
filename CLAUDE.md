@@ -336,7 +336,10 @@ in the PR body rather than doing it quietly.
   nothing left to wait on, gh merges it at that call, which polako reads
   back rather than assumes. Never one of polako's own PRs, and never a
   major, which in that mode gets `@dependabot ignore this major version`
-  instead (single dependency, leading number moved) or manual's note.
+  instead (single dependency, leading number moved) or manual's note. A red
+  minor or patch in that mode gets one fix run pushing to Dependabot's own
+  branch (`dependabot_fix.go`) — a repair, not a merge — and, still red,
+  the matching ignore or manual's issue.
 - **The main checkout mirrors origin; it's never authored in.** A drain
   fast-forwards `-dir`'s default branch before picking up an issue and after
   every merge it sees, because whatever resolves "this branch's base" reads
