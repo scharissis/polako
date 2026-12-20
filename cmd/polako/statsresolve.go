@@ -103,18 +103,18 @@ func resolveFromGitHub(ctx context.Context, cfg config, issues []*issueStats) pr
 	if cfg.ghBin == "" {
 		return res
 	}
-	byRepo := map[string][]*issueStats{}
+	perRepo := map[string][]*issueStats{}
 	for _, is := range issues {
 		if unsettled(is) {
-			byRepo[is.key.repo] = append(byRepo[is.key.repo], is)
+			perRepo[is.key.repo] = append(perRepo[is.key.repo], is)
 		}
 	}
-	if len(byRepo) == 0 {
+	if len(perRepo) == 0 {
 		return res
 	}
 	ctx, cancel := context.WithTimeout(ctx, statsResolveTimeout)
 	defer cancel()
-	queries := prQueries(byRepo, cfg.branchPrefix)
+	queries := prQueries(perRepo, cfg.branchPrefix)
 	answers := askAll(ctx, cfg, queries)
 	// A repo none of whose queries answered is named, since a token that
 	// can't see it and a network that's down read the same from here; one
