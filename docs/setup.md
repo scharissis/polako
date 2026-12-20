@@ -344,6 +344,15 @@ an unmarked label instead of creating one. A marked `polako-automerge` left
 over from turning the pass off still gets the second question when the first
 turns it back on; a no unmarks it, so `-yes` never brings auto back.
 
+With the pass on, `polako work` runs it once its queue empties. For each open
+PR the Dependabot app opened on this repo, it comments `@dependabot rebase`
+unless it already asked for that head, then waits on the checks, up to 12
+`-poll` intervals. The exit summary names the green ones as ready to merge;
+merging stays yours. polako never pushes to a Dependabot branch or uses
+update-branch, either of which would stop Dependabot managing the PR. One
+shift per checkout runs the pass at a time. `work -dependabot=false` skips
+it for one shift.
+
 In `auto`, the row also checks the repo allows auto-merge
 (`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's
 settings; setup never changes it. To switch either off, `gh label delete` it.

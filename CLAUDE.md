@@ -90,7 +90,9 @@ in the PR body rather than doing it quietly.
   the binary is the same design error as a read from the records.
   The queue lock file (`queuelock.go`) is not a third artifact: what it
   holds is the OS lock, which dies with the process. Its one line names
-  the holder for the refusal message and decides nothing.
+  the holder for the refusal message and decides nothing. The Dependabot
+  pass's lock beside it (`dependabot_pass.go`) is the same OS lock, holding
+  no line at all.
 - **What leaves the machine is named here.** `-post-summary`
   is one. `-remote` is the second, re-armed on issue #471 against #52's own
   argument: destination is the operator's own claude.ai account (already
