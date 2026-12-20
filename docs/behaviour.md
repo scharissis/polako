@@ -84,7 +84,7 @@ inclusion, so an issue carrying both the `-label` gate label *and*
 `proposed` stays out:
 
 ```
-ignoring 3 proposed issue(s) awaiting curation — remove the proposed label to queue them
+Ignoring 3 proposed issue(s) awaiting curation — remove the proposed label to queue them
 ```
 
 **An issue with sub-issues is a container, and containers are never
@@ -241,7 +241,7 @@ Actions, a CI reporter, a stale-bot nudge — are read and skipped, and the
 log says so:
 
 ```
-issue #16 still awaiting a reply (2 new comment(s), none of them from a person)
+Issue #16 still awaiting a reply (2 new comment(s), none of them from a person)
 ```
 
 Comments from the account polako authenticates as are *not* skipped, since
