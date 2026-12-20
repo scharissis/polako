@@ -22,15 +22,15 @@ import (
 	"time"
 )
 
-// About 30 seconds a flip on polako's own suite, so eight keeps the probe
-// under five minutes on the gate's busiest package.
+// About 30 seconds a flip on polako's own suite, so eight keeps a typical
+// probe near five minutes; flipTimeout bounds the ones that hang.
 const defaultMax = 8
 
 func main() {
 	repo := flag.String("repo", ".", "the worktree to probe")
 	base := flag.String("base", "", "the ref the branch was cut from, e.g. origin/main")
 	limit := flag.Int("max", defaultMax, "most flips to try")
-	timeout := flag.Duration("timeout", 5*time.Minute, "go test's -timeout for each run")
+	timeout := flag.Duration("timeout", 5*time.Minute, "go test's -timeout for the clean run; a flip gets less")
 	flag.Parse()
 	if *base == "" {
 		fmt.Fprintln(os.Stderr, "edges: -base is required — pass the origin/… ref the branch was cut from")
@@ -96,12 +96,14 @@ func run(w io.Writer, repo, base string, limit int, timeout time.Duration) error
 	// A package whose tests fail, or that has none, makes every flip in it
 	// look caught or survived for reasons that aren't the flip.
 	pkgOK := map[string]bool{}
+	pkgTimeout := map[string]time.Duration{}
 	var runnable []flip
 	for _, fl := range flips {
 		dir := filepath.Dir(fl.abs)
 		ok, seen := pkgOK[dir]
 		if !seen {
 			res := goTest(dir, "", timeout)
+			pkgTimeout[dir] = flipTimeout(res.took, timeout)
 			switch {
 			case !res.passed:
 				fmt.Fprintf(w, "skipped   %s: its tests fail without any flip — fix them, then rerun\n", relDir(repo, dir))
@@ -128,7 +130,8 @@ func run(w io.Writer, repo, base string, limit int, timeout time.Duration) error
 		if err != nil {
 			return err
 		}
-		res := goTest(filepath.Dir(fl.abs), overlay, timeout)
+		dir := filepath.Dir(fl.abs)
+		res := goTest(dir, overlay, pkgTimeout[dir])
 		verdict := "caught  "
 		if res.passed {
 			verdict = "survived"

@@ -134,6 +134,19 @@ func TestRunSkipsARepoWithoutGo(t *testing.T) {
 	}
 }
 
+func TestFlipTimeoutFollowsTheBaseline(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ baseline, ceiling, want time.Duration }{
+		{0, 5 * time.Minute, 30 * time.Second},
+		{10 * time.Second, 5 * time.Minute, time.Minute},
+		{2 * time.Minute, 5 * time.Minute, 5 * time.Minute},
+	} {
+		if got := flipTimeout(c.baseline, c.ceiling); got != c.want {
+			t.Errorf("flipTimeout(%v, %v) = %v, want %v", c.baseline, c.ceiling, got, c.want)
+		}
+	}
+}
+
 // The diff numbers a file's real lines; a //line directive must not remap them.
 func TestFindFlipsIgnoresLineDirectives(t *testing.T) {
 	t.Parallel()

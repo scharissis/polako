@@ -28,21 +28,32 @@ func builtFiles(dir string) (map[string]bool, error) {
 
 type testResult struct {
 	passed, noTests bool
+	took            time.Duration
 }
 
 // goTest runs one package's tests in its own directory, so a nested module
-// resolves its own go.mod. With an overlay the result can't be cached; the
-// baseline, with none, may be — that's the point of running it first.
+// resolves its own go.mod. Never cached: the baseline's time sets each flip's
+// timeout, and a cached pass takes no time at all.
 func goTest(dir, overlay string, timeout time.Duration) testResult {
-	args := []string{"test", "-timeout", timeout.String()}
+	args := []string{"test", "-count=1", "-timeout", timeout.String()}
 	if overlay != "" {
-		args = append(args, "-count=1", "-overlay", overlay)
+		args = append(args, "-overlay", overlay)
 	}
 	cmd := exec.Command("go", append(args, ".")...)
 	cmd.Dir = dir
+	start := time.Now()
 	out, err := cmd.CombinedOutput()
 	return testResult{
 		passed:  err == nil,
 		noTests: strings.Contains(string(out), "[no test files]"),
+		took:    time.Since(start),
 	}
+}
+
+// flipTimeout bounds a flip by its package's clean run. A flip that turns a
+// loop endless — `i > 0` to `i >= 0` on a uint — would otherwise hold the
+// probe for the whole -timeout, eight times over. Timing out fails the run,
+// which reads as caught: the tests did notice.
+func flipTimeout(baseline, ceiling time.Duration) time.Duration {
+	return min(3*baseline+30*time.Second, ceiling)
 }
