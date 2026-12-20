@@ -429,6 +429,9 @@ type statusSnapshot struct {
 	// (statuslastshift.go). Set by runStatus after readStatus returns, so
 	// nothing above can depend on it.
 	runData statusRunData
+	// dependabot is the open Dependabot PRs (dependabot.go). Best-effort like
+	// plans: nil when the read failed, and the block is left out.
+	dependabot []dependabotPR
 	// fillHint names the commands that fill the backlog (fillBacklogHint),
 	// set only when no issue is open at all — a backlog with every issue
 	// held already names its hold instead.
@@ -528,6 +531,11 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 		markDriftedDrafts(ctx, cfg, &plans)
 		markRetireVerdicts(ctx, cfg, &plans)
 		snap.plans = plans
+	} else if ctx.Err() != nil {
+		return snap, ctx.Err()
+	}
+	if deps, err := listDependabotPRs(ctx, cfg); err == nil {
+		snap.dependabot = deps
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
 	}

@@ -25,6 +25,7 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	text := newStatusText(rpt, snap)
 	printPairsWith(w, rpt, "", sentencePairs(queuePairs(snap)), text.refs)
 	printStatusPRs(w, rpt, text, snap)
+	printDependabotPRs(w, rpt, text, snap.dependabot)
 	printPlanDocs(w, rpt, snap.plans)
 	if line := lastShiftLine(snap.runData.lastShift); line != "" {
 		fmt.Fprintf(w, "%s\n", line)

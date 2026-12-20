@@ -360,6 +360,8 @@ type fakePR struct {
 	Comments []fakeComment `json:"comments"`
 	// CrossRepo is a PR from a fork: `pr list`'s isCrossRepository.
 	CrossRepo bool `json:"cross_repo"`
+	// Title is `pr list`'s title, read only by the Dependabot listing.
+	Title string `json:"title"`
 
 	// Body is the PR description: what `pr view --json body` reads and
 	// `pr edit --body-file -` writes — the ran-on block's round trip.
@@ -1182,6 +1184,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		var branches []string
 		for branch, pr := range st.PRs {
+			// --author matches the listed login, an empty Author being the viewer.
+			if a := flagVal("--author"); a != "" && a != cmp.Or(pr.Author, viewerLogin(st)) {
+				continue
+			}
 			if flagVal("--state") == "" ||
 				strings.EqualFold(flagVal("--state"), "all") ||
 				strings.EqualFold(flagVal("--state"), pr.State) {
@@ -1574,7 +1580,8 @@ func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 	all := map[string]any{"number": pr.Number, "state": pr.State, "headRefName": branch, "headRefOid": pr.Head,
 		"baseRefName": base, "url": url,
 		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt,
-		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo}
+		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo,
+		"title": pr.Title, "statusCheckRollup": json.RawMessage(rollupJSON(pr.Checks))}
 	files := make([]map[string]any, len(pr.Files))
 	for i, f := range pr.Files {
 		files[i] = map[string]any{"path": f}

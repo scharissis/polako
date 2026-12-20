@@ -218,6 +218,9 @@ func TestStatusJSONMatchesTheTextReport(t *testing.T) {
 		"decide what to do about #9 (drop needs-human to requeue)"; "needs you: "+strings.Join(doc.NeedsYou, "; ") != want {
 		t.Errorf("needs_you = %v, want it to join into %q", doc.NeedsYou, want)
 	}
+	if doc.Dependabot == nil || len(doc.Dependabot) != 0 {
+		t.Errorf("dependabot = %v, want [] on a repo with no Dependabot PR", doc.Dependabot)
+	}
 	// The two PRs on issue-11 and the hotfix branch never reach the report at
 	// all — same exclusion the text renderer applies.
 	for _, unwanted := range []int{41, 42} {
@@ -230,6 +233,68 @@ func TestStatusJSONMatchesTheTextReport(t *testing.T) {
 }
 
 func ptrInt64(n int64) *int64 { return &n }
+
+// Issue #968: open Dependabot PRs get their own block, one row each with its
+// checks, since no issue branch covers them. A fork PR and a closed one stay
+// out, and a repo with none prints no block at all (the byte-for-byte report
+// in TestStatusReportsWhereTheBacklogStands has none).
+func TestStatusListsOpenDependabotPRs(t *testing.T) {
+	t.Parallel()
+	cfg, _ := statusConfigFor(t, &ghState{
+		Issues: map[string]*fakeIssue{"3": {Open: true}},
+		PRs: map[string]*fakePR{
+			"dependabot/github_actions/actions-1": {Number: 50, State: "OPEN", Author: dependabotAuthor,
+				Title: "Bump the actions group with 2 updates", Checks: []string{"SUCCESS"}},
+			"dependabot/npm/left-pad-2": {Number: 51, State: "OPEN", Author: dependabotAuthor,
+				Title: "Bump left-pad from 1 to 2", Checks: []string{"test:FAILURE", "vet:SUCCESS"}},
+			"dependabot/npm/right-pad-3": {Number: 52, State: "OPEN", Author: dependabotAuthor,
+				Title: "Bump right-pad from 2 to 3", Checks: []string{"PENDING"}},
+			"dependabot/fork":   {Number: 53, State: "OPEN", Author: dependabotAuthor, CrossRepo: true},
+			"dependabot/merged": {Number: 49, State: "MERGED", Author: dependabotAuthor},
+		},
+	})
+	snap, err := readStatus(context.Background(), cfg, statusNow)
+	if err != nil {
+		t.Fatalf("readStatus: %v", err)
+	}
+	var out strings.Builder
+	renderStatus(&out, report{}, cfg, snap)
+	want := `
+Open Dependabot PRs
+  PR   Title                                  Checks          URL
+  #50  Bump the actions group with 2 updates  passing         https://example.invalid/pr/50
+  #51  Bump left-pad from 1 to 2              failing (test)  https://example.invalid/pr/51
+  #52  Bump right-pad from 2 to 3             pending         https://example.invalid/pr/52
+`
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("report is missing the Dependabot block %q\ngot:\n%s", want, out.String())
+	}
+	for _, unwanted := range []string{"#49", "#53"} {
+		if strings.Contains(out.String(), unwanted) {
+			t.Errorf("report names %s, a closed or fork PR\ngot:\n%s", unwanted, out.String())
+		}
+	}
+
+	var js strings.Builder
+	if err := renderStatusJSON(&js, cfg, snap); err != nil {
+		t.Fatalf("renderStatusJSON: %v", err)
+	}
+	var doc statusDoc
+	if err := json.Unmarshal([]byte(js.String()), &doc); err != nil {
+		t.Fatalf("output did not parse as JSON: %v", err)
+	}
+	wantDocs := []statusDocDependabot{
+		{Number: 50, Title: "Bump the actions group with 2 updates", Branch: "dependabot/github_actions/actions-1",
+			URL: "https://example.invalid/pr/50", Checks: "passing"},
+		{Number: 51, Title: "Bump left-pad from 1 to 2", Branch: "dependabot/npm/left-pad-2",
+			URL: "https://example.invalid/pr/51", Checks: "failing (test)"},
+		{Number: 52, Title: "Bump right-pad from 2 to 3", Branch: "dependabot/npm/right-pad-3",
+			URL: "https://example.invalid/pr/52", Checks: "pending"},
+	}
+	if !slices.Equal(doc.Dependabot, wantDocs) {
+		t.Errorf("dependabot = %+v, want %+v", doc.Dependabot, wantDocs)
+	}
+}
 
 // Issue #511: every open issue GitHub reports has to land in exactly one
 // queue bucket — ready, held back, awaiting you, parked, proposed or
