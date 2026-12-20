@@ -37,7 +37,7 @@ func TestLiveFooterReplaysCleanly(t *testing.T) {
 	t.Parallel()
 	u, term, file := liveTestUI(t)
 	u.logf("Line one")
-	u.liveIssue(14, "you/your-repo", 0, 0)
+	u.liveIssue(14, "you/your-repo", spendSoFar{}, spendSoFar{})
 	restore := u.liveRunStart(false)
 	for range 3 {
 		u.liveEvent(2, 0, stageStudy)
@@ -84,7 +84,7 @@ func TestLiveFooterReplaysCleanly(t *testing.T) {
 func TestLiveFooterNarrowTerminalLeavesNoRemnant(t *testing.T) {
 	t.Parallel()
 	u, term, _ := liveTestUI(t)
-	u.liveIssue(14, "you/your-repo", 12.5, 0)
+	u.liveIssue(14, "you/your-repo", spendSoFar{cost: 12.5}, spendSoFar{})
 	restore := u.liveRunStart(false)
 	u.liveEvent(40, 0, stageImplement)
 	u.logf("One")
@@ -117,7 +117,7 @@ func TestLiveFooterNarrowTerminalLeavesNoRemnant(t *testing.T) {
 func TestLiveFooterConcurrentWriters(t *testing.T) {
 	t.Parallel()
 	u, term, _ := liveTestUI(t)
-	u.liveIssue(14, "you/your-repo", 0, 0)
+	u.liveIssue(14, "you/your-repo", spendSoFar{}, spendSoFar{})
 	restore := u.liveRunStart(false)
 	const writers, each = 4, 60
 	var wg sync.WaitGroup
@@ -196,21 +196,21 @@ func TestLiveTokensCountUpThenSettle(t *testing.T) {
 		defer u.mu.Unlock()
 		return spentWords(u.live.now, styler{})
 	}
-	u.liveIssue(14, "you/your-repo", 1.5, 2_000_000)
+	u.liveIssue(14, "you/your-repo", spendSoFar{1.5, 2_000_000}, spendSoFar{})
 	restore := u.liveRunStart(false)
-	if got, want := words(), "$1.50 · 2M tokens so far"; got != want {
+	if got, want := words(), "shift $1.50 · 2M tokens"; got != want {
 		t.Errorf("before the run streams: %q, want %q", got, want)
 	}
 	u.liveEvent(3, 400_000, stageStudy)
-	if got, want := words(), "$1.50 · 2.4M tokens so far"; got != want {
+	if got, want := words(), "#14 400k tokens    shift $1.50 · 2.4M tokens"; got != want {
 		t.Errorf("while the run streams: %q, want %q", got, want)
 	}
 	u.liveSpent(0.5, 500_000) // the result adds output tokens the stream only had placeholders for
-	if got, want := words(), "$2.00 · 2.5M tokens so far"; got != want {
+	if got, want := words(), "#14 $0.50 · 500k tokens    shift $2.00 · 2.5M tokens"; got != want {
 		t.Errorf("once the run reports: %q, want %q, the run counted once", got, want)
 	}
 	restore()
-	if got, want := words(), "$2.00 · 2.5M tokens so far"; got != want {
+	if got, want := words(), "#14 $0.50 · 500k tokens    shift $2.00 · 2.5M tokens"; got != want {
 		t.Errorf("after the run row goes: %q, want %q", got, want)
 	}
 }
@@ -221,7 +221,7 @@ func TestLiveCallsAreNoOpsWithoutAFooter(t *testing.T) {
 	t.Parallel()
 	var term bytes.Buffer
 	u := &ui{terminal: &term, style: styler{on: true}}
-	u.liveIssue(1, "o/r", 1, 0)
+	u.liveIssue(1, "o/r", spendSoFar{cost: 1}, spendSoFar{})
 	u.livePush(activity{kind: liveMerge})()
 	u.liveRunStart(false)()
 	u.liveEvent(1, 0, stageStudy)

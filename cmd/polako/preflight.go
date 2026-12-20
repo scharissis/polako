@@ -258,8 +258,8 @@ func preflightPairs(cfg config) [][2]string {
 	if cfg.postSummary {
 		// The environment can set this, so say it out loud: an operator who
 		// forgot the variable is in their profile should not have to work out
-		// where the PR comments are coming from.
-		pairs = append(pairs, [2]string{"Post summary", "on — each merged PR gets one comment of run numbers"})
+		// where the PR cost blocks are coming from.
+		pairs = append(pairs, [2]string{"Post summary", "on — each PR's body keeps a block of what its runs cost"})
 	}
 	if cfg.remote {
 		// Said every time, unprompted: this is the one thing a shift does that

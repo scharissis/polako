@@ -484,7 +484,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		return a.classifyNoPR(runErr, wasBlocked)
 	}
 	a.record(pr.Number, outcomeOpenedPR)
-	writeRanOn(ctx, cfg, pr.Number, r.st)
+	writeRanOn(ctx, cfg, r.issue, pr.Number, r.st)
 	r.ledger.clearRetries()
 	return pr, nil
 }
@@ -602,7 +602,9 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 			// checkout when this was the last issue in the backlog.
 			tidySweep(ctx, cfg, issue)
 			r.terminal(pr.Number, issueMerged, "")
-			postSummary(ctx, cfg, pr.Number, *r.tally)
+			// The last word on the PR's own blocks: under -post-summary the
+			// cost line takes in a remediation whose push was never noted.
+			writeRanOn(ctx, cfg, r.issue, pr.Number, r.st)
 			return ensureIssueClosed(ctx, cfg, issue, pr.Number)
 		}
 		r.terminal(pr.Number, issueClosed, "")

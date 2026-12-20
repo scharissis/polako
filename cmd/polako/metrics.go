@@ -16,8 +16,9 @@ package main
 //
 // Nothing here reaches the network. The one path that ever shows these numbers
 // to anybody else is -post-summary, off unless an operator asks for it: it puts
-// a numbers-only comment on their own merged PR, visible to exactly the people
-// who could already see that PR. Nothing goes anywhere else, ever.
+// a numbers-only cost block in their own PR's body (prcost.go), visible to
+// exactly the people who could already see that PR. Nothing goes anywhere
+// else, ever.
 
 import (
 	"cmp"
@@ -376,10 +377,10 @@ type prFacts struct {
 }
 
 // issueTally is what one process saw while working one issue: the numbers
-// -post-summary reports. It is not state — nothing reads it back once the
-// process ends, and a supervisor restarted mid-issue simply starts a fresh
-// one. That is why the comment it feeds says it covers this drain, rather
-// than claiming to cover the issue's whole history.
+// the cost line and -post-summary report. It is not state — nothing reads it
+// back once the process ends, and a supervisor restarted mid-issue simply
+// starts a fresh one. That is why the PR's cost block gives each shift its
+// own line, rather than one figure claiming the issue's whole history.
 type issueTally struct {
 	runs         int
 	questions    int
@@ -405,34 +406,6 @@ func (t *issueTally) add(rec runRecord) {
 	t.costUSD += rec.CostUSD
 	t.tokens.addCounts(rec.Tokens)
 	t.wallMS += rec.WallMS
-}
-
-// summaryComment is the body -post-summary posts: one line of numbers for the
-// work behind a merged PR, and a footnote saying where they came from. Numbers
-// only, like every record — but this is the one line of them anybody other
-// than the operator ever sees, so it says what it covers and what it does not.
-func summaryComment(t issueTally) string {
-	tool := pluginName
-	if v := polakoVersion(); v != "" {
-		tool += " " + v
-	}
-	// A run that crashed, stalled or was interrupted never emitted a result
-	// event: its tokens are the tally seen streaming past, and its cost is
-	// zero because pricing belongs to the CLI and this binary never guesses at
-	// it. Saying so matters more here than in a local report — this line is
-	// read by people who did not watch the drain, and an unqualified $0.00
-	// reads as a PR that was free.
-	caveat := ""
-	if t.approximated > 0 {
-		caveat = fmt.Sprintf(" %d of them never reported a cost (crash, stall or interrupt), "+
-			"so tokens and dollars are undercounts.", t.approximated)
-	}
-	return fmt.Sprintf("**%s** — %s, %s, %s tokens, %s, %s of run time.\n\n"+
-		"<sub>Recorded by %s, covering the runs this shift supervised.%s "+
-		"Dollars are the Claude CLI's API-equivalent pricing.</sub>",
-		pluginName, plural(t.runs, "run"), plural(t.questions, "question round"),
-		count(t.tokens.total()), usd(t.costUSD),
-		dur(time.Duration(t.wallMS)*time.Millisecond), tool, caveat)
 }
 
 // designVerb is config.verb for a design run. Its records get their own kinds

@@ -36,7 +36,7 @@ at `~/.polako/metrics/<owner>--<repo>.jsonl` (directory `0700`, files
 **Run data never leaves your machine unless you ask it to** — no telemetry
 endpoint, no phone-home. The one exception is
 [`-post-summary`](#putting-it-on-the-pr--post-summary), off by default,
-which puts one line of numbers on your own merged PR; the installed skill
+which keeps a block of numbers in your own PR's body; the installed skill
 itself collects nothing, it's a prompt.
 [`-remote`](reference.md#watching-a-shift-from-anywhere--remote) is a second
 exception: each run registers with Remote Control, readable through the
@@ -103,28 +103,26 @@ Shift over: $9.10 spent (3 runs reported none, so that is an undercount), 5h40m 
 
 ## Putting it on the PR: `-post-summary`
 
-Off by default. Turned on, each merged PR gets one comment:
+Off by default. `polako work -post-summary` gives each PR's body a
+`## Cost` section, beside `## Ran on`:
 
-```bash
-polako work -post-summary
-```
-
-> **polako** — 3 runs, 1 question round, 12.4M tokens, $6.12, 2h14m of
-> run time.
+> - Shift 3fa2c1d0: 2 runs · $4.10 · 6.2M tokens · 11m of run time
+> - Shift 9b1c04e2: 1 run · $1.92 · 3.1M tokens · 2m50s of run time
 >
-> <sub>Recorded by polako v0.5.0, covering the runs this shift
-> supervised. Dollars are the Claude CLI's API-equivalent pricing.</sub>
+> **Total:** 3 runs · $6.02 · 9.3M tokens · 13m50s of run time
 
-Numbers only, on the PR they describe. A crashed, stalled or interrupted run
-never reported a cost, so the comment says how many and that its tokens and
-dollars are undercounts. It covers only the runs *this* shift supervised, so
-a restarted supervisor reports what it saw rather than claim a free PR.
+It's rewritten after the run that opens the PR, each fix it pushes, and at
+merge, so you see it while you review. Each shift owns one line, by its
+`stats -by shift` id, so a restart adds a line and the total covers the
+PR's life; polako reads lines back only to add that total. A crashed run
+reported no cost, so its line says the numbers are low. Dependabot PRs get
+none: their fix runs share one tally.
 
 Export `POLAKO_POST_SUMMARY=1` for a default — see
 [Setting defaults from the environment](reference.md#setting-defaults-from-the-environment).
 Independent of `-metrics`, so `-metrics off -post-summary` gives team
-visibility with no local files. Best-effort: a comment that can't post is a
-log line, never a failed shift.
+visibility with no local files. Best-effort: a body edit that fails is a
+warning, never a failed shift.
 
 ## Reading it back: `polako stats`
 

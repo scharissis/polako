@@ -236,7 +236,7 @@ func ranOnWrite(t *testing.T, fail *fakeFailure) (string, *ghState) {
 		FailWith: map[string]*fakeFailure{"pr edit": fail},
 	})
 	st := &issueState{ranOn: []prRanOn{{combo: "c", reasons: []string{"implement"}}}}
-	writeRanOn(context.Background(), cfg, 42, st)
+	writeRanOn(context.Background(), cfg, 7, 42, st)
 	return buf.String(), finalGhState(t, path)
 }
 
@@ -317,7 +317,7 @@ func TestWriteRanOnWarnsOnceWhenTheBodyCannotBeRead(t *testing.T) {
 		FailWith: map[string]*fakeFailure{"pr view": {Times: 100, Stderr: "HTTP 502: Bad Gateway (https://api.github.com/graphql)"}},
 	})
 	st := &issueState{ranOn: []prRanOn{{combo: "c", reasons: []string{"implement"}}}}
-	writeRanOn(context.Background(), cfg, 42, st)
+	writeRanOn(context.Background(), cfg, 7, 42, st)
 	final := finalGhState(t, path)
 	if left := final.FailWith["pr view"].Times; left != 100-ghReads {
 		t.Errorf("pr view ran %d times, want %d", 100-left, ghReads)
@@ -390,13 +390,13 @@ func TestWriteRanOnSkipsWhenNothingIsNew(t *testing.T) {
 	buf := captureLog(t)
 	cfg, path := drainConfig(t, "stream", &ghState{PRs: map[string]*fakePR{"issue-1": {Number: 42, Body: "Closes #1\n"}}})
 	st := &issueState{ranOn: []prRanOn{{combo: "c", reasons: []string{"implement"}}}}
-	writeRanOn(context.Background(), cfg, 42, st)
+	writeRanOn(context.Background(), cfg, 7, 42, st)
 	if !strings.Contains(finalGhState(t, path).PRs["issue-1"].Body, "- c (implement)") {
 		t.Fatalf("the first write didn't land:\n%s", buf.String())
 	}
 	buf.Reset()
 	cfg.ghBin = "/nonexistent/gh"
-	writeRanOn(context.Background(), cfg, 42, st)
+	writeRanOn(context.Background(), cfg, 7, 42, st)
 	if buf.Len() != 0 {
 		t.Errorf("a write with nothing new called gh:\n%s", buf.String())
 	}
@@ -410,7 +410,7 @@ func TestWriteRanOnSkipsADryRun(t *testing.T) {
 	cfg.dryRun = true
 	cfg.ghBin = "/nonexistent/gh"
 	st := &issueState{ranOn: []prRanOn{{combo: "c", reasons: []string{"implement"}}}}
-	writeRanOn(context.Background(), cfg, 42, st)
+	writeRanOn(context.Background(), cfg, 7, 42, st)
 	if buf.Len() != 0 {
 		t.Errorf("a dry run logged something:\n%s", buf.String())
 	}

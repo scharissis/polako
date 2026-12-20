@@ -71,24 +71,35 @@ redraw in place, so the history above holds only what happened:
 <!-- polako:gen footer-run -->
 ```
 ⠼ #14 implementing · 18m · 41 tool calls · active 3s ago
-  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    $4.90 · 6.2M tokens so far
+  issue ✓  branch -  code ✓  plan ✓  build ●  review ·  PR ·    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens
 ```
 <!-- /polako:gen -->
 
 The spinner moves only when Claude streams something, so a still spinner
 means a quiet run. After `-heartbeat` of quiet, "active 3s ago" turns into a
 yellow "quiet 7m" that names the stall limit. The stepper marks each phase
-the run showed, and `-` for one it skipped. The tail is what the shift has
-used so far. The tokens count up while a run works; the dollars land when
+the run showed, and `-` for one it skipped. The tail is what this issue has
+used so far, then the whole shift's, which it leaves off while the two match. The tokens count up while a run works; the dollars land when
 it ends, since only Claude Code can price a run. Tokens count every kind,
 the way `stats` does, so cache reads are most of them. While a PR waits on you, the footer says so and gives you the link:
 
 <!-- polako:gen footer-merge -->
 ```
 → Your turn: review and merge PR #61 · checks passing, no conflicts · waiting 41m
-  https://github.com/you/your-repo/pull/61    next check in 3m    $4.90 · 6.2M tokens so far
+  https://github.com/you/your-repo/pull/61    next check in 3m    #14 $1.20 · 2.1M tokens    shift $4.90 · 6.2M tokens
 ```
 <!-- /polako:gen -->
+
+When the shift is done with an issue it prints, and logs, what the issue
+cost. Run time is the machine's; time since pickup includes your review:
+
+```
+  Issue #1015 cost: 1 run · $1.92 · 3.1M tokens · 2m50s of run time · 6m48s since pickup
+```
+
+This shift only: `stats -by issue` adds shifts up, and
+[`-post-summary`](run-data.md#putting-it-on-the-pr--post-summary) keeps the
+same numbers in the PR's body.
 
 It also shows a fix run on your PR, a question waiting on your reply, and a
 pause for a usage limit, and the tab title follows along, so a background

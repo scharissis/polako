@@ -243,7 +243,7 @@ type config struct {
 	// Run-data capture. tag labels a batch of runs so configurations can be
 	// compared later; rec is the sink, and writes nothing when -metrics is off.
 	// postSummary is the one opt-in that shows those numbers to anybody else:
-	// a numbers-only comment on each merged PR.
+	// a numbers-only cost block in each PR's body (prcost.go).
 	//
 	// shiftID stamps every record this process writes, so `stats -shift` can
 	// report on one drain rather than on whatever a time window happens to
@@ -587,7 +587,7 @@ func registerIssueFlags(fs *flag.FlagSet, cfg *config, skill, tools string, loca
 		"register each run with Remote Control, watchable and typeable from claude.ai/code or the phone")
 	fs.StringVar(&cfg.tag, "run-tag", "", "label recorded with every run, for comparing one batch against another")
 	fs.BoolVar(&cfg.postSummary, "post-summary", false,
-		"comment one line of run numbers on each merged PR (runs, tokens, dollars, wall time)")
+		"keep a cost block in each PR's body: runs, dollars, tokens and run time, one line per shift")
 	fs.StringVar(&local.metrics, "metrics", "",
 		`directory for run-data records, or "off" (default ~/.polako/metrics)`)
 	fs.StringVar(&local.log, "log", "",

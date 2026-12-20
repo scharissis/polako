@@ -73,10 +73,11 @@ type shiftNow struct {
 	pr    int
 	prURL string
 	repo  string // owner/name, for the issue link; empty until preflight knows it
-	// spent and tokens are what the shift's finished runs cost, the same
-	// figures the issues' tallies hold.
-	spent  float64
-	tokens int64
+	// shift and own are what the shift's finished runs cost, and the part of
+	// that spent on this issue: the same figures the issues' tallies hold.
+	// The footer names both, since a shift total read beside one issue's
+	// row passes for that issue's.
+	shift, own spendSoFar
 	// parked is whether this shift parked anything: the tab shows an error
 	// from then until the shift ends (progressState).
 	parked bool
@@ -223,24 +224,43 @@ func stepperRow(a activity, s styler) string {
 	return strings.Join(parts, "  ")
 }
 
-// spentWords is the shift's spend so far, or nothing before there is any:
-// dollars, then tokens. The tokens count up while a run streams; the
-// dollars wait for the run to end, since only Claude Code prices a run and
-// it says the price only in its result. Tokens are all four kinds added up,
-// the figure stats and the finish line call a run's tokens; cache reads are
-// most of it.
+// spendSoFar is dollars and tokens finished runs reported.
+type spendSoFar struct {
+	cost   float64
+	tokens int64
+}
+
+// spentWords is what the issue and the shift have spent so far, or nothing
+// before there is any: the issue first, so a narrow terminal clips the
+// shift's part. The shift's part is left off while it equals the issue's —
+// the first issue of a shift — since it would only say the same thing
+// twice. The tokens count up while a run streams, in both; the dollars wait
+// for the run to end, since only Claude Code prices a run and it says the
+// price only in its result. Tokens are all four kinds added up, the figure
+// stats and the finish line call a run's tokens; cache reads are most of it.
 func spentWords(n shiftNow, s styler) string {
+	own := spendSoFar{n.own.cost, n.own.tokens + n.act.tokens}
+	shift := spendSoFar{n.shift.cost, n.shift.tokens + n.act.tokens}
 	var parts []string
-	if n.spent > 0 {
-		parts = append(parts, usd(n.spent))
+	if w := spendWords(own); w != "" && n.issue > 0 {
+		parts = append(parts, fmt.Sprintf("#%d %s", n.issue, w))
 	}
-	if t := n.tokens + n.act.tokens; t > 0 {
-		parts = append(parts, count(t)+" tokens")
+	if w := spendWords(shift); w != "" && (shift != own || n.issue == 0) {
+		parts = append(parts, "shift "+w)
 	}
-	if len(parts) == 0 {
-		return ""
+	return s.dim(strings.Join(parts, "    "))
+}
+
+// spendWords is "$1.20 · 2.1M tokens", either half dropped while it is zero.
+func spendWords(sp spendSoFar) string {
+	var parts []string
+	if sp.cost > 0 {
+		parts = append(parts, usd(sp.cost))
 	}
-	return s.dim(strings.Join(parts, " · ") + " so far")
+	if sp.tokens > 0 {
+		parts = append(parts, count(sp.tokens)+" tokens")
+	}
+	return strings.Join(parts, " · ")
 }
 
 // nextCheckWords says when the wait looks again.
