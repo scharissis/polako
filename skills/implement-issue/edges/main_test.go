@@ -132,6 +132,23 @@ func TestRunSkipsARepoWithoutGo(t *testing.T) {
 	}
 }
 
+// The diff numbers a file's real lines; a //line directive must not remap them.
+func TestFindFlipsIgnoresLineDirectives(t *testing.T) {
+	t.Parallel()
+	p := filepath.Join(t.TempDir(), "gen.go")
+	src := "package x\n\n//line gen.y:100\nfunc f(n int) bool { return n < 3 }\n"
+	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := findFlips(p, "gen.go", map[int]bool{4: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].line != 4 {
+		t.Errorf("findFlips = %+v, want one flip on line 4", got)
+	}
+}
+
 func TestParseDiffKeepsNonTestGo(t *testing.T) {
 	t.Parallel()
 	diff := `diff --git a/a.go b/a.go

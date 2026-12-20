@@ -129,7 +129,9 @@ func findFlips(abs, rel string, lines map[int]bool) ([]flip, error) {
 			return true
 		}
 		to, ok := moved[be.Op]
-		op := fset.Position(be.OpPos)
+		// Unadjusted: a //line directive in generated code would remap the
+		// line away from the one the diff numbered.
+		op := fset.PositionFor(be.OpPos, false)
 		if !ok || !lines[op.Line] {
 			return true
 		}
