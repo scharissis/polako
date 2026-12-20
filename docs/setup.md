@@ -43,6 +43,7 @@ Optional
   - docs/VISION.md
     Missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
   - Claims  Off
+  - Dependabot  Off
 
 → Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
@@ -72,6 +73,7 @@ setup
   Branch protection         missing        Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
   Delete branches on merge  missing        Advice only — turn on "automatically delete head branches" in the repository's settings
   Claims                    ok             Off
+  Dependabot                ok             Off
   needs-human               missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  missing        gh label create proposed --color 1D76DB --description "proposed by polako — a human removes this label to queue it"
   awaiting-answer           missing        gh label create awaiting-answer --color FBCA04 --description "polako is waiting for an answer on this issue"
@@ -185,10 +187,12 @@ that doesn't exist is told to check the path.
 
   The default set itself covers git, the gh subcommands the skill uses (`gh
   issue view`/`comment`, `gh pr create`, plus read-only `gh pr
-  view`/`list`/`diff`), the tools the skill itself needs (`Read`, `Write`,
-  `Edit`, `Glob`, `Grep`, `Skill`, `TodoWrite`), and the usual entry points
-  for npm/pnpm/yarn, Go, Cargo, Make, Python/uv/pytest, dotnet, Maven and
-  Gradle — plus one per-run grant this row doesn't check: adding and
+  view`/`list`/`diff`/`checks` and `gh run list`/`view`), the tools the
+  skill itself needs (`Read`, `Write`, `Edit`, `Glob`, `Grep`, `Skill`,
+  `TodoWrite`), the usual entry points for npm/npx/pnpm/yarn, Go, Cargo,
+  Make, Python/uv/pytest, dotnet, Maven and Gradle, and
+  `Bash(evals/run.sh:*)`, which grants nothing in a repo without that
+  script — plus one per-run grant this row doesn't check: adding and
   removing labels on the single issue a run was dispatched for, which is how
   it raises `awaiting-answer`.
 - Every `.github/ISSUE_TEMPLATE/*` for a `labels:` key naming `-label`'s own
@@ -230,7 +234,7 @@ that doesn't exist is told to check the path.
 They take environment defaults the same way every other verb's flags do,
 except `-apply` and `-yes`: those are actions, not preferences, so a
 `POLAKO_APPLY` or `POLAKO_YES` left in a shell profile is ignored, the same
-as `POLAKO_DRY_RUN` is for `tidy`.
+as `POLAKO_APPLY` is for `tidy`.
 
 **Reads only, unless `-apply` says otherwise.** Every other call is one of
 the read subcommands polako itself already re-derives state with, plus the
