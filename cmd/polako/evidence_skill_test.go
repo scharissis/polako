@@ -61,6 +61,8 @@ func TestEvidenceTriesNamedVerbsOnTheRealRepo(t *testing.T) {
 			"a real-repo capture is quoted like any other, never retyped"},
 		{"Only commands CLAUDE.md names",
 			"without the limit, the exception swallows the no-credentials rule"},
+		{"never the worktree copy this change may edit",
+			"a branch that adds its own command to the list would approve itself"},
 		{"nothing else that needs credentials",
 			"the rest of the credential ban still stands"},
 	} {

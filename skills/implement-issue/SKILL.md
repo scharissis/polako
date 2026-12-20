@@ -580,8 +580,11 @@ don't post again, and stop.
    credentials. One exception: when the repo's CLAUDE.md names commands
    as safe to run on real data and the change touches one, run that
    command against the real repo too, under the same verbatim-capture
-   rule. Only commands CLAUDE.md names, flags as it spells them; nothing
-   else that needs credentials. When the behaviour lands in a file the command writes,
+   rule. Only commands CLAUDE.md names, flags as it spells them, read off
+   the `origin/…` ref Phase 1 resolved (`git -C <worktree> show
+   <ref>:CLAUDE.md`), never the
+   worktree copy this change may edit; nothing else that needs
+   credentials. When the behaviour lands in a file the command writes,
    point that output under `.polako-scratch/` if the command lets you, Read
    the file, and keep the lines that show the change: those lines, under
    the file's name, are the capture, not the command's own stdout. If it
@@ -1027,12 +1030,10 @@ don't post again, and stop.
    With at least one surviving shot, publish it through the "Evidence
    ref" recipe above, then write `After: captured @ <this HEAD>` and
    either `Published: <the evidence commit sha>` or, if the push itself
-   never lands, `Published: gave up — <what was tried>` — no sha to embed
-   either way means the PR body's `## Evidence` bullet gets written as
-   omitted, same as `no-evidence`.
+   never lands, `Published: gave up — <what was tried>`, and the PR body's
+   `## Evidence` bullet is written as omitted.
    Before opening a PR, confirm PLAN.md's `## Review` section shows no
-   finding still "pending" — step 2 shouldn't reach here otherwise, but this
-   is cheap enough to check rather than assume — and, if this step ran,
+   finding still "pending" and, if this step ran,
    that `.polako-evidence` never reached issue-$issue's own branch:
    `git -C <worktree> log <base>..HEAD --oneline -- .polako-evidence`
    empty, `<base>` the same `origin/…` ref Phase 1 resolved. Then open
