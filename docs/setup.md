@@ -233,8 +233,8 @@ that doesn't exist is told to check the path.
 
 They take environment defaults the same way every other verb's flags do,
 except `-apply` and `-yes`: those are actions, not preferences, so a
-`POLAKO_APPLY` or `POLAKO_YES` left in a shell profile is ignored, the same
-as `POLAKO_APPLY` is for `tidy`.
+`POLAKO_APPLY` or `POLAKO_YES` left in a shell profile is ignored. `tidy`
+ignores `POLAKO_APPLY` the same way.
 
 **Reads only, unless `-apply` says otherwise.** Every other call is one of
 the read subcommands polako itself already re-derives state with, plus the
