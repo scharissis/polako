@@ -63,6 +63,11 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 			continue
 		}
 		checks, failing := classifyChecks(p.Rollup)
+		// A status context is named by whatever app posted it, so it gets
+		// the title's scrub too.
+		for i, name := range failing {
+			failing[i] = safeTitle(name)
+		}
 		out = append(out, dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
 			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing})
 	}

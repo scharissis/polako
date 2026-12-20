@@ -14,6 +14,7 @@ func TestParseDependabotPRs(t *testing.T) {
 		{"number":12,"title":"Bump the actions group with 2 updates","headRefName":"dependabot/github_actions/actions-abc",
 		 "headRefOid":"aaa","isCrossRepository":false,"url":"u12",
 		 "statusCheckRollup":[{"name":"test","status":"COMPLETED","conclusion":"FAILURE"},
+		                      {"context":"ci\u001b]8;;http://x\u0007/lint","state":"FAILURE"},
 		                      {"name":"vet","status":"COMPLETED","conclusion":"SUCCESS"}]},
 		{"number":9,"title":"Bump x from 1.0 to 1.1","headRefName":"dependabot/go_modules/x-1.1",
 		 "headRefOid":"bbb","isCrossRepository":false,"url":"u9",
@@ -39,7 +40,7 @@ func TestParseDependabotPRs(t *testing.T) {
 	for _, p := range prs {
 		cells[p.number] = p.checksCell()
 	}
-	for n, want := range map[int]string{9: "passing", 10: "pending", 12: "failing (test)"} {
+	for n, want := range map[int]string{9: "passing", 10: "pending", 12: "failing (test, ci/lint)"} {
 		if cells[n] != want {
 			t.Errorf("#%d checks = %q, want %q", n, cells[n], want)
 		}
