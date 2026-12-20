@@ -1256,6 +1256,18 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
 		return "", false, 1
 
+	case "pr comment":
+		// The Dependabot pass's rebase ask: posted as the viewer, now.
+		for _, pr := range st.PRs {
+			if strconv.Itoa(pr.Number) == at(2) {
+				pr.Comments = append(pr.Comments, fakeComment{Author: viewerLogin(st), Body: flagVal("--body"),
+					CreatedAt: time.Now().UTC().Format(time.RFC3339)})
+				return "", true, 0
+			}
+		}
+		fmt.Fprintf(os.Stderr, "no PR #%s\n", at(2))
+		return "", false, 1
+
 	case "pr edit":
 		// The ran-on block's write: the whole body, on stdin.
 		if flagVal("--body-file") != "-" {

@@ -254,6 +254,9 @@ type shift struct {
 	designs        map[int]bool
 	startedDesigns map[int]bool
 	refreshes      map[int]string
+	// dependabotRan and dependabotReady: dependabot_pass.go. In-process only.
+	dependabotRan   bool
+	dependabotReady []dependabotPR
 }
 
 func newShift(cfg config) *shift {
@@ -314,6 +317,7 @@ func (s *shift) finish(ctx context.Context, err error) error {
 	if s.authFailures > 0 && len(results) > 0 {
 		lines = slices.Insert(lines, 1, summaryLine{sevProgress, authSummaryLine(s.authFailures)})
 	}
+	lines = append(lines, dependabotReadyLines(s.dependabotReady)...)
 	for _, l := range lines {
 		s.cfg.narrate(l.sev, "%s", l.text)
 	}
@@ -376,8 +380,8 @@ func (s *shift) usageGate(ctx context.Context) (wait bool, err error) {
 // issue to work. done is true when the backlog is empty — already reported
 // via reportNothingLeftToWork/notify — in which case issue is always 0.
 // issue is also 0, with done false, when the queue moved while this pass
-// was waiting on an answer; the caller re-derives the queue rather than
-// working a stale pick.
+// was waiting on an answer, or after the Dependabot pass ran; the caller
+// re-derives the queue rather than working a stale pick.
 func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	// Ahead of the listing, so a retire issue filed here is in it.
 	if s.retireDue {
@@ -421,6 +425,11 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 	}
 	blocked = slices.DeleteFunc(blocked, func(n int) bool { return s.skip[n] })
 	if len(blocked) == 0 {
+		if s.dependabotPassDue() {
+			// It can wait a while on checks, so list again after it: an issue
+			// opened meanwhile is still this shift's.
+			return 0, false, s.dependabotPass(ctx)
+		}
 		clear(s.states)
 		reportNothingLeftToWork(ctx, s.cfg, q.parked, heldBackRefs(q.heldBack, s.skip))
 		return 0, true, nil
