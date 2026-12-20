@@ -13,6 +13,28 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.55.0]
+
+### What's Changed
+* fix: match label names case-insensitively at every check by @scharissis in https://github.com/scharissis/polako/pull/1020 (closes #994)
+* test: release every queue lock a test's preflight takes by @scharissis in https://github.com/scharissis/polako/pull/1021
+* fix: order stats statuses the same way in text and html by @scharissis in https://github.com/scharissis/polako/pull/1022 (closes #995)
+* refactor: one helper owns the issue-N branch name by @scharissis in https://github.com/scharissis/polako/pull/1023 (closes #996)
+* refactor: claims reuse the dependabot switch helpers by @scharissis in https://github.com/scharissis/polako/pull/1024 (closes #997)
+* refactor: share one filer for design-labelled issues by @scharissis in https://github.com/scharissis/polako/pull/1025 (closes #998)
+* test: a word budget for each SKILL.md by @scharissis in https://github.com/scharissis/polako/pull/1026 (closes #1015)
+* docs: name run data's three readers and the ran-on block's spot by @scharissis in https://github.com/scharissis/polako/pull/1027 (closes #1016)
+* docs: bring setup.md's samples and tool list up to date by @scharissis in https://github.com/scharissis/polako/pull/1028 (closes #1017)
+* docs: match the hand-typed output samples to sentence case by @scharissis in https://github.com/scharissis/polako/pull/1029 (closes #1018)
+* chore: set up polako by @scharissis in https://github.com/scharissis/polako/pull/1036
+* feat: show what each issue cost, and keep it in the PR body under -post-summary by @scharissis in https://github.com/scharissis/polako/pull/1037
+* fix: setup's PR body names only the scaffold pages it adds by @scharissis in https://github.com/scharissis/polako/pull/1038
+* fix: keep status rows and asks to one line however big the backlog by @scharissis in https://github.com/scharissis/polako/pull/1040
+* feat: give setup -apply its own section, and say Next once by @scharissis in https://github.com/scharissis/polako/pull/1039
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.54.0...v0.55.0
+
 ## [0.54.0]
 
 ### What's Changed
