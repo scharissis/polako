@@ -13,6 +13,19 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.53.0]
+
+### What's Changed
+* fix: count a resumed run's own cost, not the session's running total by @scharissis in https://github.com/scharissis/polako/pull/960 (closes #950)
+* fix: smoke reads the binary's lines whatever their case by @scharissis in https://github.com/scharissis/polako/pull/961
+* feat: update says what it did, while it does it by @scharissis in https://github.com/scharissis/polako/pull/962
+* fix: a park says how its runs ended, how far they got, and where the work is by @scharissis in https://github.com/scharissis/polako/pull/965
+* fix: status asks for a design move only when work won't do it, and never as a git mv by @scharissis in https://github.com/scharissis/polako/pull/966 (closes #912)
+* docs: refresh should-we-add-dependabot-support-to by @scharissis in https://github.com/scharissis/polako/pull/967
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.52.0...v0.53.0
+
 ## [0.52.0]
 
 ### What's Changed
