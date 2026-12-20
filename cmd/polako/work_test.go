@@ -767,7 +767,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			var rows []string
 			for k, is := range st.Issues {
 				if strings.Contains(is.Title, phrase) {
-					rows = append(rows, fmt.Sprintf(`{"number":%s,"body":%q}`, k, is.Body))
+					state := "CLOSED"
+					if is.Open {
+						state = "OPEN"
+					}
+					rows = append(rows, fmt.Sprintf(`{"number":%s,"state":%q,"body":%q}`, k, state, is.Body))
 				}
 			}
 			return "[" + strings.Join(rows, ",") + "]", false, 0

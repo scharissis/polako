@@ -1,8 +1,8 @@
 package main
 
 // Manual mode's two writes beyond the rebase ask (ticket 4 of
-// docs/designs/should-we-add-dependabot-support-to.md): a red PR gets one
-// `proposed` issue per head, a major bump one comment per head. Both are
+// docs/designs/should-we-add-dependabot-support-to.md): a red PR gets a
+// `proposed` issue, a major bump one comment. Both are
 // fixed wording plus GitHub's own identifiers — PR number, head sha, check
 // names — never the PR's title or body, which carry upstream's text. Neither
 // touches Dependabot's branch.
@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -21,8 +20,8 @@ import (
 // <!-- polako:dependabot=PR@SHA -->: the dedup, found by search.
 const dependabotMarkerPrefix = "polako:dependabot="
 
-// majorNotePrefix starts the marker on a major bump's comment, keyed on the
-// head so a new head can be noted again.
+// majorNotePrefix starts the marker on a major bump's comment. It names the
+// head it was written on, for a reader; any one note covers the PR.
 const majorNotePrefix = "polako:dependabot-major="
 
 var majorNoteRE = regexp.MustCompile(`<!-- ` + regexp.QuoteMeta(majorNotePrefix) + `([0-9a-f]+) -->`)
@@ -40,10 +39,12 @@ func majorNoteHead(body string) (string, bool) {
 	return m[1], true
 }
 
-// noteMajor comments once per head on a major bump. The error is only ever
-// Ctrl+C; anything else logs and moves on.
+// noteMajor comments once on a major bump. Once per PR, not per head: the
+// pass's own rebase asks move the head every time the base does, and the
+// note stays true across them. The error is only ever Ctrl+C; anything else
+// logs and moves on.
 func noteMajor(ctx context.Context, cfg config, n int, v dependabotView) error {
-	if v.head == "" || slices.Contains(v.noted, v.head) {
+	if v.head == "" || len(v.noted) > 0 {
 		return nil
 	}
 	body := "This is a major version bump, or one polako couldn't read as minor or patch, " +
@@ -90,42 +91,47 @@ func dependabotIssueTitle(n int) string {
 	return fmt.Sprintf("checks fail on Dependabot PR #%d", n)
 }
 
-// dependabotIssueFor is an issue, open or closed, whose body carries marker,
-// or 0. The search is on the visible title, since GitHub's search isn't
+// dependabotIssueFor is the issue that already covers this head, or 0: an
+// open one for any head of PR n, or a closed one for this head. The pass
+// asks for a rebase each time the base moves, so a red PR changes head
+// often; one open issue is enough for all of them. A closed one only counts
+// for its own head: a person closing it said no to that head, not to the
+// next. The search is on the visible title, since GitHub's search isn't
 // promised to index an HTML comment; each hit's body is then checked for the
-// exact marker. A closed one counts: a person closing it said no for this
-// head.
+// marker.
 func dependabotIssueFor(ctx context.Context, cfg config, n int, marker string) (int, error) {
 	raw, err := retryRead(ctx, cfg, "looking for a Dependabot PR's issue", func() ([]byte, error) {
 		return gh(ctx, cfg, "issue", "list", "--state", "all", "--search", `"`+dependabotIssueTitle(n)+`" in:title`,
-			"--json", "number,body", "--limit", "20")
+			"--json", "number,state,body", "--limit", "20")
 	})
 	if err != nil {
 		return 0, err
 	}
 	var hits []struct {
 		Number int    `json:"number"`
+		State  string `json:"state"`
 		Body   string `json:"body"`
 	}
 	if err := json.Unmarshal(raw, &hits); err != nil {
 		return 0, fmt.Errorf("parsing the issue search: %w", err)
 	}
-	var marked []int
+	anyHead := fmt.Sprintf("<!-- %s%d@", dependabotMarkerPrefix, n)
+	var covering []int
 	for _, h := range hits {
-		if strings.Contains(h.Body, marker) {
-			marked = append(marked, h.Number)
+		if strings.Contains(h.Body, marker) || (h.State == "OPEN" && strings.Contains(h.Body, anyHead)) {
+			covering = append(covering, h.Number)
 		}
 	}
-	if len(marked) == 0 {
+	if len(covering) == 0 {
 		return 0, nil
 	}
 	// A head sha is public, so anyone could file and close a look-alike to
 	// keep the real one from being filed: only a trusted author's counts.
-	facts, err := retireFacts(ctx, cfg, marked)
+	facts, err := retireFacts(ctx, cfg, covering)
 	if err != nil {
 		return 0, err
 	}
-	for _, m := range marked {
+	for _, m := range covering {
 		if facts[m].trusted {
 			return m, nil
 		}

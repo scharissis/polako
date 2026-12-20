@@ -101,6 +101,52 @@ func TestDependabotRedSkipsAClosedIssueForTheHead(t *testing.T) {
 	}
 }
 
+// A rebase moves the head: an open issue for the old one still covers the
+// PR, and a closed one doesn't.
+func TestDependabotRedNewHead(t *testing.T) {
+	t.Parallel()
+	for _, open := range []bool{true, false} {
+		captureLog(t)
+		pr := greenDependabotPR()
+		pr.Checks = []string{"test:FAILURE"}
+		st := dependabotRepo(true, pr)
+		st.Issues = map[string]*fakeIssue{"5": {Open: open, Labels: []string{proposedLabel},
+			Title: "fix: " + dependabotIssueTitle(20), Body: dependabotMarker(20, "0dd")}}
+		cfg, path := drainConfig(t, "stream", st)
+		cfg.dependabot = true
+		if err := drain(context.Background(), cfg); err != nil {
+			t.Fatalf("drain: %v", err)
+		}
+		want := 2
+		if open {
+			want = 1
+		}
+		if n := len(finalGhState(t, path).Issues); n != want {
+			t.Errorf("old head's issue open %v: issues = %d, want %d", open, n, want)
+		}
+	}
+}
+
+// A note on an older head still covers the PR.
+func TestDependabotMajorNoteSurvivesARebase(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	pr := greenDependabotPR()
+	pr.Title = "Bump x from 1.0 to 2.0"
+	pr.Comments = []fakeComment{{Author: "polako-bot", Body: "note\n\n<!-- " + majorNotePrefix + "0dd -->",
+		CreatedAt: "2026-11-01T00:00:00Z"}}
+	cfg, path := drainConfig(t, "stream", dependabotRepo(true, pr))
+	cfg.dependabot = true
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	for _, c := range finalGhState(t, path).PRs["dependabot/github_actions/x"].Comments {
+		if strings.Contains(c.Body, majorNotePrefix+"aaa") {
+			t.Errorf("noted the PR again on its new head")
+		}
+	}
+}
+
 // A look-alike from someone untrusted doesn't hold the real issue back.
 func TestDependabotRedIgnoresAnUntrustedLookAlike(t *testing.T) {
 	t.Parallel()

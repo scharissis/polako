@@ -4,8 +4,8 @@ package main
 // ticket 3): once a shift's queue empties, ask Dependabot to rebase each of
 // its open PRs and wait on their checks, so the exit summary can name the
 // green ones as ready to merge. Its whole write surface is one
-// `@dependabot rebase` comment per head, plus ticket 4's per head: a note on
-// a major bump and a `proposed` issue for a red one (dependabot_triage.go).
+// `@dependabot rebase` comment per head, plus ticket 4's: a note on a major
+// bump and a `proposed` issue for a red one (dependabot_triage.go).
 // It never calls updateBranch: a push by anyone but Dependabot makes
 // Dependabot stop managing the PR.
 
