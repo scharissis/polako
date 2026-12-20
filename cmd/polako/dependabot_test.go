@@ -125,6 +125,22 @@ func TestDependabotPassNamesRedAndLeavesPending(t *testing.T) {
 	}
 }
 
+// Green but conflicting isn't ready: GitHub would refuse the merge.
+func TestDependabotPassLeavesAConflictingPR(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	pr := greenDependabotPR()
+	pr.Mergeable = "CONFLICTING"
+	cfg, _ := dependabotDrain(t, dependabotRepo(true, pr), true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "ready to merge") || !strings.Contains(out, "Dependabot PR #20: has conflicts") {
+		t.Errorf("a conflicting PR should be left for a human, not called ready\ngot:\n%s", out)
+	}
+}
+
 // Two PRs with checks that never finish share one wait: they're polled
 // together, not one full wait after the other.
 func TestDependabotPassWaitsOnAllPRsTogether(t *testing.T) {

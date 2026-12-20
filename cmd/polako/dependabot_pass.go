@@ -37,8 +37,11 @@ const (
 // dependabotView is one read of a Dependabot PR: whether a rebase was already
 // asked for its head, and where its checks stand.
 type dependabotView struct {
-	state   string
-	head    string
+	state string
+	// mergeable is GitHub's word for it; only CONFLICTING decides anything.
+	// UNKNOWN is normal right after a push and reads as no conflict.
+	mergeable string
+	head      string
 	checks  string
 	failing []string
 	// headAt is the newest commit's date; askedAt the newest trusted
@@ -77,7 +80,7 @@ func (v dependabotView) answered(poll time.Duration, now time.Time) bool {
 
 func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView, error) {
 	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading Dependabot PR #%d", n), func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,headRefOid,statusCheckRollup,commits,comments")
+		return gh(ctx, cfg, "pr", "view", strconv.Itoa(n), "--json", "state,mergeable,headRefOid,statusCheckRollup,commits,comments")
 	})
 	if err != nil {
 		return dependabotView{}, err
@@ -91,6 +94,7 @@ func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView,
 func parseDependabotView(raw []byte) (dependabotView, error) {
 	var p struct {
 		State      string      `json:"state"`
+		Mergeable  string      `json:"mergeable"`
 		HeadRefOid string      `json:"headRefOid"`
 		Rollup     []checkNode `json:"statusCheckRollup"`
 		Commits    []struct {
@@ -101,7 +105,7 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return dependabotView{}, fmt.Errorf("parsing Dependabot PR: %w", err)
 	}
-	v := dependabotView{state: p.State, head: p.HeadRefOid}
+	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid}
 	v.checks, v.failing = classifyChecks(p.Rollup)
 	for i, name := range v.failing {
 		v.failing[i] = safeTitle(name)
@@ -224,11 +228,15 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 // reportDependabot says where one settled PR stands.
 func (s *shift) reportDependabot(w *dependabotWatch) {
 	cfg, n, v := s.cfg, w.pr.number, w.v
-	switch v.checks {
-	case checksPassing:
+	switch {
+	case v.mergeable == "CONFLICTING":
+		// A rebase Dependabot couldn't do leaves the old head and its green
+		// checks behind, and GitHub refuses the merge.
+		cfg.narrate(sevWarning, "Dependabot PR #%d: has conflicts Dependabot couldn't resolve — left for a human", n)
+	case v.checks == checksPassing:
 		s.dependabotReady = append(s.dependabotReady, w.pr)
 		cfg.narrate(sevSuccess, "Dependabot PR #%d: checks passing — ready to merge", n)
-	case checksFailing:
+	case v.checks == checksFailing:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human", n, strings.Join(v.failing, ", "))
 	default:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", n, v.checks)
