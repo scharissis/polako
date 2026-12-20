@@ -444,6 +444,7 @@ func TestDependabotAutoMajor(t *testing.T) {
 		{"single", "Bump x from 1.0 to 2.0", "", true},
 		{"grouped", "Bump the actions group with 1 update", "Updates `x` from 1.0.0 to 2.0.0\n", false},
 		{"sha pin", "Bump x from 1a2b3c4 to 5d6e7f8", "", false},
+		{"0.x minor", "Bump x from 0.17.0 to 0.23.0", "", false},
 	} {
 		captureLog(t)
 		pr := greenDependabotPR()

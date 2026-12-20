@@ -19,10 +19,14 @@ const (
 // whether it's a group PR, whose Dependabot commands have to name a
 // dependency. unread is a major that is only major because nothing could be
 // read: auto mode leaves it to a person rather than ignore it on a guess.
+// ignorable is a major `@dependabot ignore this major version` means what it
+// says on: read, and its leading number moved. A 0.x minor is major here, but
+// to Dependabot its major is 0, so an ignore would drop every 0.x release.
 type bump struct {
-	kind    string
-	grouped bool
-	unread  bool
+	kind      string
+	grouped   bool
+	unread    bool
+	ignorable bool
 }
 
 var (
@@ -68,6 +72,12 @@ func bumpKind(title, body string) bump {
 	}
 	b.unread = false
 	for _, p := range pairs {
+		if leadingMoved(p[1], p[2]) {
+			b.ignorable = !b.grouped
+			return b
+		}
+	}
+	for _, p := range pairs {
 		switch versionMove(p[1], p[2]) {
 		case bumpMajor:
 			return b
@@ -103,6 +113,14 @@ func versionMove(from, to string) string {
 		return bumpMinor
 	}
 	return bumpPatch
+}
+
+// leadingMoved is a move in the first version number, on a pair
+// readableMove already read.
+func leadingMoved(from, to string) bool {
+	a, _ := versionParts(from)
+	c, _ := versionParts(to)
+	return a[0] != c[0]
 }
 
 // readableMove is both ends of an update read as version numbers.

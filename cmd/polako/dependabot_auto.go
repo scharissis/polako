@@ -58,9 +58,9 @@ func dependabotAutoOn(ctx context.Context, cfg config, mode dependabotMode) bool
 }
 
 // autoIgnores is whether auto mode answers this bump with an ignore: a
-// major it actually read, on a single-dependency PR.
+// major it actually read, on a single-dependency PR (bump.ignorable).
 func autoIgnores(b bump) bool {
-	return b.kind == bumpMajor && !b.grouped && !b.unread
+	return b.kind == bumpMajor && b.ignorable
 }
 
 // ignoreMajor asks Dependabot to drop a major bump, once: an ask already on
