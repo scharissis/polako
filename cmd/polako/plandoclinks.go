@@ -73,10 +73,7 @@ type ghLinkIssue struct {
 // asLink is the node as a plans row, and whether it counts as a link at all —
 // the filter in the package comment above.
 func (is ghLinkIssue) asLink() (ghPlanIssue, bool) {
-	row := ghPlanIssue{Number: is.Number, State: is.State, Body: is.Body}
-	for _, l := range is.Labels.Nodes {
-		row.Labels = append(row.Labels, ghLabel{Name: l.Name})
-	}
+	row := ghPlanIssue{Number: is.Number, State: is.State, Body: is.Body, Labels: is.Labels.Nodes}
 	if is.Number == 0 || !trustedReviewer(is.AuthorAssociation) || isRetireIssue(is.Body) ||
 		hasLabel(row.Labels, designLabel) {
 		return row, false

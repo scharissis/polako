@@ -474,6 +474,31 @@ func TestPlanNormaliseCountsTheEnforcementAndTheEpics(t *testing.T) {
 	}
 }
 
+// A mis-cased Proposed is the gate label already: GitHub matches label names
+// case-insensitively, so the pass neither strips it nor adds a second one.
+func TestPlanNormaliseKeepsAMisCasedProposed(t *testing.T) {
+	t.Parallel()
+	cfg, path, _ := planTestConfig(t, &ghState{
+		Labels: []string{proposedLabel},
+		Issues: map[string]*fakeIssue{
+			"1":  {Open: true},
+			"10": {Open: true, Mine: true, Labels: []string{"Proposed"}},
+		},
+	})
+	cfg.repo, cfg.ghRepo = "example/repo", "example/repo"
+
+	out := normaliseProposals(context.Background(), cfg, map[int]bool{1: true}, "", "plan")
+	if out.err() != nil {
+		t.Fatalf("pass reported failures: %v", out.err())
+	}
+	if out.added != 0 || out.stripped != 0 {
+		t.Errorf("added %d / stripped %d, want 0 / 0", out.added, out.stripped)
+	}
+	if got := finalGhState(t, path).Issues["10"].Labels; !slices.Equal(got, []string{"Proposed"}) {
+		t.Errorf("labels = %v, want just Proposed", got)
+	}
+}
+
 // A gh too old for subIssuesSummary rejects the whole listing rather than the
 // one field. The pass retries without it and still normalises — epics_created
 // then reads 0, the same degradation the drain's container skip takes.

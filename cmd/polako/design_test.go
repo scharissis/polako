@@ -257,6 +257,9 @@ func TestDesignPreflightRefusesWithTheRemedy(t *testing.T) {
 		"container":   {fakeIssue{Open: true, SubIssues: 2}, "a design request has no sub-issues"},
 		"needs-human": {fakeIssue{Open: true, Labels: []string{needsHumanLabel}}, "polako unpark -apply 1"},
 		"proposed":    {fakeIssue{Open: true, Labels: []string{proposedLabel}}, "drop proposed first"},
+		// GitHub matches label names case-insensitively, so these hold too.
+		"Needs-Human": {fakeIssue{Open: true, Labels: []string{"Needs-Human"}}, "polako unpark -apply 1"},
+		"Proposed":    {fakeIssue{Open: true, Labels: []string{"Proposed"}}, "drop proposed first"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -336,6 +339,22 @@ func TestDesignPreflightLabelsAnUnlabelledIssue(t *testing.T) {
 				t.Errorf("log is missing %q\ngot:\n%s", want, buf.String())
 			}
 		})
+	}
+}
+
+// A mis-cased Design label is the design label: GitHub matches names
+// case-insensitively, so preflight must not add a second one.
+func TestCheckDesignIssueMatchesAMisCasedLabel(t *testing.T) {
+	t.Parallel()
+	cfg, _ := designTestConfig(t, "design", &ghState{
+		Issues: map[string]*fakeIssue{"1": {Open: true, Labels: []string{"Design"}}},
+	})
+	labelled, err := checkDesignIssue(context.Background(), cfg, 1)
+	if err != nil {
+		t.Fatalf("checkDesignIssue: %v", err)
+	}
+	if !labelled {
+		t.Error("an issue labelled Design should read as already labelled design")
 	}
 }
 

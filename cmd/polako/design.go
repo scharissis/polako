@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/signal"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -349,10 +348,8 @@ func fileDesignIssue(ctx context.Context, cfg config, brief string) (int, error)
 
 // designIssueView is the one read designPreflight makes of the issue.
 type designIssueView struct {
-	State  string `json:"state"`
-	Labels []struct {
-		Name string `json:"name"`
-	} `json:"labels"`
+	State            string    `json:"state"`
+	Labels           []ghLabel `json:"labels"`
 	SubIssuesSummary struct {
 		Total int `json:"total"`
 	} `json:"subIssuesSummary"`
@@ -377,24 +374,20 @@ func checkDesignIssue(ctx context.Context, cfg config, issue int) (labelled bool
 	if err := json.Unmarshal(out, &v); err != nil {
 		return false, fmt.Errorf("unreadable `gh issue view` reply for #%d (is gh current?): %w", issue, err)
 	}
-	var labels []string
-	for _, l := range v.Labels {
-		labels = append(labels, l.Name)
-	}
 	switch {
 	case !strings.EqualFold(v.State, "OPEN"):
 		return false, fmt.Errorf("issue #%d is closed — reopen it to design it", issue)
 	case v.SubIssuesSummary.Total > 0:
 		return false, fmt.Errorf("issue #%d has sub-issues, so it's a container — a design request has no sub-issues; "+
 			"open a separate issue for the design", issue)
-	case slices.Contains(labels, needsHumanLabel):
+	case hasLabel(v.Labels, needsHumanLabel):
 		return false, fmt.Errorf("issue #%d is parked (%s) — `polako unpark %d` says why; "+
 			"clear it with `polako unpark -apply %d` first", issue, needsHumanLabel, issue, issue)
-	case slices.Contains(labels, proposedLabel):
+	case hasLabel(v.Labels, proposedLabel):
 		return false, fmt.Errorf("issue #%d still carries %s — drop %s first; exclusion beats inclusion",
 			issue, proposedLabel, proposedLabel)
 	}
-	return slices.Contains(labels, designLabel), nil
+	return hasLabel(v.Labels, designLabel), nil
 }
 
 // labelDesignIssue puts the design label on an issue named without it.

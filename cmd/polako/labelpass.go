@@ -106,10 +106,8 @@ func normaliseProposals(ctx context.Context, cfg config, before map[int]bool, mi
 		return out
 	}
 	var rows []struct {
-		Number int `json:"number"`
-		Labels []struct {
-			Name string `json:"name"`
-		} `json:"labels"`
+		Number    int       `json:"number"`
+		Labels    []ghLabel `json:"labels"`
 		Milestone *struct {
 			Title string `json:"title"`
 		} `json:"milestone"`
@@ -136,7 +134,7 @@ func normaliseProposals(ctx context.Context, cfg config, before map[int]bool, mi
 
 		hasProposed := false
 		for _, l := range r.Labels {
-			if l.Name == proposedLabel {
+			if strings.EqualFold(l.Name, proposedLabel) { // hasLabel's rule, one label at a time
 				hasProposed = true
 				continue
 			}

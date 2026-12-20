@@ -257,7 +257,7 @@ func retireVerdictFor(label string, d planDocStatus, facts map[int]retireFact, j
 		}
 		trusted = true
 		shipped = shipped || justClosed[n] || f.completed
-		inScope = inScope || slices.Contains(f.labels, label)
+		inScope = inScope || hasLabel(f.labels, label)
 	}
 	switch {
 	case !trusted:
@@ -274,7 +274,7 @@ func retireVerdictFor(label string, d planDocStatus, facts map[int]retireFact, j
 type retireFact struct {
 	trusted   bool
 	completed bool
-	labels    []string
+	labels    []ghLabel
 }
 
 // retireFacts asks GitHub who opened each issue, how it closed and its
@@ -320,9 +320,7 @@ func retireFacts(ctx context.Context, cfg config, issues []int) (map[int]retireF
 		f := retireFact{
 			trusted:   trustedReviewer(is.AuthorAssociation),
 			completed: is.StateReason == "" || is.StateReason == "COMPLETED",
-		}
-		for _, l := range is.Labels.Nodes {
-			f.labels = append(f.labels, l.Name)
+			labels:    is.Labels.Nodes,
 		}
 		facts[n] = f
 	}
@@ -331,9 +329,7 @@ func retireFacts(ctx context.Context, cfg config, issues []int) (map[int]retireF
 
 // ghLabelsV is a GraphQL labels connection, names only.
 type ghLabelsV struct {
-	Nodes []struct {
-		Name string `json:"name"`
-	} `json:"nodes"`
+	Nodes []ghLabel `json:"nodes"`
 }
 
 // fileRetireIssue creates the retire issue and returns its number. Never
