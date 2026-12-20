@@ -586,6 +586,17 @@ func TestReconSummaryCapBelowCount(t *testing.T) {
 	}
 }
 
+// Nothing to create means no create line, not "create 0 issues".
+func TestReconSummaryNoCreates(t *testing.T) {
+	t.Parallel()
+	c := reconChanges{comments: []reconChange{{row: reconRow{item: docItem{id: "M1"}}, issue: 7}}}
+	for _, l := range c.summary(reconResult{}, 20) {
+		if strings.HasPrefix(l, "create") {
+			t.Errorf("summary with nothing to create has %q", l)
+		}
+	}
+}
+
 // The batch milestone's line says plan creates it and who goes in it; a move
 // names its issues and their milestone.
 func TestReconSummaryNamesMilestonesAndMoves(t *testing.T) {

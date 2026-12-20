@@ -214,6 +214,56 @@ func TestWeakGuessesScoreByTheLargerWordSet(t *testing.T) {
 	}
 }
 
+// A title scoring exactly weakFloor is still named as the closest: three of
+// its ten words are the item's.
+func TestWeakGuessesAtTheFloor(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n### 1. Widget importer parser\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "widget importer parser alpha bravo charlie delta echo foxtrot golf"
+	if s := wordOverlap(matchWords(doc.items[0]), title); s != weakFloor {
+		t.Fatalf("fixture scores %v, want exactly %v", s, weakFloor)
+	}
+	in := reconInput{doc: doc, trustAll: true, branchPrefix: "issue-",
+		issues: []reconIssue{{Number: 9, State: "OPEN", Title: title}}}
+	if got := rowByID(t, reconcile(in), "T1").closest; got != 9 {
+		t.Errorf("T1's closest = %d, want #9 — a score at the floor counts", got)
+	}
+}
+
+// When an ID's old text now belongs to the doc's first item, the marker
+// follows the text there, renumbered.
+func TestReconcileRenumberedToFirstRow(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/VISION.md", "## Milestones\n\n1. Widget importer.\n2. Nightly export.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := reconInput{doc: doc, sha: "2222222", trustAll: true, branchPrefix: "issue-",
+		oldTexts: map[string]map[string]string{"1111111": {"M2": "Widget importer."}},
+		issues: []reconIssue{{Number: 5, State: "OPEN", Title: "something else",
+			Body: "<!-- polako:item=VISION/M2 at=1111111 -->"}}}
+	res := reconcile(in)
+	m1 := rowByID(t, res, "M1")
+	if len(m1.matches) != 1 || m1.matches[0].issue != 5 || m1.matches[0].how != matchRenumbered {
+		t.Errorf("M1 matches = %+v, want #5 renumbered from M2", m1.matches)
+	}
+	if m2 := rowByID(t, res, "M2"); len(m2.matches) != 0 {
+		t.Errorf("M2 matches = %+v, want none — its old text moved to M1", m2.matches)
+	}
+}
+
+// A four-letter word keeps its trailing s — "pass" isn't a plural — while a
+// longer one loses it.
+func TestNameWordsKeepsShortWordsWhole(t *testing.T) {
+	t.Parallel()
+	if got, want := nameWords("pass checks"), []string{"pass", "check"}; !slices.Equal(got, want) {
+		t.Errorf("nameWords = %v, want %v", got, want)
+	}
+}
+
 func TestItemRefs(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
