@@ -42,6 +42,34 @@ which covers the streaming, session-capture, crash and stall-watchdog paths for
 real. A second group of tests keeps the repository honest — the plugin manifest,
 the shipped skill and the documented flags all have to agree with the code.
 
+## Replays on this repo's data
+
+Fixtures are written by the same run that writes the code, so they test the
+author's idea of GitHub. Real data broke status, reconcile and the retire
+check anyway (#885, #943, #982). So `cmd/polako/snapshot_test.go` runs those
+derivations, plus stats' PR lookup, over a snapshot of this repo's issues, PRs,
+milestones and docs in `cmd/polako/testdata/snapshot/`, against golden output.
+Still hermetic: the snapshot is committed, and nothing reads GitHub at test
+time.
+
+Refresh it by hand, from a checkout of the commit to take the docs at, with
+`gh` signed in:
+
+```bash
+./scripts/snapshot.sh
+```
+
+That fetches the data and rewrites the golden files; commit both in a PR. A
+renderer change that moves the golden output needs only the second half:
+
+```bash
+go test ./cmd/polako -run TestSnapshot -update
+```
+
+Read the diff before committing it: every changed line is a real issue or doc
+that now reads differently. A case found broken in use adds its shape to the
+snapshot in its fix PR, by refreshing it once the shape is on GitHub.
+
 ## Measuring the codebase's shape
 
 ```bash
