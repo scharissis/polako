@@ -118,8 +118,10 @@ func readDirectRenames(ctx context.Context, cfg config, base string) (renamed ma
 // readRenameSteps is each commit's renames and deletes from base to HEAD,
 // oldest first; a delete maps to "". Each commit is judged on its own, so a
 // delete in one and a look-alike add in a later one never pair up.
+// --topo-order: by date, clock skew or a merged branch can put b->c before
+// a->b and break the chain.
 func readRenameSteps(ctx context.Context, cfg config, base string) ([]map[string]string, error) {
-	out, err := git(ctx, cfg, "log", "--reverse", "--format=%x01", "-M90%", "-l0", "-z",
+	out, err := git(ctx, cfg, "log", "--topo-order", "--reverse", "--format=%x01", "-M90%", "-l0", "-z",
 		"--name-status", "--diff-filter=RD", base+"..HEAD")
 	if err != nil {
 		return nil, err
