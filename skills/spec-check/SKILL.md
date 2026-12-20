@@ -1,27 +1,28 @@
 ---
 description: Check a change against its issue — each acceptance criterion mapped to the test that shows it, and the real inputs no test tries. Run by implement-issue's review gate.
 argument-hint: <worktree>
-arguments: [worktree]
 context: fork
 agent: polako:spec-check
 background: false
 ---
 
-# Spec check for the change in $worktree
+# Spec check for the change in $ARGUMENTS
 
-The change lives in the git checkout at `$worktree` — a relative path is
-relative to your working directory; make it absolute before you Read. The run
-that called you left two files there:
+The change lives in the git checkout at `$ARGUMENTS` — a relative path is
+relative to your working directory; make it absolute before you Read. It's the
+whole argument, spaces and all, never split. The run that called you left two
+files there:
 
-- `$worktree/.polako-scratch/spec/issue.md` — the issue's title and body.
-- `$worktree/.polako-scratch/spec/diff.patch` — the change, as a diff against
+- `$ARGUMENTS/.polako-scratch/spec/issue.md` — the issue's title and body,
+  plus any thread answers that changed the ask. An answer outranks the body.
+- `$ARGUMENTS/.polako-scratch/spec/diff.patch` — the change, as a diff against
   the branch it will merge into.
 
 Read both first. If either is missing or empty, say so in one line and stop:
 the caller fixes its inputs, you don't guess them.
 
-Then read the code the diff touches, and the tests beside it, in `$worktree`.
-Every path you open is under `$worktree`, by absolute path. Use Grep and Glob
+Then read the code the diff touches, and the tests beside it, in `$ARGUMENTS`.
+Every path you open is under `$ARGUMENTS`, by absolute path. Use Grep and Glob
 to find tests and callers. Never read the checkout's parent or any other
 copy of the repo: that's the default branch, not this change.
 

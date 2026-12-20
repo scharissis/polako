@@ -305,12 +305,15 @@ func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
 	t.Parallel()
 	gate := strings.Join(strings.Fields(readRepoFile(t, "skills", skillDir, "SKILL.md")), " ")
 	for _, want := range []string{
-		"The spec check runs on every diff, cheap ones included, after the review and before \"Reviewed through\" is written.",
+		// In d, not c: a death mid-check must not cost the finished review,
+		// and its own line is what a resumed run skips it by.
+		"The spec check comes first, on every diff, cheap ones included, unless `## Review` already has a `Spec check:` line.",
+		"plus any thread answers PLAN.md folded in",
 		"`<worktree>/.polako-scratch/spec/issue.md`",
 		"--output=<worktree>/.polako-scratch/spec/diff.patch",
 		"Invoke `/polako:spec-check <worktree>`",
+		"Triage every `Ask:` line reading `missing` and every `Inputs:` line",
 		"the PR's `## Verification` lists those",
-		"Then skip to the spec check at the end of this step.",
 	} {
 		if !strings.Contains(gate, want) {
 			t.Errorf("implement-issue's review gate no longer says %q", want)
@@ -323,16 +326,20 @@ func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
 		"context: fork",
 		"agent: " + moduleName(t) + ":spec-check",
 		"background: false",
-		"arguments: [worktree]",
 	} {
 		if !strings.Contains(front, want) {
 			t.Errorf("spec-check's frontmatter is missing %q\ngot:\n%s", want, front)
 		}
 	}
+	// A named argument splits on whitespace, so a worktree path with a space
+	// would point the check at a directory that doesn't exist.
+	if strings.Contains(front, "arguments:") {
+		t.Error("spec-check declares named arguments; it takes the worktree as the whole $ARGUMENTS string")
+	}
 	// The gate reads these spellings back into PLAN.md, and writes the inputs
 	// at these paths.
 	for _, want := range []string{"Ask:", "Inputs:", "Flagged:", "missing",
-		"$worktree/.polako-scratch/spec/issue.md", "$worktree/.polako-scratch/spec/diff.patch"} {
+		"$ARGUMENTS/.polako-scratch/spec/issue.md", "$ARGUMENTS/.polako-scratch/spec/diff.patch"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("spec-check's SKILL.md no longer says %q", want)
 		}
