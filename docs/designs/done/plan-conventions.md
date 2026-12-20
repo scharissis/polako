@@ -107,6 +107,19 @@ polako:retire -->` marker and the doc's footer, and any retire issue naming
 a doc, open or closed, stops another. Closing one unmerged is how a human
 says no. Within a shift a memo covers the search index's lag.
 
+Two things make it wait (issue #913, `retirewait.go`). An open PR that
+changes the doc would conflict with the move, and uncommitted edits to the
+doc in `-dir` would make the mirror's `--ff-only` refuse once it merges. So
+the sweep skips such a doc, logs `Not retiring <doc> yet: PR #N changes it`
+(or `: it has local edits in <dir>`), and tries again next sweep. One `gh pr
+list` per sweep, the newest 200 and never a fork's; if it fails, nothing
+is filed that pass. `status` shows
+the wait: `done, retire waits on #N` with no ask, since the merge clears
+it, or a `needs you` ask to stash the edits or commit them on a branch (a
+commit on the mirror's default branch wedges it the same way). Edits in other
+clones or unpushed branches are out of reach; git's rename detection
+carries them across a rebase anyway.
+
 Only footers on issues an `OWNER`, `MEMBER` or `COLLABORATOR` opened count
 toward "all closed". Anyone can write a footer on a public repo; without
 this a stranger could open and close one naming a draft and get it
@@ -122,7 +135,8 @@ For those, and for a design the sweep skips on trust or label, a person
 files the same issue by hand: `polako plan -retire docs/designs/foo.md`
 (issue #911, `plan_retire.go`). The trust rule doesn't apply there, since
 the operator picked the doc and no footer decides anything. It still files
-once per doc, refuses while an issue naming the doc is open, and carries
+once per doc, refuses while an issue naming the doc is open or while
+either wait above holds, and carries
 the marked gate label, never `proposed`.
 
 ## Work items

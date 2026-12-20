@@ -1575,6 +1575,11 @@ func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 		"baseRefName": base, "url": url,
 		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt,
 		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo}
+	files := make([]map[string]any, len(pr.Files))
+	for i, f := range pr.Files {
+		files[i] = map[string]any{"path": f}
+	}
+	all["files"] = files
 	row := map[string]any{}
 	for _, f := range strings.Split(fields, ",") {
 		if v, ok := all[f]; ok {

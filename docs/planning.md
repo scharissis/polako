@@ -101,7 +101,9 @@ the README, is already in `done/`, isn't on origin's default branch (it
 fetches first, and reads origin, not whatever `-dir` has checked out),
 shares its name with a doc in `done/`, already has a retire issue (open or
 closed: a closed one is someone saying no), still has an open issue naming
-it by footer or by link, or has an open `design -refresh` request.
+it by footer or by link, has an open `design -refresh` request, is changed
+by an open PR (the move would conflict with it), or has uncommitted edits
+in `-dir` (the mirror couldn't fast-forward past the move).
 Two marked gate labels refuse too; none files it unlabelled and says to add
 one.
 
