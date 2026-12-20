@@ -63,7 +63,7 @@ func fileDependabotIssue(ctx context.Context, cfg config, n int, v dependabotVie
 		return nil
 	}
 	marker := dependabotMarker(n, v.head)
-	found, err := dependabotIssueFor(ctx, cfg, marker)
+	found, err := dependabotIssueFor(ctx, cfg, n, marker)
 	if err != nil {
 		return dependabotSkip(ctx, cfg, n, fmt.Errorf("looking for its issue: %w", err))
 	}
@@ -72,7 +72,7 @@ func fileDependabotIssue(ctx context.Context, cfg config, n int, v dependabotVie
 		return nil
 	}
 	declareProposedLabel(ctx, cfg)
-	raw, err := gh(ctx, cfg, "issue", "create", "--title", fmt.Sprintf("fix: checks fail on Dependabot PR #%d", n),
+	raw, err := gh(ctx, cfg, "issue", "create", "--title", "fix: "+dependabotIssueTitle(n),
 		"--body", dependabotIssueBody(n, v.head, v.failing, marker), "--label", proposedLabel)
 	if err != nil {
 		return dependabotSkip(ctx, cfg, n, fmt.Errorf("filing its issue: %w", err))
@@ -85,13 +85,19 @@ func fileDependabotIssue(ctx context.Context, cfg config, n int, v dependabotVie
 	return nil
 }
 
+// dependabotIssueTitle is the searchable part of a red PR's issue title.
+func dependabotIssueTitle(n int) string {
+	return fmt.Sprintf("checks fail on Dependabot PR #%d", n)
+}
+
 // dependabotIssueFor is an issue, open or closed, whose body carries marker,
-// or 0. Search is fuzzy, so each hit's body is checked for the exact marker.
-// A closed one counts: a person closing it said no for this head.
-func dependabotIssueFor(ctx context.Context, cfg config, marker string) (int, error) {
-	phrase := strings.TrimSuffix(strings.TrimPrefix(marker, "<!-- "), " -->")
+// or 0. The search is on the visible title, since GitHub's search isn't
+// promised to index an HTML comment; each hit's body is then checked for the
+// exact marker. A closed one counts: a person closing it said no for this
+// head.
+func dependabotIssueFor(ctx context.Context, cfg config, n int, marker string) (int, error) {
 	raw, err := retryRead(ctx, cfg, "looking for a Dependabot PR's issue", func() ([]byte, error) {
-		return gh(ctx, cfg, "issue", "list", "--state", "all", "--search", `"`+phrase+`" in:body`,
+		return gh(ctx, cfg, "issue", "list", "--state", "all", "--search", `"`+dependabotIssueTitle(n)+`" in:title`,
 			"--json", "number,body", "--limit", "20")
 	})
 	if err != nil {

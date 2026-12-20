@@ -90,7 +90,7 @@ func TestDependabotRedSkipsAClosedIssueForTheHead(t *testing.T) {
 	pr := greenDependabotPR()
 	pr.Checks = []string{"test:FAILURE"}
 	st := dependabotRepo(true, pr)
-	st.Issues = map[string]*fakeIssue{"5": {Body: "old\n\n" + dependabotMarker(20, "aaa")}}
+	st.Issues = map[string]*fakeIssue{"5": {Title: "fix: " + dependabotIssueTitle(20), Body: "old\n\n" + dependabotMarker(20, "aaa")}}
 	cfg, path := drainConfig(t, "stream", st)
 	cfg.dependabot = true
 	if err := drain(context.Background(), cfg); err != nil {

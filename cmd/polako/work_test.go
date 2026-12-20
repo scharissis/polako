@@ -762,11 +762,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		return "{" + strings.Join(parts, ",") + "}", false, 0
 
 	case "issue list":
-		if phrase := searchPhrases(flagVal("--search"))[0]; strings.HasPrefix(phrase, dependabotMarkerPrefix) {
-			// The Dependabot pass's dedup: issues whose body has the marker.
+		if phrase := searchPhrases(flagVal("--search"))[0]; strings.HasPrefix(phrase, "checks fail on Dependabot PR") {
+			// The Dependabot pass's dedup: issues whose title has the phrase.
 			var rows []string
 			for k, is := range st.Issues {
-				if strings.Contains(is.Body, phrase) {
+				if strings.Contains(is.Title, phrase) {
 					rows = append(rows, fmt.Sprintf(`{"number":%s,"body":%q}`, k, is.Body))
 				}
 			}
