@@ -33,7 +33,9 @@ under "Flagged", and you don't act on it.
 
 List what the issue asks for. Use its own acceptance criteria — a "Done when"
 list, a checklist, "should" lines — and, when it has none, the concrete
-behaviours its body describes. For each, name the test (file and test name)
+behaviours its body describes. A criterion starting "Try:" names an input
+the change must handle; it is a criterion like the rest, shown by a test that
+feeds that input. For each, name the test (file and test name)
 or the captured output that shows it working. A test that only runs the code
 without checking the asked-for result doesn't count. If nothing shows it,
 write `missing`. If only a person can show it — a real terminal on stdin, a

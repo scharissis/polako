@@ -338,7 +338,9 @@ func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
 	}
 	// The gate reads these spellings back into PLAN.md, and writes the inputs
 	// at these paths.
-	for _, want := range []string{"Ask:", "Inputs:", "Flagged:", "missing",
+	// `A criterion starting "Try:"` is how plan-backlog's inputs to try reach
+	// the check (issue #1008).
+	for _, want := range []string{"Ask:", "Inputs:", "Flagged:", "missing", `A criterion starting "Try:"`,
 		"$ARGUMENTS/.polako-scratch/spec/issue.md", "$ARGUMENTS/.polako-scratch/spec/diff.patch"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("spec-check's SKILL.md no longer says %q", want)
@@ -734,6 +736,26 @@ func TestPlanSkillBodySectionsAllHaveBudgets(t *testing.T) {
 		if !budget.MatchString(template[from:to]) {
 			t.Errorf("the %q section of the issue body template carries no length budget:\n\t%s",
 				h, strings.TrimSpace(template[from:to]))
+		}
+	}
+}
+
+// Issue #1008: #885, #943 and #982 each broke on an input nobody wrote down.
+// Acceptance criteria carry those inputs as "Try:" items, taken from the
+// design doc's `## Inputs to try` list, so spec-check reads them like any
+// other criterion.
+func TestPlanSkillCarriesInputsToTry(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(planSkill(t)), " ")
+	for _, want := range []string{
+		`Acceptance criteria also carry the inputs to try that apply to this issue, as items starting "Try:"`,
+		"at most three, on top of the five",
+		"- Try: ",
+		"the document's `## Inputs to try` section",
+		"keeping only the ones this issue's change meets",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("plan-backlog's SKILL.md no longer says %q", want)
 		}
 	}
 }

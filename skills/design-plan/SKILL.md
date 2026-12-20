@@ -427,6 +427,11 @@ proposed`.
     - **<surface>.** <what it reads, what it writes, and which of the repo's
       rules or invariants that touches>
 
+    ## Inputs to try
+
+    - **<awkward real input>.** <where it comes from (a pointer or a run),
+      and what the feature has to do with it>
+
     ## Drafted tickets
 
     Ordered by dependency. Sizes are the shape of the work, not money.
@@ -459,6 +464,12 @@ Rules the template doesn't show:
   `/polako:implement-issue` can produce unattended without stopping to
   ask.** A ticket that needs a decision nobody has made isn't a ticket yet
   — decide it in Phase 3 or name it under `## Left open`.
+- `## Inputs to try` lists the awkward real data the feature will meet —
+  the inputs nobody writes down until one breaks it: closed or deleted
+  records, ones another tool or doc made, ones from before the change
+  shipped, a rerun after a crash, the empty case and the huge one. Each
+  names where that data comes from, with a pointer or a run, not a guess.
+  A ticket's **Done when.** names the inputs that apply to it.
 - Every alternative under `## Considered and not proposed` has a reason.
 - Every `## What exists today` claim has a pointer or a run behind it, taken
   from PLAN.md's `## Measured`. A claim that something is absent names the
@@ -479,7 +490,8 @@ HEAD resolves to right now>", then one line per check, "ok" or what failed.
    no `Status:` or `Tracking:` line.
 2. Every `## What exists today` claim has a pointer or a described run,
    an absence claim ("no `docs/`", "nothing calls X") included.
-3. Every alternative has a reason.
+3. Every alternative has a reason, and every input to try says where it
+   comes from.
 4. Every ticket has **Problem.**, **Shape.**, **Done when.** and an
    `Estimate:` line, names its files, and passes the sizing contract.
 5. The branch changes nothing outside `docs/designs/`: `git -C <worktree>

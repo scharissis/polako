@@ -271,6 +271,18 @@ run longer, because it is the design record for its children:
     <!-- polako:item=VISION/M7 -->
     Proposed by polako plan from docs/VISION.md @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.
 
+Acceptance criteria also carry the inputs to try that apply to this issue,
+as items starting "Try:" — at most three, on top of the five:
+
+    - Try: an issue closed since the doc was written — it is skipped, not refiled.
+
+These are the awkward real data the change will meet, the cases nobody
+writes down until one breaks it. Take them from the document's `## Inputs to
+try` section when it has one, keeping only the ones this issue's change
+meets; without one, from what Phase 1 found in the code — closed or deleted
+records, ones another tool made, a rerun after a crash, the empty case. Each
+says what should happen, so a run can check it. None apply: no "Try:" items.
+
 The `Depends on:` line is there only for a child that has blockers, and it names
 the same numbers the `--blocked-by` argument does. The marker line is there
 only with $items, copied from the file. The epic body still carries
