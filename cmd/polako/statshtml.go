@@ -32,7 +32,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -279,10 +278,9 @@ func tone(key string) string {
 	return "flat"
 }
 
-// proportionBars lays a count breakdown out in the fixed order the text report
-// lists it in, so the page and the line under it never name them differently.
-// Keys the caller did not list follow it, which is where a value written by a
-// newer version ends up.
+// proportionBars lays a count breakdown out in the order breakdown prints it
+// in, through the same orderedKeys, so the page and the text report never
+// list them differently.
 func proportionBars(counts map[string]int, order []string) []htmlBar {
 	total := 0
 	for _, n := range counts {
@@ -291,22 +289,7 @@ func proportionBars(counts map[string]int, order []string) []htmlBar {
 	if total == 0 {
 		return nil
 	}
-	seen := map[string]bool{}
-	keys := make([]string, 0, len(counts))
-	for _, k := range order {
-		if counts[k] > 0 {
-			keys, seen[k] = append(keys, k), true
-		}
-	}
-	var rest []string
-	for k, n := range counts {
-		if n > 0 && !seen[k] {
-			rest = append(rest, k)
-		}
-	}
-	slices.Sort(rest)
-	keys = append(keys, rest...)
-
+	keys := orderedKeys(counts, order)
 	bars := make([]htmlBar, 0, len(keys))
 	for _, k := range keys {
 		name := sentence(label(k))
@@ -333,9 +316,7 @@ func issueBreakdown(issues []*issueStats) htmlBreakdown {
 	}
 	return htmlBreakdown{
 		Caption: "of " + plural(len(issues), "issue"),
-		// The same order issuePairs lists them in, so the bars and the "terminal"
-		// line further down the page never name them differently.
-		Bars: proportionBars(counts, []string{issueMerged, issueClosedNoChange, issueClosed, issueNeedsHuman, issueHandedOff, inFlight}),
+		Bars:    proportionBars(counts, issueOutcomeOrder),
 	}
 }
 
@@ -346,8 +327,7 @@ func runBreakdown(ds dataset) htmlBreakdown {
 	}
 	return htmlBreakdown{
 		Caption: "of " + plural(len(ds.runs), "run"),
-		Bars: proportionBars(counts, []string{"ok", "error", "no-turns", "crash", "stalled",
-			"interrupted", "no-skill", "auth", "limit", "budget"}),
+		Bars:    proportionBars(counts, runStatusOrder),
 	}
 }
 
