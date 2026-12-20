@@ -1,0 +1,11 @@
+scharissis/polako
+
+docs/designs/done/unpark.md (unpark) @ 6eac518 — 6 items: 6 done
+  id  item                                     state  issue  pr    action  note
+  T1  The park comment names its category      done   #530?  #539  mark    
+  T2  unpark shows where the work stands       done   #531?  #541  mark    
+  T3  unpark says what the next shift will do  done   #532?  #542  mark    
+  T4  A next step per category                 done   #533?  #543  mark    
+  T5  Unpushed work, when there's a checkout   done   #534?  #556  mark    
+  T6  status reuses the read                   done   #535?  #557  mark    
+#530?, #531?, #532?, #533?, #534?, #535? are guesses: no marker ties them to their items, so plan matched them by their own words.

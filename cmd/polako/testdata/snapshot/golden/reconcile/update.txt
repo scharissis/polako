@@ -1,0 +1,10 @@
+scharissis/polako
+
+docs/designs/done/update.md (update) @ 6eac518 — 5 items: 5 done
+  id  item                               state  issue  pr    action  note
+  T1  polako update                      done   #440?  #446  mark    
+  T2  The notice                         done   #441?  #447  mark    
+  T3  Releases publish checksums.txt     done   #442?  #448  mark    
+  T4  update replaces a prebuilt binary  done   #443?  #449  mark    
+  T5  Install docs, rewritten            done   #444?  #450  mark    
+#440?, #441?, #442?, #443?, #444? are guesses: no marker ties them to their items, so plan matched them by their own words.

@@ -1,0 +1,10 @@
+scharissis/polako
+
+docs/designs/done/should-we-add-dependabot-support-to.md (should-we-add-dependabot-support-to) @ 6eac518 — 6 items: 6 done
+  id  item                                      state  issue  pr          action  note
+  T1  List open Dependabot PRs in status        done   #968   #981, #993          
+  T2  Add the Dependabot switches to setup      done   #969   #983, #993          
+  T3  Run the pass in work                      done   #970   #984, #993          
+  T4  Handle red and major PRs in manual mode   done   #971   #986, #993          
+  T5  Auto mode: auto-merge green minor/pat...  done   #972   #987, #993          
+  T6  Auto mode: a fix run on Dependabot's...   done   #973   #988, #993          

@@ -1,0 +1,11 @@
+scharissis/polako
+
+docs/designs/done/model-and-effort.md (model-and-effort) @ 6eac518 — 6 items: 4 done, 2 missing
+  id  item                                      state    issue  pr    action  note
+  T1  -effort on every verb, recorded           done     #361?  #369  mark    by title
+  T2  A policy seam, and the remediation flags  done     #362?  #370  mark    by title
+  T3  Per-issue labels                          missing               create  closest #363
+  T4  The epic's labels reach its children      done     #364?  #373  mark    by title
+  T5  The precedence, written down, and the...  missing               create  closest #365
+  T6  Effort by size, from the Estimate         done     #366?  #374  mark    by title
+#361?, #362?, #364?, #366? are guesses: no marker ties them to their items, so plan matched them by title.

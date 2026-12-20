@@ -1,0 +1,13 @@
+scharissis/polako
+
+docs/designs/done/design.md (design) @ 6eac518 — 8 items: 8 done
+  id  item                                      state  issue  pr    action  note
+  T1  The design label keeps work off desig...  done   #546?  #617  mark    by title
+  T2  The design-plan skill, its contract t...  done   #547?  #594  mark    
+  T3  Extract the verb-neutral half of work...  done   #548?  #596  mark    by title
+  T4  Design runs write their own record kinds  done   #549?  #618  mark    
+  T5  polako design -issue N                    done   #550?  #619  mark    
+  T6  polako design -brief text files the i...  done   #551?  #624  mark    by title
+  T7  Docs, invariants and the verb count       done   #552?  #625  mark    
+  T8  unpark and status say the right verb...   done   #553?  #626  mark    by title
+#546?, #547?, #548?, #549?, #550?, #551?, #552?, #553? are guesses: no marker ties them to their items, so plan matched them by title or by their own words.

@@ -1,0 +1,12 @@
+scharissis/polako
+
+docs/designs/done/shared-backlog.md (shared-backlog) @ 6eac518 — 8 items: 8 done
+  id  item                                 state        issue  pr    action   note
+  T1  status flags a PR nothing is fixing  done         #800   #809           
+  T2  Update a PR that's behind main       done         #801   #810           
+  T3  Turn claims on per repo              done         #802   #811           
+  T4  Skip issues claimed by someone else  done, stale  #803   #812  comment  
+  T5  Claim an issue when picking it up    done, stale  #804   #813  comment  
+  T6  Step back when reassigned            done         #805   #815           
+  T7  Trust a teammate's park comments     done         #806   #814           
+  T8  Write the team guide                 done         #807   #816           

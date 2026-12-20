@@ -1,0 +1,9 @@
+scharissis/polako
+
+docs/designs/done/tiered-orchestration.md (tiered-orchestration) @ 6eac518 — 4 items: 2 done, 2 missing
+  id  item                                      state    issue         pr    action  note
+  T1  -model-by-size, the mirror of -effort...  done     #395?, #394?  #423  mark    
+  T2  Escalation is a label, written down       done     #396?         #408  mark    
+  T3  A triage run for issues with no Estimate  missing                      create  closest #857
+  T4  One awaited subagent, to keep the mai...  missing                      create  
+#395?, #396? are guesses: no marker ties them to their items, so plan matched them by their own words.

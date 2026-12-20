@@ -1,0 +1,10 @@
+scharissis/polako
+
+docs/designs/shared-polako-stats-in-a-private-github.md (shared-polako-stats-in-a-private-github) @ 6eac518 — 6 items: 6 missing
+  id  item                                      state    issue  pr  action  note
+  T1  M1: Find the stats repo at startup        missing             create  
+  T2  M1: Upload a shift's records to the s...  missing             create  
+  T3  M1: Name the stats repo as a destination  missing             create  
+  T4  M2: Read the stats repo in stats          missing             create  closest #257
+  T5  M2: Backfill local history into the s...  missing             create  closest #622
+  T6  M2: Replace the team recipe with a sh...  missing             create  closest #905

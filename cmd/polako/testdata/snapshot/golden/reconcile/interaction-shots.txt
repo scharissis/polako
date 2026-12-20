@@ -1,0 +1,8 @@
+scharissis/polako
+
+docs/designs/done/interaction-shots.md (interaction-shots) @ 6eac518 — 3 items: 3 done
+  id  item                                      state  issue  pr    action  note
+  T1  Shoot focus and hover states from a s...  done   #678?  #690  mark    
+  T2  Give the review run the same script       done   #679?  #691  mark    
+  T3  Say so in the docs                        done   #680?  #692  mark    
+#678?, #679?, #680? are guesses: no marker ties them to their items, so plan matched them by their own words.

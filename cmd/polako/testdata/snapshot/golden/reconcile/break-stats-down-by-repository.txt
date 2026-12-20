@@ -1,0 +1,6 @@
+scharissis/polako
+
+docs/designs/done/break-stats-down-by-repository.md (break-stats-down-by-repository) @ 6eac518 — 2 items: 2 done
+  id  item                                      state  issue  pr          action  note
+  T1  Add -by repo to polako stats              done   #963   #977, #993          
+  T2  Show the by-repo table on the HTML pa...  done   #964   #979, #993          

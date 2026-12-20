@@ -1,0 +1,12 @@
+scharissis/polako
+
+docs/designs/done/visual-evidence.md (visual-evidence) @ 6eac518 — 7 items: 6 done, 1 missing
+  id  item                                     state    issue  pr    action  note
+  T1  The evidence scratch dir is not left...  done     #400?  #410  mark    
+  T2  Eval case visual-change                  done     #401?  #436  mark    
+  T3  Evidence images get a channel            done     #402?  #462  mark    
+  T4  Web capture, after only                  done     #404?  #480  mark    
+  T5  -visual-evidence on work                 done     #403?  #474  mark    
+  T6  Before shots                             done     #405?  #482  mark    
+  T7  A remediation run re-shoots — optional   missing               create  
+#400?, #401?, #402?, #404?, #403?, #405? are guesses: no marker ties them to their items, so plan matched them by their own words.

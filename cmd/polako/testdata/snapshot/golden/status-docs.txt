@@ -1,0 +1,9 @@
+
+Design docs
+  Doc                                                       State
+  docs/designs/let-polako-auto-merge-narrow-proven-size.md  active
+  docs/designs/shared-polako-stats-in-a-private-github.md   active
+  docs/designs/README.md                                    draft
+  (19 done, in docs/designs/done/)
+
+needs you:
