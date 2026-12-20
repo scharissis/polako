@@ -28,9 +28,7 @@ type dependabotMode int
 
 const (
 	dependabotOff dependabotMode = iota
-	// dependabotManual looks after the PRs and never merges one.
 	dependabotManual
-	// dependabotAuto has GitHub auto-merge green minor and patch bumps.
 	dependabotAuto
 )
 
