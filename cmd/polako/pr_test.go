@@ -273,6 +273,29 @@ func TestReviewPromptHeedsOnlyTrustedReviewers(t *testing.T) {
 	}
 }
 
+// issue #1001: a review that reports a bug gets the same red-first rule a fresh
+// run does, or a review fix is the one fix PR that still shows no failing test
+// and names no PR it repairs.
+func TestReviewPromptStartsABugFixRed(t *testing.T) {
+	t.Parallel()
+	for _, visual := range []bool{false, true} {
+		prompt := reviewPrompt(config{branchPrefix: "issue-", repo: "o/r", visualEvidence: visual}, 46, 9)
+		for _, marker := range []string{
+			"When the review reports a bug, start red",
+			"`git blame`",
+			"earliest first-parent merge",
+			"red then green",
+			"`Introduced in #N`",
+			"`, itself a fix`",
+			"When no test can show the bug, say why",
+		} {
+			if !strings.Contains(prompt, marker) {
+				t.Errorf("visual-evidence=%v: review prompt doesn't say %q:\n%s", visual, marker, prompt)
+			}
+		}
+	}
+}
+
 func TestPickPRPrefersOpenThenMerged(t *testing.T) {
 	t.Parallel()
 	closed := pullRequest{Number: 1, State: "CLOSED"}
