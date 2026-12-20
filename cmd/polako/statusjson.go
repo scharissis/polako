@@ -34,6 +34,9 @@ type statusDoc struct {
 	// Unattended is the broken PRs nothing has touched for over an hour, the
 	// facts behind their needs-you clauses.
 	Unattended []statusDocUnattended `json:"unattended"`
+	// Dependabot is the open Dependabot PRs. Always `[]`, never null, the
+	// read failing included.
+	Dependabot []statusDocDependabot `json:"dependabot"`
 	NeedsYou   []string              `json:"needs_you"`
 	// Notes is everything the text report prints under its header that isn't
 	// part of the queue itself — today just a missing -label's note. Always
@@ -209,6 +212,16 @@ type statusDocUnattended struct {
 	Holder string `json:"holder,omitempty"`
 }
 
+// statusDocDependabot is one dependabotPR. Checks is the cell the text
+// table prints, failing check names included.
+type statusDocDependabot struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+	Branch string `json:"branch"`
+	URL    string `json:"url"`
+	Checks string `json:"checks"`
+}
+
 // renderStatusJSON writes statusDoc as the whole of stdout: one document, no
 // header, no trailing prose, so `polako status -json | jq` works.
 func renderStatusJSON(w io.Writer, cfg config, snap statusSnapshot) error {
@@ -277,6 +290,12 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		})
 	}
 
+	deps := make([]statusDocDependabot, 0, len(snap.dependabot))
+	for _, p := range snap.dependabot {
+		deps = append(deps, statusDocDependabot{Number: p.number, Title: p.title, Branch: p.branch, URL: p.url,
+			Checks: p.checksCell()})
+	}
+
 	taken := make([]statusDocTaken, 0, len(snap.queues.taken))
 	for _, t := range snap.queues.taken {
 		taken = append(taken, statusDocTaken{
@@ -327,6 +346,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		PRs:           prs,
 		UndetailedPRs: nonNilSlice(snap.undetailed),
 		Unattended:    unattended,
+		Dependabot:    deps,
 		NeedsYou:      nonNilSlice(needsYouFlat(needsYouParts(snap))),
 		Notes:         nonNilSlice(snap.notes),
 		Plans: statusDocPlans{

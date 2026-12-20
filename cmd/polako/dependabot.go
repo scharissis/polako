@@ -1,0 +1,79 @@
+package main
+
+// Open Dependabot PRs, which no issue-N branch covers. status lists them
+// today; the Dependabot pass in docs/designs/should-we-add-dependabot-support-to.md
+// is meant to reuse the same read.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// dependabotAuthor is how gh names the Dependabot app as a PR author.
+const dependabotAuthor = "app/dependabot"
+
+// dependabotPR is one open Dependabot PR and the state of its checks, in the
+// same words the issue-branch PR table uses (checksPassing and the rest).
+type dependabotPR struct {
+	number int
+	// title is safeTitle'd: Dependabot writes it, but from upstream names, so
+	// it gets the same scrub an issue title does before it reaches a terminal.
+	title   string
+	branch  string
+	head    string
+	url     string
+	checks  string
+	failing []string
+}
+
+// listDependabotPRs is one `gh pr list` for every open PR the Dependabot app
+// opened on this repo.
+func listDependabotPRs(ctx context.Context, cfg config) ([]dependabotPR, error) {
+	raw, err := retryRead(ctx, cfg, "listing Dependabot PRs", func() ([]byte, error) {
+		return gh(ctx, cfg, "pr", "list", "--author", dependabotAuthor, "--state", "open", "--limit", "100",
+			"--json", "number,title,headRefName,headRefOid,isCrossRepository,statusCheckRollup,url")
+	})
+	if err != nil {
+		return nil, err
+	}
+	return parseDependabotPRs(raw)
+}
+
+// parseDependabotPRs drops cross-repo PRs: Dependabot pushes its branches to
+// the repo itself, so a fork PR claiming its name is somebody else's.
+func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
+	var listed []struct {
+		Number            int         `json:"number"`
+		Title             string      `json:"title"`
+		HeadRefName       string      `json:"headRefName"`
+		HeadRefOid        string      `json:"headRefOid"`
+		IsCrossRepository bool        `json:"isCrossRepository"`
+		Rollup            []checkNode `json:"statusCheckRollup"`
+		URL               string      `json:"url"`
+	}
+	if err := json.Unmarshal(raw, &listed); err != nil {
+		return nil, fmt.Errorf("parsing Dependabot PR list: %w", err)
+	}
+	var out []dependabotPR
+	for _, p := range listed {
+		if p.IsCrossRepository {
+			continue
+		}
+		checks, failing := classifyChecks(p.Rollup)
+		out = append(out, dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
+			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing})
+	}
+	slices.SortFunc(out, func(a, b dependabotPR) int { return a.number - b.number })
+	return out, nil
+}
+
+// checksCell is the Checks column, worded like the issue-branch table's.
+func (p dependabotPR) checksCell() string {
+	if p.checks == checksFailing {
+		return fmt.Sprintf("%s (%s)", p.checks, strings.Join(p.failing, ", "))
+	}
+	return p.checks
+}
