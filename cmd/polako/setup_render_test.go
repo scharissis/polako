@@ -17,7 +17,7 @@ var freshSetupRows = []setupRow{
 		detail: "missing /.worktrees/ — `polako setup -apply` proposes it through a PR"},
 	{name: "sub-issue support", status: setupUnknown, detail: "the repository could not be read"},
 	{name: visionMdPath, status: setupMissing, optional: true,
-		detail: "missing docs/VISION.md — " + visionAdviceOnly},
+		detail: "missing docs/VISION.md — " + visionScaffoldable},
 	{name: claimsRowName, status: setupOK, optional: true, detail: claimsOffDetail},
 	{name: needsHumanLabel, status: setupMissing, required: true, isLabel: true,
 		detail: `gh label create needs-human --color D93F0B --description "polako parked this issue for a human"`},
@@ -50,7 +50,7 @@ Recommended
 
 Optional
   - docs/VISION.md
-    Missing docs/VISION.md — optional — ` + "`polako setup -apply`" + ` can scaffold them (advice only)
+    Missing docs/VISION.md — ` + "`polako setup -apply`" + ` can scaffold them
   - Claims  Off
 
 → Next: fix the needs-human row, then rerun ` + "`polako setup -dir /x`" + `
@@ -85,6 +85,7 @@ Optional
   ✓ Claims  On
 
 → Next: polako work -dir /x -dry-run
+  Shows which issue a shift would start on, and runs nothing. Drop -dry-run to start one.
 `
 	if got := out.String(); got != want {
 		t.Errorf("checklist:\n%s\nwant:\n%s", got, want)
@@ -151,7 +152,7 @@ setup
   Plugin             ok             0.51.0
   .gitignore         missing        Missing /.worktrees/ — ` + "`polako setup -apply`" + ` proposes it through a PR
   Sub-issue support  couldn't tell  The repository could not be read
-  docs/VISION.md     missing        Missing docs/VISION.md — optional — ` + "`polako setup -apply`" + ` can scaffold them (advice only)
+  docs/VISION.md     missing        Missing docs/VISION.md — ` + "`polako setup -apply`" + ` can scaffold them
   Claims             ok             Off
   needs-human        missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   design             missing        gh label create design
@@ -198,5 +199,19 @@ func TestCapitalFirst(t *testing.T) {
 		if got := capitalFirst(in); got != want {
 			t.Errorf("capitalFirst(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// An ok row's note is dim, but a command in it is still cyan, its
+// backticks gone, like every other command in the report.
+func TestSetupChecklistColoursACommandInANote(t *testing.T) {
+	t.Parallel()
+	rows := []setupRow{{name: visionMdPath, status: setupOK, optional: true,
+		detail: "no docs/designs/README.md — `polako setup -apply` can scaffold it"}}
+	var out strings.Builder
+	renderSetup(&out, report{tty: true, style: styler{on: true}}, config{repo: "example/repo"}, rows, "")
+	want := "    \x1b[2mNo docs/designs/README.md — \x1b[0m\x1b[36mpolako setup -apply\x1b[0m\x1b[2m can scaffold it\x1b[0m\n"
+	if got := out.String(); !strings.Contains(got, want) {
+		t.Errorf("note = %q, want %q", got, want)
 	}
 }

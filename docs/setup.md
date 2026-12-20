@@ -11,9 +11,10 @@ polako setup -dir ../my-project
 On a terminal it prints a checklist. Rows sit under Required, Recommended
 and Optional, one line each: `✓` ok, `X` missing and required, `!` missing
 and recommended, ok with a warning, or a check nobody could answer, `-`
-optional and off. A
-row that isn't ok gets its fix on the next line, the command in cyan:
+optional and off. A row that isn't ok gets its fix on the next line, the
+command in cyan. Here it is on a fresh public repo:
 
+<!-- polako:gen setup -->
 ```
 example/my-project
 
@@ -25,62 +26,72 @@ Required
     PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
   ✓ Issues enabled
   ✓ origin/HEAD
-  ✓ Plugin  0.38.1
+  ✓ Plugin  0.54.0
   ✓ Issue templates
   X needs-human label
     gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
-  ...
+  ✓ proposed label
+  ✓ awaiting-answer label
 
 Recommended
   ! .gitignore
     Missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
+  ! CLAUDE.md
+    The polako block is missing or out of date — `polako setup -apply` proposes it through a PR; run `/init` for the rest of CLAUDE.md
   ✓ Sub-issue support
+  ! Build tools
+    Not in the default allowlist — pass -add-tools "Bash(just:*)"
+  ✓ CI workflow
   ! Branch protection
     Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
-  ...
+  ✓ Delete branches on merge
+  ✓ design label
 
 Optional
   - docs/VISION.md
-    Missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
+    Missing docs/VISION.md, docs/designs/README.md — `polako setup -apply` can scaffold them
   - Claims  Off
   - Dependabot  Off
 
 → Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
+<!-- /polako:gen -->
 
 Piped, it prints the same rows as a table, for scripts and diffs. The exit
 code is the same either way:
 
+<!-- polako:gen setup-pipe -->
 ```
 example/my-project
 
 setup
-  check                     status         detail
+  check                     status   detail
   claude                    ok
   gh                        ok
   git                       ok
-  gh repo view              ok             PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
+  gh repo view              ok       PUBLIC — this repository is public, so anyone who can open an issue can queue work for an unattended agent. Pass -label <name> to work only issues a maintainer labelled (see docs/security.md), or -ungated to work every open issue anyway
   Issues enabled            ok
   origin/HEAD               ok
-  .gitignore                missing        Missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
-  CLAUDE.md                 missing        The polako block is missing or out of date — `polako setup -apply` proposes it through a PR; run `/init` for the rest of CLAUDE.md
-  docs/VISION.md            missing        Missing docs/VISION.md, docs/designs/README.md — optional — `polako setup -apply` can scaffold them (advice only)
-  Plugin                    ok             0.38.1
+  .gitignore                missing  Missing /.worktrees/, /PLAN.md, /.polako-scratch/ — `polako setup -apply` proposes it through a PR
+  CLAUDE.md                 missing  The polako block is missing or out of date — `polako setup -apply` proposes it through a PR; run `/init` for the rest of CLAUDE.md
+  docs/VISION.md            missing  Missing docs/VISION.md, docs/designs/README.md — `polako setup -apply` can scaffold them
+  Plugin                    ok       0.54.0
   Sub-issue support         ok
-  Build tools               missing        Not in the default allowlist — pass -add-tools "Bash(just:*)"
+  Build tools               missing  Not in the default allowlist — pass -add-tools "Bash(just:*)"
   Issue templates           ok
-  CI workflow               missing        Advice only — no .github/workflows/*.yml found
-  Branch protection         missing        Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
-  Delete branches on merge  missing        Advice only — turn on "automatically delete head branches" in the repository's settings
-  Claims                    ok             Off
-  Dependabot                ok             Off
-  needs-human               missing        gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
-  proposed                  missing        gh label create proposed --color 1D76DB --description "proposed by polako — a human removes this label to queue it"
-  awaiting-answer           missing        gh label create awaiting-answer --color FBCA04 --description "polako is waiting for an answer on this issue"
-  design                    missing        gh label create design --color C5DEF5 --description "a design request — polako design works it into a plan; polako work only resumes one it started"
+  CI workflow               ok
+  Branch protection         missing  Advice only — main has no branch protection rule; consider one with "Require branches to be up to date"
+  Delete branches on merge  ok
+  Claims                    ok       Off
+  Dependabot                ok       Off
+  needs-human               missing  gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
+  proposed                  ok
+  awaiting-answer           ok
+  design                    ok
 
 Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
+<!-- /polako:gen -->
 
 ## The last line
 
@@ -89,15 +100,23 @@ The last line is the command to run next, picked from the rows above:
 - A required row is `missing`: it names the first one to fix, then says to
   rerun `polako setup`. No `work` line — `work` would refuse.
 - Ready, with open issues: the `polako work … -dry-run` line, carrying
-  `-label` and `-add-tools` when the report used them.
+  `-label` and `-add-tools` when the report used them. A dry run shows
+  which issue a shift would start on and runs nothing; drop `-dry-run` to
+  start one. On a terminal a second line says so.
 - Ready, no open issues, and a doc to plan from — `docs/VISION.md`, a
   `VISION.md` at the root, or a draft under `docs/designs/`, in that order:
   `polako plan -dir … -design <doc> -dry-run`.
 - Ready, no open issues, no doc: both ways to start, `polako design -brief
   "<idea>"` and `polako health`.
 
-If `gh` can't list the issues, it prints the `work` line. After `-apply`,
-the line is printed again if what `-apply` did changed it.
+If `gh` can't list the issues, it prints the `work` line. A command leaves
+out `-dir` when you ran `setup` from that folder, since it would find it
+anyway. With `-apply`, the line comes once, after your answers, because
+they can change it.
+
+With no `-label` given, the gate label is the one carrying setup's marker,
+the same one `polako status` finds. It gets its own row, and the `work`
+line names it: `work` itself never picks a label on its own.
 
 Every row is `ok`, `missing`, or `couldn't tell` — never a guess. A tool
 missing from PATH, a `gh` too old for a field, a repository this `gh` can't
@@ -152,8 +171,9 @@ that doesn't exist is told to check the path.
   filing epics flat instead.
 - Every label polako manages — `needs-human`, `proposed`, `awaiting-answer`,
   and `design`, the one optional among them, since a repo with no design
-  requests loses nothing by lacking it — plus `-label`'s own gate label when one is given and isn't already in that
-  set. A missing one prints the exact `gh label create` command to fix it.
+  requests loses nothing by lacking it — plus the gate label: `-label`'s
+  when one is given, else the one label carrying setup's marker. A missing
+  one prints the exact `gh label create` command to fix it.
   The gate label is also checked against the marker `setup -apply` stamps on
   it (its description): one that exists but predates this feature, or was
   made outside `setup` entirely, reads `exists, not marked as the gate
@@ -227,7 +247,7 @@ that doesn't exist is told to check the path.
 | `-dir` | `.` | Path to the repository's main checkout, used to resolve the repository when `-repo` is not given. |
 | `-repo` | *(whatever `-dir` is a checkout of)* | Repository to check readiness for, `owner/name`. |
 | `-label` | *(none)* | Gate label `polako work -label` would use — checked as one more row, and named in the suggested command at the end of the report. |
-| `-apply` | off | Create the labels the report found missing, asking `[Y/n]` first — see below. |
+| `-apply` | off | Fix what the report found, asking first: missing labels, the switches, and one PR for repo files — see below. |
 | `-yes` | off | With `-apply`, take the default answer for every step without asking. Required when stdin isn't a terminal. |
 | `-policy-labels` | off | Show the `model:`/`effort:` policy labels in the report too, and, with `-apply`, offer to create them — tier aliases only. |
 
@@ -245,46 +265,88 @@ issue or touches anything but labels and, with `-apply`, one branch and PR
 
 ## Creating what's missing: `-apply`
 
-`-apply` walks the rows the report found missing and asks whether to create
-each one, `[Y/n]`, default yes:
+`-apply` asks about each thing the report found, under a Changes heading
+of its own below the report, and does what you say yes to. Here it is run
+from the repo's folder on a public repo, Enter pressed for most answers:
 
+<!-- polako:gen setup-apply -->
 ```
-Create the "needs-human" label? [Y/n]
-  created "needs-human"
+Changes
+  Enter takes the default: the capital letter in [Y/n].
+  → This repo is public: name the label that lets polako work an issue [ready]
+  → Create the "ready" label? [Y/n]
+    ✓ Created "ready"
+  → Create the "design" label? [Y/n]
+    ✓ Created "design"
+  → Will several people run polako here? Yes turns on claims. [y/N]
+  → Let polako look after Dependabot PRs here? [Y/n] y
+    ✓ Turned the Dependabot pass on (the "polako-dependabot" label)
+  → Let GitHub auto-merge green minor and patch bumps? [y/N] y
+    ✓ Turned auto-merge on (the "polako-automerge" label)
+    ! example/my-project doesn't allow auto-merge yet, so bumps still wait for you. Turn on "Allow auto-merge" at https://github.com/example/my-project/settings
+  → Propose the missing .gitignore lines in a PR? [Y/n]
+  → Add the CLAUDE.md polako block to that PR? [Y/n]
+  → Add a starter docs/VISION.md and docs/designs/README.md to that PR? [y/N]
+    ✓ Opened the setup PR for you to merge: https://github.com/example/my-project/pull/1
+
+  Switches are labels on GitHub, not a file, so everyone who runs polako here shares them.
+  See them at https://github.com/example/my-project/labels. Deleting one turns it off.
+
+→ Next: polako work -label ready -dry-run
+  Shows which issue a shift would start on, and runs nothing. Drop -dry-run to start one.
 ```
+<!-- /polako:gen -->
+
+Each question shows its default in capitals, and Enter takes it: `[Y/n]`
+is yes, `[y/N]` is no. Claims, auto-merge and the docs scaffold default
+to no, so `-yes` never turns them on. Each result sits under its question,
+marked the way the report marks its rows.
 
 `-yes` takes the default for every step without asking — the one way to run
-this from a script, since stdin has to be a terminal otherwise. Piped stdin
-without `-yes` refuses before making any call, naming the flag, exit code 2.
+this from a script, since stdin has to be a terminal otherwise. It prints
+the results alone. Piped stdin without `-yes` refuses before making any
+call, naming the flag, exit code 2.
 
-On a public repository with no `-label` given, it asks one more question
-first — what to name the gate label, suggesting `ready` — since the report
-above never checked a label nobody named yet.
+On a public repository with no gate label, the first question is what to
+name it, suggesting `ready`. A repo whose gate label carries setup's
+marker isn't asked: the report already found it. Two labels with the
+marker are named on the repo row; pass `-label` to pick one.
 
 A create that fails says it needs write access to the repository, never the
 raw `gh` error.
 
 A gate label that already exists but isn't marked — `exists, not marked as
-the gate label` above — gets its own question after the create pass: `Mark
-"ready" as the gate label? [Y/n]`. Answering yes runs `gh label edit` to
-stamp the same marker a fresh create gets, so `polako status` can find it
-too. `-apply -yes` on an unmarked gate label makes exactly one `gh label
-edit` call.
+the gate label` in the report — gets its own question: `Mark "ready" as
+the gate label? [Y/n]`. Answering yes runs `gh label edit` to stamp the
+same marker a fresh create gets, so `polako status` can find it too.
+`-apply -yes` on an unmarked gate label makes exactly one `gh label edit`
+call.
+
+### Where your answers go
+
+Not to a file. Each switch — claims, the Dependabot pass, auto-merge — is
+a label on the GitHub repo, with setup's marker in its description, so
+everyone who runs polako there gets the same answer. Once a switch comes
+up, the section ends by linking the repo's labels page. Deleting a label
+turns its switch off. To turn one on, rerun `polako setup -apply`: a
+label made by hand without the marker doesn't count.
 
 ## Proposing repo files: `-apply`
 
-After the labels, `-apply` asks up to three more questions, each `[Y/n]`
+After the switches, `-apply` asks up to three more questions, each `[Y/n]`
 default yes except the last: propose the missing `.gitignore` lines, propose
-the CLAUDE.md block, and — default *no* — also scaffold `docs/VISION.md` and
-`docs/designs/README.md`. `-yes` takes each step's own default, so a plain
-`-apply -yes` run proposes the first two and leaves the scaffold alone;
-scaffolding it needs an explicit `y` on that question.
+the CLAUDE.md block, and — default *no* — also add a starter
+`docs/VISION.md` and `docs/designs/README.md`. `-yes` takes each step's own
+default, so a plain `-apply -yes` run proposes the first two and leaves the
+scaffold alone; scaffolding it needs an explicit `y` on that question.
 
 Whatever's accepted becomes one commit (`chore: set up polako`) on a
 `polako-setup` branch, built in a worktree at `.worktrees/polako-setup`,
 pushed, behind one PR a human merges — never a direct commit to the default
 branch. An open PR from `polako-setup` already: its URL is printed and
-nothing is written. A local or remote branch with no PR yet (a previous run
+nothing is written. A closed one stays closed, since someone declined it:
+setup won't propose the same files again, and reopening it is yours to do.
+A local or remote branch with no PR yet (a previous run
 that died mid-way): built on, never force-pushed. An item already satisfied
 on the freshly-fetched default branch (a previous `polako-setup` PR merged
 it) reports as `ok` rather than being proposed again — this can happen for
@@ -302,7 +364,7 @@ teammate at once and off on a solo repo.
 After the label questions, `-apply` asks one more:
 
 ```
-Will several people run polako here? (turns on claims) [y/N]
+Will several people run polako here? Yes turns on claims. [y/N]
 ```
 
 Default no, so `-apply -yes` never turns claims on. Yes creates the label.
@@ -387,5 +449,6 @@ else is assigned to gets no run. A red major is handled as in manual.
 
 In `auto`, the row also checks the repo allows auto-merge
 (`autoMergeAllowed`). If it doesn't, turn on "Allow auto-merge" in the repo's
-settings; setup never changes it. Until then the pass runs as manual, and
-says so once a shift. To switch either off, `gh label delete` it.
+settings; setup never changes it. A yes to the auto-merge question on such
+a repo says so right under the answer. Until then the pass runs as manual,
+and says so once a shift. To switch either off, `gh label delete` it.

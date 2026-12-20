@@ -33,11 +33,22 @@ func renderSetup(w io.Writer, rpt report, cfg config, rows []setupRow, next stri
 		}
 		printTable(w, rpt, "setup", []string{"check", "status", "detail"}, tableRows, 3)
 	}
-	fmt.Fprintf(w, "\n%s\n", setupNextLine(rpt, next))
+	if next != "" {
+		writeSetupNext(w, rpt, next)
+	}
 }
 
-// setupNextLine is the report's last line. A pipe keeps the bare line; a
-// terminal gets the turn mark and the command in cyan.
+// writeSetupNext prints the report's last line, after a blank one. A pipe
+// keeps the bare line; a terminal gets the turn mark, the command in cyan,
+// and, under a dry run, a dim line saying what it does.
+func writeSetupNext(w io.Writer, rpt report, next string) {
+	fmt.Fprintf(w, "\n%s\n", setupNextLine(rpt, next))
+	if why := setupNextWhy(next); why != "" && rpt.tty {
+		fmt.Fprintln(w, rpt.dim(markIndent+why))
+	}
+}
+
+// setupNextLine is the report's last line itself.
 func setupNextLine(rpt report, next string) string {
 	if !rpt.tty {
 		return next
@@ -92,7 +103,7 @@ func setupChecklistRow(rpt report, r setupRow) []string {
 	case r.status == setupOK && !r.warn && !strings.ContainsAny(detail, " \t"):
 		return []string{first + "  " + rpt.dim(detail)}
 	case r.status == setupOK && !r.warn:
-		return []string{first, markIndent + markIndent + rpt.dim(detail)}
+		return []string{first, markIndent + markIndent + dimNote(rpt, detail)}
 	default:
 		return []string{first, markIndent + markIndent + setupCommands(rpt, detail)}
 	}
@@ -114,11 +125,13 @@ func setupMark(rpt report, r setupRow) string {
 	}
 }
 
-// setupOff is the claims row reading plain off: ok, since a solo repo is
-// ready, but not something it has. An off with a hint or a warning after it
-// is a warn row instead.
+// setupOff is a switch row reading plain off — claims or Dependabot: ok,
+// since a repo is ready without either, but not something it has, so both
+// get the same - . An off with a hint or a warning after it is a warn row
+// instead.
 func setupOff(r setupRow) bool {
-	return r.name == claimsRowName && r.status == setupOK && r.detail == claimsOffDetail
+	return (r.name == claimsRowName || r.name == dependabotRowName) && r.status == setupOK &&
+		r.detail == "off" && !r.warn
 }
 
 // setupCommandWords start a detail that is itself a command to paste.
@@ -147,6 +160,28 @@ func setupCommands(rpt report, s string) string {
 			p = rpt.command(p)
 		}
 		b.WriteString(p)
+	}
+	return b.String()
+}
+
+// dimNote is an ok row's note: dim, since nothing needs doing, but with
+// any backticked command still cyan like every other command here, rather
+// than its backticks left showing. Colour off leaves it alone, the way
+// setupCommands does.
+func dimNote(rpt report, s string) string {
+	parts := strings.Split(s, "`")
+	if !rpt.style.on || len(parts)%2 == 0 {
+		return rpt.dim(s)
+	}
+	var b strings.Builder
+	for i, p := range parts {
+		switch {
+		case p == "":
+		case i%2 == 1:
+			b.WriteString(rpt.command(p))
+		default:
+			b.WriteString(rpt.dim(p))
+		}
 	}
 	return b.String()
 }

@@ -23,7 +23,8 @@ func TestSetupVisionRow(t *testing.T) {
 	}
 
 	// Issue #738: with docs/VISION.md there, the row is ok — the README is
-	// optional, named in the detail — and -apply still offers to add it.
+	// named in the detail, under the Optional heading — and -apply still
+	// offers to add it.
 	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o755); err != nil {
 		t.Fatalf("mkdir docs: %v", err)
 	}
@@ -31,8 +32,8 @@ func TestSetupVisionRow(t *testing.T) {
 		t.Fatalf("writing docs/VISION.md: %v", err)
 	}
 	if r := setupVisionRow(config{dir: dir}); r.status != setupOK || strings.Contains(r.detail, visionMdPath) ||
-		!strings.Contains(r.detail, designsReadmePath) || !strings.Contains(r.detail, "optional") {
-		t.Errorf("row with only docs/VISION.md present = %+v, want ok naming only %s as optional", r, designsReadmePath)
+		!strings.Contains(r.detail, designsReadmePath) {
+		t.Errorf("row with only docs/VISION.md present = %+v, want ok naming only %s", r, designsReadmePath)
 	}
 	if !scaffoldOffered(dir) {
 		t.Errorf("scaffoldOffered = false with docs/designs/README.md missing, want true")

@@ -98,7 +98,7 @@ func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 	if !unmarked && rows[i].detail != claimsOffDetail && rows[i].detail != claimsOffDetail+" — "+claimsOffHint {
 		return rows
 	}
-	if !prompt.confirmDefault("Will several people run polako here? (turns on claims)", false) {
+	if !prompt.askSwitch("Will several people run polako here? Yes turns on claims.", false) {
 		return rows
 	}
 	if !setSwitch(ctx, prompt, cfg, claimsLabel, claimsLabelColor, claimsLabelDescription, unmarked,
@@ -106,7 +106,7 @@ func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 		return rows
 	}
 	rows[i] = setupRow{name: claimsRowName, status: setupOK, detail: "on"}
-	fmt.Fprintf(prompt.out, "  turned claims on — the %q label is the switch; `gh label delete %s` turns it off\n",
-		claimsLabel, claimsLabel)
+	prompt.switched = true
+	prompt.done(fmt.Sprintf("Turned claims on (the %q label)", claimsLabel))
 	return rows
 }

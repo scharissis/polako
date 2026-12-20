@@ -4,10 +4,11 @@ package main
 // polako and what it is missing, one row per check, ending with the one
 // command to run next (setup_next.go). `-apply` is the one thing
 // that writes: it creates the labels the report found missing (issue #415),
-// asking `[Y/n]` per step on a terminal (or `-yes`, for a script), and
-// proposes the repo files it found missing through one PR (issue #416,
-// setup_files.go). Still no issue is ever touched, and no repo setting is
-// changed.
+// asks about the switches, and proposes the repo files it found missing
+// through one PR (issue #416, setup_files.go) — each step a `[Y/n]`
+// question on a terminal (or `-yes`, for a script), in a section of its own
+// under the report (setupPrompt). Still no issue is ever touched, and no
+// repo setting is changed.
 //
 // Every check degrades rather than fails the whole report: a tool missing
 // from PATH, a gh too old for a field, a repository this gh cannot reach —
@@ -24,6 +25,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 type setupOptions struct {
@@ -50,7 +52,8 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 	fs.StringVar(&opt.label, "label", "",
 		"gate label polako work -label would use — checked as one more row, and named in the suggested command")
 	fs.BoolVar(&opt.apply, "apply", false,
-		"create the labels the report found missing, asking [Y/n] first — needs a terminal, or -yes")
+		"fix what the report found, asking first: missing labels, the switches, and one PR for repo files — "+
+			"needs a terminal, or -yes")
 	fs.BoolVar(&opt.yes, "yes", false,
 		"with -apply, take the default answer for every step without asking — required when stdin isn't a terminal")
 	fs.BoolVar(&opt.policyLabels, "policy-labels", false,
@@ -84,6 +87,16 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 	if err != nil {
 		return err
 	}
+	return runSetupChecks(ctx, cfg, opt, in, out, rpt)
+}
+
+// runSetupChecks is runSetup past its flags: the report, then, with
+// -apply, its Changes section, then the one line saying what to run next.
+// With -apply that line waits for the answers, since they change it (a
+// gate label just named, a row just fixed), and comes once, at the very
+// end: printed before the questions too, it came twice, and the first copy
+// could name a command the answers made wrong.
+func runSetupChecks(ctx context.Context, cfg config, opt setupOptions, in io.Reader, out io.Writer, rpt report) error {
 	cfg, rows, defs := readSetup(ctx, cfg, opt.policyLabels)
 	// After Ctrl+C every check still to run fails on the cancelled context,
 	// and a report of those rows would read as a repo missing half its
@@ -91,43 +104,57 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	next := setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg))
-	renderSetup(out, rpt, cfg, rows, next)
-	if opt.apply {
-		// One prompt for both write passes below — see setupPrompt's own
-		// doc comment for why a second Scanner over the same in would
-		// silently drop whatever the first had already read ahead.
-		prompt := newSetupPrompt(in, out, opt.yes)
-		var gateLabel string
-		rows, gateLabel = applySetup(ctx, prompt, cfg, rows, defs)
-		if gateLabel != "" {
-			cfg.label = gateLabel
-		}
-		if ctx.Err() != nil {
-			return ctx.Err() // a step cut short isn't a failed check
-		}
-		rows = applyClaims(ctx, prompt, cfg, rows)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		rows = applyDependabot(ctx, prompt, cfg, rows)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		rows = applySetupFiles(ctx, prompt, cfg, rows)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		// The line renderSetup printed came before -apply fixed rows or
-		// chose a gate label; say it again only when that changed it.
-		if after := setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg)); after != next {
-			fmt.Fprintf(out, "\n%s\n", setupNextLine(rpt, after))
-		}
+	if !opt.apply {
+		renderSetup(out, rpt, cfg, rows, setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg)))
+		return setupVerdict(rows)
 	}
+	renderSetup(out, rpt, cfg, rows, "")
+	// One prompt for every write pass below — see setupPrompt's own doc
+	// comment for why a second Scanner over the same in would silently drop
+	// whatever the first had already read ahead.
+	prompt := newSetupPrompt(in, out, opt.yes)
+	prompt.rpt = rpt
+	var gateLabel string
+	rows, gateLabel = applySetup(ctx, prompt, cfg, rows, defs)
+	if gateLabel != "" {
+		cfg.label = gateLabel
+	}
+	if ctx.Err() != nil {
+		return ctx.Err() // a step cut short isn't a failed check
+	}
+	rows = applyClaims(ctx, prompt, cfg, rows)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	rows = applyDependabot(ctx, prompt, cfg, rows)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	rows = applySetupFiles(ctx, prompt, cfg, rows)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	prompt.switchesNote(setupLabelsURL(cfg))
+	writeSetupNext(out, rpt, setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg)))
+	return setupVerdict(rows)
+}
+
+// setupVerdict is the exit code the rows earn: errSetupNotReady when a
+// required one is missing.
+func setupVerdict(rows []setupRow) error {
 	if setupFailed(rows) {
 		return errSetupNotReady
 	}
 	return nil
+}
+
+// setupLabelsURL is the repo's labels page, where its switches can be seen
+// and deleted, or "" when gh didn't say where the repo lives.
+func setupLabelsURL(cfg config) string {
+	if cfg.repoURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(cfg.repoURL, "/") + "/labels"
 }
 
 // errSetupNotReady marks a report that found a required row missing, so
@@ -216,12 +243,13 @@ func setupFailed(rows []setupRow) bool {
 // issue #418 added (build tools, issue templates, CI workflow, branch
 // protection, delete-branch-on-merge), and the labels, the last two of which
 // need gh and the repository resolved. It hands back cfg too,
-// with cfg.repo/cfg.ghRepo filled in when -repo was not given — the caller's
-// own copy stops at whatever setupConfig resolved, and renderSetup's header
-// needs the name this function discovered, not that earlier, possibly-empty
-// one. It also hands back the label defs it checked, so -apply (applySetup)
-// works from the exact same list this read pass did rather than building its
-// own second copy — two independent calls to setupLabelDefs would have to
+// with cfg.repo/cfg.ghRepo filled in when -repo was not given, and
+// cfg.label when no -label was but a label carries the gate marker — the
+// caller's own copy stops at whatever setupConfig resolved, and
+// renderSetup's header and the last line need what this function
+// discovered, not that earlier, possibly-empty copy. It also hands back
+// the label defs it checked, so -apply (applySetup) works from the exact
+// same list this read pass did rather than building its own second copy — two independent calls to setupLabelDefs would have to
 // stay byte-for-byte in sync for applySetup's rows/defs correlation to hold.
 func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []setupRow, []labelDef) {
 	claudeOK := onPath(cfg.claudeBin)
@@ -265,13 +293,25 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 			repoGap = "the repository could not be read"
 		} else {
 			cfg.repo, cfg.ghRepo = result.view.NameWithOwner, result.view.NameWithOwner
-			cfg.visibility = result.view.Visibility
+			cfg.visibility, cfg.repoURL = result.view.Visibility, result.view.URL
 			if result.issuesKnown {
 				// The full field set answered, viewerPermission included; an
 				// empty one is GitHub saying no access, not an old gh.
 				permission = &result.view.ViewerPermission
 			}
-			rows = append(rows, setupRepoOKRow(result.view, cfg.label), setupIssuesEnabledRow(result))
+			// No -label: the gate label is the one carrying setup's own
+			// marker, the way status finds it, so a repo set up once isn't
+			// told it has no gate label every time after. Unlike status, this
+			// scopes nothing — it names the label in the rows and the last
+			// line, since `work` still never scopes itself.
+			var marked []string
+			if cfg.label == "" {
+				marked, _ = markedGateLabels(ctx, cfg)
+				if len(marked) == 1 {
+					cfg.label = marked[0]
+				}
+			}
+			rows = append(rows, setupRepoOKRow(result.view, cfg.label, marked), setupIssuesEnabledRow(result))
 		}
 	}
 
@@ -348,12 +388,14 @@ func pathRow(name, bin string, ok bool) setupRow {
 }
 
 // setupRepoView is the pair every other verb's own repo-view read already
-// asks for (see repoView in main.go, tidyConfig, statusConfig), plus
-// hasIssuesEnabled — asked for here alone, since a gh too old for it must not
-// take that pair down with it. See readSetupRepoView.
+// asks for (see repoView in main.go, tidyConfig, statusConfig), plus url,
+// for the labels page the -apply section links to, and hasIssuesEnabled —
+// asked for here alone, since a gh too old for it must not take the rest
+// down with it. See readSetupRepoView.
 type setupRepoView struct {
 	NameWithOwner    string `json:"nameWithOwner"`
 	Visibility       string `json:"visibility"`
+	URL              string `json:"url"`
 	HasIssuesEnabled *bool  `json:"hasIssuesEnabled"`
 	// ViewerPermission is asked for beside hasIssuesEnabled, for the claims
 	// rows (setupClaimsRows); the fallback read lacks it, and the rows then
@@ -374,11 +416,11 @@ type setupRepoViewResult struct {
 // rejects the whole call before it asks GitHub anything — the same shape
 // listOpenIssues falls back through on an old gh's sub-issue fields.
 func readSetupRepoView(ctx context.Context, cfg config) (setupRepoViewResult, error) {
-	out, err := gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility,hasIssuesEnabled,viewerPermission")
+	out, err := gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility,url,hasIssuesEnabled,viewerPermission")
 	issuesKnown := true
 	if unknownJSONField(err) {
 		issuesKnown = false
-		out, err = gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility")
+		out, err = gh(ctx, cfg, "repo", "view", "--json", "nameWithOwner,visibility,url")
 	}
 	if err != nil {
 		return setupRepoViewResult{}, err
@@ -394,12 +436,20 @@ func readSetupRepoView(ctx context.Context, cfg config) (setupRepoViewResult, er
 // visibility, plus queueGate's own verdict — called rather than
 // re-implemented, so this note can never drift from what a real `polako
 // work` run would actually refuse on. Said here as advice: this report
-// never refuses anything itself.
-func setupRepoOKRow(view setupRepoView, label string) setupRow {
+// never refuses anything itself. marked is every label carrying the
+// gate-label marker, read when no -label was given; more than one is why
+// label is still empty.
+func setupRepoOKRow(view setupRepoView, label string, marked []string) setupRow {
 	detail := view.Visibility
 	err := queueGate(view.Visibility, label, false, "")
-	if err != nil {
+	switch {
+	case err != nil && len(marked) > 1:
+		detail += fmt.Sprintf(" — more than one label is marked as the gate label (%s), "+
+			"so pass -label to pick one", strings.Join(marked, ", "))
+	case err != nil:
 		detail += " — " + err.Error()
+	case label != "":
+		detail += " — gated by the " + label + " label"
 	}
 	return setupRow{name: "gh repo view", status: setupOK, detail: detail, warn: err != nil}
 }
@@ -506,11 +556,12 @@ func setupSubIssueRow(ctx context.Context, cfg config, repoGap string) setupRow 
 // renderSetup and the checklist live in setup_render.go.
 
 // suggestedWorkLine is the report's last line on a ready repo with open
-// issues (see setupNextStep): the `polako work` invocation, -label included whenever
-// one was named and -add-tools included whenever the build-tools row found
-// something uncovered, so the suggestion matches what was actually checked.
+// issues (see setupNextStep): the `polako work` invocation, -label included
+// whenever one was named or found and -add-tools included whenever the
+// build-tools row found something uncovered, so the suggestion matches what
+// was actually checked.
 func suggestedWorkLine(cfg config) string {
-	cmd := fmt.Sprintf("polako work -dir %s", cfg.dir)
+	cmd := "polako work" + setupDirFlag(cfg.dir)
 	if cfg.label != "" {
 		cmd += " -label " + cfg.label
 	}

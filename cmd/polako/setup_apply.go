@@ -161,25 +161,130 @@ func setupLabelRows(ctx context.Context, cfg config, repoGap string, defs []labe
 // over in across every question this run asks — two Scanners over the same
 // reader would each buffer independently, and the second would silently
 // drop whatever the first had already read ahead.
+//
+// confirmDefault is the plain question unpark shares. setup's own questions
+// and their results go through ask, askName and the result methods below,
+// which lay them out as one more section under the report — a heading, the
+// question behind the → mark, each result marked under it — so the answers
+// read like the checklist above them rather than a dump of lines.
 type setupPrompt struct {
 	scan *bufio.Scanner
 	out  io.Writer
 	yes  bool
+	// rpt styles setup's section; the zero value, unpark's, is plain.
+	rpt report
+	// begun is whether the section heading is out. It goes before the first
+	// question or result, so an -apply with nothing to do prints nothing.
+	begun bool
+	// switched is whether a switch question was asked or a switch changed:
+	// the cue for the note on where switches live (switchesNote).
+	switched bool
 }
 
 func newSetupPrompt(in io.Reader, out io.Writer, yes bool) *setupPrompt {
 	return &setupPrompt{scan: bufio.NewScanner(in), out: out, yes: yes}
 }
 
-// confirm asks "step [Y/n] ", default yes on an empty line — confirmDefault
-// with defaultYes true. Every step but the scaffold prompt (setup_files.go)
-// defaults to yes.
-func (p *setupPrompt) confirm(step string) bool {
-	return p.confirmDefault(step, true)
+// setupChangesHeading heads -apply's section, the way Required and the rest
+// head the report's.
+const setupChangesHeading = "Changes"
+
+// setupDefaultHint explains the one convention every question relies on.
+// The capital differs on purpose: a question whose yes turns on something a
+// solo repo shouldn't get by accident (claims, auto-merge, the scaffold)
+// defaults to no, so -yes never says yes to it.
+const setupDefaultHint = "Enter takes the default: the capital letter in [Y/n]."
+
+// begin prints the section heading once, and, when questions are coming,
+// the hint on what Enter does.
+func (p *setupPrompt) begin() {
+	if p.begun {
+		return
+	}
+	p.begun = true
+	fmt.Fprintf(p.out, "\n%s\n", p.rpt.bold(setupChangesHeading))
+	if !p.yes {
+		fmt.Fprintln(p.out, p.rpt.dim(markIndent+setupDefaultHint))
+	}
 }
 
-// confirmDefault is confirm generalized to a caller-chosen default. -yes
-// means "take the default answer for every step without asking" — not
+// ask is setup's yes/no question: confirmDefault inside the section, behind
+// the → mark, since the next move is the operator's.
+func (p *setupPrompt) ask(step string, defaultYes bool) bool {
+	if p.yes {
+		return defaultYes
+	}
+	p.begin()
+	return p.confirmDefault(markIndent+p.marked("\x1b[36m", markTurn, step), defaultYes)
+}
+
+// askSwitch is ask for a switch's question, which earns the closing note on
+// where the answer is kept.
+func (p *setupPrompt) askSwitch(step string, defaultYes bool) bool {
+	if !p.yes {
+		p.switched = true
+	}
+	return p.ask(step, defaultYes)
+}
+
+// askName is name inside the section.
+func (p *setupPrompt) askName(question, suggestion string) string {
+	if p.yes {
+		return suggestion
+	}
+	p.begin()
+	return p.name(markIndent+p.marked("\x1b[36m", markTurn, question), suggestion)
+}
+
+// done, warn and fail print one result of the step just asked, marked the
+// way the report marks its rows. Indented under the question when there was
+// one; under -yes there wasn't, so a result lines up with the heading's rows.
+func (p *setupPrompt) done(s string) { p.result("\x1b[32m", markSuccess, s) }
+func (p *setupPrompt) warn(s string) { p.result("\x1b[33m", markWarning, s) }
+func (p *setupPrompt) fail(s string) { p.result("\x1b[31m", markError, s) }
+
+func (p *setupPrompt) result(code, mark, s string) {
+	p.begin()
+	indent := markIndent
+	if !p.yes {
+		indent += markIndent
+	}
+	fmt.Fprintln(p.out, indent+p.marked(code, mark, setupCommands(p.rpt, capitalFirst(s))))
+}
+
+// marked is s behind a coloured mark on a terminal, and s alone in a pipe —
+// report.mark's rule, with the colour the mark carries everywhere else.
+func (p *setupPrompt) marked(code, mark, s string) string {
+	if !p.rpt.tty {
+		return s
+	}
+	return p.rpt.style.wrap(code, mark) + " " + s
+}
+
+// switchesNote closes the section once a switch came up: where the answer
+// went, since nothing on screen says, and how to undo it. Not a file: every
+// switch is a marked label on the repo, so it holds for every teammate and
+// machine at once. labelsURL is the repo's labels page, or "" when gh didn't
+// say where the repo lives.
+func (p *setupPrompt) switchesNote(labelsURL string) {
+	if !p.switched {
+		return
+	}
+	where := "`gh label list` shows them"
+	if labelsURL != "" {
+		where = "See them at " + labelsURL
+	}
+	fmt.Fprintln(p.out)
+	for _, line := range []string{
+		"Switches are labels on GitHub, not a file, so everyone who runs polako here shares them.",
+		where + ". Deleting one turns it off.",
+	} {
+		fmt.Fprintln(p.out, p.rpt.dim(markIndent+line))
+	}
+}
+
+// confirmDefault asks "step [Y/n] " or "step [y/N] " and reads one line.
+// -yes means "take the default answer for every step without asking" — not
 // "answer yes to everything" — so a defaultYes-false step (the scaffold
 // prompt) has to decline under -yes, the same as an operator hitting enter
 // on it would. An EOF is not the same as an empty line either way: it means
@@ -187,8 +292,8 @@ func (p *setupPrompt) confirm(step string) bool {
 // died mid-run — so it declines rather than accepting the default, and every
 // later confirmDefault() in the same run declines too, since bufio.Scanner
 // keeps returning false once its reader is exhausted. -apply's own preflight
-// above already refused a non-terminal stdin without -yes, so this path is
-// never reached by -yes itself; only a live terminal reaches it.
+// already refused a non-terminal stdin without -yes, so this path is never
+// reached by -yes itself; only a live terminal reaches it.
 func (p *setupPrompt) confirmDefault(step string, defaultYes bool) bool {
 	if p.yes {
 		return defaultYes
@@ -227,13 +332,12 @@ func (p *setupPrompt) name(question, suggestion string) string {
 
 // applySetup is -apply's write pass: create every row readSetup found
 // missing, asking first unless prompt.yes says to skip asking. A public
-// repository with no -label named gets one more question before that loop —
-// what to call the gate label, defaulting to "ready" — since the report
-// above never checked a label nobody named yet; the answer is appended to
-// both defs and rows together, so the trailing len(defs) rows of rows keep
-// lining up positionally with defs one-for-one (matching by name instead
-// could collide with an unrelated row that happens to share the label's
-// name).
+// repository with no gate label — none named, and none carrying the marker
+// readSetup looks for — gets one more question before that loop: what to
+// call the gate label, defaulting to "ready". Its row is appended after
+// the loop's: the trailing len(defs) rows of rows line up positionally with
+// defs one-for-one (matching by name instead could collide with an
+// unrelated row that happens to share the label's name).
 //
 // prompt is built once by the caller (runSetup) and shared with
 // applySetupFiles — see setupPrompt's own doc comment for why two Scanners
@@ -242,73 +346,86 @@ func (p *setupPrompt) name(question, suggestion string) string {
 // Mutates and returns rows so the caller's setupFailed check reflects what
 // this pass actually created, without a second full read pass. gateLabel is
 // the name chosen by the public-repo prompt below, or "" if that branch
-// never ran — the caller's last line was printed before this ran and so
-// cannot have named a label nobody had chosen yet; this is how it finds out
-// what to add.
+// never ran — how the caller's last line learns which -label to name.
 func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []setupRow, defs []labelDef) ([]setupRow, string) {
 	var gateLabel string
+	start := len(rows) - len(defs)
 	// queueGate rather than a hand-rolled visibility check, the same reason
 	// setup.go's setupRepoOKRow calls it instead of reimplementing it: this
-	// note can never drift from what a real `polako work` run would refuse
-	// on. cfg.label is always "" here (the branch below only widens it), so
-	// this is exactly "public, no gate label, not -ungated".
+	// question can never drift from what a real `polako work` run would
+	// refuse on. With cfg.label empty, this is exactly "public, no gate
+	// label, not -ungated". Its label is created right after it's named,
+	// before the loop below, so the two questions about it sit together.
 	if cfg.label == "" && queueGate(cfg.visibility, cfg.label, false, "") != nil {
-		gateLabel = prompt.name("This repository is public and has no gate label — name one to create", "ready")
+		gateLabel = prompt.askName("This repo is public: name the label that lets polako work an issue", "ready")
 		def := labelDef{name: gateLabel, color: "ededed", description: gateLabelDescription, required: true, isGateLabel: true}
-		defs = append(defs, def)
-		rows = append(rows, checkLabelDef(ctx, cfg, "", def))
+		row := checkLabelDef(ctx, cfg, "", def)
+		if row.status == setupOK && !row.warn {
+			prompt.done(fmt.Sprintf("%q is already the gate label", gateLabel))
+		}
+		row, ok := applyLabelDef(ctx, prompt, cfg, def, row)
+		rows = append(rows, row)
+		if !ok {
+			return rows, gateLabel
+		}
 	}
-	// One pass: the two cases below are mutually exclusive per def — missing
-	// (needs creating) and existing-but-unmarked (needs marking) can never
-	// both be true of the same row — so there is nothing a second traversal
-	// over the same defs/rows index space would find that this one does not.
-	start := len(rows) - len(defs)
 	for i, def := range defs {
-		ri := start + i
-		switch {
-		case def.isGateLabel && nameTakenDetail(def.name) != "":
-			continue
-		case rows[ri].status == setupMissing:
-			if !prompt.confirm(fmt.Sprintf("Create the %q label?", def.name)) {
-				continue
-			}
-			if err := ensureLabel(ctx, cfg, def.name, def.color, def.description); err != nil {
-				if ctx.Err() != nil {
-					return rows, gateLabel // Ctrl+C, not a missing permission: runSetup says so
-				}
-				if isAlreadyExistsError(err) {
-					// Someone else created it between the read pass and here —
-					// a concurrent operator, or (with -policy-labels) an -label
-					// that collided with a name dedupeLabelDefs let through
-					// under a different required flag. Either way the label
-					// exists now, which is what this step wanted.
-					rows[ri] = setupRow{name: def.name, status: setupOK, required: def.required}
-					fmt.Fprintf(prompt.out, "  %q already exists\n", def.name)
-					continue
-				}
-				// Named rather than relayed: the likeliest cause by far is a
-				// token without push access, and raw gh stderr for that is a
-				// wall of JSON an operator has to decode to reach the same
-				// conclusion.
-				fmt.Fprintf(prompt.out, "  could not create %q — needs write access to %s\n", def.name, cfg.repo)
-				continue
-			}
-			rows[ri] = setupRow{name: def.name, status: setupOK, required: def.required}
-			fmt.Fprintf(prompt.out, "  created %q\n", def.name)
-		case def.isGateLabel && rows[ri].detail == unmarkedGateLabelDetail:
-			if !prompt.confirm(fmt.Sprintf("Mark %q as the gate label?", def.name)) {
-				continue
-			}
-			if err := ensureLabelMarked(ctx, cfg, def.name); err != nil {
-				if ctx.Err() != nil {
-					return rows, gateLabel
-				}
-				fmt.Fprintf(prompt.out, "  could not mark %q — needs write access to %s\n", def.name, cfg.repo)
-				continue
-			}
-			rows[ri] = setupRow{name: def.name, status: setupOK, required: def.required}
-			fmt.Fprintf(prompt.out, "  marked %q as the gate label\n", def.name)
+		var ok bool
+		if rows[start+i], ok = applyLabelDef(ctx, prompt, cfg, def, rows[start+i]); !ok {
+			return rows, gateLabel
 		}
 	}
 	return rows, gateLabel
+}
+
+// applyLabelDef creates one missing label, or marks an unmarked gate label,
+// after asking, and returns its row as it now stands. The two cases are
+// mutually exclusive per def — missing (needs creating) and existing but
+// unmarked (needs marking) can never both be true of the same row. ok is
+// false only after Ctrl+C, which isn't a missing permission: runSetup says
+// so, and nothing more is asked.
+func applyLabelDef(ctx context.Context, prompt *setupPrompt, cfg config, def labelDef, row setupRow) (setupRow, bool) {
+	switch {
+	case def.isGateLabel && nameTakenDetail(def.name) != "":
+	case row.status == setupMissing:
+		if !prompt.ask(fmt.Sprintf("Create the %q label?", def.name), true) {
+			return row, true
+		}
+		if err := ensureLabel(ctx, cfg, def.name, def.color, def.description); err != nil {
+			if ctx.Err() != nil {
+				return row, false
+			}
+			if isAlreadyExistsError(err) {
+				// Someone else created it between the read pass and here —
+				// a concurrent operator, or (with -policy-labels) an -label
+				// that collided with a name dedupeLabelDefs let through
+				// under a different required flag. Either way the label
+				// exists now, which is what this step wanted.
+				prompt.done(fmt.Sprintf("%q already exists", def.name))
+				return setupRow{name: def.name, status: setupOK, required: def.required}, true
+			}
+			// Named rather than relayed: the likeliest cause by far is a
+			// token without push access, and raw gh stderr for that is a
+			// wall of JSON an operator has to decode to reach the same
+			// conclusion.
+			prompt.fail(fmt.Sprintf("Could not create %q — needs write access to %s", def.name, cfg.repo))
+			return row, true
+		}
+		prompt.done(fmt.Sprintf("Created %q", def.name))
+		return setupRow{name: def.name, status: setupOK, required: def.required}, true
+	case def.isGateLabel && row.detail == unmarkedGateLabelDetail:
+		if !prompt.ask(fmt.Sprintf("Mark %q as the gate label?", def.name), true) {
+			return row, true
+		}
+		if err := ensureLabelMarked(ctx, cfg, def.name); err != nil {
+			if ctx.Err() != nil {
+				return row, false
+			}
+			prompt.fail(fmt.Sprintf("Could not mark %q — needs write access to %s", def.name, cfg.repo))
+			return row, true
+		}
+		prompt.done(fmt.Sprintf("Marked %q as the gate label", def.name))
+		return setupRow{name: def.name, status: setupOK, required: def.required}, true
+	}
+	return row, true
 }

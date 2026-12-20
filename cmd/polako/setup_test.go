@@ -24,13 +24,13 @@ import (
 // it.
 func TestSetupRepoOKRowNotesTheQueueGate(t *testing.T) {
 	t.Parallel()
-	row := setupRepoOKRow(setupRepoView{Visibility: "PUBLIC"}, "")
+	row := setupRepoOKRow(setupRepoView{Visibility: "PUBLIC"}, "", nil)
 	gateErr := queueGate("PUBLIC", "", false, "")
 	if !strings.Contains(row.detail, gateErr.Error()) {
 		t.Errorf("detail = %q, want it to contain queueGate's own message %q", row.detail, gateErr.Error())
 	}
 
-	labelled := setupRepoOKRow(setupRepoView{Visibility: "PUBLIC"}, "ready")
+	labelled := setupRepoOKRow(setupRepoView{Visibility: "PUBLIC"}, "ready", nil)
 	if strings.Contains(labelled.detail, "pass -label") {
 		t.Errorf("detail = %q, a -label already given should not repeat queueGate's advice", labelled.detail)
 	}

@@ -102,9 +102,15 @@ func TestSetupNextStepWithNothingNamesDesignAndHealth(t *testing.T) {
 
 func TestSetupRerunLineKeepsRepoAndLabel(t *testing.T) {
 	t.Parallel()
-	got := setupRerunLine(setupOptions{repo: "example/repo", policyLabels: true}, config{dir: "/x", label: "ready"})
+	got := setupRerunLine(setupOptions{repo: "example/repo", label: "ready", policyLabels: true},
+		config{dir: "/x", label: "ready"})
 	if want := "polako setup -dir /x -repo example/repo -label ready -policy-labels"; got != want {
 		t.Errorf("setupRerunLine = %q, want %q", got, want)
+	}
+	// A gate label setup found by its marker is found again on the rerun,
+	// so the line doesn't spell it out.
+	if got := setupRerunLine(setupOptions{}, config{dir: "/x", label: "ready"}); got != "polako setup -dir /x" {
+		t.Errorf("setupRerunLine with a found label = %q, want no -label", got)
 	}
 }
 

@@ -53,6 +53,9 @@ var docsGenerators = map[string]func(t *testing.T) string{
 	},
 	"update":       func(t *testing.T) string { return updateSample(t, false) },
 	"update-check": func(t *testing.T) string { return updateSample(t, true) },
+	"setup":        func(t *testing.T) string { return setupSample(report{tty: true}) },
+	"setup-pipe":   func(t *testing.T) string { return setupSample(report{}) },
+	"setup-apply":  setupApplySample,
 }
 
 // updateSample is `polako update` on updateFixture, as a pipe prints it.
