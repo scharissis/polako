@@ -1240,6 +1240,7 @@ func TestReviewGateProbesEdges(t *testing.T) {
 		"go -C <skill-dir> run ./edges -repo <worktree> -base <base>",
 		"each `survived` line into `## Review` as \"pending\"",
 		"which `## Verification` lists",
+		"both sides give the same result",
 		"`Edge probe: skipped — <why>`, never a block",
 	} {
 		if !strings.Contains(flat, want) {

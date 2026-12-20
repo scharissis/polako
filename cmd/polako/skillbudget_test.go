@@ -18,7 +18,7 @@ import (
 // 3%, rounded up to the next hundred. Words are strings.Fields over the whole
 // file, frontmatter included — the same count `wc -w` gives.
 var skillWordBudget = map[string]int{
-	"implement-issue": 12100, // +100 for the edge probe step (issue #1009)
+	"implement-issue": 12200, // +200 for the edge probe step (issue #1009)
 	"design-plan":     5100,
 	"review-health":   4400,
 	"plan-backlog":    3300,
