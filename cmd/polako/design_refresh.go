@@ -178,22 +178,7 @@ func findRefreshIssue(ctx context.Context, cfg config, doc string) (int, error) 
 // fileRefreshIssue files the request and returns its number. Never proposed,
 // for the reason fileDesignIssue gives; claimed when claims are on.
 func fileRefreshIssue(ctx context.Context, cfg config, d planDocStatus) (int, error) {
-	args := []string{"issue", "create", "--title", refreshTitle(d.path),
-		"--body", refreshIssueBody(d), "--label", designLabel}
-	if cfg.claims && cfg.claimsViewer != "" {
-		args = append(args, "--assignee", "@me", "--label", claimsLabel)
-	}
-	raw, err := gh(ctx, cfg, args...)
-	if err != nil {
-		l := labelByName(designLabel)
-		if cerr := ensureLabel(ctx, cfg, l.name, l.color, l.description); cerr == nil {
-			raw, err = gh(ctx, cfg, args...)
-		}
-	}
-	if err != nil {
-		return 0, err
-	}
-	return issueNumberFromCreateOutput(raw)
+	return fileDesignLabelledIssue(ctx, cfg, refreshTitle(d.path), refreshIssueBody(d))
 }
 
 // refreshRequest is designPreflight's -refresh step: sync the mirror, check
