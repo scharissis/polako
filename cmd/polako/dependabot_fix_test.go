@@ -320,21 +320,35 @@ func TestDependabotGiveUpLeavesAClaimedPR(t *testing.T) {
 }
 
 // A PR its fix run pushed to is freshened with update-branch when it falls
-// behind, never with a rebase ask Dependabot would refuse.
+// behind, never with a rebase ask Dependabot would refuse or that would drop
+// the fix. A fix note alone counts: an amended fix keeps Dependabot's name.
 func TestDependabotFixedPRIsFreshenedByUpdateBranch(t *testing.T) {
 	t.Parallel()
-	captureLog(t)
-	pr := greenDependabotPR()
-	pr.PushedBy, pr.MergeState = fakeViewerLogin, "BEHIND"
-	cfg, _, calls, _ := fixDrain(t, "stream", pr)
-	if err := drain(context.Background(), cfg); err != nil {
-		t.Fatalf("drain: %v", err)
-	}
-	if got := ghCalls(t, calls, "api -X PUT repos/{owner}/{repo}/pulls/20/update-branch -f expected_head_sha=aaa"); got != 1 {
-		t.Errorf("update-branch calls = %d, want 1", got)
-	}
-	if got := ghCalls(t, calls, "pr comment 20 --body "+dependabotRebase); got != 0 {
-		t.Errorf("asked Dependabot to rebase a branch it no longer manages")
+	for _, c := range []struct {
+		name     string
+		pushedBy string
+		note     bool
+	}{
+		{"pushed by polako", fakeViewerLogin, false},
+		{"fix note only", "", true},
+	} {
+		captureLog(t)
+		pr := greenDependabotPR()
+		pr.PushedBy, pr.MergeState = c.pushedBy, "BEHIND"
+		if c.note {
+			pr.Comments = []fakeComment{{Author: fakeViewerLogin, Body: "ran\n\n<!-- " + fixNotePrefix + "aaa -->",
+				CreatedAt: "2026-12-02T00:00:00Z"}}
+		}
+		cfg, _, calls, _ := fixDrain(t, "stream", pr)
+		if err := drain(context.Background(), cfg); err != nil {
+			t.Fatalf("%s: drain: %v", c.name, err)
+		}
+		if got := ghCalls(t, calls, "api -X PUT repos/{owner}/{repo}/pulls/20/update-branch -f expected_head_sha=aaa"); got != 1 {
+			t.Errorf("%s: update-branch calls = %d, want 1", c.name, got)
+		}
+		if got := ghCalls(t, calls, "pr comment 20 --body "+dependabotRebase); got != 0 {
+			t.Errorf("%s: asked Dependabot to rebase a branch it no longer manages", c.name)
+		}
 	}
 }
 

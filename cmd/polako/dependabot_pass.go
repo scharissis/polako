@@ -86,7 +86,9 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[s
 		return nil, ignoreMajor(ctx, cfg, pr.number, v)
 	}
 	w := &dependabotWatch{pr: pr, v: v, prev: v.head, method: method}
-	if method != "" && v.foreign {
+	// A fix note counts too: a fix that kept Dependabot as author would
+	// still be lost to a rebase.
+	if method != "" && (v.foreign || len(v.fixed) > 0) {
 		// Dependabot won't rebase a branch its fix run pushed to, and
 		// `@dependabot recreate` would drop the fix: GitHub freshens it.
 		// A failed update leaves the head's own checks to read.
