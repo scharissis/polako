@@ -169,6 +169,30 @@ func TestDependabotFixRunsRespectTheSessionBudget(t *testing.T) {
 	}
 }
 
+// A fix-run note that didn't post still holds the shift to one run: still
+// red after it, the PR gets the give-up, not a second run.
+func TestDependabotFixNoteFailureSendsNoSecondRun(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	pr := redMinorPR()
+	// Asked already, so the note is the pass's first comment.
+	pr.Comments = []fakeComment{{Author: fakeViewerLogin, Body: dependabotRebase, CreatedAt: "2026-12-02T00:00:00Z"}}
+	st := autoDependabotRepo(pr, true)
+	st.FailWith = map[string]*fakeFailure{"pr comment": {Times: 1, Stderr: "HTTP 502"}}
+	cfg, path := drainConfig(t, "fixcired", st)
+	cfg.dependabot = true
+	args := watchClaudeArgs(t, &cfg)
+	if err := newShift(cfg).dependabotPass(context.Background()); err != nil {
+		t.Fatalf("dependabotPass: %v", err)
+	}
+	if got := fixRuns(args()); got != 1 {
+		t.Errorf("fix runs = %d, want 1", got)
+	}
+	if got := countComments(t, path, dependabotIgnore(bumpMinor)); got != 1 {
+		t.Errorf("minor ignores = %d, want 1", got)
+	}
+}
+
 // Manual mode and a red major never get a run.
 func TestDependabotFixOnlyForAutoMinorOrPatch(t *testing.T) {
 	t.Parallel()

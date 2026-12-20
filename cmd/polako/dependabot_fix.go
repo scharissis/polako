@@ -76,7 +76,7 @@ func dependabotFixPrompt(n int, branch string, failing []string) string {
 // only ever Ctrl+C.
 func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 	cfg, n, v := s.cfg, w.pr.number, w.v
-	if len(v.fixed) > 0 {
+	if len(v.fixed) > 0 || w.fixRan {
 		return giveUpFix(ctx, cfg, w.pr, v)
 	}
 	if v.head == "" {
@@ -110,6 +110,7 @@ func (s *shift) fixDependabot(ctx context.Context, w *dependabotWatch) error {
 		cfg.narrate(sevWarning, "Dependabot PR #%d: the fix run couldn't sign in — the next shift tries again. %v", n, authAdvice(err))
 		return nil
 	}
+	w.fixRan = true
 	// Written after the run, not before: a supervisor killed mid-run leaves
 	// no note, and the next shift sends the run again rather than giving up
 	// on one that never finished.

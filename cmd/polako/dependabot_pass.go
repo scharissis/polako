@@ -52,6 +52,9 @@ type dependabotWatch struct {
 	done      bool
 	// method is auto mode's merge flag, "" in manual (dependabotAutoOn).
 	method string
+	// fixRan is this shift having sent the PR its fix run. The note on
+	// GitHub is the record across shifts; this covers one that didn't post.
+	fixRan bool
 }
 
 // askDependabot reads one PR and asks for a rebase unless this head has one.
