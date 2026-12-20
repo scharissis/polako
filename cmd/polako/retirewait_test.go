@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -107,6 +108,30 @@ func TestRetireFilesNothingWhenThePRReadFails(t *testing.T) {
 		t.Errorf("retireFinishedDocs = %v, %v, want nothing filed", got, err)
 	}
 	if want := "Could not list open PRs to check none changes a finished design"; !strings.Contains(buf.String(), want) {
+		t.Errorf("log is missing %q:\n%s", want, buf.String())
+	}
+}
+
+// Past the cap the sweep checks the newest open PRs, warns, and still files:
+// a busy repo mustn't stop retiring for good.
+func TestRetireChecksTheNewestPRsPastTheCap(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	prs := map[string]*fakePR{}
+	for n := 1; n <= retireOpenPRLimit+1; n++ {
+		prs["issue-"+strconv.Itoa(1000+n)] = &fakePR{Number: 1000 + n, State: "OPEN"}
+	}
+	cfg, _ := drainConfig(t, "stream", &ghState{
+		Issues: map[string]*fakeIssue{"10": {Body: planFooterLine("docs/designs/foo.md")}},
+		PRs:    prs,
+	})
+	writeDesign(t, cfg.dir, "foo.md")
+
+	got, err := retireFinishedDocs(context.Background(), cfg, nil, nil, map[string]bool{})
+	if err != nil || len(got) != 1 {
+		t.Errorf("retireFinishedDocs = %v, %v, want one filed", got, err)
+	}
+	if want := "More than 200 open PRs: checked the newest 200"; !strings.Contains(buf.String(), want) {
 		t.Errorf("log is missing %q:\n%s", want, buf.String())
 	}
 }

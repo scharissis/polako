@@ -80,7 +80,9 @@ func markRetireHolds(ctx context.Context, cfg config, plans *planDocsSnapshot, i
 	if len(waiting) == 0 {
 		return
 	}
-	prs, err := openPRsByFile(ctx, cfg)
+	// Past the cap the sweep checks the newest PRs and files anyway, so
+	// status reads the same partial set and says nothing more.
+	prs, _, err := openPRsByFile(ctx, cfg)
 	for _, i := range waiting {
 		d := &plans.docs[i]
 		if err != nil {

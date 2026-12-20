@@ -128,13 +128,17 @@ func retireFinishedDocs(ctx context.Context, cfg config, closedNow []containerIn
 			continue
 		}
 		if prs == nil {
-			if prs, err = openPRsByFile(ctx, cfg); err != nil {
+			var partial bool
+			if prs, partial, err = openPRsByFile(ctx, cfg); err != nil {
 				if ctx.Err() != nil {
 					return retired, ctx.Err()
 				}
 				cfg.narrate(sevWarning, "Could not list open PRs to check none changes a finished design (%v) — "+
 					"none retired this pass", err)
 				return retired, nil
+			}
+			if partial {
+				partialPRsWarning(cfg)
 			}
 		}
 		if h := retireHoldFor(ctx, cfg, d.path, prs); h.held() {

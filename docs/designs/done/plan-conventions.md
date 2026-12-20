@@ -112,7 +112,8 @@ changes the doc would conflict with the move, and uncommitted edits to the
 doc in `-dir` would make the mirror's `--ff-only` refuse once it merges. So
 the sweep skips such a doc, logs `Not retiring <doc> yet: PR #N changes it`
 (or `: it has local edits in <dir>`), and tries again next sweep. One `gh pr
-list` per sweep; if it fails, nothing is filed that pass. `status` shows
+list` per sweep, the newest 200 and never a fork's; if it fails, nothing
+is filed that pass. `status` shows
 the wait: `done, retire waits on #N` with no ask, since the merge clears
 it, or a `needs you` ask to stash the edits or commit them on a branch (a
 commit on the mirror's default branch wedges it the same way). Edits in other

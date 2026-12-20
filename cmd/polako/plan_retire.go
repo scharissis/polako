@@ -183,9 +183,12 @@ func retireRefusal(ctx context.Context, cfg config, doc string) error {
 	if n != 0 {
 		return fmt.Errorf("#%d asks to refresh %s — finish or close it first", n, doc)
 	}
-	prs, err := openPRsByFile(ctx, cfg)
+	prs, partial, err := openPRsByFile(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("could not list open PRs to check none changes %s: %w — try again", doc, err)
+	}
+	if partial {
+		partialPRsWarning(cfg)
 	}
 	if h := retireHoldFor(ctx, cfg, doc, prs); h.pr != 0 {
 		return fmt.Errorf("PR #%d changes %s, and the move would conflict with it — merge or close it first", h.pr, doc)

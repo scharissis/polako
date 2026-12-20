@@ -21,8 +21,10 @@ import (
 	"strings"
 )
 
-// retireOpenPRLimit bounds the open-PR read. Past it the read can't say no
-// PR touches a doc, so it errors rather than guess.
+// retireOpenPRLimit bounds the open-PR read. Past it only the newest that
+// many are checked, and the caller warns: an error there would stop a busy
+// repo retiring anything ever, and a PR the check misses costs a
+// remediation run, the cost before the check existed.
 const retireOpenPRLimit = 200
 
 // openPRsByFile maps each path an open PR changes to the lowest-numbered such
@@ -30,14 +32,15 @@ const retireOpenPRLimit = 200
 // bigger PR is missed: that PR then pays a remediation run, today's cost.
 // A fork's PR never holds: anyone can open one on a public repo and leave it,
 // the same reason retire counts only trusted authors' footers. A branch on
-// the repo itself takes write access to push.
-func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
+// the repo itself takes write access to push. partial is set past
+// retireOpenPRLimit.
+func openPRsByFile(ctx context.Context, cfg config) (byFile map[string]int, partial bool, err error) {
 	raw, err := retryRead(ctx, cfg, "listing open pull requests", func() ([]byte, error) {
 		return gh(ctx, cfg, "pr", "list", "--state", "open", "--limit", strconv.Itoa(retireOpenPRLimit+1),
 			"--json", "number,files,isCrossRepository")
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var rows []struct {
 		Number int `json:"number"`
@@ -47,12 +50,12 @@ func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
 		CrossRepo bool `json:"isCrossRepository"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		return nil, fmt.Errorf("unreadable `gh pr list` reply (is gh current?): %w", err)
+		return nil, false, fmt.Errorf("unreadable `gh pr list` reply (is gh current?): %w", err)
 	}
-	if len(rows) > retireOpenPRLimit {
-		return nil, fmt.Errorf("more than %d open pull requests, so polako can't tell whether one changes a design", retireOpenPRLimit)
+	if partial = len(rows) > retireOpenPRLimit; partial {
+		rows = rows[:retireOpenPRLimit]
 	}
-	byFile := map[string]int{}
+	byFile = map[string]int{}
 	for _, r := range rows {
 		if r.CrossRepo {
 			continue
@@ -63,7 +66,13 @@ func openPRsByFile(ctx context.Context, cfg config) (map[string]int, error) {
 			}
 		}
 	}
-	return byFile, nil
+	return byFile, partial, nil
+}
+
+// partialPRsWarning is what the sweep and `plan -retire` say past the cap.
+func partialPRsWarning(cfg config) {
+	cfg.narrate(sevWarning, "More than %d open PRs: checked the newest %d for one changing a design, not the rest",
+		retireOpenPRLimit, retireOpenPRLimit)
 }
 
 // docLocalEdits reports whether doc has uncommitted changes in -dir, untracked
