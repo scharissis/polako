@@ -544,9 +544,10 @@ don't post again, and stop.
      <from>,<to> <base> -- <file>` on the lines the fix will change, `<base>`
      the `origin/…` ref Phase 1 resolved, gives the commit. Then `git -C
      <worktree> log --first-parent --ancestry-path --reverse
-     --format='%H %P %s' <commit>..<base>` and read its first line. When
-     that line's first parent is `<commit>` itself, the commit sits on the
-     first-parent chain, a squash merge: read `(#N)` off the commit's own
+     --format='%H %P %s' <commit>..<base>` and read its first line. No line
+     (`<commit>` is the base's tip), or a first line whose first parent
+     is `<commit>`, means the commit sits on the first-parent chain, a squash
+     merge: read `(#N)` off the commit's own
      subject. Otherwise that line is the earliest first-parent merge that
      contains it, and its subject names the PR, `Merge pull request #N`.
      Read the PR's title from that commit's message (`git -C <worktree>
