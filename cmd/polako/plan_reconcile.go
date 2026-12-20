@@ -225,7 +225,7 @@ func askGuesses(out io.Writer, scan *bufio.Scanner, res reconResult, guessed []r
 		}
 		first, _, _ := strings.Cut(r.item.text, "\n")
 		fmt.Fprintf(out, "  %-5s %s\n", r.item.id, clipRunes(strings.TrimSpace(plainItemText(first)), guessTitleMax))
-		fmt.Fprintf(out, "  %-5s #%d (%s) %s\n", "", p.issue, state, cleanTitle(is.Title))
+		fmt.Fprintf(out, "  %-5s #%d (%s) %s\n", "", p.issue, state, guessTitle(is.Title))
 	}
 	for tries := 0; tries < 3; tries++ {
 		fmt.Fprint(out, "Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N] ")
@@ -329,17 +329,10 @@ func guessIDs(rows []reconRow) string {
 // titles; past 200 the line has stopped helping anyone judge a match.
 const guessTitleMax = 200
 
-// cleanTitle readies an issue title for the terminal: no control
-// characters, which could move the cursor or recolour what follows, one
-// space between words, and capped.
-func cleanTitle(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-	return clipRunes(strings.Join(strings.Fields(s), " "), guessTitleMax)
+// guessTitle readies an issue title for the guess list: safeTitle's
+// cleaning, capped wider than the summary's, since here it is judged.
+func guessTitle(s string) string {
+	return clipRunes(safeTitle(s), guessTitleMax)
 }
 
 // planCreateItems files the missing items: one plan-backlog run handed the

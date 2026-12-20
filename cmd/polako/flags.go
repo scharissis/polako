@@ -57,6 +57,16 @@ type config struct {
 	// calling t.Setenv on the parent, which would bar the test from
 	// t.Parallel(). See capture, dispatchClaude and notify.
 	env []string
+	// gitAuth is -git-auth: whether a shift's git signs in with gh's token
+	// when origin is an SSH remote (gitauth.go).
+	gitAuth string
+	// gitEnv is the GIT_CONFIG_* entries signGitInWithGh settled on at
+	// preflight, handed to every git and claude child on top of the
+	// operator's own environment, never instead of it (gitChildEnv). nil
+	// leaves git signing in however the operator set it up. gitHost is the
+	// host it signs in to, for the fix an auth failure names.
+	gitEnv  []string
+	gitHost string
 	// ui is where this config's work narrates — the process-wide sinks in
 	// production (parseFlags leaves it nil and the wrappers below fall back
 	// to sinks), a test's own capturing ui under the suite. Threaded rather
@@ -65,7 +75,8 @@ type config struct {
 	// verb is the supervisor verb driving this config: parseFlags sets "work",
 	// designVerb marks a design run, and intake leaves it empty since its
 	// records carry their own kinds. It only picks record kinds (recordKind)
-	// and gates resumeHint's stats pointer — never what a run does.
+	// and gates resumeHint's stats pointer, and names the verb in a
+	// refusal's fix (polakoCmd) — never what a run does.
 	verb         string
 	skill        string
 	branchPrefix string
@@ -253,6 +264,12 @@ type config struct {
 	// the tool detail can hold a local absolute path (see runReport.refusals).
 	logPath string
 
+	// repoURL is the repository's web address as gh reports it, filled in by
+	// preflight beside repo: a park links its pushed branch with it, and the
+	// host is whatever gh says, so a GitHub Enterprise repo links right too.
+	// Never recorded.
+	repoURL string
+
 	// Filled in by preflight, recorded with every run: which repository this
 	// is, which CLI produced its numbers, and which release of the skill it
 	// drove. pluginVersion is empty when -skill names a hand-installed skill,
@@ -260,6 +277,10 @@ type config struct {
 	repo          string
 	claudeVersion string
 	pluginVersion string
+	// resumeBase is the session total the last run on a resumed session
+	// reported, set by dispatchRun on one run's own copy of config and nil
+	// everywhere else. dispatchClaude hands it to ownSpend.
+	resumeBase *runningTotal
 	// provider is claudeProvider's answer, read once per shift beside
 	// claudeVersion: anthropic, a third-party provider's own name, or empty.
 	provider string
@@ -354,30 +375,33 @@ const defaultMaxIssueTime = 45 * time.Minute
 // explains the name, then the verbs. It lists only verbs that exist, so the
 // usage never advertises a verb that errors. Verbs are grouped by when you
 // reach for them, each line saying what goes in and what comes out, because
-// this is the first thing a returning user sees (issue #730). Group headings
-// stay unindented so usageVerbs reads only the verb lines.
+// this is the first thing a returning user sees (issue #730). Under each
+// verb, indented deeper, is its first -h example (issue #931). Group
+// headings stay unindented so usageVerbs reads only the verb lines.
 func verbUsage(w io.Writer) {
+	ex := func(verb string) string { return "          " + verbHelps[verb].examples[0].cmd + "\n" }
 	fmt.Fprint(w,
 		"polako — Croatian for \"take it slow\": works a GitHub issue backlog to zero,\n"+
 			"one issue at a time, with a human at every gate.\n\n"+
 			"Usage: polako <verb> [flags]\n\n"+
 			"New repo? Run polako setup.\n\n"+
 			"Get ready\n"+
-			"  setup   a repo → what polako still needs; -apply fixes what it can\n\n"+
+			"  setup   a repo → what polako still needs; -apply fixes what it can\n"+ex("setup")+"\n"+
 			"Fill the backlog\n"+
-			"  design  an idea → a design doc, in a PR you merge\n"+
-			"  plan    a design doc or a -brief → proposed issues\n"+
-			"  health  the repo's code → proposed issues for what looks off\n\n"+
+			"  design  an idea → a design doc, in a PR you merge\n"+ex("design")+
+			"  plan    a design doc or a -brief → proposed issues\n"+ex("plan")+
+			"  health  the repo's code → proposed issues for what looks off\n"+ex("health")+"\n"+
 			"Work it\n"+
-			"  work    open issues → one PR at a time, each waiting on your merge\n\n"+
+			"  work    open issues → one PR at a time, each waiting on your merge\n"+ex("work")+"\n"+
 			"Look after it\n"+
-			"  status  GitHub → where the backlog stands and what waits on you\n"+
-			"  stats   local run data → what runs cost and how they went\n"+
-			"  unpark  needs-human issues → why each parked; -apply asks to clear each\n"+
-			"  tidy    finished issues → their worktrees and branches; -apply removes them\n"+
-			"  update  installed plugin and binary → the published release\n\n"+
+			"  status  GitHub → where the backlog stands and what waits on you\n"+ex("status")+
+			"  stats   local run data → what runs cost and how they went\n"+ex("stats")+
+			"  unpark  needs-human issues → why each parked; -apply asks to clear each\n"+ex("unpark")+
+			"  tidy    finished issues → their worktrees and branches; -apply removes them\n"+ex("tidy")+
+			"  update  installed plugin and binary → the published release\n"+ex("update")+"\n"+
 			"design, plan, health and work start unattended Claude runs; the rest don't.\n"+
-			"Run 'polako <verb> -h' for that verb's flags.\n")
+			"'polako <verb> -h' shows a verb's examples and main flags;\n"+
+			"'polako help <verb>' shows every flag in full.\n")
 }
 
 // verbHint is the bare-flags answer's guess at the verb, from the first flag.
@@ -421,6 +445,27 @@ func verbHint(args []string) string {
 		return fmt.Sprintf("did you mean `polako work %s`?", quoted(args))
 	}
 	return fmt.Sprintf("pick one below; 'polako <verb> -h' shows which verb takes -%s.", name)
+}
+
+// verbError is what a command line with no known verb gets. Plain, it is
+// the sentence it has always been; the verb table prints after it either way.
+func verbError(args []string) *fixError {
+	help := []fixStep{{"See every verb", "polako help"}}
+	if strings.HasPrefix(args[0], "-") {
+		hint := verbHint(args)
+		return &fixError{
+			plain:    "polako needs a verb before any flags — " + hint,
+			headline: "A verb goes before any flags",
+			reason:   upperFirst(hint),
+			fixes:    help,
+		}
+	}
+	return &fixError{
+		plain:    fmt.Sprintf("unknown verb %q", args[0]),
+		headline: fmt.Sprintf("Unknown verb %q", args[0]),
+		reason:   "polako takes a verb first, then that verb's flags.",
+		fixes:    help,
+	}
 }
 
 func parseFlags() config {
@@ -490,15 +535,7 @@ func registerWorkFlags(fs *flag.FlagSet, cfg *config, w *workFlags, local *local
 		"resolve the next issue, print the claude invocation it would get, and exit without running or writing anything")
 	fs.BoolVar(&cfg.visualEvidence, "visual-evidence", true,
 		"let the skill, and a review remediation asked for them, publish before/after screenshots to the polako-evidence ref (false appends no-evidence to the skill invocation and drops the review prompt's screenshot steps)")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(),
-			"Usage: polako work [flags]\n\n"+
-				"Work the backlog to zero: run the skill on the lowest open issue, wait\n"+
-				"for its PR to merge — or park the issue for a human — then advance.\n"+
-				"Unattended; nothing here merges. `polako -h` lists the other verbs.\n\n"+
-				envUsage("POST_SUMMARY=1")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "work")
 }
 
 // localFlags holds -metrics and -log as typed, until pinConfig turns them
@@ -553,6 +590,8 @@ func registerIssueFlags(fs *flag.FlagSet, cfg *config, skill, tools string, loca
 		"mirror the full claude event stream and its stderr to the terminal, not only the shift log")
 	fs.BoolVar(&cfg.live, "live", true,
 		"on a terminal, keep a footer under the shift that says what it is doing now (off when piped)")
+	fs.StringVar(&cfg.gitAuth, "git-auth", gitAuthAuto,
+		"how git signs in when origin is an SSH remote: auto (gh's token, when it can push what the key can), gh (gh's token, scopes unread) or ssh (your key, as set up)")
 }
 
 // pinConfig fills in everything no flag sets, once the flags are parsed: the
@@ -631,6 +670,9 @@ func validatePolicyFlags(cfg *config) error {
 	if err := validateEffort("-remediation-effort", cfg.remediationEffort); err != nil {
 		return err
 	}
+	if err := validateGitAuth(cfg.gitAuth); err != nil {
+		return err
+	}
 	var err error
 	if cfg.sizeEffort, err = parseEffortBySize(cfg.effortBySize); err != nil {
 		return err
@@ -649,7 +691,7 @@ const envPrefix = "POLAKO_"
 // each verb to that, since an example naming another verb's flag teaches a
 // variable that does nothing there.
 func envUsage(example string) string {
-	return "Any flag below can take its default from the environment:\n" +
+	return "Any flag can take its default from the environment:\n" +
 		"POLAKO_<FLAG>, e.g. " + envPrefix + example + ". Arguments win.\n"
 }
 

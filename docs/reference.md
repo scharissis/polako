@@ -1,7 +1,6 @@
 # Reference
 
-Every flag `polako` takes, verb by verb. Flags also take
-defaults from the [environment](#setting-defaults-from-the-environment). See [setup.md](setup.md) for `polako setup`, the readiness report.
+Every flag `polako` takes, verb by verb. Flags also take defaults from the [environment](#setting-defaults-from-the-environment). See [setup.md](setup.md) for `polako setup`, the readiness report.
 
 ## Flags
 
@@ -16,6 +15,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-claude` | `claude` | The Claude Code binary to invoke. No pass-through for extra `claude` arguments — point this at a wrapper script instead; see [Running both halves from a working tree](../CONTRIBUTING.md#running-both-halves-from-a-working-tree). |
 | `-skill` | `polako:implement-issue` | Slash command run once per issue. Plugin skills are namespaced `<plugin>:<skill>`; pass `-skill implement-issue` if you copied the skill into `~/.claude/skills` instead. |
 | `-branch-prefix` | `issue-` | Branch prefix the skill uses; how PRs are matched back to issues. |
+| `-git-auth` | `auto` | How a shift's git signs in when `origin` is an SSH remote. `auto` uses gh's token over HTTPS when it has the `repo` and `workflow` scopes and can push, else keeps your key and says why. `gh` uses the token without reading its scopes, for a fine-grained one. `ssh` keeps your key. See [A locked SSH key can't stop a shift](behaviour.md#state-lives-in-github-not-on-disk). |
 | `-label` | *(none)* | Only process issues carrying this label. Doubles as an access control — see [Security](security.md). A label the repository has never defined refuses at preflight, naming the fix, rather than draining an empty queue and reporting success. Two shifts in one checkout can't share a queue — see [One shift per queue](#one-shift-per-queue). |
 | `-ungated` | `false` | Work a public repository without a `-label` gate. Without one or the other, `polako work` refuses to start on a public repo — see [Security](security.md). |
 | `-ignore-skew` | `false` | Start even when the installed skill is older than this binary. Without it, that mismatch refuses to start — a stale skill risks missing fixes and the shared branch-name contract ([issue #239](https://github.com/scharissis/polako/issues/239)); see [Update](install.md#update). |
@@ -46,7 +46,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-metrics` | `~/.polako/metrics` | Directory for run-data records, or `off` to write nothing. |
 | `-log` | `~/.polako/logs` | Directory for the full per-shift log, or `off` to write none — see [The shift log](#the-shift-log--log). |
 | `-verbose` | `false` | Mirror the full `[claude]` event stream to the terminal as well as the shift log. The default terminal shows milestones only. |
-| `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
+| `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you, with tab progress and history links where the terminal shows them — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
 | `-post-summary` | `false` | Comment one line of run numbers on each merged PR. The only thing that shows run data to anybody but you — see [Run data & cost tracking](run-data.md). |
 | `-version` | `false` | Print which release this binary is, then exit. Use it when startup warns that the binary and the skill disagree — see [Update](install.md#update). |
 
@@ -220,7 +220,7 @@ export POLAKO_POST_SUMMARY=1
 
 The name uppercases and swaps `-` for `_`: `-post-summary` reads
 `POLAKO_POST_SUMMARY`. An argument always wins — `-post-summary=false` on
-one run, or `polako work -h` to see the defaults in force. `POLAKO_METRICS`
+one run, or `polako help work` to see the defaults in force. `POLAKO_METRICS`
 covers both halves: where a shift writes, where `stats` reads.
 `-version`/`-dry-run` are deliberately not settable this way — both are
 actions, and leaving one in a profile would silently turn every shift into
@@ -251,33 +251,33 @@ polako status
 <!-- polako:gen status -->
 ```
 you/your-repo
-  ready         3 issues — #14 (opus, high), #19, #23
-  held back     1 issue — #33 (behind #23; max)
-  awaiting you  1 issue — #9 (quiet 26h)
-  parked        1 issue — #5 (quiet 12d), labelled needs-human
-  proposed      2 issues — #27 (quiet 3d), #28 (quiet 3d), labelled proposed
-  design        1 issue — #31, labelled design
-  containers    1 issue — #12 (2/5 closed)
-  next          #14 — its branch already has PR #61, so it would wait on that rather than run the skill again
+  Ready         3 issues — #14 Retry webhook sends on 5xx (opus, high), #19 Paginate search, #23 Rate-limit login
+  Held back     1 issue — #33 Lock out after 5 tries (behind #23; max)
+  Awaiting you  1 issue — #9 Dark mode (quiet 26h)
+  Parked        1 issue — #5 Cache avatars (quiet 12d), labelled needs-human
+  Proposed      2 issues — #27 Split config.go (quiet 3d), #28 Drop Go 1.22 (quiet 3d), labelled proposed
+  Design        1 issue — #31 Plugin API, labelled design
+  Containers    1 issue — #12 Search v2 (2/5 closed)
+  Next          #14 Retry webhook sends on 5xx — its branch already has PR #61, so it would wait on that rather than run the skill again
 
-open prs on issue branches
-  pr   branch    issue  mergeable  checks              review                        url
+Open PRs on issue branches
+  PR   Branch    Issue  Mergeable  Checks              Review                        URL
   #61  issue-14  #14    mergeable  failing (test-mac)  clear                         https://github.com/you/your-repo/pull/61
   #58  issue-19  #19    mergeable  passing             answered, awaiting re-review  https://github.com/you/your-repo/pull/58
 
-needs you
-  - reply on #9
-  - review and merge PR #58
-  - grant Bash(echo:*) or fix the skill, then clear the park:
+Needs you
+  - Reply on #9 Dark mode
+  - Review and merge PR #58
+  - Grant Bash(echo:*) or fix the skill, then clear the park:
       polako unpark -apply 5
-  - curate #27, #28 (drop proposed to queue them)
-  - write #31's design doc:
+  - Curate #27 Split config.go, #28 Drop Go 1.22 (drop proposed to queue them)
+  - Write #31's design doc:
       polako design -issue 31
 ```
 <!-- /polako:gen -->
 
 A command sits on its own line under its ask, indented with spaces only, so
-the whole line pastes into a shell as printed. On a terminal it's cyan.
+the whole line pastes into a shell as printed. On a terminal it's cyan. Each open issue shows its title after its number, cleaned first: no escape sequences, control or bidi characters, cut to 50 characters. A number inside brackets, a possessive (`#31's`) or a range stays bare. On a terminal the asks start with `→`, and each PR's checks carry a mark: `✓` passing, `X` failing, `*` pending. On a terminal known to render OSC 8 links (iTerm2, WezTerm, kitty, Ghostty, VS Code, Windows Terminal, VTE 0.50 and up; not under tmux or screen), PR and issue numbers open on a click and the URL column goes. Piped, the columns stay as they are, URLs included, with no marks; only the words are sentence case. `-json` doesn't change: no titles, and its words stay lower case.
 
 `held back` names an otherwise-ready issue behind an open `blockedBy`
 dependency — recomputed every pass, so it clears itself once that blocker closes. Scoped to a gate label, the queues come from the same `--label` listing `work -label` drains, and one more unscoped listing finds what's outside it. Three things reach past the gate. `proposed` stays repo-wide, and a proposal without the gate label gets a clause naming both moves — `curate #7 (drop proposed, add ready)`. `design` stays repo-wide too, one clause per request: `write #N's design doc`, or `reply on #N — the next polako work shift picks it up, or resume it now` when it's awaiting an answer, each with `polako design -issue N` under it. An `outside the gate` row lists open issues with neither the gate label nor a hold (`needs-human`, `proposed`, `design`, `awaiting-answer`): numbers only, the first ten, then `and N more`, absent when empty. Out-of-gate containers are left out. With [claims](teams.md) on, a `taken` row lists issues someone else holds, with their assignees: `#12 (alice), #13 (carol, by hand)`; `next` puts your own claims first, a teammate's question still shows in `reply on`, and a teammate's broken PR gets the unattended clause with the hand-over: `PR #61 (alice's #12) has failed checks for 3h, nothing pushed — hand it to your shift`, with `gh issue edit 12 --remove-assignee alice --add-assignee @me` under it.
@@ -301,15 +301,16 @@ itself (conflicting, red, or an unanswered review) is deliberately not on it: th
 | `-json` | `false` | Print one JSON document to stdout instead of the text report — see [As JSON](#as-json--json) below. |
 | `-metrics` | `~/.polako/metrics` | Directory holding the run-data records the `last shift here` line, the ready row's price and the park reasons read, or `off` to read none and drop all three. Same directory `polako work` writes to. |
 | `-design` | *(none)* | Print the reconciliation table for this plan doc instead of the snapshot — see [reconcile.md](reconcile.md). A path under `-dir`; needs a checkout, so not with `-repo`. |
+| `-watch` | `false` | Redraw the report every `-poll` until Ctrl+C, on the alternate screen, under `Every 1m · updated 18:04 · Ctrl+C to stop`. On exit the last report prints once to the normal screen, so it stays in scrollback. A failed refresh keeps the last good report and adds `! Couldn't refresh: <reason>, trying again in 1m`; three in a row end the watch with the error. Needs a terminal on stdout; refused with `-json` or `-design`. |
+| `-poll` | `1m` | How often `-watch` refreshes; 15s at least. Each refresh is one full `status` read: the listings, a call per issue awaiting an answer, a `gh pr view` per open issue PR (up to 20), and the plan-usage probe. A minute stays well inside the API rate limit beside a running shift; near 15s, a backlog with many open PRs can get close to it. Ignored without `-watch`. |
 
-They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL`
-that scopes your work scopes the report too, named on the header. `-skip`
-isn't one — a one-off escape hatch, not a property of the backlog.
+They take environment defaults the way `polako work`'s do: a `POLAKO_LABEL` that scopes your work scopes the report too, named on the header. `-skip` isn't one — a one-off escape hatch, not a property of the backlog. Nor are `-watch` and `-poll`: `POLAKO_POLL` is work's PR wait, and a `POLAKO_WATCH` left in a profile would refuse every piped `status`.
 
 **Reads only.** Every call is a read subcommand polako itself re-derives
 state with at startup — `gh issue list`, `gh pr list`, `gh pr view`, the REST
-read of a thread's comments, plus, with no `-label`, the repository's label list and visibility — so nothing moves an issue, label or PR. It
-prints no issue, PR or comment text. Three details come from this machine's run data, the records' third reader beside `stats` and the pricing line: the `last shift here: …` line; the `ready` row's price, `about $38 at your median` — the median cost of a merged issue here times the ready issues with no open PR yet, the same median `plan` prices with; and a parked issue's reason, `#77 (budget)`, when its newest local record is a park. Nothing else in the report reads it, and which issue sits in which row stays GitHub's call. No local records, or `-metrics off`, and all three are absent.
+read of a thread's comments, plus, with no `-label`, the repository's label list and visibility — so nothing moves an issue, label or PR. The
+only text it prints from GitHub is each open issue's cleaned title — no
+body, comment or PR text, and `-json` none at all. Three details come from this machine's run data, the records' third reader beside `stats` and the pricing line: the `last shift here: …` line; the `ready` row's price, `about $38 at your median` — the median cost of a merged issue here times the ready issues with no open PR yet, the same median `plan` prices with; and a parked issue's reason, `#77 (budget)`, when its newest local record is a park. Nothing else in the report reads it, and which issue sits in which row stays GitHub's call. No local records, or `-metrics off`, and all three are absent.
 
 Two things about the numbers. **Quiet** is the age of the newest comment on
 a thread, a proxy for how long a question has waited — which comment is the
@@ -385,9 +386,9 @@ caller's. `closed` is only ever true under `plans.docs[]` — `queue.containers`
 is open issues alone — and means exactly that: already closed, nothing left
 for anyone to do. `queue.parked` is `{ "issue", "entries", "category" }` the same way — `polako unpark`'s own read; `category` is one of the fixed identifiers in `metrics.go`, or `""` for a hand-labelled park.
 Every array field is always `[]`, never `null`; `quiet_seconds`, `plan` and
-`published` can be *absent* instead of a fake zero or empty string; `last_shift` (`started` in UTC) is `null` with no local run data, and its `models` is what the shift's fresh, inherited runs reported, `stats`' models rule — the text line's `, on <model>`, absent when `[]`. Same
-rule as the text report: no issue, PR or comment text, only numbers,
-branches, labels, states and URLs.
+`published` can be *absent* instead of a fake zero or empty string; `last_shift` (`started` in UTC) is `null` with no local run data, and its `models` is what the shift's fresh, inherited runs reported, `stats`' models rule — the text line's `, on <model>`, absent when `[]`. No
+issue, PR or comment text, not even the titles the text report shows: only
+numbers, branches, labels, states and URLs.
 
 ## Reclaiming finished issues: `polako tidy`
 
@@ -404,14 +405,14 @@ polako tidy
 ```
 scharissis/polako
 
-would reclaim (-apply to do it)
-  issue  branch     why               action
-  #115   issue-115  closed            worktree removed, branch deleted
-  #130   issue-130  merged (PR #201)  worktree removed, branch deleted
+Would reclaim (-apply to do it)
+  Issue  Branch     Why               Action
+  #115   issue-115  Closed            Worktree removed, branch deleted
+  #130   issue-130  Merged (PR #201)  Worktree removed, branch deleted
 
-skipped
-  issue  branch     reason
-  #171   issue-171  still open
+Skipped
+  Issue  Branch     Reason
+  #171   issue-171  Still open
   #178   issue-178  2 uncommitted files
 ```
 
@@ -428,8 +429,8 @@ these, not any one:
   (`PLAN.md` and `.polako-scratch/` don't count, in park messages either);
 - nothing about it is unpushed.
 
-Anything that fails is named and left alone — the feature, not a
-diagnostic. Refusing is recoverable; removing wrongly is not.
+Anything that fails is named and left alone — the feature, not a diagnostic.
+Refusing is recoverable; removing wrongly isn't. A terminal marks `✓` reclaimed, `!` skipped.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -460,11 +461,11 @@ before clearing each, then prints the rerun line.
 ```bash
 $ polako unpark -apply
 scharissis/polako
-parked
-  issue  work                        reason                              add-tools
-  #16    PR #84, CI red              the run was refused Bash(echo:*)    Bash(echo:*)
-remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
-  #16 next shift: waits on PR #84 and remediates its red CI
+Parked
+  Issue  Work                        Reason                              -add-tools
+  #16    PR #84, CI red              The run was refused Bash(echo:*)    Bash(echo:*)
+Remove needs-human from #16? (grant them, then rerun with -add-tools) [y/N] y
+  Cleared #16 — next shift: waits on PR #84 and remediates its red CI
 
 polako work -dir . -add-tools "Bash(echo:*)"
 POLAKO_ADD_TOOLS=Bash(echo:*)
@@ -474,12 +475,12 @@ Both the one-issue view and this per-issue print say what happens once the
 label is gone, via the drain's own restart-safety call (`waitsOnPR`,
 issue.go): `waits on PR #84` (`and remediates its red CI` if open and red),
 `parks again — PR #90 is still closed`, `resumes issue-390 from its 4
-commits` (pushed, no PR), or `starts over — nothing was pushed`. A
-`checks_remediation` park still red warns it will likely park again, so fix
-the branch first. Each names a next step per category, `read the thread`
-with none. A parked `design` request names the verb that works it, `polako
-design -issue 7 resumes issue-7 from its 2 commits`; `status` lists `polako
-unpark -apply 7` and `polako design -issue 7` under it.
+commits` (pushed, no PR), or `starts over — nothing was pushed`. A red
+`checks_remediation` park warns (`!` on a terminal; a clear is `✓`, a failed
+one `X`) it will likely park again, so fix the branch first. Each names a
+next step per category, `read the thread` with none. A parked `design`
+request names its verb, `polako design -issue 7 resumes issue-7 from its 2
+commits`; `status` lists `polako unpark -apply 7` and `polako design -issue 7`.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |

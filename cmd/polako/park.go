@@ -62,6 +62,11 @@ type parkedError struct {
 	// them as their own `Refused: ...` footer, a contract like the plan
 	// footer — see parseParkFooter. Issue #432.
 	entries []string
+	// detail is a paragraph for the issue thread alone, after the reason: how
+	// far the runs got and where their work is (parkNoPRDetail). Not in the
+	// reason, because the reason is also the exit summary's one line and
+	// unpark's, and those want the cause, not the map.
+	detail string
 }
 
 func (e *parkedError) Error() string { return e.reason }
@@ -72,11 +77,6 @@ func (e *parkedError) Error() string { return e.reason }
 // reason identifiers, for the record.
 func park(why, format string, a ...any) error {
 	return &parkedError{reason: fmt.Sprintf(format, a...), category: why}
-}
-
-// parkAside is park with one line the log gets and the issue thread does not.
-func parkAside(why, aside, format string, a ...any) error {
-	return &parkedError{reason: fmt.Sprintf(format, a...), category: why, aside: aside}
 }
 
 // parkCategoryOf classifies an error that ended an issue, for the record that
@@ -114,6 +114,15 @@ func parkAsideOf(err error) string {
 	return ""
 }
 
+// parkDetailOf reports the paragraph a park adds to its thread comment, or "".
+func parkDetailOf(err error) string {
+	var pe *parkedError
+	if errors.As(err, &pe) {
+		return pe.detail
+	}
+	return ""
+}
+
 // parkEntriesOf reports the -add-tools entries a permission park's thread
 // comment names, or nil — every other park, and a permission park whose
 // refusals derived nothing thread-safe.
@@ -136,6 +145,7 @@ func parkEntriesOf(err error) []string {
 // disk, one git call from a supervisor that already knows the branch name.
 type leftWork struct {
 	branch string
+	base   string // the default branch the commits were counted against, "" when unread
 	path   string // the worktree holding that branch, "" when none does
 	// commits on the branch the default branch does not have, and whether that
 	// comparison could be made at all. A checkout with no origin/HEAD to compare
@@ -225,6 +235,47 @@ func branchPushed(ctx context.Context, cfg config, branch string) (pushed, known
 	return strings.TrimSpace(string(remoteSHA)) == strings.TrimSpace(string(localSHA)), true
 }
 
+// pushLeftWork pushes a parked issue's branch when it has commits origin
+// lacks, so the work isn't only on this disk: #318's commits and #912's both
+// sat on one machine, where nobody reading the thread could see them and no
+// other machine's shift could build on them. Best-effort, and before the
+// reason is built, so describe() says what is true after it. A branch with no
+// PR is not a merge and touches no default branch, so *nothing merges itself*
+// holds, and the skill builds on a pushed branch the same way it builds on a
+// local one. A failed push comes back as a clause for the reason, since that
+// is the one case where the work really is nowhere but this disk.
+func pushLeftWork(ctx context.Context, cfg config, w *leftWork) string {
+	if w.commits == 0 || w.pushed {
+		return ""
+	}
+	if _, err := git(ctx, cfg, "push", "origin", w.branch); err != nil {
+		return fmt.Sprintf("tried to push branch %s to origin so the work "+
+			"is not only on this machine, but the push failed — push it by hand "+
+			"(`git push origin %s`), then remove needs-human", w.branch, w.branch)
+	}
+	w.pushed = true
+	return ""
+}
+
+// parkNoPRDetail is the thread-only paragraph a park with no PR adds after its
+// reason: the furthest stage any run on the issue reached, and a link to the
+// branch once it is on origin. Both are what a person deciding between
+// "remove the label" and "look first" wants, and neither fits the one-line
+// reason. The stage is narration (stages.go), so this says only how far
+// polako saw a run get. A design run gets no stage line: the implement-issue
+// map doesn't describe its phases.
+func parkNoPRDetail(cfg config, furthest stage, w leftWork) string {
+	var parts []string
+	if p := stagePhrase(furthest); p != "" && cfg.verb != designVerb {
+		parts = append(parts, "Furthest it got: "+p+".")
+	}
+	if w.commits > 0 && w.pushed && cfg.repoURL != "" && w.base != "" {
+		parts = append(parts, fmt.Sprintf("The work is on [%s](%s/compare/%s...%s); the next run builds on it.",
+			w.branch, strings.TrimSuffix(cfg.repoURL, "/"), w.base, w.branch))
+	}
+	return strings.Join(parts, " ")
+}
+
 // where names the worktree on disk, for the log and nothing else. It is the one
 // part of this a person cannot get from the issue thread, and the one part that
 // must not go there: an absolute path names the operator's account and how their
@@ -249,7 +300,8 @@ func inspectLeftWork(ctx context.Context, cfg config, issue int) leftWork {
 	// origin's default branch rather than the local one: the count is the same
 	// either way, and the remote ref does not depend on the operator's checkout
 	// being on the right branch when the park happens.
-	if base, _, err := originHead(ctx, cfg); err == nil {
+	if base, def, err := originHead(ctx, cfg); err == nil {
+		w.base = def
 		if out, err := git(ctx, cfg, "rev-list", "--count", base+".."+w.branch); err == nil {
 			if n, err := strconv.Atoi(strings.TrimSpace(string(out))); err == nil {
 				w.commits, w.counted = n, true
@@ -306,13 +358,18 @@ const parkCommentPrefix = "**polako parked this issue.** "
 
 // parkCommentBody is the comment parkIssue posts — pulled out so unpark_test.go
 // can build the exact same shape a real park would have left, rather than a
-// second, driftable copy of the template. category always gets its own
+// second, driftable copy of the template. detail, when set, is a paragraph of
+// its own after the reason — past the blank line parkCommentReason stops at,
+// so unpark still reads the reason alone. category always gets its own
 // `Park: <category>` line, after the `Refused:` one when entries names any.
-func parkCommentBody(issue int, reason string, entries []string, category string) string {
+func parkCommentBody(issue int, reason, detail string, entries []string, category string) string {
 	n := strconv.Itoa(issue)
-	body := fmt.Sprintf(parkCommentPrefix+"%s\n\n"+
-		"Nothing will run on it again until the `%s` label is removed — "+
-		"`gh issue edit %s --remove-label %s`.", reason, needsHumanLabel, n, needsHumanLabel)
+	body := parkCommentPrefix + reason + "\n\n"
+	if detail != "" {
+		body += detail + "\n\n"
+	}
+	body += fmt.Sprintf("Nothing will run on it again until the `%s` label is removed — "+
+		"`gh issue edit %s --remove-label %s`.", needsHumanLabel, n, needsHumanLabel)
 	footer := parkCategoryFooter(category)
 	if refused := parkFooter(entries); refused != "" {
 		footer = refused + "\n" + footer
@@ -325,13 +382,13 @@ func parkCommentBody(issue int, reason string, entries []string, category string
 // the queue, and a comment saying what happened. Both are best-effort — a
 // GitHub call that fails must not end a drain that is otherwise healthy — but
 // a label that did not take means the next drain retries this issue, so that
-// one says so out loud rather than failing quietly. entries, when non-empty,
-// is a permission park's own -add-tools entries — issue #432 — appended
-// as a `Refused: ...`
-// footer parseParkFooter reads back. category is the park's own identifier
-// (metrics.go) — issue #530 — appended as a
-// `Park: ...` footer parseParkCategory reads back.
-func parkIssue(ctx context.Context, cfg config, issue int, reason string, entries []string, category string) {
+// one says so out loud rather than failing quietly. detail is the park's
+// thread-only paragraph (parkedError.detail), "" for most parks. entries,
+// when non-empty, is a permission park's own -add-tools entries — issue
+// #432 — appended as a `Refused: ...` footer parseParkFooter reads back.
+// category is the park's own identifier (metrics.go) — issue #530 —
+// appended as a `Park: ...` footer parseParkCategory reads back.
+func parkIssue(ctx context.Context, cfg config, issue int, reason, detail string, entries []string, category string) {
 	n := strconv.Itoa(issue)
 	_, err := gh(ctx, cfg, "issue", "edit", n, "--add-label", needsHumanLabel)
 	if err != nil {
@@ -354,7 +411,7 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 	// read it as a question of its own and sit waiting for a comment nobody
 	// owes it. Best-effort and silent: the issue is already parked either way.
 	_, _ = gh(ctx, cfg, "issue", "edit", n, "--remove-label", awaitingAnswerLabel)
-	body := parkCommentBody(issue, reason, entries, category)
+	body := parkCommentBody(issue, reason, detail, entries, category)
 	if _, cerr := gh(ctx, cfg, "issue", "comment", n, "--body", body); cerr != nil {
 		cfg.narrate(sevWarning, "Could not comment on issue #%d (%v) — the reason is in this log and in the exit summary",
 			issue, cerr)
@@ -367,6 +424,7 @@ func parkIssue(ctx context.Context, cfg config, issue int, reason string, entrie
 // reads as one step per line.
 func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, reason string, err error) {
 	cfg.narrate(sevWarning, "Parked #%d for a human: %s", issue, reason)
+	cfg.sink().liveParked()
 	// Whatever the park had to say that the issue thread must not carry. Today
 	// that is where on this disk the work it left is sitting.
 	if aside := parkAsideOf(err); aside != "" {
@@ -376,7 +434,7 @@ func parkAndMoveOn(ctx context.Context, cfg config, issue int, st *issueState, r
 	// and the session is the whole transcript of it.
 	resumeHint(cfg, issue, st)
 	entries := parkEntriesOf(err)
-	parkIssue(ctx, cfg, issue, reason, entries, parkCategoryOf(err))
+	parkIssue(ctx, cfg, issue, reason, parkDetailOf(err), entries, parkCategoryOf(err))
 	// After the park, not before: by now the label and the comment saying why
 	// are on the issue, so somebody following the notification finds the whole
 	// story there.

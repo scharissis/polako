@@ -94,21 +94,21 @@ func TestStatusReportsWhereTheBacklogStands(t *testing.T) {
 	printed := out.String()
 	for _, want := range []string{
 		"example/repo",
-		"ready         2 issues — #3, #5",
-		"held back     1 issue — #13 (behind #3)",
-		"awaiting you  1 issue — #7 (quiet 26h)",
-		"parked        1 issue — #9, labelled needs-human",
-		"next          #3 — its branch already has PR #40",
+		"Ready         2 issues — #3, #5",
+		"Held back     1 issue — #13 (behind #3)",
+		"Awaiting you  1 issue — #7 (quiet 26h)",
+		"Parked        1 issue — #9, labelled needs-human",
+		"Next          #3 — its branch already has PR #40",
 		"#40  issue-3  #3     mergeable  passing  clear",
-		"needs you\n  - reply on #7\n  - review and merge PR #40\n" +
-			"  - decide what to do about #9 (drop needs-human to requeue)",
+		"Needs you\n  - Reply on #7\n  - Review and merge PR #40\n" +
+			"  - Decide what to do about #9 (drop needs-human to requeue)",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 		}
 	}
-	// No issue, PR or comment text reaches the terminal: only numbers,
-	// branches, labels and states.
+	// No PR, comment or closed issue's text reaches the terminal: open
+	// issues' titles are the one text it shows (none in this fixture).
 	for _, unwanted := range []string{"#41", "#42", "hotfix", "issue-11"} {
 		if strings.Contains(printed, unwanted) {
 			t.Errorf("report names %q, which is not part of where the backlog stands\ngot:\n%s",
@@ -123,20 +123,20 @@ func TestStatusReportsWhereTheBacklogStands(t *testing.T) {
 	// the new renderer — the same rule stats.go's TestStatsReport already
 	// follows for its own report.
 	want := `example/repo
-  ready         2 issues — #3, #5
-  held back     1 issue — #13 (behind #3)
-  awaiting you  1 issue — #7 (quiet 26h)
-  parked        1 issue — #9, labelled needs-human
-  next          #3 — its branch already has PR #40, so it would wait on that rather than run the skill again
+  Ready         2 issues — #3, #5
+  Held back     1 issue — #13 (behind #3)
+  Awaiting you  1 issue — #7 (quiet 26h)
+  Parked        1 issue — #9, labelled needs-human
+  Next          #3 — its branch already has PR #40, so it would wait on that rather than run the skill again
 
-open prs on issue branches
-  pr   branch   issue  mergeable  checks   review  url
+Open PRs on issue branches
+  PR   Branch   Issue  Mergeable  Checks   Review  URL
   #40  issue-3  #3     mergeable  passing  clear   https://example.invalid/pr/40
 
-needs you
-  - reply on #7
-  - review and merge PR #40
-  - decide what to do about #9 (drop needs-human to requeue)
+Needs you
+  - Reply on #7
+  - Review and merge PR #40
+  - Decide what to do about #9 (drop needs-human to requeue)
 `
 	if printed != want {
 		t.Errorf("report differs\n--- got ---\n%s\n--- want ---\n%s", printed, want)
@@ -319,7 +319,7 @@ func TestStatusNamesTheGrantAParkedIssueIsWaitingOn(t *testing.T) {
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
 			"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused `Bash(echo:*)`", []string{"Bash(echo:*)"}, parkPermission)}},
+				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused `Bash(echo:*)`", "", []string{"Bash(echo:*)"}, parkPermission)}},
 			"22": {Open: true, Labels: []string{needsHumanLabel}},
 		},
 	})
@@ -329,14 +329,14 @@ func TestStatusNamesTheGrantAParkedIssueIsWaitingOn(t *testing.T) {
 		t.Fatalf("readStatus: %v", err)
 	}
 	got := needsYou(snap)
-	if want := "grant Bash(echo:*) or fix the skill, then clear the park:\n      polako unpark -apply 16"; !strings.Contains(got, want) {
+	if want := "Grant Bash(echo:*) or fix the skill, then clear the park:\n      polako unpark -apply 16"; !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want it to contain %q", got, want)
 	}
-	if want := "decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
+	if want := "Decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want #22 (no park comment) to keep today's line %q", got, want)
 	}
 	// #16 never falls into the batched clause once it has its own.
-	if strings.Contains(got, "decide what to do about #16") {
+	if strings.Contains(got, "Decide what to do about #16") {
 		t.Errorf("needsYou = %q, #16 should not also be in the batched clause", got)
 	}
 
@@ -369,7 +369,7 @@ func TestStatusNamesTheParkCategoryClause(t *testing.T) {
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
 			"13": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", "", nil, parkBudget)}},
 			"22": {Open: true, Labels: []string{needsHumanLabel}},
 		},
 	})
@@ -382,11 +382,11 @@ func TestStatusNamesTheParkCategoryClause(t *testing.T) {
 	if want := fmt.Sprintf("#13 %s:\n      polako unpark -apply 13", parkNeedsYouClause[parkBudget]); !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want it to contain %q", got, want)
 	}
-	if want := "decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
+	if want := "Decide what to do about #22 (drop needs-human to requeue)"; !strings.Contains(got, want) {
 		t.Errorf("needsYou = %q, want #22 (no park comment) to keep today's line %q", got, want)
 	}
 	// #13 never falls into the batched clause once it has its own.
-	if strings.Contains(got, "decide what to do about #13") {
+	if strings.Contains(got, "Decide what to do about #13") {
 		t.Errorf("needsYou = %q, #13 should not also be in the batched clause", got)
 	}
 
@@ -435,8 +435,8 @@ func TestStatusListsDesignRequests(t *testing.T) {
 	}
 	got := needsYou(snap)
 	for _, want := range []string{
-		"reply on #8 — the next polako work shift picks it up, or resume it now:\n      polako design -issue 8\n",
-		"write #9's design doc:\n      polako design -issue 9",
+		"Reply on #8 — the next polako work shift picks it up, or resume it now:\n      polako design -issue 8\n",
+		"Write #9's design doc:\n      polako design -issue 9",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("needsYou = %q, want it to contain %q", got, want)
@@ -569,12 +569,12 @@ func TestRenderStatusAppliesThePaletteOnAColourTTY(t *testing.T) {
 
 	for _, want := range []string{
 		"\x1b[1mexample/repo\x1b[0m\n",               // the repo line, bold
-		"\x1b[1mopen prs on issue branches\x1b[0m\n", // the table title, bold
-		"\x1b[2mmergeable\x1b[0m",                    // a column header, dim
-		"\x1b[33mparked      \x1b[0m  1 issue",       // the parked row's label, yellow
+		"\x1b[1mOpen PRs on issue branches\x1b[0m\n", // the table title, bold
+		"\x1b[2mMergeable\x1b[0m",                    // a column header, dim
+		"\x1b[33mParked      \x1b[0m  1 issue",       // the parked row's label, yellow
 		"\x1b[33mfailing (check-1)\x1b[0m",           // the failing check, yellow
-		"\x1b[1mneeds you\x1b[0m\n  - reply on #7\n" +
-			"  - decide what to do about #9 (drop needs-human to requeue)\n", // the closing block, header bold
+		"\x1b[1mNeeds you\x1b[0m\n  - Reply on #7\n" +
+			"  - Decide what to do about #9 (drop needs-human to requeue)\n", // the closing block, header bold
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("coloured report is missing %q\ngot:\n%q", want, printed)
@@ -658,11 +658,11 @@ func TestStatusInheritsTheCurationGate(t *testing.T) {
 	// What is held back is named, not merely absent: an operator reading a
 	// snapshot that showed neither would have no way to find the batch at all.
 	for _, want := range []string{
-		"ready       1 issue — #3",
-		"proposed    1 issue — #1, labelled proposed",
-		"containers  1 issue — #2 (1/3 closed)",
+		"Ready       1 issue — #3",
+		"Proposed    1 issue — #1, labelled proposed",
+		"Containers  1 issue — #2 (1/3 closed)",
 		"#40  issue-1  #1     mergeable  passing  clear",
-		"curate #1 (drop proposed to queue them)",
+		"Curate #1 (drop proposed to queue them)",
 	} {
 		if !strings.Contains(printed, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, printed)
@@ -699,11 +699,11 @@ func TestStatusReportsFinishedAndLiveContainers(t *testing.T) {
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
 	printed := out.String()
-	if want := "containers  3 issues — #113 (6/6 closed — the next shift closes it), " +
+	if want := "Containers  3 issues — #113 (6/6 closed — the next shift closes it), " +
 		"#147 (1/5 closed), #150 (4/4 closed — yours to close)"; !strings.Contains(printed, want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 	}
-	if want := "close #150 (every sub-issue closed; held open by needs-human or proposed)"; !strings.Contains(printed, want) {
+	if want := "Close #150 (every sub-issue closed; held open by needs-human or proposed)"; !strings.Contains(printed, want) {
 		t.Errorf("needs-you line is missing %q\ngot:\n%s", want, printed)
 	}
 
@@ -747,7 +747,7 @@ func TestStatusDoesNotCallAGatedBacklogCleared(t *testing.T) {
 	if strings.Contains(printed, "backlog cleared") {
 		t.Errorf("two open issues is not a cleared backlog:\n%s", printed)
 	}
-	if want := "next        nothing — every open issue is awaiting curation or a tracking container"; !strings.Contains(printed, want) {
+	if want := "Next        Nothing — every open issue is awaiting curation or a tracking container"; !strings.Contains(printed, want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 	}
 }
@@ -775,7 +775,7 @@ func TestStatusDoesNotCallAParkedBacklogCleared(t *testing.T) {
 	if strings.Contains(printed, "backlog cleared") {
 		t.Errorf("one parked issue is still open, not a cleared backlog:\n%s", printed)
 	}
-	if want := "next    nothing — every open issue is parked"; !strings.Contains(printed, want) {
+	if want := "Next    Nothing — every open issue is parked"; !strings.Contains(printed, want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, printed)
 	}
 }
@@ -884,8 +884,8 @@ func TestStatusNamesTheAnswerItWouldChase(t *testing.T) {
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
 	for _, want := range []string{
-		"ready         no issue is workable right now",
-		"next          #4 — nothing else is workable",
+		"Ready         No issue is workable right now",
+		"Next          #4 — nothing else is workable",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
@@ -927,7 +927,7 @@ func TestStatusHonoursStrictOrder(t *testing.T) {
 	renderStatus(&out, report{}, strict, snap)
 	for _, want := range []string{
 		"example/repo — -strict-order", // said out loud: the flag can come from the environment
-		"next          #4 — -strict-order holds the queue behind it",
+		"Next          #4 — -strict-order holds the queue behind it",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
@@ -947,10 +947,10 @@ func TestStatusSaysWhenTheBacklogIsDrained(t *testing.T) {
 	}
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if want := "nothing open — a shift starting now would find the backlog cleared"; !strings.Contains(out.String(), want) {
+	if want := "Nothing open — a shift starting now would find the backlog cleared"; !strings.Contains(out.String(), want) {
 		t.Errorf("report is missing %q\ngot:\n%s", want, out.String())
 	}
-	if strings.Contains(out.String(), "needs you") {
+	if strings.Contains(out.String(), "Needs you") {
 		t.Errorf("a drained backlog needs nobody:\n%s", out.String())
 	}
 }
@@ -1223,7 +1223,7 @@ func TestNeedsYouOnlyNamesWhatAPersonMustMove(t *testing.T) {
 		detailed(6, prView{mergeable: "MERGEABLE", checks: checksPassing, outsiderRequest: true}),
 	}}
 	got := needsYou(snap)
-	if want := "needs you\n  - review and merge PR #1, #6\n  - approve the checks waiting on you on PR #5"; got != want {
+	if want := "Needs you\n  - Review and merge PR #1, #6\n  - Approve the checks waiting on you on PR #5"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}
 	if needsYou(statusSnapshot{}) != "" {
@@ -1588,7 +1588,7 @@ func TestStatusNeverNarratesTheProposedCount(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if want := "proposed  1 issue — #9, labelled proposed"; !strings.Contains(out.String(), want) {
+	if want := "Proposed  1 issue — #9, labelled proposed"; !strings.Contains(out.String(), want) {
 		t.Errorf("report is missing the proposed row despite the narration being silenced:\n%s", out.String())
 	}
 }

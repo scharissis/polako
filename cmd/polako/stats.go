@@ -137,12 +137,7 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 		"print one JSON document to stdout instead of the text report — see docs/run-data.md for the schema")
 	fs.StringVar(&opt.branchPrefix, "branch-prefix", "issue-",
 		"branch name prefix the skill uses — how a PR no run recorded is matched back to its issue")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako stats [flags]\n\n"+
-			"Reports on the run data recorded by previous shifts. Reads only;\n"+
-			"nothing here changes what a shift does.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "stats")
 	// The same environment defaults the drain honours, which is what lets one
 	// POLAKO_METRICS point both halves at the same directory.
 	if err := applyEnvDefaults(fs); err != nil {
@@ -228,7 +223,7 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 	if err := writeHTMLReport(opt.html, ds, issues, summary, opt, now); err != nil {
 		return err
 	}
-	fmt.Fprintf(confirm, "\nwrote the HTML report to %s\n", opt.html)
+	fmt.Fprintf(confirm, "\nWrote the HTML report to %s\n", opt.html)
 	return nil
 }
 

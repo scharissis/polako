@@ -22,7 +22,7 @@ const rootVisionPath = "VISION.md"
 func setupNextStep(ctx context.Context, cfg config, rows []setupRow, rerun string) string {
 	for _, r := range rows {
 		if r.status == setupMissing && r.required {
-			return fmt.Sprintf("next: fix the %s row, then rerun `%s`", r.name, rerun)
+			return fmt.Sprintf("Next: fix the %s row, then rerun `%s`", r.name, rerun)
 		}
 	}
 	open, err := hasOpenIssues(ctx, cfg)
@@ -34,7 +34,7 @@ func setupNextStep(ctx context.Context, cfg config, rows []setupRow, rerun strin
 	if doc := setupPlanDoc(cfg.dir); doc != "" {
 		return fmt.Sprintf("polako plan -dir %s -design %s -dry-run", cfg.dir, doc)
 	}
-	return fmt.Sprintf("no issues and no design doc yet — start with `polako design -dir %s -brief \"<idea>\"` "+
+	return fmt.Sprintf("No issues and no design doc yet — start with `polako design -dir %s -brief \"<idea>\"` "+
 		"or `polako health -dir %s`", cfg.dir, cfg.dir)
 }
 

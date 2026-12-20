@@ -309,7 +309,7 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 				return claimHeld
 			}
 			if st.fetchAuthFailed {
-				return errFetchAuthHeld
+				return fetchAuthHeld(cfg)
 			}
 			if st.claimed && !waited {
 				waited = true
@@ -385,6 +385,9 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		cfg.logf("%s", line)
 	}
 	runCfg := choice.apply(cfg)
+	if resumeTarget != "" {
+		runCfg.resumeBase = r.st.sessionTotal
+	}
 
 	started := time.Now()
 	rep, runErr := runClaude(ctx, runCfg, issue, resumeTarget, reason, runLimit(cfg, *r.tally))
@@ -400,6 +403,11 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	}
 	if rep.sessionID != "" {
 		r.st.session = rep.sessionID
+	}
+	r.st.furthest = max(r.st.furthest, rep.stage)
+	if rep.hasResult && rep.reported.id != "" {
+		total := rep.reported
+		r.st.sessionTotal = &total
 	}
 	// A resume that never started is a dead session, not a crashed run: its
 	// JSONL was truncated by a hard kill mid-append, or it has aged out of the
@@ -420,6 +428,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		cfg.narrate(sevWarning, "Session %s could not be resumed — the next attempt starts a fresh run, "+
 			"which re-derives where the last one got to from the worktree", resumeTarget)
 		r.st.session = ""
+		r.st.sessionTotal = nil
 	}
 
 	if runErr != nil {
@@ -437,7 +446,11 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 				"a skill copied into ~/.claude/skills is not",
 				runErr, cfg.skill))
 		}
-		cfg.logf("The run ended with an error (%v) — checking what it left behind", runErr)
+		// A limit's own two lines — the CLI's refusal and the wait that
+		// follows — already say what happened; this one would repeat it.
+		if !errors.Is(runErr, errLimit) {
+			cfg.logf("The run ended with an error (%v) — checking what it left behind", runErr)
+		}
 	}
 
 	pr, err := prForBranch(ctx, cfg, r.branch)
@@ -508,46 +521,45 @@ var errIssueClosedNoChange = errors.New("issue closed with no code change needed
 // the run's own classification is wrong — a permission refusal drawn along
 // the way is still worth knowing — only that this is the likelier root cause,
 // named first rather than left for #390's misattribution to repeat.
-const fetchAuthParkReason = "polako's own fetch couldn't authenticate just before this run; " +
-	"fix git access in -dir (`ssh-add -l`, or an https remote), then remove needs-human"
+func fetchAuthParkReason(cfg config) string {
+	return "polako's own fetch couldn't authenticate just before this run; " + gitAccessFix(cfg) +
+		", then remove needs-human"
+}
 
 // budgetPark builds a budget park's error: cause is overBudget's own sentence
 // (or errBudget's, on the leg that classifies a run the cap killed mid-run),
 // and inspectLeftWork's account of what is on disk is appended the same way
-// parkCleanExit appends it — so the person clearing needs-human knows
-// whether to pick up a real change or start from scratch. #318 is the case
-// that named the gap (issue #466): a run killed at the cap left two commits
-// and 33 dirty files nowhere but its own disk, and the park comment named the
-// cap and nothing else.
-//
-// Unlike every other park, this one writes: a branch inspectLeftWork finds
-// with commits not on its remote-tracking ref gets pushed to origin,
-// best-effort, before the message is built. A budget park is exactly #318's
-// own case — killed by the clock, with nothing durable saying where the work
-// went — and pushing a branch nothing points a PR at yet is not a merge and
-// touches no default branch, so "nothing merges itself" holds; see "What
-// leaves the machine" in CLAUDE.md, which this is the reasoning for. A failed
-// push is folded into the reason rather than swallowed, since that is the one
-// case where the work really is nowhere but this disk.
+// parkNoPR appends it — so the person clearing needs-human knows whether to
+// pick up a real change or start from scratch. #318 is the case that named
+// the gap (issue #466): a run killed at the cap left two commits and 33 dirty
+// files nowhere but its own disk, and the park comment named the cap and
+// nothing else. Like every park with no PR, it pushes the branch first
+// (pushLeftWork).
 func (r *issueLoop) budgetPark(cause string) error {
 	left := inspectLeftWork(r.ctx, r.cfg, r.issue)
 	reason := cause
-	if left.commits > 0 && !left.pushed {
-		if _, err := git(r.ctx, r.cfg, "push", "origin", left.branch); err != nil {
-			reason += fmt.Sprintf("; tried to push branch %s to origin so the work "+
-				"is not only on this machine, but the push failed — push it by hand "+
-				"(`git push origin %s`), then remove needs-human", left.branch, left.branch)
-		} else {
-			left.pushed = true
-		}
+	if failed := pushLeftWork(r.ctx, r.cfg, &left); failed != "" {
+		reason += "; " + failed
 	}
 	if d := left.describe(); d != "" {
 		reason += "; " + d
 	}
-	if w := left.where(); w != "" {
-		return parkAside(parkBudget, w, "%s", reason)
+	return &parkedError{
+		category: parkBudget,
+		reason:   reason,
+		aside:    left.where(),
+		detail:   parkNoPRDetail(r.cfg, r.furthest(), left),
 	}
-	return park(parkBudget, "%s", reason)
+}
+
+// furthest is the furthest stage any run on this issue reached, for a park's
+// thread comment. stageNone without the issue's state, as a loop built by
+// hand for one call has none.
+func (r *issueLoop) furthest() stage {
+	if r.st == nil {
+		return stageNone
+	}
+	return r.st.furthest
 }
 
 // superviseToClose is the loop's PR-exists arm: wait on an open PR through

@@ -63,7 +63,7 @@ func TestPlanDocsFlagsADesignReusingADoneName(t *testing.T) {
 
 	n := needsYou(statusSnapshot{plans: snap})
 	for _, want := range []string{
-		"rename this design: done/ already has its name, so their issues can't be told apart",
+		"Rename this design: done/ already has its name, so their issues can't be told apart",
 		"git mv docs/designs/status.md docs/designs/status-4.md",
 		"git mv docs/designs/fresh.md docs/designs/fresh-2.md",
 	} {
@@ -71,7 +71,7 @@ func TestPlanDocsFlagsADesignReusingADoneName(t *testing.T) {
 			t.Errorf("needsYou missing %q\ngot:\n%s", want, n)
 		}
 	}
-	if strings.Contains(n, "move docs/designs/status.md") || strings.Contains(n, "polako plan -design") {
+	if strings.Contains(n, "Move docs/designs/status.md") || strings.Contains(n, "polako plan -design") {
 		t.Errorf("needsYou = %q, want no move or plan ask for a clash", n)
 	}
 

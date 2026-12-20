@@ -19,8 +19,8 @@ const fixtureVersions = `{"v":1,"kind":"run","ts":"2026-09-01T09:00:00Z","repo":
 func TestStatsByVersionSortsOldestFirst(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", writeRecords(t, fixtureVersions), "-by", byVersion)
-	want := `by version
-  version  issues  merged  runs   cost  $/merged  tokens
+	want := `By version
+  Version  Issues  Merged  Runs   Cost  $/merged  Tokens
   (none)        1       0     1  $0.25         —       0
   0.9.0         1       0     1  $1.00         —       0
   0.10.0        2       1     2  $7.00     $7.00       0
@@ -52,7 +52,7 @@ func TestStatsByVersionInJSONAndHTML(t *testing.T) {
 	}
 
 	page := htmlReportOf(t, dir, "-by", byVersion)
-	for _, want := range []string{"by version", "0.10.0", "spans more than one version"} {
+	for _, want := range []string{"By version", "0.10.0", "spans more than one version"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("-html -by version page lacks %q", want)
 		}

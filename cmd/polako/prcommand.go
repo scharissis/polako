@@ -244,6 +244,9 @@ func handleCommands(ctx context.Context, cfg config, issue, prNumber int, pr prV
 		if errors.Is(rerr, errAuth) {
 			return authAdvice(rerr)
 		}
+		if limited, werr := fixRunLimited(ctx, cfg, rerr); limited {
+			return werr
+		}
 		*fails++
 		cfg.narrate(sevWarning, "Fix run %d of %d for the comment failed (%v)", *fails, max(cfg.retries, 1), rerr)
 		if *fails >= max(cfg.retries, 1) {

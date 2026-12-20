@@ -59,8 +59,8 @@ func warnEffortLabelEnv(cfg config, issue int, labels labelChoice) {
 
 // warnClaudeModelEnv says out loud when the operator's environment carries a
 // model or effort override. The child inherits this process's environment by
-// design (TestDispatchGivesTheChildTheOperatorsEnvironment pins cmd.Env nil so
-// the egress proxy keeps working), so what the CLI does with each variable is
+// design (TestDispatchGivesTheChildTheOperatorsEnvironment holds that, so the
+// egress proxy keeps working), so what the CLI does with each variable is
 // what a run gets. Probed on 2.1.280: --model beats ANTHROPIC_MODEL;
 // ANTHROPIC_DEFAULT_OPUS_MODEL remaps the opus alias itself, --model opus
 // included (its sonnet and haiku siblings likely do the same, unprobed); and

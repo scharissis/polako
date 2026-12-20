@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 )
 
@@ -86,6 +87,29 @@ func workGates(ctx context.Context, cfg *config, visibility string) error {
 	return nil
 }
 
+// missingBinError is a tool preflight can't find. Only claude gets the
+// block: Claude Code's own installer is one command per platform, and
+// -claude is polako's own flag. gh and git install a different way on
+// every platform, so they keep the plain line.
+func missingBinError(bin string, isClaude bool, err error) error {
+	plain := fmt.Errorf("%q not found on PATH: %w", bin, err)
+	if !isClaude {
+		return plain
+	}
+	install := "curl -fsSL https://claude.ai/install.sh | bash"
+	if runtime.GOOS == "windows" {
+		install = "irm https://claude.ai/install.ps1 | iex"
+	}
+	return &fixError{
+		plain:    plain.Error(),
+		headline: "Can't find claude on PATH",
+		reason:   fmt.Sprintf("polako runs %q for every run. Install Claude Code, or point -claude at it.", bin),
+		fixes:    []fixStep{{"Install Claude Code", install}},
+		docs:     "docs/install.md",
+		cause:    err,
+	}
+}
+
 // preflightShared is the half of preflight that doesn't depend on which verb
 // is starting runs: tools, repository, shift log, versions and the gates on
 // them. The caller's own gates go in gate, handed the repository's
@@ -97,7 +121,7 @@ func workGates(ctx context.Context, cfg *config, visibility string) error {
 func preflightShared(ctx context.Context, cfg *config, gate func(visibility string) error) error {
 	for _, bin := range []string{cfg.claudeBin, cfg.ghBin, "git"} {
 		if _, err := exec.LookPath(bin); err != nil {
-			return fmt.Errorf("%q not found on PATH: %w", bin, err)
+			return missingBinError(bin, bin == cfg.claudeBin, err)
 		}
 	}
 	if err := checkNotifyCommand(cfg.notifyCmd); err != nil {
@@ -106,18 +130,19 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if err := checkoutError(ctx, *cfg); err != nil {
 		return err
 	}
-	out, err := gh(ctx, *cfg, "repo", "view", "--json", "nameWithOwner,visibility")
+	out, err := gh(ctx, *cfg, "repo", "view", "--json", "nameWithOwner,visibility,url")
 	if err != nil {
 		return repoViewError(ctx, *cfg, err, "")
 	}
 	var repoView struct {
 		NameWithOwner string `json:"nameWithOwner"`
 		Visibility    string `json:"visibility"`
+		URL           string `json:"url"`
 	}
 	if err := json.Unmarshal(out, &repoView); err != nil {
 		return fmt.Errorf("unreadable `gh repo view` reply (is gh current?): %w", err)
 	}
-	cfg.repo = repoView.NameWithOwner
+	cfg.repo, cfg.repoURL = repoView.NameWithOwner, repoView.URL
 	// As soon as the repository is known, because the file is named after it.
 	// Everything logged from here on lands in the shift log too — including a
 	// preflight refusal, which is often the diagnosis an operator wants.
@@ -147,6 +172,9 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if refusal == nil {
 		cfg.claimsViewer = viewer
 	}
+	// Before anything that starts a run: every git and claude child from here
+	// on gets the sign-in it settles.
+	signGitInWithGh(ctx, cfg, repoView.URL, strings.EqualFold(repoView.Visibility, "PUBLIC"))
 	cfg.claudeVersion = claudeVersion(ctx, *cfg)
 	// The records and each PR's ran-on block read provider, the block even
 	// under -metrics off; a dry run writes neither, so it skips the extra
@@ -211,6 +239,12 @@ func preflightPairs(cfg config) [][2]string {
 	pairs = append(pairs, [2]string{"Model", modelRow(cfg)})
 	if cfg.claimsViewer != "" {
 		pairs = append(pairs, [2]string{"Claims", "on — this shift runs as " + cfg.claimsViewer})
+	}
+	if cfg.signsGitInWithGh() {
+		// Said every time: it changes how a shift's git reaches origin from
+		// what the operator set up, even though it writes nothing down.
+		pairs = append(pairs, [2]string{"Git",
+			"gh's token, not your SSH key, so a locked agent can't stop a run (-git-auth ssh keeps the key)"})
 	}
 	if line := limitsRow(cfg); line != "" {
 		pairs = append(pairs, [2]string{"Limits", line})

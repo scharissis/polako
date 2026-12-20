@@ -108,6 +108,12 @@ func TestMain(m *testing.M) {
 		recordFakeArgs()
 		os.Exit(fakeGo(os.Args[1:]))
 	}
+	// git's own credential helper call, when a shift signs git in with gh:
+	// `<gh> auth git-credential get`. Gated on a variable of its own rather
+	// than on argv alone, since `claude auth status` starts with auth too.
+	if os.Getenv(fakeGitCredentialEnv) != "" && len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "git-credential" {
+		os.Exit(fakeGitCredential(os.Args[3:]))
+	}
 	if dir := os.Getenv(fakeLockHolderEnv); dir != "" {
 		os.Exit(fakeLockHolder(dir, os.Getenv(fakeLockHolderLabelEnv)))
 	}
@@ -453,6 +459,12 @@ func fakeClaude(mode string) int {
 		// verbatim and no event type exists to hold it.
 		fmt.Fprintf(os.Stderr, "canary=%s\n", os.Getenv(envCanaryVar))
 		return fakeClaude("stream")
+	case "gitorigin":
+		// Reports where this run's own git would push origin, the way the
+		// skill's `git push` will resolve it from the worktree it stands in.
+		out, err := exec.Command("git", "remote", "get-url", "--push", "origin").CombinedOutput()
+		fmt.Fprintf(os.Stderr, "origin=%s err=%v\n", strings.TrimSpace(string(out)), err)
+		return fakeClaude("stream")
 	case "envcanaryout":
 		// The same canary standing in for gh and git rather than for claude:
 		// capture() runs those for their stdout and throws stderr away on
@@ -532,6 +544,26 @@ func fakeClaude(mode string) int {
 			return fakeClaude("crash")
 		}
 		return fakeClaude("stream")
+	case "runningtotals", "runningtotalsold":
+		// Issue #950's shape: one session over three processes, each reporting
+		// what it spent and then dying. From 2.1.277 total_cost_usd is the
+		// session's running total, so $2, $3, $3.50 is $2, $1, $0.50 spent;
+		// "old" reports the same numbers as an older CLI, where each is its own.
+		ver := "2.1.280"
+		if mode == "runningtotalsold" {
+			ver = "2.1.276"
+		}
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		cost := []string{"2", "3", "3.5"}[min(n, 3)-1]
+		emit(`{"type":"system","subtype":"init","session_id":"sess-tot","model":"claude-opus-5","claude_code_version":"` + ver + `"}`)
+		emit(`{"type":"result","subtype":"success","session_id":"sess-tot","duration_ms":10,"num_turns":1,` +
+			`"total_cost_usd":` + cost + `,"usage":{"input_tokens":5,"output_tokens":6},` +
+			`"modelUsage":{"claude-opus-5":{"inputTokens":` + strconv.Itoa(100*n) + `,"outputTokens":6,"costUSD":` + cost + `}}}`)
+		return 7
 	case "limited":
 		// The CLI refusing to work over the account's usage limit: an init
 		// that names a session, the refusal streamed as the only turn, and an
@@ -576,6 +608,76 @@ func fakeClaude(mode string) int {
 			return 1
 		}
 		return fakeClaude("stream")
+	case "limited912thenships":
+		// Issue #912's shape, one signal at a time. The fresh run is cut off
+		// with words no list knows, and only the CLI's rate_limit_event says
+		// why; the resume is refused at the door and exits 0, as #912's did;
+		// the third run ships. Both resets are unreadable on purpose (a stale
+		// resetsAt, no clock in the words), so the waits poll — the same
+		// reason "limited" names no clock.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		switch n {
+		case 1:
+			emit(`{"type":"system","subtype":"init","session_id":"sess-limited","model":"claude-opus-5"}`)
+			emit(`{"type":"assistant","session_id":"sess-limited","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./..."}}],` +
+				`"usage":{"input_tokens":10,"output_tokens":20}}}`)
+			emit(fmt.Sprintf(`{"type":"rate_limit_event","session_id":"sess-limited","rate_limit_info":`+
+				`{"status":"rejected","resetsAt":%d,"rateLimitType":"five_hour"}}`, time.Now().Add(-time.Hour).Unix()))
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-limited",` +
+				`"num_turns":3,"duration_ms":300000,"total_cost_usd":2.96,"result":"Your plan paused this session"}`)
+			return 1
+		case 2:
+			emit(`{"type":"system","subtype":"init","session_id":"sess-limited","model":"claude-opus-5"}`)
+			emit(`{"type":"assistant","session_id":"sess-limited","error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your 5-hour limit"}]}}`)
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-limited",` +
+				`"num_turns":1,"duration_ms":100,"total_cost_usd":2.96,"result":"You've hit your 5-hour limit"}`)
+			return 0
+		}
+		if err := plantPR("MERGED"); err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		return fakeClaude("stream")
+	case "erroredresumes":
+		// Issue #912's shape before limits were known by any signal: the
+		// fresh run gets to the review gate and is cut off (exit 1), and every
+		// resume is refused at the door with words nothing knows, an error
+		// result and exit 0. No limit event, no rate_limit class, so the only
+		// thing that can tell these apart from a run that ended its turn is
+		// the error result itself.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		emit(`{"type":"system","subtype":"init","session_id":"sess-errored","model":"claude-opus-5"}`)
+		if n == 1 {
+			emit(`{"type":"assistant","session_id":"sess-errored","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"code-review"}}],` +
+				`"usage":{"input_tokens":10,"output_tokens":20}}}`)
+			emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-errored",` +
+				`"num_turns":65,"duration_ms":300000,"total_cost_usd":2.96,"result":"The service paused this session"}`)
+			return 1
+		}
+		emit(`{"type":"assistant","session_id":"sess-errored","message":{"content":[{"type":"text","text":"The service paused this session"}]}}`)
+		emit(`{"type":"result","subtype":"success","is_error":true,"session_id":"sess-errored",` +
+			`"num_turns":1,"duration_ms":100,"total_cost_usd":2.96,"result":"The service paused this session"}`)
+		return 0
+	case "limitedthenfixci":
+		// A CI fix run refused over the limit, then the same fix run again
+		// once it lifts, which pushes.
+		n, err := countClaudeRun()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		if n == 1 {
+			return fakeClaude("limited")
+		}
+		return fakeClaude("fixci")
 	case "waitsthenships":
 		// Issue #42's shape: the fresh run implements the change, ends its turn
 		// believing something will bring it back, and so exits cleanly with no
@@ -1131,6 +1233,12 @@ func fakeUsageProbe() int {
 	case "timeout":
 		time.Sleep(5 * time.Second)
 		result = usageSample
+	case "full":
+		// A plan whose session pool is full, resetting two hours from now —
+		// a live clock, so the reset is always ahead of the test reading it.
+		at := time.Now().Add(2 * time.Hour).UTC()
+		result = "Current session: 100% used · resets " + at.Format("Jan 2 at 3:04pm") + " (UTC)\n" +
+			"Current week (all models): 40% used\n"
 	case "over-then-under":
 		// The gate's wait-and-resume path. The first probe reports both pools
 		// over any ceiling a test would set and names no reset clause — so the

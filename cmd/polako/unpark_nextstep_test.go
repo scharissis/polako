@@ -66,7 +66,7 @@ func TestUnparkOneIssueViewPrintsBudgetNextStep(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"413": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(413, "hit the -max-issue-time cap", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(413, "hit the -max-issue-time cap", "", nil, parkBudget)}},
 		},
 	}
 	cfg := unparkCfg(t, st)
@@ -81,13 +81,13 @@ func TestUnparkOneIssueViewPrintsBudgetNextStep(t *testing.T) {
 
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, []parkListItem{it}, true)
-	if !strings.Contains(one.String(), parkNextStepTable[parkBudget]) {
+	if !strings.Contains(one.String(), sentence(parkNextStepTable[parkBudget])) {
 		t.Errorf("one-issue view missing the budget next step:\n%s", one.String())
 	}
 
 	var footer strings.Builder
 	printUnparkNextStep(&footer, []parkListItem{it}, true)
-	if !strings.Contains(footer.String(), parkNextStepTable[parkBudget]) {
+	if !strings.Contains(footer.String(), sentence(parkNextStepTable[parkBudget])) {
 		t.Errorf("footer missing the budget next step:\n%s", footer.String())
 	}
 }
@@ -101,7 +101,7 @@ func TestUnparkPermissionWithEntriesPointsAtAddTools(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused Bash(echo:*)",
+				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused Bash(echo:*)", "",
 					[]string{"Bash(echo:*)"}, parkPermission)}},
 		},
 	}
@@ -123,7 +123,7 @@ func TestUnparkPermissionWithEntriesPointsAtAddTools(t *testing.T) {
 
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader("n\n"), &out, false)
-	applyUnpark(context.Background(), prompt, false, &out, cfg, []parkListItem{it})
+	applyUnpark(context.Background(), prompt, false, &out, report{}, cfg, []parkListItem{it})
 	if !strings.Contains(out.String(), "-add-tools") {
 		t.Errorf("-apply question missing the -add-tools next step:\n%s", out.String())
 	}
@@ -141,7 +141,7 @@ func TestUnparkPermissionWithOnlyIgnoredEntry(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused something",
+				Bodies: map[int]string{1: parkCommentBody(16, "the run was refused something", "",
 					[]string{"Bash(gh pr merge:*)"}, parkPermission)}},
 		},
 	}
@@ -175,7 +175,7 @@ func TestUnparkClosedPRNamesAWayOutThatWorks(t *testing.T) {
 	st := &ghState{
 		Issues: map[string]*fakeIssue{
 			"40": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(40, "PR #90 was closed without merging", nil, parkPRClosed)}},
+				Bodies: map[int]string{1: parkCommentBody(40, "PR #90 was closed without merging", "", nil, parkPRClosed)}},
 		},
 		PRs: map[string]*fakePR{"issue-40": {Number: 90, State: "CLOSED"}},
 	}
@@ -191,7 +191,7 @@ func TestUnparkClosedPRNamesAWayOutThatWorks(t *testing.T) {
 
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, []parkListItem{it}, true)
-	for _, want := range []string{"parks again — PR #90 is still closed", "file a fresh issue and close this one"} {
+	for _, want := range []string{"Parks again — PR #90 is still closed", "file a fresh issue and close this one"} {
 		if !strings.Contains(one.String(), want) {
 			t.Errorf("one-issue view missing %q:\n%s", want, one.String())
 		}

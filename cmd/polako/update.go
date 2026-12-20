@@ -56,7 +56,7 @@ type updateOptions struct {
 // that plan (-check) or run it. seed is zero in production; the suite uses it
 // to hand the verb a ui to narrate into and fake-CLI handshake vars for its
 // children (see config.env), since this entry point builds its own config.
-func runUpdate(ctx context.Context, seed config, args []string, out io.Writer) error {
+func runUpdate(ctx context.Context, seed config, args []string, out io.Writer, rpt report) error {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(out)
 	var opt updateOptions
@@ -65,13 +65,7 @@ func runUpdate(ctx context.Context, seed config, args []string, out io.Writer) e
 	fs.StringVar(&opt.ghBin, "gh", "gh", "gh binary to invoke")
 	fs.StringVar(&opt.skill, "skill", defaultSkill,
 		"skill polako work would run, so update knows whether that's the plugin or a hand-copied skill")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako update [flags]\n\n"+
-			"Brings the installed plugin and the binary to the release this project has\n"+
-			"actually published — never `go install ...@latest`, which can land ahead of\n"+
-			"what the plugin side resolves to. -check prints the plan and changes nothing.\n\n"+envUsage("GH=/opt/homebrew/bin/gh")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "update")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
@@ -93,12 +87,19 @@ func runUpdate(ctx context.Context, seed config, args []string, out io.Writer) e
 
 	published, err := publishedVersion(ctx, cfg)
 	if err != nil {
-		return fmt.Errorf("could not read the published version: %w", err)
+		return &fixError{
+			plain:    fmt.Sprintf("could not read the published version: %v", err),
+			headline: "Couldn't check for the newest release",
+			reason:   "polako update reads one public file from GitHub through gh, and that read failed.",
+			fixes:    []fixStep{{"Check gh is signed in", "gh auth status"}},
+			cause:    err,
+			said:     "gh said",
+		}
 	}
 	plugin := resolvePluginPlan(ctx, cfg)
 	binary := resolveBinaryPlan()
 
-	return applyUpdate(ctx, cfg, opt.check, published, plugin, binary, out)
+	return applyUpdate(ctx, cfg, opt.check, published, plugin, binary, out, rpt)
 }
 
 // updateConfig builds the lightweight config the shared gh/claude readers
@@ -112,9 +113,15 @@ func updateConfig(opt updateOptions) (config, error) {
 		skill:       opt.skill,
 		ghRetryWait: ghRetryDelay,
 	}
-	for _, bin := range []string{cfg.claudeBin, cfg.ghBin} {
-		if _, err := exec.LookPath(bin); err != nil {
-			return cfg, fmt.Errorf("%q not found on PATH: %w", bin, err)
+	for _, bin := range []struct{ path, flag string }{{cfg.claudeBin, "-claude"}, {cfg.ghBin, "-gh"}} {
+		if _, err := exec.LookPath(bin.path); err != nil {
+			return cfg, &fixError{
+				plain:    fmt.Sprintf("%q not found on PATH: %v", bin.path, err),
+				headline: fmt.Sprintf("Can't find %s", bin.path),
+				reason:   "polako update runs it to read and update what's installed.",
+				fixes:    []fixStep{{"Point update at it", fmt.Sprintf("polako update %s <path>", bin.flag)}},
+				cause:    err,
+			}
 		}
 	}
 	abs, err := filepath.Abs(".")
@@ -364,9 +371,9 @@ func goInstallWarning(ctx context.Context, cfg config, exe string) string {
 	if err != nil || filepath.Dir(exe) == want {
 		return ""
 	}
-	return fmt.Sprintf("this binary is running from %s, but `go install` would put the new one in %s — "+
-		"the running copy won't be replaced until you put that directory on PATH or run it from there",
-		filepath.Dir(exe), installDir)
+	return fmt.Sprintf("But `go install` puts polako in %s, and the one you ran is in %s. "+
+		"Put %s first on PATH, or the old one keeps running.",
+		installDir, filepath.Dir(exe), installDir)
 }
 
 // applyStampedBinary downloads the release asset for this GOOS/GOARCH,
@@ -524,55 +531,78 @@ const updateMarketplaceName = "scharissis"
 
 // --- putting it together ---
 
-// pluginSummary renders one plugin state as the line update prints — under
-// -check and a real run alike, since the plan has to read the same either
-// way — and whether a real run has anything to do for it.
-func pluginSummary(p pluginPlan, published string) (line string, action bool) {
+// pluginNotInstalledText is the not-installed row's words, which updateNext
+// keys its install hint off.
+const pluginNotInstalledText = "not installed"
+
+// pluginHalf renders one plugin state as its row (updaterender.go) — the
+// same row under -check and a real run, since the plan has to read the same
+// either way — and whether a real run has anything to do for it.
+func pluginHalf(p pluginPlan, published string) updateHalf {
+	h := updateHalf{name: "Plugin"}
 	switch p.state {
 	case pluginNotConfigured:
-		return fmt.Sprintf("plugin: -skill %q has no plugin prefix — a hand-installed skill copy, "+
-			"which is yours to keep up to date", p.skill), false
+		h.sev, h.text = sevAside, fmt.Sprintf("a hand-copied skill (-skill %s), yours to keep current", p.skill)
 	case pluginNotInstalled:
-		return fmt.Sprintf("plugin: not installed — `claude plugin marketplace add %s` then "+
-			"`claude plugin install %s@%s`", updateRepo, pluginName, updateMarketplaceName), false
+		h.sev, h.text = sevWarning, pluginNotInstalledText
+		h.detail = []string{
+			"claude plugin marketplace add " + updateRepo,
+			fmt.Sprintf("claude plugin install %s@%s", pluginName, updateMarketplaceName),
+		}
 	case pluginAmbiguous:
-		return fmt.Sprintf("plugin: installed more than once (version %s), from more than one "+
-			"marketplace — no single copy to update; resolve the duplicate install by hand", p.version), false
+		h.sev, h.text = sevWarning, fmt.Sprintf("%s, installed more than once, from more than one marketplace", p.version)
+		h.detail = []string{"Remove the extra copy (`claude plugin list` shows both), then run `polako update` again"}
 	case pluginSessionLoad:
-		return fmt.Sprintf("plugin: %s (%s) is a --plugin-dir session load — not something update "+
-			"manages; stop overriding it to get the marketplace copy back", p.version, p.id), false
+		h.sev, h.text = sevAside, fmt.Sprintf("%s from --plugin-dir (%s), which update leaves alone", p.version, p.id)
+		h.detail = []string{"Start Claude Code without --plugin-dir to load the installed copy"}
 	default: // pluginFound
 		if p.version == published {
-			return fmt.Sprintf("plugin: %s, already current", p.version), false
+			h.sev, h.text, h.current = sevSuccess, p.version+", up to date", true
+			return h
 		}
-		return fmt.Sprintf("plugin: %s -> %s — `claude plugin marketplace update %s` then "+
-			"`claude plugin update %s --scope %s`", p.version, published, p.marketplace, p.id, p.scope), true
+		h.moving(p.version, published)
+		h.detail = []string{
+			"claude plugin marketplace update " + p.marketplace,
+			fmt.Sprintf("claude plugin update %s --scope %s", p.id, p.scope),
+		}
 	}
+	return h
 }
 
-// binarySummary is pluginSummary's twin for the binary half. warn is
-// goInstallWarning's line, checked (a read) whether or not a real run
-// follows through on it, since -check's whole point is to preview it.
-func binarySummary(ctx context.Context, cfg config, b binaryPlan, published string) (line string, action bool, warn string) {
+// binaryHalf is pluginHalf's twin for the binary. warn is goInstallWarning's
+// line, checked (a read) whether or not a real run follows through on it,
+// since -check's whole point is to preview it. It turns a finished row from
+// ✓ to !, since the polako you run is then still the old one.
+func binaryHalf(ctx context.Context, cfg config, b binaryPlan, published string) updateHalf {
+	h := updateHalf{name: "Binary"}
+	goInstall := fmt.Sprintf("go install %s@v%s", updateModulePath, published)
 	switch b.tier {
 	case tierModule:
 		if b.current == published {
-			return fmt.Sprintf("binary: go-installed, %s, already current", b.current), false, ""
+			h.sev, h.text, h.current = sevSuccess, b.current+", up to date", true
+			return h
 		}
-		return fmt.Sprintf("binary: go-installed, %s -> %s — `go install %s@v%s`",
-			b.current, published, updateModulePath, published), true, goInstallWarning(ctx, cfg, b.exe)
+		h.moving(b.current, published)
+		h.detail = []string{goInstall}
+		if warn := goInstallWarning(ctx, cfg, b.exe); warn != "" {
+			h.detail = append(h.detail, warn)
+			h.doneSev, h.doneDetail = sevWarning, []string{warn}
+		}
 	case tierStamped:
 		if b.current == published {
-			return fmt.Sprintf("binary: release build, %s, already current", b.current), false, ""
+			h.sev, h.text, h.current = sevSuccess, b.current+", up to date", true
+			return h
 		}
-		return fmt.Sprintf("binary: release build, %s -> %s — download %s, verify its checksum, and replace this binary",
-			b.current, published, releaseAssetName(published)), true, ""
+		h.moving(b.current, published)
+		h.detail = []string{fmt.Sprintf("Downloads %s, checks it against the release's checksums and swaps it in",
+			releaseAssetName(published))}
 	case tierVCS:
-		return fmt.Sprintf("binary: built from source (%s) — rebuild it yourself", b.current), false, ""
+		h.sev, h.text = sevAside, fmt.Sprintf("built from source (%s), yours to rebuild", b.current)
 	default: // tierUnknown
-		return "binary: no version information at all (a `go run`, or a stripped build) — " +
-			"reinstall or rebuild it yourself", false, ""
+		h.sev, h.text = sevWarning, "carries no version (a `go run`, or a stripped build)"
+		h.detail = []string{"Reinstall it with `" + goInstall + "`"}
 	}
+	return h
 }
 
 // --- the passive notice ---
@@ -666,64 +696,87 @@ func updateNoticeLine(ctx context.Context, binary string, cfg config) string {
 }
 
 // applyUpdate prints the plan — always, -check or not, since the two have to
-// say the same thing — then, on a real run with something to do, runs it and
-// prints the closing line. Nothing here mutates anything before the -check
-// return below except removeStaleOldBinary, which is not part of the plan —
-// it clears a Windows ".old" a previous stamped-tier swap left behind,
-// unconditionally on every real run for a stamped-tier binary, whether or
-// not this one has anything else to do — gated to that tier because a
-// ".old" is only ever swapBinary's own leftover, and only that tier ever
-// calls it. Everything else is a read (the published-version fetch, `plugin
-// list`, `go env`) that has already happened in runUpdate and
-// resolveBinaryPlan by the time this is called, so -check's "reads only"
-// promise for the plan itself holds structurally, not by a flag this
-// function has to remember to check before every call.
-func applyUpdate(ctx context.Context, cfg config, check bool, published string, plugin pluginPlan, binary binaryPlan, out io.Writer) error {
+// say the same thing — and on a real run runs each half that is behind as
+// its row comes up (writeUpdate). Nothing here mutates anything under -check
+// except removeStaleOldBinary, which is not part of the plan — it clears a
+// Windows ".old" a previous stamped-tier swap left behind, unconditionally on
+// every real run for a stamped-tier binary, whether or not this one has
+// anything else to do — gated to that tier because a ".old" is only ever
+// swapBinary's own leftover, and only that tier ever calls it. Everything
+// else is a read (the published-version fetch, `plugin list`, `go env`)
+// that has already happened by the time writeUpdate starts, so -check's
+// "reads only" promise for the plan itself holds structurally, not by a flag
+// this function has to remember to check before every call.
+func applyUpdate(ctx context.Context, cfg config, check bool, published string, plugin pluginPlan, binary binaryPlan,
+	out io.Writer, rpt report) error {
 	if !check && binary.tier == tierStamped {
 		removeStaleOldBinary(binary.exe)
 	}
-
-	pLine, pAction := pluginSummary(plugin, published)
-	bLine, bAction, warn := binarySummary(ctx, cfg, binary, published)
-
-	fmt.Fprintf(out, "published: %s\n%s\n%s\n", published, pLine, bLine)
-	if warn != "" {
-		fmt.Fprintf(out, "warning: %s\n", warn)
-	}
-
-	if !pAction && !bAction {
-		cfg.logf("Nothing to run — both halves are already current, or neither can be updated by this verb")
-		return nil
-	}
-	if check {
-		cfg.logf("-check: the plan above, nothing run")
-		return nil
-	}
-
-	if pAction {
-		if err := applyPlugin(ctx, cfg, plugin); err != nil {
-			return err
+	halves := []updateHalf{pluginHalf(plugin, published), binaryHalf(ctx, cfg, binary, published)}
+	pluginMoved := false
+	return writeUpdate(out, rpt, published, check, halves, func(h updateHalf) error {
+		if h.name == "Plugin" {
+			if err := applyPlugin(ctx, cfg, plugin); err != nil {
+				return pluginFailed(err, plugin, halves[1], published)
+			}
+			pluginMoved = true
+			return nil
 		}
-	}
-	if bAction {
 		var err error
-		switch binary.tier {
-		case tierStamped:
+		if binary.tier == tierStamped {
 			err = applyStampedBinary(ctx, cfg, published, binary.exe)
-		default: // tierModule — the only other tier binarySummary ever sets action for
+		} else { // tierModule — the only other tier binaryHalf ever sets action for
 			err = applyBinary(ctx, cfg, published)
 		}
 		if err != nil {
-			return err
+			return binaryFailed(err, binary, pluginMoved, published)
 		}
+		return nil
+	})
+}
+
+// pluginFailed is a failed plugin update as a refusal that ends in the
+// commands to try by hand. The binary hasn't moved yet — writeUpdate runs
+// the plugin first for exactly this — so the two halves still match.
+func pluginFailed(err error, p pluginPlan, binary updateHalf, published string) error {
+	reason := ""
+	if binary.action {
+		reason = fmt.Sprintf("The binary stays on %s too, so the two still match.", binary.from)
 	}
-	var done []string
-	if pAction {
-		done = append(done, "plugin "+published)
+	return &fixError{
+		plain:    err.Error(),
+		headline: "Couldn't update the plugin to " + published,
+		reason:   reason,
+		fixes: []fixStep{
+			{"Try it by hand", "claude plugin marketplace update " + p.marketplace},
+			{"Then", fmt.Sprintf("claude plugin update %s --scope %s", p.id, p.scope)},
+		},
+		cause: err,
+		said:  "claude said",
 	}
-	if bAction {
-		done = append(done, "polako "+published)
+}
+
+// binaryFailed is a failed binary update as a refusal. With the plugin
+// already moved the halves now differ, a skill newer than the binary, which
+// `work` warns about rather than refuses (versionSkewGate).
+func binaryFailed(err error, b binaryPlan, pluginMoved bool, published string) error {
+	fe := &fixError{
+		plain:    err.Error(),
+		headline: "Couldn't update the binary to " + published,
+		cause:    err,
 	}
-	cfg.logf("Done — %s — restart Claude Code, or `/reload-plugins`", strings.Join(done, ", "))
-	return nil
+	if pluginMoved {
+		fe.reason = fmt.Sprintf("The plugin is on %s now and the binary is still on %s, "+
+			"so polako work warns until they match.", published, b.current)
+	}
+	if b.tier == tierStamped {
+		// applyStampedBinary's own errors already say what went wrong and
+		// whether the running binary was left alone.
+		fe.said = "Why"
+		fe.fixes = []fixStep{{"Download it yourself", releaseURL(published)}}
+	} else {
+		fe.said = "go said"
+		fe.fixes = []fixStep{{"Try it by hand", fmt.Sprintf("go install %s@v%s", updateModulePath, published)}}
+	}
+	return fe
 }

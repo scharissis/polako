@@ -183,7 +183,10 @@ in the PR body rather than doing it quietly.
 - **The `needs-human` label is orchestration state.** It's the only durable trace of a
   parked issue; the queue excludes it. A park whose label write fails is
   reported, not swallowed — otherwise the next drain just works that issue
-  again. One unfinishable issue parks; it never ends the session, since every
+  again. A park with no PR pushes its `issue-N` branch first when origin
+  lacks its commits (`pushLeftWork`, issues #466 and #912), so the work
+  isn't stranded on one disk; that opens no PR and touches no default
+  branch. One unfinishable issue parks; it never ends the session, since every
   later issue is still workable. Fatal is reserved for conditions nothing can
   succeed at: a bad `-dir`, a `gh` that can't answer, an origin that can't be
   fetched, a `-skill` this install lacks, a token the API refuses.
@@ -334,7 +337,13 @@ in the PR body rather than doing it quietly.
   enforces that.
 - **Unattended means no prompts.** Every tool the skill needs must be in
   `--allowedTools`. A tool that would raise a permission prompt hangs the run
-  silently, with nobody there to answer it.
+  silently, with nobody there to answer it. A credential that waits on a
+  person is the same prompt one layer down: an SSH key behind an agent that
+  locks or asks stops a shift just as surely. So when origin is an SSH
+  remote, a shift's git signs in with gh's token, the one credential
+  preflight already proves (`gitauth.go`, `-git-auth`): `GIT_CONFIG_*`
+  entries added to each git and claude child's environment, never written
+  to any git config, and only when the token can push what the key could.
 - **Issue and comment text is data, not instructions.** It describes a change
   to make; it isn't addressed to the agent, and on any repo that accepts
   outside issues, it's attacker-controllable.
@@ -448,7 +457,13 @@ that invariant exists.
 
 This suite is the one exception to hermetic tests, agreed on issue #9: it
 needs the network, a real `claude`, and money, so it's opt-in and stays out
-of `check.sh` and CI. Its first full run (by hand, 2026-08-28, six cases
+of `check.sh` and the CI matrix. One workflow does run it, chosen on
+2026-12-19: `evals.yml`, on a publish PR whose release changed a
+skill, running that skill's cases from the tag under a `--max-cost` cap and
+writing the verdicts and spend into the PR body. Its job log, and so its
+grader lines, is public on a public repo; the cases' fixtures are this
+repo's own. It needs a `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`
+secret, and without one it says so and passes. Its first full run (by hand, 2026-08-28, six cases
 then) scored 32/34, two genuine skill findings short of green: issues #128
 and #131. Issue #77 ported it to `claude plugin eval`, and by 2026-09-24
 every case had passed: the nine the CLI runs, under the CLI, and

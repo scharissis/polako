@@ -32,7 +32,7 @@ func TestSetupNextStepNamesTheFirstRequiredFix(t *testing.T) {
 	}
 	cfg := config{dir: t.TempDir()}
 	got := setupNextStep(context.Background(), cfg, rows, "polako setup -dir x")
-	want := "next: fix the gh repo view row, then rerun `polako setup -dir x`"
+	want := "Next: fix the gh repo view row, then rerun `polako setup -dir x`"
 	if got != want {
 		t.Errorf("setupNextStep = %q, want %q", got, want)
 	}

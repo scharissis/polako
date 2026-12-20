@@ -37,6 +37,16 @@ that couldn't push anyway — nothing is parked. Refused credentials are often
 a blip: no run starts, polako waits a `-poll` and retries the pickup, and
 only three in a row stop the shift. An open PR is still waited on.
 
+**A locked SSH key can't stop a shift.** Nobody is there to unlock an agent
+or touch a key, so when `origin` is SSH a shift's git signs in with gh's
+token over HTTPS instead: polako's own fetches and pushes, and every run's
+git. It's set in the shift's environment (`GIT_CONFIG_*`, git 2.31 or
+later), never in your git config. The token needs the `repo` and `workflow`
+scopes. gh adds `workflow` only if you picked HTTPS at `gh auth login`, so
+run `gh auth refresh -h github.com -s workflow` once; until then the shift
+keeps the key and says why. See [`-git-auth`](reference.md#flags). A
+signing key behind the same agent still stops a commit.
+
 **A finished issue's worktree and branch get reclaimed, not left to pile
 up.** At shift start — catching PRs merged by hand between shifts — and
 after each merge it observes, polako runs the same sweep
@@ -256,9 +266,13 @@ nothing merges under a waiting branch. A shift that ends with issues still
 waiting says so:
 
 ```
-Summary: 3 issues merged, 0 issues parked, 1 issue awaiting an answer, $12.86 spent, 4h02m of wall clock
-  Merged  #14 ($4.90), #15 ($6.12), #17 ($1.20)
-  Waiting #16 ($0.64) — reply on the thread and the next shift picks it up
+Shift over: $12.86 spent, 4h02m of wall clock
+✓ #14 Retry webhook sends on 5xx — merged ($4.90)
+✓ #15 Add a dark theme toggle — merged ($6.12)
+→ #16 Cache the rate-limit lookup — waiting on your answer ($0.64)
+✓ #17 Fix the login redirect loop — merged ($1.20)
+Your turn
+→ Reply on #16: https://github.com/you/your-repo/issues/16
 ```
 
 One caveat: the wait's baseline lives in memory, so a restarted shift can't
@@ -416,17 +430,21 @@ fix in the last line: check `claude auth status`, then `claude auth login`
 starting `polako work` again once the token works picks up exactly where
 it stopped.
 
-**A session limit is waited out, not retried against.** When the account
-is over its usage limit, the CLI refuses every run the same way in seconds
-and says when the limit resets. Retrying against that wall used to burn a
-healthy issue's whole resume allowance and park it; instead the supervisor
-reads the reset time from the refusal, sleeps past it, and resumes the
-refused session. A refusal whose reset time it can't read — a wording
-change, a weekly limit's dated reset — falls back to one attempt per
-`-poll`. Neither form spends `-retries` or the resume ceiling: those bound
-evidence about the issue, a limit is a fact about the account. Ctrl+C
-during the wait is safe — rerunning after the reset picks the issue back
-up.
+**A session limit is waited out, not retried against.** Once the plan's
+limit cuts a run off, the CLI refuses every run after it the same way, in
+seconds. Retrying against that wall used to burn a healthy issue's whole
+resume allowance and park it. Instead the supervisor tells the refusal from
+a crash, sleeps until the limit resets, and resumes the same session. It
+knows a refusal by any of three signs: the CLI's `rate_limit_event`, the
+`rate_limit` error on the run's last message, or the refusal's own words
+("You've hit your 5-hour limit"). It reads the reset from the event's
+timestamp, else from the words ("resets 8:10pm", "resets Dec 23, 6pm"),
+else from whichever `/usage` pool is full. With none of those it tries once
+per `-poll`. A PR fix run the limit refuses gets its attempt back and runs
+again after the reset. None of this spends `-retries`, the resume ceiling
+or a fix run's attempts: those bound evidence about the issue, and a limit
+is a fact about the account. Ctrl+C during the wait is safe — rerunning
+after the reset picks the issue back up.
 
 **`-max-session-usage` and `-max-week-usage` are the fence in front of
 that wall.** The refusal above stops a run mid-issue once the account is

@@ -102,7 +102,7 @@ func TestStatsHTMLLeavesTheTextReportAlone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "report.html")
 	withHTML := stats(t, "-metrics", dir, "-html", path)
 
-	rest, ok := strings.CutSuffix(withHTML, "\nwrote the HTML report to "+path+"\n")
+	rest, ok := strings.CutSuffix(withHTML, "\nWrote the HTML report to "+path+"\n")
 	if !ok {
 		t.Fatalf("-html should end by naming the file it wrote, got:\n%s", withHTML)
 	}
@@ -130,7 +130,7 @@ func TestStatsHTMLHonoursTheFilters(t *testing.T) {
 func TestStatsHTMLAlwaysBreaksDownByShiftAndIssue(t *testing.T) {
 	t.Parallel()
 	page := htmlReportOf(t, drainFixtureDir(t))
-	for _, want := range []string{"by shift", "by issue"} {
+	for _, want := range []string{"By shift", "By issue"} {
 		if !strings.Contains(page, ">"+want+"<") {
 			t.Errorf("the page has no %q section:\n%s", want, page)
 		}
@@ -138,7 +138,7 @@ func TestStatsHTMLAlwaysBreaksDownByShiftAndIssue(t *testing.T) {
 	// -by names a third table rather than replacing either of those two, so a
 	// flag typed alongside -html never turns out to have meant nothing.
 	tagged := htmlReportOf(t, fixtureDir(t), "-by", byTag)
-	for _, want := range []string{"by tag", "by shift", "by issue"} {
+	for _, want := range []string{"By tag", "By shift", "By issue"} {
 		if !strings.Contains(tagged, ">"+want+"<") {
 			t.Errorf("-by tag should add a table, not swap one out; %q is missing:\n%s", want, tagged)
 		}
@@ -150,10 +150,10 @@ func TestStatsHTMLAlwaysBreaksDownByShiftAndIssue(t *testing.T) {
 func TestStatsHTMLIncludesTheRunLogOnlyWithRuns(t *testing.T) {
 	t.Parallel()
 	dir := fixtureDir(t)
-	if page := htmlReportOf(t, dir); strings.Contains(page, ">run log<") {
+	if page := htmlReportOf(t, dir); strings.Contains(page, ">Run log<") {
 		t.Errorf("the run log should need -runs, as it does in text:\n%s", page)
 	}
-	if page := htmlReportOf(t, dir, "-runs"); !strings.Contains(page, ">run log<") {
+	if page := htmlReportOf(t, dir, "-runs"); !strings.Contains(page, ">Run log<") {
 		t.Errorf("-runs should add the run log to the page:\n%s", page)
 	}
 }
@@ -205,7 +205,7 @@ func TestStatsHTMLSaysWhatToDoAboutABadPath(t *testing.T) {
 				t.Errorf("the error should name the path it could not write: %v", err)
 			}
 			// The text report is still worth having when only the file failed.
-			if !strings.Contains(buf.String(), "run data from") {
+			if !strings.Contains(buf.String(), "Run data from") {
 				t.Errorf("the text report should have printed regardless:\n%s", buf.String())
 			}
 		})
@@ -428,10 +428,10 @@ func TestIssueBarsCountTheOnesStillInFlight(t *testing.T) {
 	for _, b := range breakdown.Bars {
 		got[b.Label] = b
 	}
-	if b := got[issueMerged]; b.Value != "2 (50%)" || b.Width != 50 {
+	if b := got[sentence(label(issueMerged))]; b.Value != "2 (50%)" || b.Width != 50 {
 		t.Errorf("merged bar = %+v, want half the width and 2 (50%%)", b)
 	}
-	if b := got[inFlight]; b.Value != "2 (50%)" {
+	if b := got[sentence(label(inFlight))]; b.Value != "2 (50%)" {
 		t.Errorf("in-flight bar = %+v, want 2 (50%%)", b)
 	}
 }
@@ -444,10 +444,10 @@ func TestProportionBarsKeepUnknownValuesNeutral(t *testing.T) {
 	if len(bars) != 2 {
 		t.Fatalf("want both values shown, got %+v", bars)
 	}
-	if bars[0].Label != "ok" || bars[0].Tone != "good" {
+	if bars[0].Label != "Ok" || bars[0].Tone != "good" {
 		t.Errorf("the listed order should lead: %+v", bars[0])
 	}
-	if bars[1].Label != "brand new" || bars[1].Tone != "flat" {
+	if bars[1].Label != "Brand new" || bars[1].Tone != "flat" {
 		t.Errorf("an unknown value should be shown, neutral: %+v", bars[1])
 	}
 }
@@ -475,7 +475,7 @@ func TestStatsHTMLPlanCostCard(t *testing.T) {
 		t.Fatalf("reading the report -html wrote: %v", err)
 	}
 	page := string(b)
-	if !strings.Contains(page, "plan cost per issue") {
+	if !strings.Contains(page, "Plan cost per issue") {
 		t.Errorf("no plan-cost card in the page:\n%s", page)
 	}
 	if !strings.Contains(page, "polako 29% of last 24h") {
@@ -488,7 +488,7 @@ func TestStatsHTMLPlanCostCard(t *testing.T) {
 func TestStatsHTMLOmitsPlanCostCardWithoutSamples(t *testing.T) {
 	t.Parallel()
 	page := htmlReportOf(t, fixtureDir(t))
-	if strings.Contains(page, "plan cost per issue") {
+	if strings.Contains(page, "Plan cost per issue") {
 		t.Errorf("no samples in this fixture, want no plan-cost card:\n%s", page)
 	}
 }

@@ -24,7 +24,7 @@ func TestVerbUsageListsUpdate(t *testing.T) {
 // TestRunStatusRejectsAnArgument in main_test.go for the sibling this mirrors.
 func TestRunUpdateRejectsAnArgument(t *testing.T) {
 	t.Parallel()
-	err := runUpdate(context.Background(), config{}, []string{"12"}, &strings.Builder{})
+	err := runUpdate(context.Background(), config{}, []string{"12"}, &strings.Builder{}, report{})
 	if err == nil || !strings.Contains(err.Error(), "update takes flags only") {
 		t.Errorf("err = %v, want a complaint about the argument", err)
 	}
@@ -298,7 +298,7 @@ func TestResolvePluginPlanFrom(t *testing.T) {
 	}
 }
 
-func TestPluginSummary(t *testing.T) {
+func TestPluginHalf(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name       string
@@ -310,7 +310,7 @@ func TestPluginSummary(t *testing.T) {
 		name:      "hand-installed skill",
 		plan:      pluginPlan{state: pluginNotConfigured, skill: skillDir},
 		published: "0.24.0",
-		want:      []string{skillDir, "hand-installed"},
+		want:      []string{skillDir, "hand-copied"},
 	}, {
 		name:      "not installed",
 		plan:      pluginPlan{state: pluginNotInstalled},
@@ -325,12 +325,12 @@ func TestPluginSummary(t *testing.T) {
 		name:      "a --plugin-dir session load",
 		plan:      pluginPlan{state: pluginSessionLoad, version: "0.6.1", id: "polako@inline", scope: "session"},
 		published: "0.24.0",
-		want:      []string{"polako@inline", "--plugin-dir", "session load"},
+		want:      []string{"polako@inline", "--plugin-dir", "leaves alone"},
 	}, {
 		name:      "found and current",
 		plan:      pluginPlan{state: pluginFound, version: "0.24.0"},
 		published: "0.24.0",
-		want:      []string{"0.24.0", "already current"},
+		want:      []string{"0.24.0", "up to date"},
 	}, {
 		name:       "found and behind",
 		plan:       pluginPlan{state: pluginFound, version: "0.23.0", id: "polako@scharissis", scope: "user", marketplace: "scharissis"},
@@ -340,7 +340,8 @@ func TestPluginSummary(t *testing.T) {
 			"claude plugin update polako@scharissis --scope user"},
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
-			line, action := pluginSummary(tc.plan, tc.published)
+			h := pluginHalf(tc.plan, tc.published)
+			line, action := halfLines(h), h.action
 			if action != tc.wantAction {
 				t.Errorf("action = %v, want %v (line: %s)", action, tc.wantAction, line)
 			}
@@ -353,13 +354,19 @@ func TestPluginSummary(t *testing.T) {
 	}
 }
 
+// halfLines is a row's words as one string — the planned row, its detail
+// and the finished row — for tests that only care what it names.
+func halfLines(h updateHalf) string {
+	return strings.Join(append(append([]string{h.text}, h.detail...), append([]string{h.doneText}, h.doneDetail...)...), "\n")
+}
+
 // --- the binary half ---
 
 // A go-installed binary's module version, and a release's -ldflags stamp,
 // both carry the "v" prefix (a Go module version always does; release.yml
 // stamps the `vX.Y.Z` tag verbatim) — but publishedVersion's own answer is
 // already stripped (releaseVersion, inside parseMarketplaceVersion). Without
-// this normalization binarySummary's `current == published` never matches
+// this normalization binaryHalf's `current == published` never matches
 // even when they name the same release: exactly the bug the high-level
 // review of this branch (PLAN.md) caught, since every other test here
 // hand-builds binaryPlan.current without the prefix.
@@ -386,7 +393,7 @@ func TestNormalizeBuildVersion(t *testing.T) {
 	}
 }
 
-func TestBinarySummary(t *testing.T) {
+func TestBinaryHalf(t *testing.T) {
 	t.Parallel()
 	cfg := config{dir: t.TempDir(), goBin: fakeCLI(t)}
 	setFakeEnv(&cfg, fakeGoEnv, "1")
@@ -401,7 +408,7 @@ func TestBinarySummary(t *testing.T) {
 		name:      "module, current",
 		plan:      binaryPlan{tier: tierModule, current: "0.24.0"},
 		published: "0.24.0",
-		want:      []string{"0.24.0", "already current"},
+		want:      []string{"0.24.0", "up to date"},
 	}, {
 		name:       "module, behind",
 		plan:       binaryPlan{tier: tierModule, current: "0.23.0"},
@@ -412,7 +419,7 @@ func TestBinarySummary(t *testing.T) {
 		name:      "stamped, current",
 		plan:      binaryPlan{tier: tierStamped, current: "0.24.0"},
 		published: "0.24.0",
-		want:      []string{"0.24.0", "already current"},
+		want:      []string{"0.24.0", "up to date"},
 	}, {
 		name:       "stamped, behind",
 		plan:       binaryPlan{tier: tierStamped, current: "0.23.0"},
@@ -423,15 +430,16 @@ func TestBinarySummary(t *testing.T) {
 		name:      "vcs build",
 		plan:      binaryPlan{tier: tierVCS, current: "a1b2c3d4e5f6"},
 		published: "0.24.0",
-		want:      []string{"a1b2c3d4e5f6", "rebuild it yourself"},
+		want:      []string{"a1b2c3d4e5f6", "yours to rebuild"},
 	}, {
 		name:      "unknown build",
 		plan:      binaryPlan{tier: tierUnknown},
 		published: "0.24.0",
-		want:      []string{"reinstall or rebuild it yourself"},
+		want:      []string{"carries no version", "go install " + updateModulePath + "@v0.24.0"},
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
-			line, action, _ := binarySummary(context.Background(), cfg, tc.plan, tc.published)
+			h := binaryHalf(context.Background(), cfg, tc.plan, tc.published)
+			line, action := halfLines(h), h.action
 			if action != tc.wantAction {
 				t.Errorf("action = %v, want %v (line: %s)", action, tc.wantAction, line)
 			}
@@ -760,17 +768,22 @@ func TestApplyUpdateChecksWithoutWriting(t *testing.T) {
 	t.Parallel()
 	cfg := applyUpdateCfg(t)
 	argsOf := watchClaudeArgs(t, &cfg)
-	buf := captureLog(t)
 
 	plugin := pluginPlan{state: pluginFound, version: "0.23.0", id: "polako@scharissis", scope: "user", marketplace: "scharissis"}
 	binary := binaryPlan{tier: tierModule, current: "0.23.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
-	if !strings.Contains(buf.String(), "-check") {
-		t.Errorf("log does not say this was a check: %s", buf.String())
+	for _, want := range []string{
+		"Plugin  0.23.0, can update to 0.24.0\n  claude plugin marketplace update scharissis\n",
+		"Binary  0.23.0, can update to 0.24.0\n  go install " + updateModulePath + "@v0.24.0\n",
+		"Next: run `polako update` to update both",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("-check output lacks %q:\n%s", want, out.String())
+		}
 	}
 	for _, args := range argsOf() {
 		if strings.HasPrefix(args, "plugin marketplace update") || strings.HasPrefix(args, "plugin update") ||
@@ -789,7 +802,7 @@ func TestApplyUpdateRunsBothHalvesWhenBehind(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.23.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 
@@ -830,7 +843,7 @@ func TestApplyUpdateRunsStampedBinaryWhenBehind(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.23.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	got, err := os.ReadFile(exe)
@@ -859,7 +872,7 @@ func TestApplyUpdateRemovesAStaleOldBinaryOnARealRun(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.24.0", exe: exe} // already current — nothing else to run
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
@@ -889,7 +902,7 @@ func TestApplyUpdateLeavesAnOldFileAloneForANonStampedTier(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.24.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); err != nil {
@@ -917,7 +930,7 @@ func TestApplyUpdateLeavesAStaleOldBinaryUnderCheck(t *testing.T) {
 	binary := binaryPlan{tier: tierStamped, current: "0.24.0", exe: exe}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, true, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if _, err := os.Stat(old); err != nil {
@@ -955,17 +968,22 @@ func runUpdateCfg(t *testing.T, published, installedPluginVersion string) (seed 
 func TestRunUpdateEndToEndRunsThePlanWhenBehind(t *testing.T) {
 	t.Parallel()
 	seed, args, argsOf := runUpdateCfg(t, "0.24.0", "0.23.0")
-	buf := captureLog(t)
 
 	var out strings.Builder
-	if err := runUpdate(context.Background(), seed, args, &out); err != nil {
+	if err := runUpdate(context.Background(), seed, args, &out, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
-	if !strings.Contains(out.String(), "plugin: 0.23.0 -> 0.24.0") {
-		t.Errorf("plan does not show the plugin move: %s", out.String())
+	for _, want := range []string{
+		"polako 0.24.0 is the newest release\n",
+		"Plugin  updated 0.23.0 → 0.24.0\n",
+		"What's new since 0.23.0: " + changelogURL("0.24.0"),
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
 	}
-	if !strings.Contains(buf.String(), "plugin 0.24.0") {
-		t.Errorf("closing line does not name the plugin's new version: %s", buf.String())
+	if strings.Contains(out.String(), "claude plugin update") {
+		t.Errorf("a real run printed the commands it ran, which only -check lists:\n%s", out.String())
 	}
 	var sawMarketplaceUpdate, sawPluginUpdate bool
 	for _, a := range argsOf() {
@@ -985,13 +1003,13 @@ func TestRunUpdateEndToEndCheckRunsNothing(t *testing.T) {
 	t.Parallel()
 	seed, args, argsOf := runUpdateCfg(t, "0.24.0", "0.23.0")
 	args = append(args, "-check")
-	buf := captureLog(t)
 
-	if err := runUpdate(context.Background(), seed, args, &strings.Builder{}); err != nil {
+	var out strings.Builder
+	if err := runUpdate(context.Background(), seed, args, &out, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
-	if !strings.Contains(buf.String(), "-check") {
-		t.Errorf("log does not say this was a check: %s", buf.String())
+	if !strings.Contains(out.String(), "Plugin  0.23.0, can update to 0.24.0") {
+		t.Errorf("-check does not show the plugin behind: %s", out.String())
 	}
 	for _, a := range argsOf() {
 		if strings.HasPrefix(a, "plugin marketplace update") || strings.HasPrefix(a, "plugin update") {
@@ -1005,10 +1023,10 @@ func TestRunUpdateEndToEndBothCurrentRunsNothing(t *testing.T) {
 	seed, args, argsOf := runUpdateCfg(t, "0.23.0", "0.23.0")
 
 	var out strings.Builder
-	if err := runUpdate(context.Background(), seed, args, &out); err != nil {
+	if err := runUpdate(context.Background(), seed, args, &out, report{}); err != nil {
 		t.Fatalf("runUpdate: %v", err)
 	}
-	if !strings.Contains(out.String(), "plugin: 0.23.0, already current") {
+	if !strings.Contains(out.String(), "Plugin  0.23.0, up to date") {
 		t.Errorf("plan does not say the plugin is current: %s", out.String())
 	}
 	for _, a := range argsOf() {
@@ -1027,7 +1045,7 @@ func TestApplyUpdateRunsNothingWhenAlreadyCurrent(t *testing.T) {
 	binary := binaryPlan{tier: tierModule, current: "0.24.0"}
 
 	var out strings.Builder
-	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out); err != nil {
+	if err := applyUpdate(context.Background(), cfg, false, "0.24.0", plugin, binary, &out, report{}); err != nil {
 		t.Fatalf("applyUpdate: %v", err)
 	}
 	if got := argsOf(); len(got) != 0 {

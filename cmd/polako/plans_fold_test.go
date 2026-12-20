@@ -22,8 +22,8 @@ func TestPlanDocsFoldDoneDocsIntoACount(t *testing.T) {
 		{path: "docs/designs/done/a.md", state: planDone},
 		{path: "docs/designs/done/b.md", state: planDone},
 	}}
-	want := "\ndesign docs\n" +
-		"  doc                         state\n" +
+	want := "\nDesign docs\n" +
+		"  Doc                         State\n" +
 		"  docs/designs/auto-merge.md  draft\n" +
 		"  (2 done, in docs/designs/done/)\n"
 	if got := printedPlanDocs(snap); got != want {
@@ -80,7 +80,7 @@ func TestPlanDocsContainerColumnsOnlyWithAContainer(t *testing.T) {
 		// A done row's container must not bring the columns back once folded.
 		{path: "docs/designs/done/b.md", state: planDone, containers: []containerInfo{{number: 9, total: 1, completed: 1, closed: true}}},
 	}})
-	if strings.Contains(plain, "containers") || strings.Contains(plain, "open children") {
+	if strings.Contains(plain, "Containers") || strings.Contains(plain, "Open children") {
 		t.Errorf("columns shown with no container among the rows:\n%s", plain)
 	}
 
@@ -88,7 +88,7 @@ func TestPlanDocsContainerColumnsOnlyWithAContainer(t *testing.T) {
 		{path: "docs/designs/a.md", state: planActive, containers: []containerInfo{{number: 7, total: 3, completed: 1}}, openChildren: 2},
 		{path: "docs/designs/b.md", state: planDraft},
 	}})
-	for _, want := range []string{"containers", "open children", "#7", "docs/designs/b.md  draft   —"} {
+	for _, want := range []string{"Containers", "Open children", "#7", "docs/designs/b.md  draft   —"} {
 		if !strings.Contains(with, want) {
 			t.Errorf("missing %q with a container row:\n%s", want, with)
 		}
@@ -115,7 +115,7 @@ func TestPlanDocsNothingInProgress(t *testing.T) {
 	got := printedPlanDocs(planDocsSnapshot{checkout: true, docs: []planDocStatus{
 		{path: "docs/designs/done/a.md", state: planDone},
 	}})
-	if want := "\ndesign docs\n  (1 done, in docs/designs/done/)\n"; got != want {
+	if want := "\nDesign docs\n  (1 done, in docs/designs/done/)\n"; got != want {
 		t.Errorf("got:\n%q\nwant:\n%q", got, want)
 	}
 }

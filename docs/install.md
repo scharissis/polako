@@ -64,6 +64,23 @@ plugin side resolves to:
 polako update
 ```
 
+It says what moved, and links what changed since your version:
+
+<!-- polako:gen update -->
+```
+polako 0.52.0 is the newest release
+
+Plugin  updated 0.51.0 → 0.52.0
+Binary  updated 0.51.0 → 0.52.0
+
+What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md
+```
+<!-- /polako:gen -->
+
+Each polako run starts a fresh `claude`, so the next one loads the new
+plugin. A Claude Code session you already have open keeps the old one until
+`/reload-plugins` or a restart.
+
 Run it between shifts, not during one — `work` never updates itself, so
 there's no point mid-shift where swapping the binary or the plugin under it
 would be safe.
@@ -74,8 +91,29 @@ lands one merge after the release tag itself exists
 between those two merges, `@latest` and the plugin can resolve to different
 releases — the gap `polako update` reads around instead of falling into.
 
-`polako update -check` prints the same plan without changing anything. Then
-`/reload-plugins`, or restart.
+`polako update -check` prints the same plan without changing anything, with
+the commands a real run would run under each half:
+
+<!-- polako:gen update-check -->
+```
+polako 0.52.0 is the newest release
+
+Plugin  0.51.0, can update to 0.52.0
+  claude plugin marketplace update scharissis
+  claude plugin update polako@scharissis --scope user
+Binary  0.51.0, can update to 0.52.0
+  go install github.com/scharissis/polako/cmd/polako@v0.52.0
+
+Next: run `polako update` to update both
+What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md
+```
+<!-- /polako:gen -->
+
+On a terminal each row carries a mark: `✓` current or updated by this run,
+`!` behind or needing a fix, `-` not `update`'s to manage (a hand-copied
+skill, a `--plugin-dir` load, a binary built from a clone). A failed half stops the
+run with the commands to try by hand. The plugin goes first, so when it
+fails the binary stays put and the two still match.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -95,10 +133,10 @@ leaves the old binary in place. On macOS, if the new binary refuses to run
 citing an unidentified developer, clear the quarantine attribute yourself:
 `xattr -d com.apple.quarantine <path>`.
 
-By hand, that's the same two commands as always — `update` wants the full
-`plugin@marketplace` id; the bare name it reports as not found, even
+By hand, that's the commands `-check` lists — `claude plugin update` wants
+the full `plugin@marketplace` id; the bare name it reports as not found, even
 installed — followed by the binary, pinned to the published version rather
-than `@latest`. `polako update -check` prints that version as `published:`:
+than `@latest`. `polako update -check` prints that version on its first line:
 
 ```bash
 claude plugin marketplace update scharissis && claude plugin update polako@scharissis

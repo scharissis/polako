@@ -113,10 +113,10 @@ func TestStatusOnAnEmptyBacklogSaysHowToFillIt(t *testing.T) {
 		t.Parallel()
 		cfg, _ := statusConfigFor(t, &ghState{Issues: map[string]*fakeIssue{"1": {Open: false}}})
 		out := renderedStatus(t, cfg)
-		if want := "next   nothing — no open issue at all; " + noDocHint; !strings.Contains(out, want) {
+		if want := "Next   Nothing — no open issue at all; " + noDocHint; !strings.Contains(out, want) {
 			t.Errorf("report is missing %q\ngot:\n%s", want, out)
 		}
-		if strings.Contains(out, "needs you") {
+		if strings.Contains(out, "Needs you") {
 			t.Errorf("no draft doc, so nothing needs you:\n%s", out)
 		}
 	})
@@ -127,8 +127,8 @@ func TestStatusOnAnEmptyBacklogSaysHowToFillIt(t *testing.T) {
 		writeTestFile(t, cfg.dir, "docs/designs/widgets.md")
 		out := renderedStatus(t, cfg)
 		for _, want := range []string{
-			"next   nothing — no open issue at all; fill it with `polako plan -design docs/designs/widgets.md`",
-			"propose tickets from this draft:\n      polako plan -design docs/designs/widgets.md",
+			"Next   Nothing — no open issue at all; fill it with `polako plan -design docs/designs/widgets.md`",
+			"Propose tickets from this draft:\n      polako plan -design docs/designs/widgets.md",
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("report is missing %q\ngot:\n%s", want, out)

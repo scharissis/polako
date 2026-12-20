@@ -671,9 +671,9 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	}
 	withContainers := slices.ContainsFunc(shown, func(d planDocStatus) bool { return len(d.containers) > 0 })
 	if len(shown) > 0 {
-		header := []string{"doc", "state"}
+		header := []string{"Doc", "State"}
 		if withContainers {
-			header = append(header, "containers", "open children")
+			header = append(header, "Containers", "Open children")
 		}
 		// Stale only where needs you says what to do about it: never the
 		// designs README, nor any draft while the search is incomplete.
@@ -697,9 +697,9 @@ func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 			}
 			rows = append(rows, row)
 		}
-		printTable(w, rpt, "design docs", header, rows, len(header))
+		printTable(w, rpt, "Design docs", header, rows, len(header))
 	} else {
-		fmt.Fprintf(w, "\n%s\n", rpt.bold("design docs"))
+		fmt.Fprintf(w, "\n%s\n", rpt.bold("Design docs"))
 	}
 	if folded > 0 {
 		if plans.checkout {

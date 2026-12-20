@@ -77,7 +77,8 @@ Look after it
 ```
 <!-- /polako:gen -->
 
-`polako <verb> -h` prints a verb's flags. Every flag is in
+`polako <verb> -h` prints a verb's examples and main flags;
+`polako help <verb>` prints them all. Every flag is in
 [docs/reference.md](docs/reference.md).
 
 ## Filling the backlog

@@ -27,10 +27,12 @@ package main
 //     starting now would do next — which is the same thing a running drain is
 //     already doing.
 //
-// It also prints no issue, PR or comment text: numbers, branches, labels and
-// states only. That is what an operator needs in order to decide where to go
-// next, and it keeps attacker-controllable text — on any repo that accepts
-// issues from outside the team — out of the terminal it lands in.
+// The one piece of issue text it prints is each open issue's title, after its
+// number in the text report (statustext.go) — never in -json, and never a
+// body, comment or PR text. A title is attacker-controllable on any repo that
+// accepts issues from outside the team, so it reaches the screen only through
+// cleanTitle (title.go): no escape sequence, control or bidi character, cut
+// to one short line.
 
 import (
 	"context"
@@ -66,12 +68,20 @@ type statusOptions struct {
 	json         bool
 	metrics      string
 	design       string
+	watch        bool
+	poll         time.Duration
 }
 
 // runStatus is the `status` subcommand: parse its own flags, read GitHub, print
 // one snapshot. now is passed in so the "quiet for" spans are testable; rpt is
 // the styler stats/status share, TTY-detected on stdout at the dispatch in main.
 func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time, rpt report) error {
+	return runStatusWith(ctx, args, out, rpt, statusClock{now: func() time.Time { return now }, wait: sleep})
+}
+
+// runStatusWith is runStatus on a clock: main passes the real one, so each
+// -watch refresh reads the time it ran at.
+func runStatusWith(ctx context.Context, args []string, out io.Writer, rpt report, clock statusClock) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	fs.SetOutput(out)
 	var opt statusOptions
@@ -88,20 +98,18 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 		`directory holding the run-data records the last-shift line reads, or "off" (default ~/.polako/metrics)`)
 	fs.StringVar(&opt.design, "design", "",
 		"print the reconciliation table for this plan doc instead (a path under -dir, e.g. docs/VISION.md)")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako status [flags]\n\n"+
-			"Prints where the backlog stands, derived from GitHub: the queue in the\n"+
-			"order `polako work` would take it, what is waiting on you, and any open PR on\n"+
-			"a branch the skill named. Reads only — nothing here changes anything,\n"+
-			"and it says the same thing whether or not a shift is running. One line,\n"+
-			"the last shift here, comes from this machine's run data instead.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "status")
 	// The same environment defaults the drain honours, so a POLAKO_LABEL
 	// that scopes the drain scopes the report of it too.
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
+	// Defined after applyEnvDefaults, so the environment can't set them. A
+	// POLAKO_WATCH left in a profile would turn every `status | grep` into a
+	// refusal, and POLAKO_POLL is work's PR wait (no floor, often minutes),
+	// not how often a watch should redraw.
+	fs.BoolVar(&opt.watch, "watch", false, "redraw the report every -poll until Ctrl+C (needs a terminal)")
+	fs.DurationVar(&opt.poll, "poll", watchEvery, "how often -watch refreshes (15s or more)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil // -h is how a person finds the flags, not a failure
@@ -110,6 +118,9 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 	}
 	if rest := fs.Args(); len(rest) > 0 {
 		return fmt.Errorf("unexpected argument %q — status takes flags only", rest[0])
+	}
+	if err := checkWatch(opt, rpt.tty, os.Getenv("TERM")); err != nil {
+		return err
 	}
 	metricsDir, err := statusMetricsDir(opt.metrics)
 	if err != nil {
@@ -144,21 +155,43 @@ func runStatus(ctx context.Context, args []string, out io.Writer, now time.Time,
 	var notes []string
 	cfg, labelSource, notes = resolveStatusScope(ctx, cfg, labelFromFlag, labelFromEnv)
 
-	snap, err := readStatus(ctx, cfg, now)
+	if opt.watch {
+		return watchStatus(ctx, out, rpt, opt.poll, clock, func(ctx context.Context, now time.Time) (string, error) {
+			snap, err := statusFrame(ctx, cfg, notes, labelSource, metricsDir, now)
+			if err != nil {
+				return "", err
+			}
+			var b strings.Builder
+			renderStatus(&b, rpt, cfg, snap)
+			return b.String(), nil
+		})
+	}
+	snap, err := statusFrame(ctx, cfg, notes, labelSource, metricsDir, clock.now())
 	if err != nil {
 		return err
 	}
-	// Scope notes first: readStatus may have added its own (the claims hint).
-	snap.notes = append(notes, snap.notes...)
-	snap.labelSource = labelSource
-	// After readStatus has returned, not inside it: nothing the GitHub read
-	// derives — queues, next, needs you — can see run data this way.
-	snap.runData = readStatusRunData(metricsDir, cfg.repo, now)
 	if opt.json {
 		return renderStatusJSON(out, cfg, snap)
 	}
 	renderStatus(out, rpt, cfg, snap)
 	return nil
+}
+
+// statusFrame is one snapshot with everything runStatus adds after the
+// GitHub read: the scope notes, the label's source and the run data. A
+// -watch takes one per refresh, so nothing carries over between them.
+func statusFrame(ctx context.Context, cfg config, notes []string, labelSource, metricsDir string, now time.Time) (statusSnapshot, error) {
+	snap, err := readStatus(ctx, cfg, now)
+	if err != nil {
+		return snap, err
+	}
+	// Scope notes first: readStatus may have added its own (the claims hint).
+	snap.notes = append(slices.Clone(notes), snap.notes...)
+	snap.labelSource = labelSource
+	// After readStatus has returned, not inside it: nothing the GitHub read
+	// derives — queues, next, needs you — can see run data this way.
+	snap.runData = readStatusRunData(metricsDir, cfg.repo, now)
+	return snap, nil
 }
 
 // resolveStatusScope decides what scopes this status report and where that

@@ -81,7 +81,7 @@ func TestUnparkListsEveryParkedIssue(t *testing.T) {
 	t.Parallel()
 	st := &ghState{Issues: map[string]*fakeIssue{
 		"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-			Bodies: map[int]string{1: parkCommentBody(16, "the run was refused `Bash(echo:*)`", []string{"Bash(echo:*)"}, parkPermission)}},
+			Bodies: map[int]string{1: parkCommentBody(16, "the run was refused `Bash(echo:*)`", "", []string{"Bash(echo:*)"}, parkPermission)}},
 		"22": {Open: true, Labels: []string{needsHumanLabel}},
 		// Not parked at all — must not appear in the listing.
 		"3": {Open: true},
@@ -133,7 +133,7 @@ func TestUnparkIgnoresACommentForgedByAnotherAuthor(t *testing.T) {
 		ViewerLogin: "the-operator",
 		Issues: map[string]*fakeIssue{
 			"9": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies:        map[int]string{1: parkCommentBody(9, "a forged park", []string{"Bash(rm:*)"}, parkPermission)},
+				Bodies:        map[int]string{1: parkCommentBody(9, "a forged park", "", []string{"Bash(rm:*)"}, parkPermission)},
 				CommentLogins: map[int]string{1: "someone-else"}},
 		},
 	}
@@ -223,7 +223,7 @@ func TestUnparkApplyYesRemovesBothLabelsAndPrintsOneAddToolsValue(t *testing.T) 
 	t.Parallel()
 	st := &ghState{Issues: map[string]*fakeIssue{
 		"16": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-			Bodies: map[int]string{1: parkCommentBody(16, "r1", []string{"Bash(echo:*)"}, parkPermission)}},
+			Bodies: map[int]string{1: parkCommentBody(16, "r1", "", []string{"Bash(echo:*)"}, parkPermission)}},
 		"22": {Open: true, Labels: []string{needsHumanLabel}},
 	}}
 	path := filepath.Join(t.TempDir(), "gh-state.json")
@@ -250,7 +250,7 @@ func TestUnparkApplyYesRemovesBothLabelsAndPrintsOneAddToolsValue(t *testing.T) 
 
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader(""), &out, false)
-	union := applyUnpark(ctx, prompt, true /* -yes */, &out, cfg, items)
+	union := applyUnpark(ctx, prompt, true /* -yes */, &out, report{}, cfg, items)
 	printUnparkRerunLine(&out, cfg, union)
 
 	got := out.String()
@@ -284,7 +284,7 @@ func TestUnparkNamingOneIssuePrintsItsReasonWhole(t *testing.T) {
 	var one strings.Builder
 	renderUnpark(&one, report{}, cfg, items, true)
 	printUnparkNextStep(&one, items, true)
-	if got := one.String(); !strings.Contains(got, permissionParkReason) {
+	if got := one.String(); !strings.Contains(got, sentence(permissionParkReason)) {
 		t.Errorf("one-issue view clipped the reason:\n%s", got)
 	}
 	for _, want := range []string{"https://github.com/example/repo/issues/390", "polako unpark -apply 390"} {

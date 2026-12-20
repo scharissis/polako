@@ -19,28 +19,29 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary statsSummary, opt statsOptions) {
 	if len(ds.runs) == 0 && len(ds.issues) == 0 {
-		fmt.Fprintf(w, "no run data in %s%s\n", ds.dir, scopeSuffix(opt, ds))
+		fmt.Fprintf(w, "No run data in %s%s\n", ds.dir, scopeSuffix(opt, ds))
 		if len(ds.unread) > 0 {
 			fmt.Fprintf(w, "%s there could not be opened: %s\n",
 				plural(len(ds.unread), "file"), strings.Join(ds.unread, ", "))
 			return
 		}
 		if ds.files == 0 {
-			fmt.Fprintln(w, "a work run records there automatically, unless it was run with -metrics off.")
+			fmt.Fprintln(w, "A work run records there automatically, unless it was run with -metrics off.")
 		}
 		return
 	}
 
-	fmt.Fprintf(w, "%s\n", rpt.bold(fmt.Sprintf("run data from %s", ds.dir)))
+	fmt.Fprintf(w, "%s\n", rpt.bold(fmt.Sprintf("Run data from %s", ds.dir)))
 	printPairs(w, rpt, "", sourcePairs(summary.source))
-	printPairs(w, rpt, "issues", issuePairs(summary.issues, summary.plan))
-	printPairs(w, rpt, "runs", runPairs(summary.runs))
-	printPairs(w, rpt, "cost", costPairs(summary.cost))
-	printPairs(w, rpt, "human latency", latencyPairs(summary.latency))
+	printPairs(w, rpt, "Issues", issuePairs(summary.issues, summary.plan))
+	printPairs(w, rpt, "Runs", runPairs(summary.runs))
+	printPairs(w, rpt, "Cost", costPairs(summary.cost))
+	printPairs(w, rpt, "Human latency", latencyPairs(summary.latency))
 
 	switch opt.by {
 	case byIssue:
@@ -93,26 +94,26 @@ func sourcePairs(s sourceSummary) [][2]string {
 	if len(skips) > 0 {
 		files += " (" + strings.Join(skips, ", ") + ")"
 	}
-	pairs := [][2]string{{"read", files}}
+	pairs := [][2]string{{"Read", files}}
 	if len(s.unread) > 0 {
-		pairs = append(pairs, [2]string{"could not open",
+		pairs = append(pairs, [2]string{"Could not open",
 			fmt.Sprintf("%s — %s", plural(len(s.unread), "file"), strings.Join(s.unread, ", "))})
 	}
 	switch {
 	case s.reqWindow != "":
-		pairs = append(pairs, [2]string{"window", reqWindowLine(s)})
+		pairs = append(pairs, [2]string{"Window", reqWindowLine(s)})
 	case !s.windowFrom.IsZero():
 		span := ""
 		if d := s.windowTo.Sub(s.windowFrom); d > 0 {
 			span = fmt.Sprintf(" (%s)", dur(d))
 		}
-		pairs = append(pairs, [2]string{"window", fmt.Sprintf("%s → %s%s", stamp(s.windowFrom), stamp(s.windowTo), span)})
+		pairs = append(pairs, [2]string{"Window", fmt.Sprintf("%s → %s%s", stamp(s.windowFrom), stamp(s.windowTo), span)})
 	}
 	if s.scope != "" {
-		pairs = append(pairs, [2]string{"filtered", s.scope})
+		pairs = append(pairs, [2]string{"Filtered", s.scope})
 	}
 	if len(s.repos) > 1 {
-		pairs = append(pairs, [2]string{"repos", strings.Join(s.repos, ", ")})
+		pairs = append(pairs, [2]string{"Repos", strings.Join(s.repos, ", ")})
 	}
 	return pairs
 }
@@ -145,8 +146,8 @@ func reqWindowLine(s sourceSummary) string {
 
 func issuePairs(s issuesSummary, plan planCostSummary) [][2]string {
 	if s.done == 0 {
-		pairs := [][2]string{{"terminal", "none yet — every issue in this window is still in flight"},
-			{"in flight", strconv.Itoa(s.inFlight)}}
+		pairs := [][2]string{{"Terminal", "None yet — every issue in this window is still in flight"},
+			{"In flight", strconv.Itoa(s.inFlight)}}
 		return appendGitHubNote(pairs, s)
 	}
 	// The merge rate leads, with its percentage attached: it is the headline
@@ -170,21 +171,21 @@ func issuePairs(s issuesSummary, plan planCostSummary) [][2]string {
 		terminal += fmt.Sprintf(" (%d from GitHub)", s.fromGitHub)
 	}
 
-	pairs := [][2]string{{"terminal", terminal}}
+	pairs := [][2]string{{"Terminal", terminal}}
 	// Every park, "needs human" above and any merged since — the most
 	// actionable ranking in the report, because it says which half of the
 	// tool the next change belongs in, and a park a human finished still
 	// says it. Absent when nothing was parked, rather than a line of zeroes.
 	if len(s.parkReasons) > 0 {
-		pairs = append(pairs, [2]string{"park reasons", breakdown(s.parkReasons, parkReasonOrder)})
+		pairs = append(pairs, [2]string{"Park reasons", breakdown(s.parkReasons, parkReasonOrder)})
 	}
-	pairs = appendGitHubNote(append(pairs, [2]string{"in flight", strconv.Itoa(s.inFlight)}), s)
+	pairs = appendGitHubNote(append(pairs, [2]string{"In flight", strconv.Itoa(s.inFlight)}), s)
 
 	change := changePairsFrom(s.change)
 	planPairs := planCostPairs(plan)
 	if s.priced == 0 {
-		pairs = append(pairs, [2]string{"per issue",
-			"nothing to price — no terminal issue has runs in this window"})
+		pairs = append(pairs, [2]string{"Per issue",
+			"Nothing to price — no terminal issue has runs in this window"})
 		return append(append(pairs, change...), planPairs...)
 	}
 
@@ -197,11 +198,11 @@ func issuePairs(s issuesSummary, plan planCostSummary) [][2]string {
 	pairs = append(pairs,
 		// Mean and median both, because one pathological issue drags a mean
 		// somewhere no real issue has ever been.
-		[2]string{"runs per issue", fmt.Sprintf("%s mean, %s median%s",
+		[2]string{"Runs per issue", fmt.Sprintf("%s mean, %s median%s",
 			trimZero(s.runsMean), trimZero(s.runsMedian), over)},
-		[2]string{"cost per issue", fmt.Sprintf("%s mean, %s median%s",
+		[2]string{"Cost per issue", fmt.Sprintf("%s mean, %s median%s",
 			usd(s.costMean), usd(s.costMedian), over)},
-		[2]string{"tokens per issue", fmt.Sprintf("%s mean, %s median (%s)",
+		[2]string{"Tokens per issue", fmt.Sprintf("%s mean, %s median (%s)",
 			count(int64(s.tokensMean)), count(s.tokensMedian), split(s.tokensSplitSum, s.tokensSplitN))},
 	)
 	return append(append(pairs, change...), planPairs...)
@@ -213,7 +214,7 @@ func appendGitHubNote(pairs [][2]string, s issuesSummary) [][2]string {
 	if s.githubNote == "" {
 		return pairs
 	}
-	return append(pairs, [2]string{"note", s.githubNote})
+	return append(pairs, [2]string{"Note", s.githubNote})
 }
 
 // changePairsFrom formats what the work actually changed, from a
@@ -235,7 +236,7 @@ func changePairsFrom(c *changeSummary) [][2]string {
 			over += fmt.Sprintf(", reviews over %d", c.reviewsN)
 		}
 	}
-	return [][2]string{{"change per issue", fmt.Sprintf("%s (%s)", line, over)}}
+	return [][2]string{{"Change per issue", fmt.Sprintf("%s (%s)", line, over)}}
 }
 
 // planCostPairs is the "plan cost per issue" line — absent entirely when no
@@ -260,7 +261,7 @@ func planCostPairs(p planCostSummary) [][2]string {
 	if p.unsampled > 0 {
 		line += fmt.Sprintf(" (%s of %s had no usable reading)", plural(p.unsampled, "issue"), plural(p.n+p.unsampled, "issue"))
 	}
-	return [][2]string{{"plan cost per issue", line}}
+	return [][2]string{{"Plan cost per issue", line}}
 }
 
 // crossCheckWindowLabel names the probe attribution's own window ("24h"),
@@ -276,24 +277,24 @@ func crossCheckWindowLabel(p planCostSummary) string {
 
 func runPairs(s runsSummary) [][2]string {
 	pairs := [][2]string{
-		{"total", fmt.Sprintf("%d — %s", s.total,
+		{"Total", fmt.Sprintf("%d — %s", s.total,
 			breakdown(s.statuses, []string{"ok", "error", "no-turns", "crash", "stalled",
 				"interrupted", "no-skill", "auth", "limit", "budget"}))},
-		{"reasons", breakdown(s.reasons, []string{reasonImplement, reasonResume, reasonUnfinished,
+		{"Reasons", breakdown(s.reasons, []string{reasonImplement, reasonResume, reasonUnfinished,
 			reasonAnswers, reasonRemediate, reasonChecks, reasonReview, reasonComment})},
-		{"outcomes", breakdown(s.outcomes, []string{outcomeOpenedPR, outcomeClosedIssue, outcomeQuestions, outcomeNothing, outcomeUnknown})},
-		{"work", fmt.Sprintf("%s, %s", plural(s.turns, "turn"), plural(s.tools, "tool use"))},
+		{"Outcomes", breakdown(s.outcomes, []string{outcomeOpenedPR, outcomeClosedIssue, outcomeQuestions, outcomeNothing, outcomeUnknown})},
+		{"Work", fmt.Sprintf("%s, %s", plural(s.turns, "turn"), plural(s.tools, "tool use"))},
 	}
 	if s.approximated > 0 {
 		// Crash, stall and interrupt never emit a result event. Their numbers
 		// are the tally seen streaming past, and undercount by construction.
-		pairs = append(pairs, [2]string{"approximated",
+		pairs = append(pairs, [2]string{"Approximated",
 			fmt.Sprintf("%d of %d runs priced from the streamed tally, not a result event",
 				s.approximated, s.total)})
 	}
-	pairs = append(pairs, [2]string{"ran on", ranOnLine(s.ranOn)})
+	pairs = append(pairs, [2]string{"Ran on", ranOnLine(s.ranOn)})
 	if len(s.models) > 0 {
-		pairs = append(pairs, [2]string{"models", modelsLine(s.models)})
+		pairs = append(pairs, [2]string{"Models", modelsLine(s.models)})
 	}
 	return pairs
 }
@@ -303,21 +304,21 @@ func costPairs(s costSummary) [][2]string {
 	if days := s.windowTo.Sub(s.windowFrom).Hours() / 24; days >= 1.0/24 {
 		spend += fmt.Sprintf(" over %s (%s/day)", dur(s.windowTo.Sub(s.windowFrom)), usd(s.totalUSD/days))
 	}
-	pairs := [][2]string{{"total", spend}}
+	pairs := [][2]string{{"Total", spend}}
 	if s.merged > 0 {
 		// Everything spent in the window over what shipped from it — failed
 		// runs included, because they are part of what a merged PR costs.
-		pairs = append(pairs, [2]string{"per merged PR",
+		pairs = append(pairs, [2]string{"Per merged PR",
 			fmt.Sprintf("%s across %s", usd(s.totalUSD/float64(s.merged)), plural(s.merged, "merge"))})
 	}
-	pairs = append(pairs, [2]string{"tokens", fmt.Sprintf("%s (%s)", count(s.tokens.total()), split(s.tokens, 1))})
+	pairs = append(pairs, [2]string{"Tokens", fmt.Sprintf("%s (%s)", count(s.tokens.total()), split(s.tokens, 1))})
 	return pairs
 }
 
 func latencyPairs(s latencySummary) [][2]string {
 	return [][2]string{
-		{"blocked on answers", spanSummary(s.blocked)},
-		{"pr open to merge", spanSummary(s.toMerge) + confounded(s.toMerge)},
+		{"Blocked on answers", spanSummary(s.blocked)},
+		{"PR open to merge", spanSummary(s.toMerge) + confounded(s.toMerge)},
 	}
 }
 
@@ -333,7 +334,7 @@ func confounded(spans []time.Duration) string {
 // issueHeader and issueRows are split out from the printing so the HTML report
 // can lay out the very same cells. Two renderers deriving the same table twice
 // is two chances to disagree about what a column means.
-var issueHeader = []string{"issue", "outcome", "runs", "questions", "cost", "tokens", "wall"}
+var issueHeader = []string{"Issue", "Outcome", "Runs", "Questions", "Cost", "Tokens", "Wall"}
 
 // issueLeft is how many of issueHeader's columns are names rather than numbers.
 const issueLeft = 2
@@ -355,7 +356,7 @@ func issueRows(issues []*issueStats) [][]string {
 }
 
 func printIssueTable(w io.Writer, rpt report, issues []*issueStats) {
-	printTable(w, rpt, "by issue", issueHeader, issueRows(issues), issueLeft)
+	printTable(w, rpt, "By issue", issueHeader, issueRows(issues), issueLeft)
 }
 
 // noValue fills a table cell a record has nothing for — most often the session
@@ -391,8 +392,8 @@ func started(ts string) string {
 // The nine text columns lead so that the numbers all right-align together — and
 // so that a session of "—" sits at the left of its column rather than a UUID's
 // width away from the row it belongs to.
-var runHeader = []string{"started", "issue", "reason", "status", "outcome", "provider", "model", "effort",
-	"session", "attempt", "cost", "tokens", "wall"}
+var runHeader = []string{"Started", "Issue", "Reason", "Status", "Outcome", "Provider", "Model", "Effort",
+	"Session", "Attempt", "Cost", "Tokens", "Wall"}
 
 const runLeft = 9
 
@@ -426,15 +427,26 @@ func runRows(ds dataset) [][]string {
 func printRunTable(w io.Writer, rpt report, ds dataset) {
 	if len(ds.runs) == 0 {
 		// Reached when a window kept issue records but clipped every run away.
-		fmt.Fprintf(w, "\n%s\n  (no runs in this window)\n", rpt.bold("run log"))
+		fmt.Fprintf(w, "\n%s\n  (No runs in this window)\n", rpt.bold("Run log"))
 		return
 	}
-	printTable(w, rpt, "run log", runHeader, runRows(ds), runLeft)
+	printTable(w, rpt, "Run log", runHeader, runRows(ds), runLeft)
 }
 
 // --- plain aligned text ---
 
 func printPairs(w io.Writer, rpt report, title string, pairs [][2]string) {
+	printPairsWith(w, rpt, title, pairs, nil)
+}
+
+// printPairsWith is printPairs with decorate applied to each value after it
+// is styled, so what decorate adds — status's issue titles — never decides
+// a row's colour: a title is anyone's to write, and "Fix failing test" must
+// not turn a ready row yellow.
+func printPairsWith(w io.Writer, rpt report, title string, pairs [][2]string, decorate func(string) string) {
+	if decorate == nil {
+		decorate = func(s string) string { return s }
+	}
 	if len(pairs) == 0 {
 		return
 	}
@@ -447,7 +459,7 @@ func printPairs(w io.Writer, rpt report, title string, pairs [][2]string) {
 		// before %-*s pads it would make the escape bytes count toward the
 		// width and misalign every row behind it.
 		label := rpt.cell(fmt.Sprintf("%-*s", width, p[0]))
-		fmt.Fprintf(w, "  %s  %s\n", label, rpt.cell(p[1]))
+		fmt.Fprintf(w, "  %s  %s\n", label, decorate(rpt.cell(p[1])))
 	}
 }
 
@@ -467,21 +479,31 @@ func pairWidth(pairs [][2]string) int {
 // things, everything after them is a number, and a column of dollars only
 // reads as a column when it is right-aligned.
 func printTable(w io.Writer, rpt report, title string, header []string, rows [][]string, left int) {
+	printTableWith(w, rpt, title, header, rows, left, nil)
+}
+
+// printTableWith is printTable with decorate applied to each body cell after
+// padding and styling, for bytes that take no room on screen — an OSC 8 link
+// around a number — and so must not count toward a column's width. Widths
+// are runes, not bytes, because fmt pads by runes: a ✓ or a — counted as
+// three bytes would leave its column short.
+func printTableWith(w io.Writer, rpt report, title string, header []string, rows [][]string, left int,
+	decorate func(row, col int, cell string) string) {
 	fmt.Fprintf(w, "\n%s\n", rpt.bold(title))
 	if len(rows) == 0 {
-		fmt.Fprintln(w, "  (no runs in this window to break down)")
+		fmt.Fprintln(w, "  (No runs in this window to break down)")
 		return
 	}
 	widths := make([]int, len(header))
 	for i, h := range header {
-		widths[i] = len(h)
+		widths[i] = utf8.RuneCountInString(h)
 	}
 	for _, row := range rows {
 		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
 		}
 	}
-	line := func(cells []string, style func(string) string) {
+	line := func(r int, cells []string, style func(string) string) {
 		var b strings.Builder
 		for i, cell := range cells {
 			b.WriteString("  ")
@@ -497,13 +519,21 @@ func printTable(w io.Writer, rpt report, title string, header []string, rows [][
 				// line after the fact would miss padding a style wrapped.
 				padded = strings.TrimRight(padded, " ")
 			}
-			b.WriteString(style(padded))
+			styled := style(padded)
+			if decorate != nil && r >= 0 {
+				// Around the cell's text only where its padding shows, so
+				// that padding isn't underlined as part of a link. A
+				// coloured cell ends in a reset code and is wrapped whole.
+				text := strings.TrimRight(styled, " ")
+				styled = decorate(r, i, text) + styled[len(text):]
+			}
+			b.WriteString(styled)
 		}
 		fmt.Fprintln(w, b.String())
 	}
-	line(header, rpt.dim)
-	for _, row := range rows {
-		line(row, rpt.cell)
+	line(-1, header, rpt.dim)
+	for r, row := range rows {
+		line(r, row, rpt.cell)
 	}
 }
 

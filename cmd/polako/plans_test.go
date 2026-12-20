@@ -462,7 +462,7 @@ func TestRenderStatusAndJSONIncludePlanDocuments(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	for _, want := range []string{"design docs", "docs/designs/backlog-fill.md", "active"} {
+	for _, want := range []string{"Design docs", "docs/designs/backlog-fill.md", "active"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report missing %q:\n%s", want, out.String())
 		}
@@ -537,7 +537,7 @@ func TestNeedsYouNamesADoneDocumentNoShiftRetires(t *testing.T) {
 		{path: "docs/designs/backlog-fill.md", state: planActive},
 	}}}
 	got := needsYou(snap)
-	if want := "needs you\n  - every issue on docs/designs/shipped.md closed as not planned: retire it if it's dropped:\n" +
+	if want := "Needs you\n  - Every issue on docs/designs/shipped.md closed as not planned: retire it if it's dropped:\n" +
 		"      polako plan -retire docs/designs/shipped.md"; got != want {
 		t.Errorf("needsYou = %q, want %q", got, want)
 	}

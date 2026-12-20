@@ -163,7 +163,7 @@ func dur(d time.Duration) string {
 func spanSummary(spans []time.Duration) string {
 	s := summarizeSpans(spans)
 	if s.count == 0 {
-		return "no spans in this window"
+		return "No spans in this window"
 	}
 	return fmt.Sprintf("%s — %s median, %s max", plural(s.count, "span"), dur(s.median), dur(s.max))
 }

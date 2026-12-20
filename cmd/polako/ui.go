@@ -57,6 +57,7 @@ type ui struct {
 	terminal io.Writer
 	stamp    stampKind // how the terminal sink stamps a line
 	style    styler    // ANSI on a capable TTY; the zero value renders plain
+	tty      bool      // the terminal is a TTY: a refusal gets its block (fixerr.go), even under NO_COLOR
 	file     io.Writer // the shift log; nil when -log is off or preflight has not opened it yet
 	verbose  bool      // -verbose: detail lines reach the terminal too
 	warned   bool      // one warning per process: a full disk must not fill the terminal too
@@ -118,6 +119,9 @@ const (
 	sevSection
 	sevTurn
 	sevHint
+	// sevAside is an ending that needs nobody and moved nothing forward: an
+	// issue closed with no change, or handed off. Only the exit summary uses it.
+	sevAside
 )
 
 // narrate emits one milestone line at the severity its caller declares.
@@ -299,6 +303,7 @@ const (
 	markError   = "X"
 	markWarning = "!"
 	markTurn    = "→"
+	markAside   = "-"
 	markIndent  = "  "
 )
 
@@ -327,6 +332,8 @@ func (s styler) render(line string, milestone bool, sev severity) string {
 		text = s.mark("\x1b[33m", markWarning, text) // yellow: needs an eye, not a stop
 	case sevTurn:
 		text = s.mark("\x1b[36m", markTurn, text) // cyan: the commands colour, since what follows is yours to do
+	case sevAside:
+		text = s.dim(markAside) + " " + text // dim: done, but nothing shipped
 	case sevSettings:
 		text = s.dim(text) // dim: the startup preference recap, which brings its own indent
 	case sevHint:
@@ -349,10 +356,26 @@ func (s styler) mark(code, mark, text string) string {
 // existing test and every pipe sees.
 type report struct {
 	style styler
+	// tty is stdout being a terminal, apart from style: NO_COLOR turns the
+	// colour off, not a layout meant for a person (setup's checklist).
+	tty bool
+	// links turns PR and issue numbers into OSC 8 links (termlinks.go). Set
+	// only at status's dispatch, never by newReport, so no test's result
+	// depends on the terminal it runs in.
+	links bool
+}
+
+// mark prefixes s with mark on a terminal and leaves it alone in a pipe,
+// whose words must not change shape under a script reading it.
+func (r report) mark(mark, s string) string {
+	if !r.tty {
+		return s
+	}
+	return mark + " " + s
 }
 
 func newReport(tty bool) report {
-	return report{style: styleFor(tty)}
+	return report{style: styleFor(tty), tty: tty}
 }
 
 // bold marks a section head: a printTable title, and the two report lines
@@ -384,9 +407,11 @@ var attentionMarkers = []string{"failing", "changes requested", "parked", "propo
 // "parked" row label gets the same yellow a "not read" value cell does.
 // Centralised here rather than decided per call site, which is what lets
 // the stats and status renderers pass plain strings and never think about colour.
+// Case-blind, so status's sentence-case "Parked" row label still lights up.
 func (r report) cell(s string) string {
+	lower := strings.ToLower(s)
 	for _, m := range attentionMarkers {
-		if strings.Contains(s, m) {
+		if strings.Contains(lower, m) {
 			return r.style.wrap("\x1b[33m", s)
 		}
 	}

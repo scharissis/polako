@@ -13,7 +13,6 @@ package main
 // reconnects, which a laptop's sleep uses up.
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -162,32 +161,35 @@ func (w *etagWatch) check(ctx context.Context, cfg config) bool {
 	}
 }
 
-// parsePeek reads the status code and ETag off `gh api -i` output: a status
-// line, headers, a blank line, then the body, which is ignored. Zero status
-// means the output wasn't that shape.
+// parsePeek reads the status code and ETag off `gh api -i` output. Zero
+// status means the output wasn't that shape.
 func parsePeek(out []byte) (status int, etag string) {
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	if !sc.Scan() {
-		return 0, ""
+	status, header, _ := splitInclude(out)
+	return status, header["etag"]
+}
+
+// splitInclude takes `gh api -i` output apart: a status line, headers, a
+// blank line, then the body. Header names are lowercased. Zero status means
+// the output wasn't that shape.
+func splitInclude(out []byte) (status int, header map[string]string, body []byte) {
+	head, body, _ := bytes.Cut(out, []byte("\n\n"))
+	if i := bytes.Index(out, []byte("\r\n\r\n")); i >= 0 && i < len(head) {
+		head, body = out[:i], out[i+4:]
 	}
-	fields := strings.Fields(sc.Text())
+	lines := strings.Split(strings.ReplaceAll(string(head), "\r", ""), "\n")
+	fields := strings.Fields(lines[0])
 	if len(fields) < 2 || !strings.HasPrefix(fields[0], "HTTP/") {
-		return 0, ""
+		return 0, nil, nil
 	}
 	status, err := strconv.Atoi(fields[1])
 	if err != nil {
-		return 0, ""
+		return 0, nil, nil
 	}
-	for sc.Scan() {
-		line := strings.TrimRight(sc.Text(), "\r")
-		if line == "" {
-			break
-		}
-		name, value, ok := strings.Cut(line, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(name), "etag") {
-			etag = strings.TrimSpace(value)
+	header = map[string]string{}
+	for _, line := range lines[1:] {
+		if name, value, ok := strings.Cut(line, ":"); ok {
+			header[strings.ToLower(strings.TrimSpace(name))] = strings.TrimSpace(value)
 		}
 	}
-	return status, etag
+	return status, header, body
 }

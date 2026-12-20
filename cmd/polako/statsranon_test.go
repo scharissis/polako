@@ -91,7 +91,7 @@ func TestRanOnGroupsEveryRun(t *testing.T) {
 {"v":1,"kind":"run","ts":"2026-09-22T10:00:00Z","repo":"r/r","issue":3,"reason":"resume","status":"ok","provider":"bedrock","resumed_from":"s"}
 `)
 	out := stats(t, "-metrics", dir)
-	want := "ran on anthropic · claude-opus-5 · high, 2 runs; unrecorded · claude-sonnet-5 · inherited, 1 run; bedrock · unrecorded · inherited, 1 run"
+	want := "Ran on anthropic · claude-opus-5 · high, 2 runs; unrecorded · claude-sonnet-5 · inherited, 1 run; bedrock · unrecorded · inherited, 1 run"
 	if !hasLine(out, want) {
 		t.Errorf("ran on line differs, want %q:\n%s", want, out)
 	}

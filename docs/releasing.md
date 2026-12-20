@@ -70,8 +70,8 @@ the publish PR merge itself. *Release* switches it on for the publish PR only
 when `smoke` is a required check on `main` and no skill files changed since
 the release installs resolve to now. Required checks are what auto-merge
 waits on, so without the first a publish PR would merge untested, and with
-skill files changed a person still owes the check in
-[Smoke-testing the skill](#smoke-testing-the-skill). Either way the PR stays
+skill files changed a person reads the [evals](#evals-on-the-publish-pr)
+before merging. Either way the PR stays
 open for you, the old default. If auto-merge is off for the repo, the
 workflow says so in a comment on the PR and leaves it to you.
 
@@ -116,8 +116,8 @@ workflow says so in a comment on the PR and leaves it to you.
    hand otherwise. It moves the
    `ref` in [`marketplace.json`](../.claude-plugin/marketplace.json) to the
    new tag, and merging that one line is what moves plugin installs onto the
-   release — `polako update` too, which reads that `ref` and reports the
-   previous release as `published:` until this merges. It doesn't gate
+   release — `polako update` too, which reads that `ref` and names the
+   previous release as the newest until this merges. It doesn't gate
    everything: the `vX.Y.Z` tag and GitHub release went public in step 2, so
    `go install ...@latest` and the Releases page already serve X.Y.Z. The
    check is the
@@ -132,10 +132,9 @@ workflow says so in a comment on the PR and leaves it to you.
    release's changelog folded under a *What's in X.Y.Z* line, and, when skill
    files (`skills/`, tests aside) changed since the release installs resolve
    to now, a line per file naming the PR that changed it and the verb that
-   runs it, for the one check no workflow can make for you — see
-   [Smoke-testing the skill](#smoke-testing-the-skill). An unchanged
-   `skills/` is no proof on its own, since a binary change can break a run
-   too.
+   runs it, and the verdicts of the [evals](#evals-on-the-publish-pr) for
+   those skills. An unchanged `skills/` is no proof on its own, since a
+   binary change can break a run too.
 
 **To undo a release, ship a fix release.** Tags never move, so `go install
 ...@latest` and the GitHub release keep serving X.Y.Z whatever happens to the
@@ -185,14 +184,44 @@ so the install that follows fetches the *tagged release* from GitHub and the
 tree is never read. To run the tip of a working tree, see
 [Running both halves from a working tree](../CONTRIBUTING.md#running-both-halves-from-a-working-tree).
 
+## Evals on the publish PR
+
+`smoke.sh` proves the release installs. It says nothing about whether a
+changed skill still does its job. So when a release changes a skill since the
+one installs resolve to now, the **evals** check
+([`evals.yml`](../.github/workflows/evals.yml)) runs that skill's eval cases
+on the publish PR, from the tag: its harness, its cases, its skills. It
+writes each case's verdict, the graders that passed and the spend into the
+PR body, between `<!-- polako:evals -->` markers. A release with no skill
+change runs nothing.
+
+It needs one repository secret, *Settings → Secrets and variables → Actions*:
+
+- `CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`, billed to that
+  subscription, or
+- `ANTHROPIC_API_KEY`, billed to that API account.
+
+Without either, the body says no evals ran and the check passes.
+
+Spend is capped at $10 a run, checked between cases, so the last case
+can run past it. Set an `EVALS_MAX_COST` repository variable to change it.
+A case the cap stopped shows as *not run*. Rough costs are in
+[`evals/README.md`](../evals/README.md#when-to-run-it).
+
+It's report-only. The llm graders are haiku majority votes, and a split vote
+can flip one on an unchanged skill, so a red case means read the run (the
+check's log has every grader line), not "the release is broken". Leave
+`evals` off the required checks unless you're happy to bypass it on a
+wobble. A push to the publish branch doesn't spend again: the verdicts are
+pinned to the tag's commit. To run it again, re-run the job, or dispatch
+*Evals* with the version and `rerun` ticked.
+
 ## Smoke-testing the skill
 
-`smoke.sh` proves the artefacts are real, installable and consistent. It proves
-nothing about whether the skill still takes an issue to a PR, and nothing ever
-will fully automate that: **nothing merges itself**, so the last link in the
-loop is a human. The cheapest honest test is therefore not a scratch repo and a
-seeded fake issue — it's making the first issue you were going to work anyway
-the smoke test.
+The evals run the skill against a scratch repo and seeded fake issues. They
+can't cover the whole loop: **nothing merges itself**, so the last link is a
+human. The by-hand check below is the honest one, and it's optional: make the
+first issue you were going to work anyway the smoke test.
 
 Before merging the publish PR, install the release for real. **Not from the new
 tag:** at this point the tag exists but the `ref` in `marketplace.json` hasn't

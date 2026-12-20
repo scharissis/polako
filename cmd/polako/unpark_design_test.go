@@ -34,10 +34,14 @@ func TestUnparkNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 		issue  int
 		design bool
 		want   string
+		// shown is want as the one-issue view prints it: sentence case, but a
+		// command stays as typed.
+		shown string
 	}{
-		{7, true, "polako design -issue 7 resumes issue-7 from its 2 commits"},
-		{8, true, "polako design -issue 8 waits on PR #81"},
-		{22, false, "resumes issue-22 from its 4 commits"},
+		{7, true, "polako design -issue 7 resumes issue-7 from its 2 commits",
+			"polako design -issue 7 resumes issue-7 from its 2 commits"},
+		{8, true, "polako design -issue 8 waits on PR #81", "polako design -issue 8 waits on PR #81"},
+		{22, false, "resumes issue-22 from its 4 commits", "Resumes issue-22 from its 4 commits"},
 	} {
 		it := findParkListItem(t, items, tc.issue)
 		if it.design != tc.design {
@@ -48,18 +52,18 @@ func TestUnparkNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 		}
 		var one strings.Builder
 		renderUnpark(&one, report{}, cfg, []parkListItem{it}, true)
-		if !strings.Contains(one.String(), "next shift  "+tc.want+"\n") {
-			t.Errorf("#%d one-issue view missing %q:\n%s", tc.issue, tc.want, one.String())
+		if !strings.Contains(one.String(), "Next shift  "+tc.shown+"\n") {
+			t.Errorf("#%d one-issue view missing %q:\n%s", tc.issue, tc.shown, one.String())
 		}
 	}
 
 	var out strings.Builder
 	prompt := newSetupPrompt(strings.NewReader(""), &out, false)
-	applyUnpark(context.Background(), prompt, true, &out, cfg, items)
+	applyUnpark(context.Background(), prompt, true, &out, report{}, cfg, items)
 	for _, want := range []string{
-		"#7 next shift: polako design -issue 7 resumes issue-7 from its 2 commits\n",
-		"#8 next shift: polako design -issue 8 waits on PR #81\n",
-		"#22 next shift: resumes issue-22 from its 4 commits\n",
+		"Cleared #7 — next shift: polako design -issue 7 resumes issue-7 from its 2 commits\n",
+		"Cleared #8 — next shift: polako design -issue 8 waits on PR #81\n",
+		"Cleared #22 — next shift: resumes issue-22 from its 4 commits\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("-apply output missing %q:\n%s", want, out.String())
@@ -82,10 +86,10 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
 			"7": {Open: true, Labels: []string{needsHumanLabel, designLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(7, "it hit -max-issue-time", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(7, "it hit -max-issue-time", "", nil, parkBudget)}},
 			"9": {Open: true, Labels: []string{needsHumanLabel, designLabel}},
 			"13": {Open: true, Labels: []string{needsHumanLabel}, Comments: 1,
-				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", nil, parkBudget)}},
+				Bodies: map[int]string{1: parkCommentBody(13, "it hit -max-issue-time", "", nil, parkBudget)}},
 			"22": {Open: true, Labels: []string{needsHumanLabel}},
 		},
 	})
@@ -99,7 +103,7 @@ func TestStatusNamesDesignVerbForParkedDesignIssue(t *testing.T) {
 			parkNeedsYouClause[parkBudget]),
 		"#9 is a parked design request — clear the park and rerun it:\n      polako unpark -apply 9\n      polako design -issue 9\n",
 		fmt.Sprintf("#13 %s:\n      polako unpark -apply 13;", parkNeedsYouClause[parkBudget]),
-		"decide what to do about #22 (drop needs-human to requeue)",
+		"Decide what to do about #22 (drop needs-human to requeue)",
 	} {
 		if !strings.Contains(got+";", want) {
 			t.Errorf("needsYou = %q, want it to contain %q", got, want)

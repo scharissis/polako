@@ -92,7 +92,7 @@ func TestStatsReadsTheMetricsDirectoryFromTheEnvironment(t *testing.T) {
 	if err := runStatsWith(offlineStats, nil, &buf, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats: %v", err)
 	}
-	if !hasLine(buf.String(), "terminal 4 — merged 3 (75%)") {
+	if !hasLine(buf.String(), "Terminal 4 — merged 3 (75%)") {
 		t.Errorf("stats did not read the directory the environment named:\n%s", buf.String())
 	}
 	// An argument is a decision about this run, and beats the preference.
@@ -100,7 +100,7 @@ func TestStatsReadsTheMetricsDirectoryFromTheEnvironment(t *testing.T) {
 	if err := runStatsWith(offlineStats, []string{"-metrics", t.TempDir()}, &override, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats: %v", err)
 	}
-	if !strings.Contains(override.String(), "no run data in") {
+	if !strings.Contains(override.String(), "No run data in") {
 		t.Errorf("-metrics did not override the environment:\n%s", override.String())
 	}
 }
@@ -110,36 +110,36 @@ func TestStatsReadsTheMetricsDirectoryFromTheEnvironment(t *testing.T) {
 func TestStatsReport(t *testing.T) {
 	t.Parallel()
 	dir := fixtureDir(t)
-	want := fmt.Sprintf(`run data from %s
-  read    2 files, 11 records (1 unreadable line skipped)
-  window  2026-08-20T09:00:00Z → 2026-08-24T11:03:11Z (4.1d)
-  repos   scharissis/other, scharissis/polako
+	want := fmt.Sprintf(`Run data from %s
+  Read    2 files, 11 records (1 unreadable line skipped)
+  Window  2026-08-20T09:00:00Z → 2026-08-24T11:03:11Z (4.1d)
+  Repos   scharissis/other, scharissis/polako
 
-issues
-  terminal          4 — merged 3 (75%%), needs human 1
-  park reasons      produced nothing 1
-  in flight         1
-  runs per issue    1.5 mean, 1.5 median
-  cost per issue    $1.92 mean, $2.00 median
-  tokens per issue  4.6M mean, 3.9M median (in 2.2k, out 35.2k, cache read 4.4M, cache write 220.5k)
+Issues
+  Terminal          4 — merged 3 (75%%), needs human 1
+  Park reasons      produced nothing 1
+  In flight         1
+  Runs per issue    1.5 mean, 1.5 median
+  Cost per issue    $1.92 mean, $2.00 median
+  Tokens per issue  4.6M mean, 3.9M median (in 2.2k, out 35.2k, cache read 4.4M, cache write 220.5k)
 
-runs
-  total         7 — ok 5, no-turns 1, crash 1
-  reasons       implement 4, resume 1, answers 1, remediate 1
-  outcomes      opened pr 3, posted questions 1, nothing 3
-  work          131 turns, 115 tool uses
-  approximated  1 of 7 runs priced from the streamed tally, not a result event
-  ran on        unrecorded · claude-opus-5 · inherited, 5 runs; unrecorded · claude-sonnet-5 · inherited, 2 runs
-  models        claude-opus-5 2026-08-20 → 2026-08-23, 4 runs; claude-sonnet-5 2026-08-22 → 2026-08-24, 2 runs
+Runs
+  Total         7 — ok 5, no-turns 1, crash 1
+  Reasons       implement 4, resume 1, answers 1, remediate 1
+  Outcomes      opened pr 3, posted questions 1, nothing 3
+  Work          131 turns, 115 tool uses
+  Approximated  1 of 7 runs priced from the streamed tally, not a result event
+  Ran on        unrecorded · claude-opus-5 · inherited, 5 runs; unrecorded · claude-sonnet-5 · inherited, 2 runs
+  Models        claude-opus-5 2026-08-20 → 2026-08-23, 4 runs; claude-sonnet-5 2026-08-22 → 2026-08-24, 2 runs
 
-cost
-  total          $8.10 over 4.1d ($1.98/day)
-  per merged PR  $2.70 across 3 merges
-  tokens         19.1M (in 9.4k, out 145.9k, cache read 18.1M, cache write 912k)
+Cost
+  Total          $8.10 over 4.1d ($1.98/day)
+  Per merged PR  $2.70 across 3 merges
+  Tokens         19.1M (in 9.4k, out 145.9k, cache read 18.1M, cache write 912k)
 
-human latency
-  blocked on answers  1 span — 3h10m median, 3h10m max
-  pr open to merge    3 spans — 1h20m median, 2h max (human availability, not the tool)
+Human latency
+  Blocked on answers  1 span — 3h10m median, 3h10m max
+  PR open to merge    3 spans — 1h20m median, 2h max (human availability, not the tool)
 `, dir)
 
 	if got := stats(t, "-metrics", dir); got != want {
@@ -161,8 +161,8 @@ func TestStatsDedupesIssueRecordsLatestWins(t *testing.T) {
 		t.Errorf("issue #12 = %q, want the superseded record dropped", line)
 	}
 	// Both records must not be counted: four issues reached a terminal state.
-	if !hasLine(out, "terminal 4 — merged 3 (75%)") {
-		t.Errorf("terminal counts double-count a superseded record:\n%s", out)
+	if !hasLine(out, "Terminal 4 — merged 3 (75%)") {
+		t.Errorf("Terminal counts double-count a superseded record:\n%s", out)
 	}
 }
 
@@ -243,12 +243,12 @@ func TestStatsBreaksParksDownByReason(t *testing.T) {
 	// field — counted as unrecorded, never folded into the unknown that a park
 	// path writes when it cannot say. The two are different findings: one is an
 	// old file, the other is a gap in the taxonomy.
-	if !hasLine(out, "park reasons budget 2, checks remediation 1, unknown 1, unrecorded 2") {
-		t.Errorf("park reasons line differs:\n%s", out)
+	if !hasLine(out, "Park reasons budget 2, checks remediation 1, unknown 1, unrecorded 2") {
+		t.Errorf("Park reasons line differs:\n%s", out)
 	}
 	// The merged issue is not a park, whatever else it carries.
-	if !hasLine(out, "terminal 7 — merged 1 (14%), needs human 6") {
-		t.Errorf("terminal line differs:\n%s", out)
+	if !hasLine(out, "Terminal 7 — merged 1 (14%), needs human 6") {
+		t.Errorf("Terminal line differs:\n%s", out)
 	}
 }
 
@@ -256,7 +256,7 @@ func TestStatsBreaksParksDownByReason(t *testing.T) {
 // for every reason nothing happened for.
 func TestStatsOmitsParkReasonsWhenNothingParked(t *testing.T) {
 	t.Parallel()
-	if out := stats(t, "-metrics", drainFixtureDir(t)); strings.Contains(out, "park reasons") {
+	if out := stats(t, "-metrics", drainFixtureDir(t)); strings.Contains(out, "Park reasons") {
 		t.Errorf("no issue was parked, so there is nothing to break down:\n%s", out)
 	}
 }
@@ -267,7 +267,7 @@ func TestStatsFiltersByRepo(t *testing.T) {
 	if strings.Contains(out, "polako#") || strings.Contains(out, "$8.10") {
 		t.Errorf("-repo let another repository's records through:\n%s", out)
 	}
-	for _, want := range []string{"filtered for scharissis/other", "total $1.00"} {
+	for _, want := range []string{"Filtered for scharissis/other", "Total $1.00"} {
 		if !hasLine(out, want) {
 			t.Errorf("-repo report missing %q:\n%s", want, out)
 		}
@@ -283,13 +283,13 @@ func TestStatsFiltersBySince(t *testing.T) {
 	dir := fixtureDir(t)
 	// fixtureNow is 2026-08-25T09:00Z, so 30h reaches back to the 24th only.
 	out := stats(t, "-metrics", dir, "-since", "30h")
-	if !hasLine(out, "filtered in the last 30h") {
+	if !hasLine(out, "Filtered in the last 30h") {
 		t.Errorf("the window should be stated in the report:\n%s", out)
 	}
 	if strings.Contains(out, "resumed an earlier session") {
 		t.Errorf("-since let older records through:\n%s", out)
 	}
-	if !hasLine(out, "total 1 — ok 1") {
+	if !hasLine(out, "Total 1 — ok 1") {
 		t.Errorf("want only the one run inside the window:\n%s", out)
 	}
 	// A window that reaches back before every record is the same as no window.
@@ -304,7 +304,7 @@ func sameBody(a, b string) bool {
 	strip := func(s string) string {
 		var kept []string
 		for _, line := range strings.Split(s, "\n") {
-			if !strings.Contains(line, "filtered") {
+			if !strings.Contains(line, "Filtered") {
 				kept = append(kept, flat(line))
 			}
 		}
@@ -316,8 +316,8 @@ func sameBody(a, b string) bool {
 func TestStatsByIssue(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", fixtureDir(t), "-by", byIssue)
-	want := `by issue
-  issue                 outcome      runs  questions   cost  tokens  wall
+	want := `By issue
+  Issue                 Outcome      Runs  Questions   Cost  Tokens  Wall
   scharissis/other#5    merged          1          0  $1.00    1.6M   45m
   scharissis/polako#12  merged          2          1  $3.60   10.6M   50m
   scharissis/polako#13  merged          2          0  $3.00    6.3M   39m
@@ -333,24 +333,24 @@ func TestStatsByIssue(t *testing.T) {
 func TestStatsByModelAndTag(t *testing.T) {
 	t.Parallel()
 	dir := fixtureDir(t)
-	wantModel := `by model
-  model            issues  merged  runs   cost  $/merged  tokens
+	wantModel := `By model
+  Model            Issues  Merged  Runs   Cost  $/merged  Tokens
   claude-opus-5         3       2     5  $7.00     $3.50   17.5M
   claude-sonnet-5       2       1     2  $1.10     $1.10    1.6M
 `
 	if got := stats(t, "-metrics", dir, "-by", byModel); !strings.Contains(got, wantModel) {
 		t.Errorf("-by model table differs\n--- got ---\n%s\n--- want ---\n%s", got, wantModel)
 	}
-	wantTag := `by tag
-  tag         issues  merged  runs   cost  $/merged  tokens
+	wantTag := `By tag
+  Tag         Issues  Merged  Runs   Cost  $/merged  Tokens
   baseline         3       2     5  $6.70     $3.35   16.9M
   terse-plan       2       1     2  $1.40     $1.40    2.2M
 `
 	if got := stats(t, "-metrics", dir, "-by", byTag); !strings.Contains(got, wantTag) {
 		t.Errorf("-by tag table differs\n--- got ---\n%s\n--- want ---\n%s", got, wantTag)
 	}
-	wantReason := `by reason
-  reason     issues  merged  runs   cost  $/merged  tokens
+	wantReason := `By reason
+  Reason     Issues  Merged  Runs   Cost  $/merged  Tokens
   resume          1       1     1  $3.00     $3.00    5.5M
   answers         1       1     1  $2.50     $2.50    6.4M
   implement       4       3     4  $2.20     $0.73    6.6M
@@ -367,8 +367,8 @@ func TestStatsByModelAndTag(t *testing.T) {
 func TestStatsRunLog(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", fixtureDir(t), "-runs")
-	want := `run log
-  started               issue                 reason     status    outcome           provider    model            effort     session  attempt   cost  tokens  wall
+	want := `Run log
+  Started               Issue                 Reason     Status    Outcome           Provider    Model            Effort     Session  Attempt   Cost  Tokens  Wall
   2026-08-20T09:00:00Z  scharissis/polako#12  implement  ok        posted questions  unrecorded  claude-opus-5    inherited  s12a           0  $1.10    4.2M   20m
   2026-08-20T12:30:00Z  scharissis/polako#12  answers    ok        opened pr         unrecorded  claude-opus-5    inherited  s12b           0  $2.50    6.4M   30m
   2026-08-21T09:00:00Z  scharissis/polako#13  implement  crash     nothing           unrecorded  claude-opus-5    inherited  s13a           0  $0.00  746.5k    5m
@@ -387,7 +387,7 @@ func TestStatsRunLog(t *testing.T) {
 	}
 	// Off by default — the report is a summary, and seven rows of ledger in it
 	// unasked would bury the numbers above them.
-	if plain := stats(t, "-metrics", fixtureDir(t)); strings.Contains(plain, "run log") {
+	if plain := stats(t, "-metrics", fixtureDir(t)); strings.Contains(plain, "Run log") {
 		t.Errorf("-runs should be opt-in:\n%s", plain)
 	}
 }
@@ -417,7 +417,7 @@ func TestStatsRunLogHonoursTheFilters(t *testing.T) {
 	// that produced it — the one way this table has a heading and no rows.
 	// 71h45m back from fixtureNow lands between o/o's run and its merge.
 	clipped := stats(t, "-metrics", drainFixtureDir(t), "-runs", "-since", "71h45m")
-	if !hasLine(clipped, "run log (no runs in this window)") {
+	if !hasLine(clipped, "Run log (No runs in this window)") {
 		t.Errorf("want the table to say it is empty rather than vanish:\n%s", clipped)
 	}
 }
@@ -457,8 +457,8 @@ func drainFixtureDir(t *testing.T) string {
 func TestStatsByShift(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", drainFixtureDir(t), "-by", byShift)
-	want := `by shift
-  shift     issues  merged  runs   cost  $/merged  tokens
+	want := `By shift
+  Shift     Issues  Merged  Runs   Cost  $/merged  Tokens
   cccc3333       1       1     1  $3.00     $3.00      3M
   bbbb2222       1       1     1  $2.00     $2.00      2M
   aaaa1111       1       1     1  $1.00     $1.00      1M
@@ -479,7 +479,7 @@ func TestStatsGroupsRecordsWithNoShiftIDUnderNone(t *testing.T) {
 	}
 	// And it is selectable, so a row of that table can be typed straight back
 	// in rather than being a dead end.
-	if got := stats(t, "-metrics", fixtureDir(t), "-shift", noneGroup); !hasLine(got, "total 7 — ok 5") {
+	if got := stats(t, "-metrics", fixtureDir(t), "-shift", noneGroup); !hasLine(got, "Total 7 — ok 5") {
 		t.Errorf("-shift %s should select exactly the records with no id:\n%s", noneGroup, got)
 	}
 }
@@ -493,9 +493,9 @@ func TestStatsFiltersToOneShiftBeforeDedupingIssues(t *testing.T) {
 
 	older := stats(t, "-metrics", dir, "-shift", "aaaa1111")
 	for _, want := range []string{
-		"filtered from shift aaaa1111",
-		"terminal 1 — merged 0 (0%), needs human 1",
-		"total $1.00",
+		"Filtered from shift aaaa1111",
+		"Terminal 1 — merged 0 (0%), needs human 1",
+		"Total $1.00",
 	} {
 		if !hasLine(older, want) {
 			t.Errorf("-shift aaaa1111 is missing %q:\n%s", want, older)
@@ -503,7 +503,7 @@ func TestStatsFiltersToOneShiftBeforeDedupingIssues(t *testing.T) {
 	}
 
 	newer := stats(t, "-metrics", dir, "-shift", "bbbb2222")
-	if !hasLine(newer, "terminal 1 — merged 1 (100%)") || !hasLine(newer, "total $2.00") {
+	if !hasLine(newer, "Terminal 1 — merged 1 (100%)") || !hasLine(newer, "Total $2.00") {
 		t.Errorf("-shift bbbb2222 should report only its own work:\n%s", newer)
 	}
 }
@@ -517,13 +517,13 @@ func TestStatsShiftLastPicksTheNewestShiftInScope(t *testing.T) {
 	// The report names the id it resolved to, not the word that was typed —
 	// so a report pasted somewhere still says which drain it covered.
 	last := stats(t, "-metrics", dir, "-shift", shiftLast)
-	if !hasLine(last, "filtered from shift cccc3333") || !hasLine(last, "total $3.00") {
+	if !hasLine(last, "Filtered from shift cccc3333") || !hasLine(last, "Total $3.00") {
 		t.Errorf(`-shift last should be the newest drain of all:\n%s`, last)
 	}
 	// In scope, not overall: the last drain to touch one repository is a
 	// different question from the last drain anywhere.
 	perRepo := stats(t, "-metrics", dir, "-shift", shiftLast, "-repo", "r/r")
-	if !hasLine(perRepo, "filtered for r/r from shift bbbb2222") || !hasLine(perRepo, "total $2.00") {
+	if !hasLine(perRepo, "Filtered for r/r from shift bbbb2222") || !hasLine(perRepo, "Total $2.00") {
 		t.Errorf("-shift last should resolve inside -repo:\n%s", perRepo)
 	}
 }
@@ -537,7 +537,7 @@ func TestStatsShiftAndSinceBothApply(t *testing.T) {
 	// 72h back from fixtureNow starts on the 22nd; every aaaa1111 record is
 	// from the 20th.
 	out := stats(t, "-metrics", drainFixtureDir(t), "-shift", "aaaa1111", "-since", "72h")
-	if !strings.Contains(out, "no run data in") {
+	if !strings.Contains(out, "No run data in") {
 		t.Errorf("a window excluding the drain's records should report nothing:\n%s", out)
 	}
 	if !hasLine(out, "in the last 3d from shift aaaa1111") {
@@ -572,7 +572,7 @@ func TestStatsNotesIssuesSpanningGroups(t *testing.T) {
 		t.Errorf("want the overlap stated outright:\n%s", out)
 	}
 	// The headline must still count that issue once.
-	if !hasLine(out, "terminal 1 — merged 1 (100%)") {
+	if !hasLine(out, "Terminal 1 — merged 1 (100%)") {
 		t.Errorf("the overlap must not double-count the issue itself:\n%s", out)
 	}
 }
@@ -592,13 +592,13 @@ func TestStatsSkipsAPlanRecordCleanly(t *testing.T) {
 		t.Fatalf("writing fixture: %v", err)
 	}
 	out := stats(t, "-metrics", dir)
-	if !hasLine(out, "read 1 file, 2 records") {
+	if !hasLine(out, "Read 1 file, 2 records") {
 		t.Errorf("the plan record was counted or the file miscounted:\n%s", out)
 	}
 	if strings.Contains(out, "skipped") || strings.Contains(out, "unreadable") {
 		t.Errorf("the plan record was treated as a torn line:\n%s", out)
 	}
-	if !hasLine(out, "terminal 1 — merged 1 (100%)") {
+	if !hasLine(out, "Terminal 1 — merged 1 (100%)") {
 		t.Errorf("the rest of the file stopped reporting:\n%s", out)
 	}
 }
@@ -606,7 +606,7 @@ func TestStatsSkipsAPlanRecordCleanly(t *testing.T) {
 func TestStatsOnAnEmptyDirectory(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", filepath.Join(t.TempDir(), "never-drained"))
-	if !strings.Contains(out, "no run data in") {
+	if !strings.Contains(out, "No run data in") {
 		t.Errorf("want a plain answer, got:\n%s", out)
 	}
 }
@@ -622,14 +622,14 @@ func TestStatsWithNoTerminalIssueYet(t *testing.T) {
 		t.Fatalf("writing fixture: %v", err)
 	}
 	out := stats(t, "-metrics", dir)
-	for _, want := range []string{"none yet", "in flight 1", "total $1.50"} {
+	for _, want := range []string{"None yet", "In flight 1", "Total $1.50"} {
 		if !hasLine(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
 	// Nothing merged, so there is no per-merge price to quote — and inventing
 	// one by dividing by zero would be worse than leaving it out.
-	if strings.Contains(out, "per merged PR") {
+	if strings.Contains(out, "Per merged PR") {
 		t.Errorf("want no per-merge line when nothing merged:\n%s", out)
 	}
 }
@@ -863,28 +863,28 @@ func TestStatsDoesNotPriceIssuesWithNoRunsInScope(t *testing.T) {
 	// fixtureNow is 2026-08-25T09:00Z: issue 1 merged inside the window but ran
 	// well outside it; issue 2 is wholly inside.
 	out := stats(t, "-metrics", dir, "-since", "24h")
-	if hasLine(out, "cost per issue $0.00") {
+	if hasLine(out, "Cost per issue $0.00") {
 		t.Errorf("an issue whose runs are out of scope must not be priced at zero:\n%s", out)
 	}
-	if !hasLine(out, "cost per issue $2.00 mean, $2.00 median (over the 1 with runs in this window)") {
+	if !hasLine(out, "Cost per issue $2.00 mean, $2.00 median (over the 1 with runs in this window)") {
 		t.Errorf("want the priced issue alone, and the denominator stated:\n%s", out)
 	}
 	// Both still reached a terminal state; only the pricing denominator shrank.
-	if !hasLine(out, "terminal 2 — merged 2 (100%)") {
+	if !hasLine(out, "Terminal 2 — merged 2 (100%)") {
 		t.Errorf("the merge rate counts every terminal record:\n%s", out)
 	}
 	// A merge whose runs were clipped away adds nothing to the total, so it
 	// must not be in the denominator that prices the tool either.
-	if !hasLine(out, "per merged PR $2.00 across 1 merge") {
+	if !hasLine(out, "Per merged PR $2.00 across 1 merge") {
 		t.Errorf("want the per-merge price over merges with runs in scope:\n%s", out)
 	}
 	// And when nothing at all can be priced, say so rather than printing zeros.
 	// A 1h window from fixtureNow keeps both issue records and no runs at all.
 	only := stats(t, "-metrics", dir, "-since", "1h")
-	if !hasLine(only, "per issue nothing to price") {
+	if !hasLine(only, "Per issue Nothing to price") {
 		t.Errorf("want an explicit refusal to price, got:\n%s", only)
 	}
-	if hasLine(only, "per merged PR") {
+	if hasLine(only, "Per merged PR") {
 		t.Errorf("nothing priceable means no per-merge figure either:\n%s", only)
 	}
 }
@@ -908,11 +908,11 @@ func TestStatsReportsAroundAnUnreadableFile(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(blocked, 0o600) })
 
 	out := stats(t, "-metrics", dir)
-	if !hasLine(out, "could not open 1 file — scharissis--other.jsonl") {
+	if !hasLine(out, "Could not open 1 file — scharissis--other.jsonl") {
 		t.Errorf("want the unreadable file named, not swallowed:\n%s", out)
 	}
 	// The readable file still reports in full.
-	if !hasLine(out, "terminal 3 — merged 2 (67%), needs human 1") {
+	if !hasLine(out, "Terminal 3 — merged 2 (67%), needs human 1") {
 		t.Errorf("the readable records must still count:\n%s", out)
 	}
 }
@@ -953,12 +953,12 @@ func enrichedDir(t *testing.T) string {
 func TestStatsReportsWhatTheMergedWorkChanged(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", enrichedDir(t))
-	if !hasLine(out, "change per issue +306 -29 across 5 files, 1 review (medians over 2 issues with PR data)") {
+	if !hasLine(out, "Change per issue +306 -29 across 5 files, 1 review (medians over 2 issues with PR data)") {
 		t.Errorf("no change line built from the enrichment:\n%s", out)
 	}
 	// 4h30m and 1h30m, from GitHub's timestamps — not the 2h and 3h30m the
 	// run records and terminal timestamps would have implied.
-	if !hasLine(out, "pr open to merge 2 spans — 3h median, 4h30m max") {
+	if !hasLine(out, "PR open to merge 2 spans — 3h median, 4h30m max") {
 		t.Errorf("open-to-merge spans are not GitHub's:\n%s", out)
 	}
 }
@@ -968,7 +968,7 @@ func TestStatsReportsWhatTheMergedWorkChanged(t *testing.T) {
 func TestStatsOmitsTheChangeLineWithoutEnrichment(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", fixtureDir(t))
-	if strings.Contains(out, "change per issue") {
+	if strings.Contains(out, "Change per issue") {
 		t.Errorf("unenriched records produced a change line:\n%s", out)
 	}
 }

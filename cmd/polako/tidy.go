@@ -48,14 +48,7 @@ func runTidy(ctx context.Context, args []string, out io.Writer, rpt report) erro
 	fs.StringVar(&opt.branchPrefix, "branch-prefix", "issue-", "branch name prefix the skill uses")
 	fs.BoolVar(&opt.apply, "apply", false,
 		"remove worktrees and delete branches, rather than only reporting what would happen")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako tidy [flags]\n\n"+
-			"Reclaims the worktrees and local branches of issues that are finished:\n"+
-			"closed, or merged with the PR gone. Proves each one safe before touching it,\n"+
-			"and reports what it skipped as loudly as what it reclaimed.\n\n"+
-			"-dry-run by default — the one verb here whose actions cannot be undone.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "tidy")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
@@ -510,13 +503,17 @@ func renderTidy(w io.Writer, rpt report, cfg config, apply bool, results []tidyR
 
 	var reclaimedRows, skippedRows [][]string
 	for _, r := range results {
+		issue := "#" + strconv.Itoa(r.issue)
 		if r.reclaimed {
-			detail := "branch deleted"
+			detail := "Branch deleted"
 			if r.worktreePath != "" {
-				detail = "worktree removed, branch deleted"
+				detail = "Worktree removed, branch deleted"
 			}
-			reclaimedRows = append(reclaimedRows,
-				[]string{"#" + strconv.Itoa(r.issue), r.branch, r.why, detail})
+			// Only a removal that happened gets ✓; a preview did nothing yet.
+			if apply {
+				issue = rpt.mark(markSuccess, issue)
+			}
+			reclaimedRows = append(reclaimedRows, []string{issue, r.branch, sentence(r.why), detail})
 			continue
 		}
 		reason := r.reason
@@ -526,17 +523,17 @@ func renderTidy(w io.Writer, rpt report, cfg config, apply bool, results []tidyR
 			// reasons already name it themselves; don't print it twice.
 			reason += " — " + r.worktreePath
 		}
-		skippedRows = append(skippedRows, []string{"#" + strconv.Itoa(r.issue), r.branch, reason})
+		skippedRows = append(skippedRows, []string{rpt.mark(markWarning, issue), r.branch, sentence(reason)})
 	}
 
-	reclaimedTitle := "reclaimed"
+	reclaimedTitle := "Reclaimed"
 	if !apply {
-		reclaimedTitle = "would reclaim (-apply to do it)"
+		reclaimedTitle = "Would reclaim (-apply to do it)"
 	}
 	if len(reclaimedRows) > 0 {
-		printTable(w, rpt, reclaimedTitle, []string{"issue", "branch", "why", "action"}, reclaimedRows, 4)
+		printTableWith(w, rpt, reclaimedTitle, []string{"Issue", "Branch", "Why", "Action"}, reclaimedRows, 4, markFirst(rpt))
 	}
 	if len(skippedRows) > 0 {
-		printTable(w, rpt, "skipped", []string{"issue", "branch", "reason"}, skippedRows, 3)
+		printTableWith(w, rpt, "Skipped", []string{"Issue", "Branch", "Reason"}, skippedRows, 3, markFirst(rpt))
 	}
 }

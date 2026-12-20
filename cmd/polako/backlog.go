@@ -52,9 +52,10 @@ func openIssues(ctx context.Context, cfg config) (issueQueues, error) {
 // and the blockedBy connection that says a ready issue has an unmerged
 // prerequisite. See listOpenIssues for the gh that cannot serve the last two.
 // updatedAt no exclusion reads: it rides along for `status`, which has no
-// other cheap way to say how long a parked or proposed issue has sat.
+// other cheap way to say how long a parked or proposed issue has sat. title
+// rides along for the exit summary and the footer (title.go).
 const (
-	issueFields    = "number,labels,updatedAt"
+	issueFields    = "number,labels,updatedAt,title,url"
 	subIssuesField = "subIssuesSummary"
 	blockedByField = "blockedBy"
 )
@@ -179,6 +180,8 @@ type issueQueues struct {
 type issueDetail struct {
 	updated time.Time // zero when the listing carried no readable updatedAt
 	policy  labelChoice
+	title   string // cleanTitle'd; the drain reads it for the summary and footer only
+	url     string // the issue's page, for status's links only
 }
 
 // containerInfo is one container issue and the sub-issue rollup that says
@@ -326,7 +329,8 @@ func sortIssueQueues(issues []ghIssue, claims claimView) issueQueues {
 	q := issueQueues{ready: make([]int, 0, len(issues)), detail: make(map[int]issueDetail, len(issues))}
 	for _, is := range issues {
 		policy, _ := parseLabelPolicy(is.Labels)
-		q.detail[is.Number] = issueDetail{updated: recTime(is.UpdatedAt), policy: policy}
+		q.detail[is.Number] = issueDetail{updated: recTime(is.UpdatedAt), policy: policy, title: cleanTitle(is.Title),
+			url: is.URL}
 		taken, isTaken := claims.taken(is)
 		if claims.mine(is) {
 			q.mine = append(q.mine, is.Number)
@@ -409,6 +413,12 @@ type ghIssue struct {
 	// UpdatedAt is GitHub's last-touched time for the issue, read by `status`
 	// alone (issueDetail).
 	UpdatedAt string `json:"updatedAt"`
+	// Title is anyone's to write on a public repo: read raw only into
+	// cleanTitle.
+	Title string `json:"title"`
+	// URL is the issue's page, GitHub's own, so it names the right host on
+	// an Enterprise server too. `status`'s links read it (statustext.go).
+	URL string `json:"url"`
 	// Assignees is asked for only with claims on (listOpenIssues), in
 	// whatever order GitHub lists them — not the order they were assigned,
 	// which is why claimHolder reads the events for two or more.

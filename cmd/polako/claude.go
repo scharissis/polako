@@ -9,6 +9,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -448,6 +449,9 @@ func dispatchClaude(ctx context.Context, cfg config, prompt, resumeID, invokes s
 	rep.interrupted = ctx.Err() != nil
 	rep.overBudget = w.overspent.Load()
 	rep.stderrTail = proc.errTail.String()
+	// Before the verdict, which prints the finish line and adds to the live
+	// spend: both should say what this process cost, not the session.
+	rep.ownSpend(cfg.resumeBase, cmp.Or(rep.claudeVer, cfg.claudeVersion))
 
 	return rep, claudeVerdict(&rep, cfg, prompt, missing, limit, scanErr, err)
 }
@@ -472,7 +476,9 @@ func startClaude(ctx context.Context, cfg config, prompt, resumeID string) (*cla
 	sink.detailf("Running: %s %s", cfg.claudeBin, strings.Join(args, " "))
 	cmd := exec.CommandContext(ctx, cfg.claudeBin, args...)
 	cmd.Dir = cfg.dir
-	cmd.Env = childEnv(cfg.env) // nil in production, so os/exec passes the parent env through
+	// The parent's environment passes through either way; a shift whose git
+	// signs in with gh's token adds that, so the skill's own git uses it too.
+	cmd.Env = childEnv(cfg.gitChildEnv())
 	if cfg.remote {
 		// buildArgs left -p's value out for exactly this: the prompt travels
 		// here instead, as the stdin --input-format stream-json asks for.
@@ -681,6 +687,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 		w.hbTools.Store(int64(rep.toolUses))
 		w.hbPhase.Store(int64(el.stages.phase()))
 		sink.liveEvent(rep.toolUses, el.stages.phase())
+		rep.stage = el.stages.phase()
 		// An unknown slash command no longer shows up as a zero-turn exit:
 		// the CLI (2.1.85) answers it with an ordinary-looking success
 		// result. The init event's command inventory is the early tell, and
@@ -712,7 +719,7 @@ func scanEvents(stdout io.Reader, cfg config, cmd *exec.Cmd, invokes string, w *
 // claudeVerdict emits the run's one finish line and then turns what happened
 // into the caller's outcome. The nine arms are in a deliberate order — each
 // comment says why its arm sits where it does — and every one is load-bearing:
-// skillMissing, overBudget, capped, stalled, scanErr, authFailed, limitMsg,
+// skillMissing, overBudget, capped, stalled, scanErr, authFailed, limited,
 // zero-turn, then the bare wait error.
 func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit time.Duration, scanErr, waitErr error) error {
 	// One finish line for the run, emitted here rather than per result event:
@@ -779,11 +786,11 @@ func claudeVerdict(rep *runReport, cfg config, prompt, missing string, limit tim
 		return errAuth
 	}
 	// The same reasoning one wall over, and equally not gated on the exit code:
-	// the refusal is the result text, whatever the exit said. Unlike a refused
-	// token this wall falls on its own, so the caller waits for the reset the
-	// message names rather than stopping the drain.
-	if rep.limitMsg != "" {
-		return fmt.Errorf("%w: %s", errLimit, rep.limitMsg)
+	// a refused resume on #912 exited 0, with the refusal as its result text.
+	// Unlike a refused token this wall falls on its own, so the caller waits
+	// for the reset rather than stopping the drain.
+	if rep.limited() {
+		return rep.limitErr()
 	}
 	if waitErr == nil && rep.turns == 0 {
 		return fmt.Errorf("%w: %q produced no work", errNoWork, prompt)

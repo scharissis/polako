@@ -27,6 +27,11 @@ type checkoutGap struct {
 	why      string
 	ghCanTry bool
 	cause    error
+	// headline, reason and steps are the refusal block a verb renders on a
+	// TTY (fixerr.go) — set only where every fix is a command to paste.
+	headline string
+	reason   string
+	steps    []fixStep
 }
 
 // setupCheckoutGap reads -dir with git alone. Nothing to say when git isn't
@@ -57,12 +62,22 @@ func setupCheckoutGap(ctx context.Context, cfg config, gitOK bool) checkoutGap {
 			// -repo names a repository that already exists: clone it, don't
 			// make a second one.
 			return checkoutGap{fix: fmt.Sprintf("-dir %s isn't a checkout of %s — run `gh repo clone %s` "+
-				"and point -dir at it", cfg.dir, cfg.repo, cfg.repo), why: noCheckout, cause: err}
+				"and point -dir at it", cfg.dir, cfg.repo, cfg.repo), why: noCheckout, cause: err,
+				headline: "This folder isn't a checkout of the repo",
+				reason:   fmt.Sprintf("-dir %s isn't a checkout of %s. Clone it and point -dir at the clone.", cfg.dir, cfg.repo),
+				steps:    []fixStep{{"Clone it", "gh repo clone " + cfg.repo}}}
 		default:
 			return checkoutGap{fix: fmt.Sprintf("-dir %s isn't a git repo yet — run `git init`, commit, then "+
 				"`gh repo create <name> --private --source . --push` and `git remote set-head origin -a`; "+
 				"or point -dir at a checkout", cfg.dir),
-				why: setupNoRepoYet, cause: err}
+				why: setupNoRepoYet, cause: err,
+				headline: "This folder isn't a git repo yet",
+				reason:   fmt.Sprintf("-dir %s has no repo. Make one there, or point -dir at a checkout.", cfg.dir),
+				steps: []fixStep{
+					{"Start one, then commit", "git init"},
+					{"Put it on GitHub", "gh repo create <name> --private --source . --push"},
+					{"Then name its default branch", "git remote set-head origin -a"},
+				}}
 		}
 	}
 	_, originErr := git(ctx, cfg, "remote", "get-url", "origin")

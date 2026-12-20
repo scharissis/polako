@@ -56,14 +56,7 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 	fs.BoolVar(&opt.policyLabels, "policy-labels", false,
 		"show the model:/effort: policy labels in the report too, and, with -apply, offer to create them "+
 			"(tier aliases only) — see docs/behaviour.md")
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: polako setup [flags]\n\n"+
-			"Prints a read-only readiness report: what this repository has for polako\n"+
-			"and what it's missing, ending with the command to run next: the fix, then\n"+
-			"`polako work`, or `polako plan` on a repo with no issues yet.\n"+
-			"-apply is the one thing that writes — see docs/setup.md.\n\n"+envUsage("REPO=owner/name")+"\nFlags:\n")
-		fs.PrintDefaults()
-	}
+	fs.Usage = verbUsageFunc(fs, "setup")
 	if err := applyEnvDefaults(fs); err != nil {
 		return err
 	}
@@ -124,7 +117,7 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		// The line renderSetup printed came before -apply fixed rows or
 		// chose a gate label; say it again only when that changed it.
 		if after := setupNextStep(ctx, cfg, rows, setupRerunLine(opt, cfg)); after != next {
-			fmt.Fprintf(out, "\n%s\n", after)
+			fmt.Fprintf(out, "\n%s\n", setupNextLine(rpt, after))
 		}
 	}
 	if setupFailed(rows) {
@@ -182,11 +175,21 @@ func setupConfig(opt setupOptions) (config, error) {
 // setupRow is one line of the report: a name, a status ("ok", "missing" or
 // "couldn't tell"), and the detail a human reads to act on it. required marks
 // a row whose "missing" state fails the whole report — see setupFailed.
+// optional marks one a ready repo can go without on purpose; the rest are
+// recommended. Both only pick the checklist group (setup_render.go). isLabel
+// marks a label's row, whose name is the label itself. warn marks an ok row
+// whose detail still needs acting on, so the checklist marks it ! rather
+// than ✓. detailAsIs marks a detail that opens with a name (a login), which
+// sentence case would misspell.
 type setupRow struct {
-	name     string
-	status   string
-	detail   string
-	required bool
+	name       string
+	status     string
+	detail     string
+	required   bool
+	optional   bool
+	isLabel    bool
+	warn       bool
+	detailAsIs bool
 }
 
 const (
@@ -283,10 +286,13 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		// These rows' fix is -apply's PR, which needs a repo to push to. Left
 		// "missing", they would suggest it, and -apply would try it.
 		for _, name := range []string{".gitignore", "CLAUDE.md", visionMdPath} {
-			rows = append(rows, setupRow{name: name, status: setupUnknown, detail: gap.why})
+			rows = append(rows, setupRow{name: name, status: setupUnknown, detail: gap.why,
+				optional: name == visionMdPath})
 		}
 	} else {
-		rows = append(rows, setupGitignoreRow(cfg), setupClaudeMdRow(cfg), setupVisionRow(cfg))
+		vision := setupVisionRow(cfg)
+		vision.optional = true // plan-backlog is opt-in
+		rows = append(rows, setupGitignoreRow(cfg), setupClaudeMdRow(cfg), vision)
 	}
 	rows = append(rows, setupPluginRow(ctx, cfg, claudeOK))
 	rows = append(rows, setupSubIssueRow(ctx, cfg, repoGap))
@@ -301,11 +307,26 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 	rows = append(rows, setupDeleteBranchOnMergeRow(ctx, cfg, repoGap))
 	// Before the label rows: applyClaims finds its row as the first one named
 	// "claims", and a -label of that name would otherwise come first.
-	rows = append(rows, setupClaimsRows(ctx, cfg, repoGap, permission)...)
+	claims := setupClaimsRows(ctx, cfg, repoGap, permission)
+	claims[0].optional = true // a solo repo is ready without them
+	rows = append(rows, claims...)
+	// A check whose missing state is required is required when it passes
+	// too, so the checklist keeps it under Required either way. setupFailed
+	// still reads only missing rows.
+	for i := range rows {
+		if slices.Contains(setupRequiredChecks, rows[i].name) {
+			rows[i].required = true
+		}
+	}
 	defs := setupLabelDefs(cfg, policyLabels)
 	rows = append(rows, setupLabelRows(ctx, cfg, repoGap, defs)...)
 	return cfg, rows, defs
 }
+
+// setupRequiredChecks is every check above the labels whose missing row is
+// required. The label rows carry their own, from labelDef.
+var setupRequiredChecks = []string{"claude", "gh", "git", "gh repo view", "issues enabled", "origin/HEAD",
+	"plugin", "issue templates", "can assign issues"}
 
 func onPath(bin string) bool {
 	_, err := exec.LookPath(bin)
@@ -370,10 +391,11 @@ func readSetupRepoView(ctx context.Context, cfg config) (setupRepoViewResult, er
 // never refuses anything itself.
 func setupRepoOKRow(view setupRepoView, label string) setupRow {
 	detail := view.Visibility
-	if err := queueGate(view.Visibility, label, false, ""); err != nil {
+	err := queueGate(view.Visibility, label, false, "")
+	if err != nil {
 		detail += " — " + err.Error()
 	}
-	return setupRow{name: "gh repo view", status: setupOK, detail: detail}
+	return setupRow{name: "gh repo view", status: setupOK, detail: detail, warn: err != nil}
 }
 
 func setupIssuesEnabledRow(result setupRepoViewResult) setupRow {
@@ -475,21 +497,7 @@ func setupSubIssueRow(ctx context.Context, cfg config, repoGap string) setupRow 
 // own write pass live in setup_apply.go — split out to keep this file closer
 // to the repo's own median length.
 
-// --- rendering ---
-
-func renderSetup(w io.Writer, rpt report, cfg config, rows []setupRow, next string) {
-	header := cfg.repo
-	if header == "" {
-		header = cfg.dir
-	}
-	fmt.Fprintf(w, "%s\n", rpt.bold(header))
-	tableRows := make([][]string, len(rows))
-	for i, r := range rows {
-		tableRows[i] = []string{r.name, r.status, r.detail}
-	}
-	printTable(w, rpt, "setup", []string{"check", "status", "detail"}, tableRows, 3)
-	fmt.Fprintf(w, "\n%s\n", next)
-}
+// renderSetup and the checklist live in setup_render.go.
 
 // suggestedWorkLine is the report's last line on a ready repo with open
 // issues (see setupNextStep): the `polako work` invocation, -label included whenever

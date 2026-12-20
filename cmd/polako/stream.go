@@ -43,6 +43,13 @@ type streamEvent struct {
 	Result        string                      `json:"result"` // the result event's final text
 	Usage         streamUsage                 `json:"usage"`
 	ModelUsage    map[string]streamModelUsage `json:"modelUsage"`
+	// RateLimitInfo is a rate_limit_event's payload, the CLI's own word on
+	// the plan's limits (SDKRateLimitInfo in the published Agent SDK types).
+	// Error is an assistant event's error class, "rate_limit" on the message
+	// the CLI writes for a request the API refused with a 429. Both raw, so a
+	// shape this build doesn't expect costs the field rather than the event.
+	RateLimitInfo json.RawMessage `json:"rate_limit_info"`
+	Error         json.RawMessage `json:"error"`
 	// Response carries a control_response event's own payload — the CLI's
 	// reply to the control_request a -remote invocation writes to stdin.
 	// Unconfirmed by any doc or the published Agent SDK types (issue #471
@@ -158,6 +165,10 @@ type runReport struct {
 	costUSD    float64
 	usage      tokenCounts
 	modelUsage map[string]modelTokens
+	// reported is the session total the result event carried, before ownSpend
+	// cut costUSD and modelUsage to this process's share — the base the next
+	// resume of this session subtracts. Zero without a result.
+	reported runningTotal
 
 	// Observed as the run streamed: the only numbers a crash, a stall or an
 	// interrupt leaves behind, since none of the three emits a result event.
@@ -178,6 +189,9 @@ type runReport struct {
 	// never reached a model. On a --resume that is the tell for a session the
 	// CLI cannot honour — see processIssue, which stops resuming it.
 	started bool
+	// stage is how far the stage map (stages.go) saw this run get. Narration,
+	// like every stage: it decides nothing, and a park only quotes it.
+	stage stage
 
 	exitCode     int
 	stalled      bool
@@ -185,10 +199,15 @@ type runReport struct {
 	interrupted  bool
 	skillMissing bool // the session's command list lacks the skill the prompt invokes
 	authFailed   bool // the result text is the CLI reporting refused credentials
-	// limitMsg holds the result text when a failing run was refused over the
-	// account's usage limit, and stays empty otherwise. The text rather than a
-	// bool, because the refusal carries the reset time the wait is read from.
-	limitMsg string
+	// rateLimit is the last rate_limit_event the run streamed, if any: the
+	// CLI's structured word on the plan's limits, which a wording change to
+	// the refusal can't break. apiRateLimited is whether the run's last
+	// assistant message carried the "rate_limit" error class. Both are
+	// last-wins, so a limit the run got past says nothing; limited reads
+	// them, with the result text, once the run is over.
+	rateLimit      rateLimitInfo
+	hasRateLimit   bool
+	apiRateLimited bool
 	// permissionRefused is the third clean-exit case a park has to tell apart
 	// from "decided nothing": either the run's own final words asked the
 	// operator to approve a tool this allowlist never granted and got nobody
@@ -196,9 +215,10 @@ type runReport struct {
 	// the CLI itself reported a refused tool_result mid-run (toolResultRefusal,
 	// or deniedCalls for words it doesn't know; latched and never cleared by
 	// a later ordinary result: see the OR in the result case below). A clean
-	// exit used to have its final text read once (for authFailed/limitMsg,
-	// both gated on IsError) and otherwise dropped, which is what let a park
-	// assert "no questions" over a run whose final message was verbatim one.
+	// exit used to have its final text read once (for authFailed and the
+	// limit check, both gated on IsError) and otherwise dropped, which is
+	// what let a park assert "no questions" over a run whose final message
+	// was verbatim one.
 	permissionRefused bool
 	// refusals is every refusal the stream reported, in the CLI's own words —
 	// issue #430: #390 drew five, and permissionRefusedDetail (even after
@@ -292,7 +312,7 @@ func (r runReport) status() string {
 		return "stalled"
 	case r.authFailed:
 		return "auth"
-	case r.limitMsg != "":
+	case r.limited():
 		return "limit"
 	case r.exitCode != 0:
 		return "crash"
@@ -404,9 +424,12 @@ func (r *runReport) observe(ev streamEvent) {
 		case "permission_denied":
 			r.notePermissionDenied(ev)
 		}
+	case "rate_limit_event":
+		r.rateLimit, r.hasRateLimit = parseRateLimitInfo(ev.RateLimitInfo)
 	case "assistant":
 		r.observedTurns++
 		r.observed.add(ev.Message.Usage)
+		r.apiRateLimited = errorClass(ev.Error) == "rate_limit"
 		for _, c := range ev.Message.Content {
 			switch c.Type {
 			case "tool_use":
@@ -436,9 +459,6 @@ func (r *runReport) observe(ev streamEvent) {
 		r.subtype, r.isError = ev.Subtype, ev.IsError
 		r.lastResultText = ev.Result
 		r.authFailed = ev.IsError && authFailure(ev.Result)
-		if ev.IsError && limitRefusal(ev.Result) {
-			r.limitMsg = ev.Result
-		}
 		// Computed once and read two ways. OR into permissionRefused, not
 		// assign: a mid-run refused tool_result (above) must survive a clean
 		// final result whose own text does not itself read as an ask — issue
@@ -460,12 +480,13 @@ func (r *runReport) observe(ev streamEvent) {
 		// what the CLI puts in them differs — so treating them differently is
 		// deliberate, not an oversight to "fix" back to matching assignments.
 		//
-		// Process-cumulative, not session-: the counter resets with the
-		// process, so a --resume reports its own spend and not the session it
-		// continued — which is why tally.add may sum records. Measured on CLI
-		// 2.1.252 for issue #258: one session across three processes billed
-		// $0.0695, then $0.0165, then $0.0091, and a cumulative counter
-		// cannot go down. #227 left that open because this word was loose.
+		// Process-cumulative on CLIs before 2.1.277: the counter reset with
+		// the process (measured on 2.1.252 for issue #258 — one session across
+		// three processes billed $0.0695, then $0.0165, then $0.0091). From
+		// 2.1.277 a --resume continues from the total its transcript saved, so
+		// these are session totals; ownSpend (runningtotal.go) takes the
+		// earlier total back off once the stream ends, so tally.add can still
+		// sum records.
 		if firstResult {
 			r.turns = 0 // clear the -1 pre-result sentinel errNoWork reads
 		}
@@ -638,6 +659,12 @@ func (el *eventLog) event(ev streamEvent) {
 			} else {
 				el.u.detailf("[claude] %s", clip(t, 160))
 			}
+		}
+	case "rate_limit_event":
+		// To the shift log only: when the limit refuses the run, its own
+		// words reach the terminal as the result line anyway.
+		if info, ok := parseRateLimitInfo(ev.RateLimitInfo); ok && info.Status != "allowed" {
+			el.u.detailf("[claude] %s", rateLimitLine(info))
 		}
 	case "control_response":
 		// The reply to the control_request a -remote invocation's stdin

@@ -29,8 +29,8 @@
 # often watched through. Results land under a temp directory outside the
 # checkout (see `results=` below — issue #459), one timestamped directory per
 # invocation and one directory per case in it: the case's workspace under ws/,
-# and beside it the run's stream, evidence.md, summary.json and each llm
-# grader's judge prompt. The durable record of a run is the scores quoted in a
+# and beside it the run's stream, evidence.md, summary.json, a one-word
+# verdict file and each llm grader's judge prompt. The durable record of a run is the scores quoted in a
 # PR body or a docs/experiments.md row, per "Improving polako" in the README.
 #
 # Exit: 0 green; 1 a grader failed, a case timed out, or the harness itself
@@ -246,17 +246,24 @@ for c in "${cases[@]}"; do
   echo "=== $c — grading (judge: $judge_model)"
   grc=0
   python3 "$evals_dir/lib/grade.py" grade "$case_file" "$case_out" "$judge_model" || grc=$?
+  # Each case's verdict also goes in a file beside its summary, one word, for
+  # lib/publish.py to report on a publish PR without parsing this output.
   if [ "$timed_out" -eq 1 ]; then
     echo "=== $c — RED (timed out)"
+    echo TIMED-OUT > "$case_out/verdict"
     failed=1
   else
     case $grc in
-      0) echo "=== $c — GREEN" ;;
+      0) echo "=== $c — GREEN"
+         echo GREEN > "$case_out/verdict" ;;
       3) echo "=== $c — NEEDS HUMAN GRADING (see $case_out/judge/)"
+         echo NEEDS-HUMAN > "$case_out/verdict"
          pending=1 ;;
       2) echo "=== $c — HARNESS ERROR, not a skill verdict: see the message above, fix, rerun this case"
+         echo HARNESS-ERROR > "$case_out/verdict"
          failed=1 ;;
       *) echo "=== $c — RED"
+         echo RED > "$case_out/verdict"
          failed=1 ;;
     esac
   fi

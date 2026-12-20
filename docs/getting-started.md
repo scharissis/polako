@@ -56,6 +56,13 @@ the command that reopens a parked run. The words always say what happened,
 so a pipe, a redirect, `NO_COLOR` and Windows get the words alone, with no
 marks and no colour.
 
+When polako refuses to start — a public repo with no `-label`, a plugin
+older than the binary, gh not signed in — a terminal gets the refusal as a
+short block: a headline under `X`, one line of why, then each fix as a few
+words and a command to paste, in cyan. A gh or git error behind it shows
+only its first line there. Piped, and in the shift log, it stays the one
+full sentence it always was.
+
 ### The live footer
 
 On a terminal, the last rows under a shift say what it's doing now. They
@@ -83,9 +90,16 @@ footer says so and gives you the link:
 
 It also shows a fix run on your PR, a question waiting on your reply, and a
 pause for a usage limit, and the tab title follows along, so a background
-tab still says when it's your turn. The footer never reaches the shift log
-or a pipe. It's off by itself when stderr isn't a terminal, with `TERM=dumb`
-and on Windows, and `-live=false` turns it off. `NO_COLOR` keeps it, uncoloured.
+tab still says when it's your turn. On Windows Terminal (a WSL shell, since
+the footer is off on native Windows) the tab's progress ring says it too:
+spinning while a run works, yellow while it's your turn, red from the first
+park until the shift ends (yellow still wins while it's your turn), and
+cleared when the shift ends. On a terminal
+that renders links, `#14` and `PR #61` in the history open on a click.
+The footer never reaches the shift log or a pipe, and nor do the progress
+and links. It's off by itself when stderr isn't a terminal, with `TERM=dumb`
+and on Windows, and `-live=false` turns it off with both. `NO_COLOR` keeps
+it, uncoloured.
 
 ## Keeping an eye on it
 

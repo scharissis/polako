@@ -13,17 +13,26 @@ gets *parked*: `needs-human` goes on, a comment explains why and ends with a
 `Park: <category>` line, and the drain moves on. The label takes it out of
 the queue; remove it to put the issue back. Behind a closed PR it only parks
 again, since GitHub can't delete one: reopen the PR first, or file a fresh
-issue and close this one to start over. The process exits 0 and summarizes
-what merged, what parked, and why:
+issue and close this one to start over. The process exits 0 and lists each
+issue by number and title, with what happened to it, then what's left for
+you:
 
 ```
-Summary: 3 issues merged, 1 issue parked, $18.40 spent, 6h12m of wall clock
-  Merged  #14 ($4.90), #15 ($6.12), #17 ($5.11)
-  Parked  #16 ($2.27) — the run completed without opening a PR
+Shift over: $18.40 spent, 6h12m of wall clock
+✓ #14 Retry webhook sends on 5xx — merged ($4.90)
+✓ #15 Add a dark theme toggle — merged ($6.12)
+! #16 Cache the rate-limit lookup — parked: the run completed without opening a PR ($2.27)
+✓ #17 Fix the login redirect loop — merged ($5.11)
+Your turn
+→ Read the park on #16, then run polako unpark -apply 16
 ```
 
-Dollars appear only when this shift spent some — a shift that only waited
-on an earlier PR prints the line without them.
+The marks are for a terminal: `✓` merged, `!` parked, `→` waiting on you,
+`-` closed with no change or handed off. Piped, the lines carry the same words
+without them. Titles are cleaned of escape and control characters and cut
+to 50 characters; they never go into run data. Dollars appear only when
+this shift spent some — a shift that only waited on an earlier PR prints
+the lines without them. With nothing left for you, there's no `Your turn`.
 
 **An issue that needs no code change is closed, not parked.** Some issues
 describe a change that already happened — shipped elsewhere, a duplicate, a
@@ -36,9 +45,10 @@ question. The evidence is on the issue thread, in the comment the run
 leaves before closing, and it counts as finished in the summary:
 
 ```
-Summary: 2 issues merged, 0 issues parked, 1 issue closed with no change needed, $12.10 spent, 4h02m of wall clock
-  Merged  #14 ($4.90), #15 ($6.12)
-  Closed  #18 ($1.10)
+Shift over: $12.10 spent, 4h02m of wall clock
+✓ #14 Retry webhook sends on 5xx — merged ($4.90)
+✓ #15 Add a dark theme toggle — merged ($6.12)
+- #18 Drop the old retry flag — closed with no change needed ($1.10)
 ```
 
 **A run that ends without a PR isn't automatically a failure.** Four kinds
@@ -65,12 +75,12 @@ thread-safe entries only. A worked-around refusal (kept going, ended
 calmly) gets a hedge — issue #390's refusal was a red herring, the real
 blocker in its last words — leading with "refused N calls along the way".
 
-The exit summary's own `Parked` line shortens to the entries, and — when any
+The exit summary's own parked line shortens to the entries, and — when any
 park this shift made derives one — ends with the union to paste, deduped,
 plus the command per issue:
 
 ```
-  Parked  #16 ($2.27) — refused `Bash(echo:*)`
+! #16 Cache the rate-limit lookup — parked: refused `Bash(echo:*)` ($2.27)
   Grants  -add-tools "Bash(echo:*),Bash(curl:*)"
   Grants  POLAKO_ADD_TOOLS=Bash(echo:*),Bash(curl:*)
   Grants  polako unpark -apply
@@ -91,16 +101,37 @@ only) — so alternating crashes and turn-endings can't outlive both caps.
 The park says which cap stopped it:
 
 ```
-  Parked  #16 ($2.27) — the run completed without opening a PR;
+! #16 Cache the rate-limit lookup — parked: the run completed without opening a PR;
   it has been resumed 2 times after ending a turn without opening a PR and has
   still not opened one, which needs a human; branch issue-16 has no commits and
   its worktree has uncommitted changes in 6 files — the run left work behind,
-  so start there rather than from scratch
+  so start there rather than from scratch ($2.27)
 ```
 
 The worktree's path is printed beside the park in the terminal, not here —
 this text is posted to the issue thread, and a local path is nobody's
 business but yours.
+
+**A run whose result is an error is a crash, whatever its exit code.** The
+CLI can refuse a resume at the door and still exit 0. Read as a finished
+turn, that spent both resumes in a second and parked #912 as "the run
+completed without opening a PR", when a usage limit was the cause. So it's
+retried after `-retry-wait` like any crash, and `-retries` counts the tries
+that did no work. When they run out, the park says so: "claude crashed and
+3 resume attempts failed; none of them did any work, which usually means a
+usage limit, an outage or a session that won't resume rather than the
+issue itself". The CLI's own words stay in the shift log, since they can
+name your time zone or plan.
+
+**A park with no PR pushes the work and links it.** When `issue-N` has
+commits origin lacks, the park pushes them first, so the work isn't only on
+one machine and the next shift can build on it from anywhere. That opens no
+PR. A push that fails goes in the reason, with the command to run by hand.
+The comment then gets one more paragraph, after the reason: "Furthest it
+got: running the review gate. The work is on issue-N; the next run builds
+on it." The branch name links to its compare page. The stage is the last
+one the terminal narrated, read off the run's tool calls, so take it as a
+guide. A design run gets the link but no stage.
 
 Parking preserves the no-conflict guarantee: only one issue is ever in
 flight, and a parked issue isn't in flight.

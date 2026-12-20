@@ -118,27 +118,8 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 		case overspent != "" && pr.remediable():
 			return "", park(parkBudget, "%s", overspent)
 		case pr.mergeable == "CONFLICTING":
-			cfg.narrate(sevWarning, "PR #%d has merge conflicts — %s", prNumber, fixRunNote)
-			restore := liveFixing(cfg, "merge conflicts")
-			rerr := remediateConflicts(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice)
-			restore()
-			if rerr != nil {
-				if ctx.Err() != nil {
-					return "", ctx.Err()
-				}
-				if errors.Is(rerr, errAuth) {
-					return "", authAdvice(rerr)
-				}
-				failures++
-				cfg.narrate(sevWarning, "Fix run %d of %d failed (%v)", failures, cfg.retries, rerr)
-				if failures >= cfg.retries {
-					return "", park(parkConflicts,
-						"conflict remediation for PR #%d failed %d times — needs a human."+
-							remediationMaySayWhy(prNumber), prNumber, failures)
-				}
-			} else {
-				failures = 0
-				cfg.narrate(sevSuccess, "Pushed a fix to PR #%d — GitHub will recheck whether it merges", prNumber)
+			if err := handleConflicts(ctx, cfg, issue, prNumber, pr, st, tally, remChoice, &failures); err != nil {
+				return "", err
 			}
 		case pr.checks == checksFailing:
 			if err := handleFailingChecks(ctx, cfg, issue, prNumber, pr, st, tally,
@@ -192,6 +173,39 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	}
 }
 
+// handleConflicts is supervisePR's merge-conflicts case, split out like the
+// three below it. failures persists across polls; a non-nil return means
+// supervisePR should return it immediately rather than loop again.
+func handleConflicts(ctx context.Context, cfg config, issue, prNumber int, pr prView,
+	st *issueState, tally *issueTally, remChoice runChoice, failures *int) error {
+	cfg.narrate(sevWarning, "PR #%d has merge conflicts — %s", prNumber, fixRunNote)
+	restore := liveFixing(cfg, "merge conflicts")
+	rerr := remediateConflicts(ctx, cfg, issue, prNumber, pr.head, st, tally, remChoice)
+	restore()
+	if rerr == nil {
+		*failures = 0
+		cfg.narrate(sevSuccess, "Pushed a fix to PR #%d — GitHub will recheck whether it merges", prNumber)
+		return nil
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(rerr, errAuth) {
+		return authAdvice(rerr)
+	}
+	if limited, werr := fixRunLimited(ctx, cfg, rerr); limited {
+		return werr
+	}
+	*failures++
+	cfg.narrate(sevWarning, "Fix run %d of %d failed (%v)", *failures, cfg.retries, rerr)
+	if *failures >= cfg.retries {
+		return park(parkConflicts,
+			"conflict remediation for PR #%d failed %d times — needs a human."+
+				remediationMaySayWhy(prNumber), prNumber, *failures)
+	}
+	return nil
+}
+
 // handleFailingChecks is supervisePR's red-checks case, split out to keep
 // that function under the repo's size budget. redRuns and remediatedHead
 // persist across polls, so they're threaded through by pointer. A non-nil
@@ -230,8 +244,15 @@ func handleFailingChecks(ctx context.Context, cfg config, issue, prNumber int, p
 		// spent budget already, via redRuns above, so there is nothing left
 		// for the cross-poll comparison above to add by remembering this
 		// head; clearing it just avoids a stale match against whatever the
-		// next dispatch's own head turns out to be.
+		// next dispatch's own head turns out to be. A usage limit's run is
+		// the one exception to "spent": it gives its attempt back, and the
+		// cleared head keeps the next poll from parking an unmoved branch
+		// as a run that made no change.
 		*remediatedHead = ""
+		if limited, werr := fixRunLimited(ctx, cfg, rerr); limited {
+			*redRuns--
+			return werr
+		}
 		cfg.narrate(sevWarning, "Fix run %d of %d for the checks failed (%v)", *redRuns, max(cfg.retries, 1), rerr)
 	} else {
 		cfg.narrate(sevSuccess, "Pushed a fix to PR #%d — GitHub will re-run the checks", prNumber)
@@ -279,8 +300,13 @@ func handleReviewOutstanding(ctx context.Context, cfg config, issue, prNumber in
 		// already confirmed it finished without one (errNoPush) — both are
 		// spent budget already, via reviewRuns above, so there is nothing
 		// left for the cross-poll comparison above to add by remembering
-		// this review/head pair.
+		// this review/head pair. A usage limit's run gives its attempt back,
+		// as in handleFailingChecks.
 		*remediatedReview, *remediatedReviewHead = time.Time{}, ""
+		if limited, werr := fixRunLimited(ctx, cfg, rerr); limited {
+			*reviewRuns--
+			return werr
+		}
 		cfg.narrate(sevWarning, "Fix run %d of %d for the review failed (%v)", *reviewRuns, max(cfg.retries, 1), rerr)
 	} else {
 		// Not "pushed": a review answered with screenshots alone moves no
@@ -409,9 +435,14 @@ func runRemediation(ctx context.Context, cfg config, issue, prNumber int, reason
 		st.remediationSession = ""
 	}
 	// A remediation run pushes to a PR that already exists, so it leaves
-	// behind neither a new PR nor questions.
+	// behind neither a new PR nor questions. One a usage limit cut off is
+	// outcomeUnknown, for the reason waitOutLimit gives.
+	outcome := outcomeNothing
+	if errors.Is(err, errLimit) {
+		outcome = outcomeUnknown
+	}
 	rec := cfg.rec.recordRun(cfg, runContext{
-		issue: issue, pr: prNumber, reason: reason, outcome: outcomeNothing,
+		issue: issue, pr: prNumber, reason: reason, outcome: outcome,
 		runChoice: choice,
 		started:   started, ended: time.Now(),
 	}, rep)

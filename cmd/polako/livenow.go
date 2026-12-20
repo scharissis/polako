@@ -69,6 +69,12 @@ type shiftNow struct {
 	prURL string
 	repo  string // owner/name, for the issue link; empty until preflight knows it
 	spent float64
+	// parked is whether this shift parked anything: the tab shows an error
+	// from then until the shift ends (progressState).
+	parked bool
+	// titles is each listed issue's cleaned title (cleanTitle), for the run
+	// and wait rows. The tab title never reads it.
+	titles map[int]string
 
 	heartbeat time.Duration // quiet this long and "active" turns into "quiet"
 	stall     time.Duration // the stall limit the quiet note names
@@ -100,6 +106,7 @@ func footerRows(n shiftNow, now time.Time, s styler) []string {
 	case liveMerge:
 		first = s.wrap("\x1b[36m", markTurn) + " " +
 			s.wrap("\x1b[1m", fmt.Sprintf("Your turn: review and merge PR #%d", n.pr)) +
+			titleWords(n.titles[n.issue], s) +
 			s.dim(" · "+n.act.checks+" · waiting "+coarse(now.Sub(n.act.since)))
 		second = joinRow(s.wrap("\x1b[36m", n.prURL), s.dim(nextCheckWords(n.act.next, now)), spentWords(n, s))
 	case liveAnswer:
@@ -107,8 +114,11 @@ func footerRows(n shiftNow, now time.Time, s styler) []string {
 		if len(n.act.issues) > 1 {
 			ask = "Your turn: reply on " + issueRefs(n.act.issues)
 		}
-		first = s.wrap("\x1b[36m", markTurn) + " " + s.wrap("\x1b[1m", ask) +
-			s.dim(" · waiting "+coarse(now.Sub(n.act.since)))
+		first = s.wrap("\x1b[36m", markTurn) + " " + s.wrap("\x1b[1m", ask)
+		if len(n.act.issues) == 1 {
+			first += titleWords(n.titles[n.act.issues[0]], s)
+		}
+		first += s.dim(" · waiting " + coarse(now.Sub(n.act.since)))
 		link := ""
 		if len(n.act.issues) == 1 && n.repo != "" {
 			link = s.wrap("\x1b[36m", fmt.Sprintf("https://github.com/%s/issues/%d", n.repo, n.act.issues[0]))
@@ -135,7 +145,9 @@ func footerRows(n shiftNow, now time.Time, s styler) []string {
 func liveRunRows(n shiftNow, now time.Time, s styler) (string, string) {
 	a := n.act
 	what := runWords(n)
-	if n.issue > 0 {
+	if title := n.titles[n.issue]; n.issue > 0 && title != "" {
+		what = fmt.Sprintf("#%d %s · %s", n.issue, title, what)
+	} else if n.issue > 0 {
 		what = fmt.Sprintf("#%d %s", n.issue, what)
 	}
 	first := s.wrap("\x1b[33m", spinnerFrames[a.events%len(spinnerFrames)]) + " " + s.wrap("\x1b[1m", what) +
@@ -220,6 +232,15 @@ func nextCheckWords(next, now time.Time) string {
 		return "checking now"
 	}
 	return "next check in " + coarse(next.Sub(now))
+}
+
+// titleWords is an issue's title as it follows the number on a wait row, or
+// nothing when the listing gave none.
+func titleWords(title string, s styler) string {
+	if title == "" {
+		return ""
+	}
+	return s.wrap("\x1b[1m", " "+title)
 }
 
 // joinRow puts a row's parts side by side, skipping the empty ones.

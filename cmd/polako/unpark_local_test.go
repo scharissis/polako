@@ -70,7 +70,7 @@ func TestUnparkShowsLocalUnpushedWork(t *testing.T) {
 	if !strings.Contains(one.String(), "3 commits not pushed, 2 files uncommitted, in "+resolved) {
 		t.Errorf("one-issue view missing the local line:\n%s", one.String())
 	}
-	if !strings.Contains(one.String(), "resumes from the local worktree") {
+	if !strings.Contains(one.String(), "Resumes from the local worktree") {
 		t.Errorf("one-issue view missing the local-worktree next-shift line:\n%s", one.String())
 	}
 
