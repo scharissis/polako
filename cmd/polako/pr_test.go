@@ -295,6 +295,12 @@ func TestReviewPromptStartsABugFixRed(t *testing.T) {
 			}
 		}
 	}
+
+	// A design run may only touch one file under docs/designs/.
+	design := reviewPrompt(config{branchPrefix: "issue-", repo: "o/r", verb: designVerb}, 46, 9)
+	if strings.Contains(design, "start red") {
+		t.Errorf("a design run's review prompt tells it to write a test:\n%s", design)
+	}
 }
 
 func TestPickPRPrefersOpenThenMerged(t *testing.T) {

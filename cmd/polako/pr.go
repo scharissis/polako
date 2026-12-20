@@ -536,6 +536,12 @@ func reviewPrompt(cfg config, issue, prNumber int) string {
 	if reviewShoots(cfg) {
 		finished, shots = reviewShotsFinished, reviewShotsHow(branch, issue)
 	}
+	// A design run's write surface is one file under docs/designs/: a test
+	// beside an older PR's tests is outside it, so its review never starts red.
+	redFirst := reviewBugRedFirst
+	if cfg.verb == designVerb {
+		redFirst = ""
+	}
 	return fmt.Sprintf(
 		"A reviewer requested changes on PR #%d (branch %s). Read the review and address it: "+
 			"`gh pr view %d --json reviews` prints what each reviewer wrote, and "+
@@ -548,14 +554,14 @@ func reviewPrompt(cfg config, issue, prNumber int) string {
 			"create one as a sibling folder with that branch checked out. Working in that "+
 			"worktree: fetch, and make sure the branch is at its remote tip. Then make the "+
 			"changes the review asks for, run the test suite, typecheck and lint locally "+
-			"until they pass, and commit and push. "+reviewBugRedFirst+"%sLeave a short reply on the review "+
+			"until they pass, and commit and push. %s%sLeave a short reply on the review "+
 			"(or a PR comment) saying what changed and anything noteworthy about it. Where a "+
 			"comment is wrong, or asks for something a change to this branch cannot do, say so "+
 			"in a PR comment rather than only in your final message. %s"+prCommentHow(prNumber)+
 			"Do not open a new PR, do not merge "+
 			"anything, do not dismiss or resolve the review, and do not commit to the "+
 			"default branch.",
-		prNumber, branch, prNumber, cfg.repo, prNumber, finished, shots)
+		prNumber, branch, prNumber, cfg.repo, prNumber, redFirst, finished, shots)
 }
 
 // prCommentTools grants a remediation run the one write its prompt asks for
