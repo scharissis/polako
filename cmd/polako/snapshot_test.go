@@ -173,6 +173,31 @@ func checkGolden(t *testing.T, name, got string) {
 	}
 }
 
+// checkNoStaleGoldens fails on a golden file under golden/<sub>/ that no
+// case produced, say a doc the snapshot no longer has, so a dropped case
+// can't pass by leaving its old output behind. -update deletes them.
+func checkNoStaleGoldens(t *testing.T, sub string, produced map[string]bool) {
+	t.Helper()
+	root := filepath.Join("testdata", "snapshot", "golden")
+	err := filepath.WalkDir(filepath.Join(root, sub), func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil || produced[filepath.ToSlash(rel)] {
+			return err
+		}
+		if *updateDocs {
+			return os.Remove(p)
+		}
+		t.Errorf("%s has no case behind it — rerun with -update to delete it", filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+}
+
 // lineDiff is the lines only one side has, a few of each: enough to say what
 // moved without a diff library.
 func lineDiff(want, got string) string {
@@ -225,19 +250,35 @@ func TestSnapshotReconcile(t *testing.T) {
 	t.Parallel()
 	s := loadSnapshot(t)
 	n := 0
+	produced := map[string]bool{}
+	defer func() { checkNoStaleGoldens(t, "reconcile", produced) }()
 	for _, path := range snapDesignDocs(s.docs) {
-		doc, err := parseDocItems(path, s.docs[path])
-		if err != nil || len(doc.items) == 0 {
-			continue
+		produced[snapReconGolden(path)] = true
+		// Every doc gets a golden file, even one that fails to parse: a parse
+		// break on real data is what this test is for, so it can't skip one.
+		var got string
+		if doc, err := parseDocItems(path, s.docs[path]); err != nil {
+			got = "parse error: " + err.Error() + "\n"
+		} else {
+			if len(doc.items) > 0 {
+				n++
+			}
+			var buf bytes.Buffer
+			renderRecon(&buf, newReport(false), s.meta.Repo, reconcile(s.reconInputFor(doc)), false)
+			got = buf.String()
 		}
-		n++
-		var buf bytes.Buffer
-		renderRecon(&buf, newReport(false), s.meta.Repo, reconcile(s.reconInputFor(doc)), false)
-		checkGolden(t, "reconcile/"+doc.slug+".txt", buf.String())
+		checkGolden(t, snapReconGolden(path), got)
 	}
 	if n == 0 {
 		t.Fatal("no design doc in the snapshot has items — is docs.json empty?")
 	}
+}
+
+// snapReconGolden is a doc's golden file, named by its path under
+// docs/designs/ rather than its slug: docs/designs/x.md and done/x.md share
+// a slug, and planDocsFrom allows both at once.
+func snapReconGolden(path string) string {
+	return "reconcile/" + strings.TrimSuffix(strings.TrimPrefix(path, planDocsDir+"/"), ".md") + ".txt"
 }
 
 // snapPlanDocs is the plans section on the snapshot: docs written to a temp
