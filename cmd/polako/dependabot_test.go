@@ -16,6 +16,7 @@ import (
 func dependabotRepo(on bool, pr *fakePR) *ghState {
 	st := &ghState{PRs: map[string]*fakePR{"dependabot/github_actions/x": pr}}
 	if on {
+		// No `proposed`: a red PR's issue has to declare it first.
 		st.Labels = []string{dependabotLabel}
 		st.LabelDescriptions = map[string]string{dependabotLabel: dependabotLabelDescription}
 	}
@@ -23,7 +24,7 @@ func dependabotRepo(on bool, pr *fakePR) *ghState {
 }
 
 func greenDependabotPR() *fakePR {
-	return &fakePR{Number: 20, State: "OPEN", Author: dependabotAuthor, Title: "Bump x from 1 to 2",
+	return &fakePR{Number: 20, State: "OPEN", Author: dependabotAuthor, Title: "Bump x from 1.0 to 1.1",
 		Head: "aaa", Checks: []string{"SUCCESS"}, CommittedAt: "2026-12-01T00:00:00Z"}
 }
 
@@ -54,7 +55,7 @@ func TestDependabotPassAsksOncePerHeadAcrossARestart(t *testing.T) {
 		t.Errorf("the pass called update-branch %d times; it must never", got)
 	}
 	out := buf.String()
-	if want := "Dependabot PR #20 Bump x from 1 to 2 — ready to merge"; strings.Count(out, want) != 2 {
+	if want := "Dependabot PR #20 Bump x from 1.0 to 1.1 — ready to merge"; strings.Count(out, want) != 2 {
 		t.Errorf("each shift's summary should name the green PR once (%q)\ngot:\n%s", want, out)
 	}
 	if !strings.Contains(out, "No open issues — backlog cleared") {

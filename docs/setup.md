@@ -348,7 +348,13 @@ With the pass on, `polako work` runs it once its queue empties. For each open
 PR the Dependabot app opened on this repo, it comments `@dependabot rebase`
 unless it already asked since the PR or its base last moved, then waits on
 the checks, up to 12 `-poll` intervals for all of them. The exit summary names the green ones as ready to merge;
-merging stays yours. polako never pushes to a Dependabot branch or uses
+merging stays yours. A red PR gets a `proposed` issue naming the PR and its
+failing checks, with a `<!-- polako:dependabot=PR@SHA -->` marker. While it
+is open, no second one is filed, whatever the head; closing it leaves that
+head alone, and a later red head gets a new one. A major bump, or one polako
+can't read as minor or patch, gets one comment saying it needs a person, and
+is never called ready. Neither copies the PR's title or body. polako never
+pushes to a Dependabot branch or uses
 update-branch, either of which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips
 it for one shift.

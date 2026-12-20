@@ -762,6 +762,20 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		return "{" + strings.Join(parts, ",") + "}", false, 0
 
 	case "issue list":
+		if phrase := searchPhrases(flagVal("--search"))[0]; strings.HasPrefix(phrase, "checks fail on Dependabot PR") {
+			// The Dependabot pass's dedup: issues whose title has the phrase.
+			var rows []string
+			for k, is := range st.Issues {
+				if strings.Contains(is.Title, phrase) {
+					state := "CLOSED"
+					if is.Open {
+						state = "OPEN"
+					}
+					rows = append(rows, fmt.Sprintf(`{"number":%s,"state":%q,"body":%q}`, k, state, is.Body))
+				}
+			}
+			return "[" + strings.Join(rows, ",") + "]", false, 0
+		}
 		if flagVal("--search") != "" {
 			// The plans derivation's own call: --state all, no --label, no
 			// --author — routed on --search alone since that's the one flag
@@ -1614,7 +1628,7 @@ func prListJSON(branch string, pr *fakePR, fields, viewer string) string {
 		"baseRefName": base, "url": url,
 		"mergedAt": pr.MergedAt, "closedAt": pr.ClosedAt,
 		"author": map[string]any{"login": author}, "isCrossRepository": pr.CrossRepo,
-		"title": pr.Title, "statusCheckRollup": json.RawMessage(rollupJSON(pr.Checks))}
+		"title": pr.Title, "body": pr.Body, "statusCheckRollup": json.RawMessage(rollupJSON(pr.Checks))}
 	files := make([]map[string]any, len(pr.Files))
 	for i, f := range pr.Files {
 		files[i] = map[string]any{"path": f}

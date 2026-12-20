@@ -219,6 +219,9 @@ in the PR body rather than doing it quietly.
   an open footer issue still refuses.
   `plan-backlog` and `review-health` apply `proposed` today; the shared
   enforcing pass (`labelpass.go`) runs behind both `plan` and `health`.
+  `work`'s Dependabot pass files its issue for a red PR with `proposed`
+  too (`dependabot_triage.go`), fixed wording plus the PR
+  number, head and failing check names, never the PR's own text.
 - **The `design` label is orchestration state**, the third hold beside
   `needs-human` and `proposed`: it marks a design request, an issue that
   wants a plan document rather than code. The `work` queue never runs

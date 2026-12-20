@@ -29,6 +29,8 @@ type dependabotPR struct {
 	url     string
 	checks  string
 	failing []string
+	// bump is read off the raw title and body; the body itself isn't kept.
+	bump bump
 }
 
 // listDependabotPRs is one `gh pr list` for every open PR the Dependabot app
@@ -36,7 +38,7 @@ type dependabotPR struct {
 func listDependabotPRs(ctx context.Context, cfg config) ([]dependabotPR, error) {
 	raw, err := retryRead(ctx, cfg, "listing Dependabot PRs", func() ([]byte, error) {
 		return gh(ctx, cfg, "pr", "list", "--author", dependabotAuthor, "--state", "open", "--limit", "100",
-			"--json", "number,title,headRefName,headRefOid,isCrossRepository,statusCheckRollup,url")
+			"--json", "number,title,body,headRefName,headRefOid,isCrossRepository,statusCheckRollup,url")
 	})
 	if err != nil {
 		return nil, err
@@ -50,6 +52,7 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 	var listed []struct {
 		Number            int         `json:"number"`
 		Title             string      `json:"title"`
+		Body              string      `json:"body"`
 		HeadRefName       string      `json:"headRefName"`
 		HeadRefOid        string      `json:"headRefOid"`
 		IsCrossRepository bool        `json:"isCrossRepository"`
@@ -71,7 +74,7 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 			failing[i] = safeTitle(name)
 		}
 		out = append(out, dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
-			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing})
+			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing, bump: bumpKind(p.Title, p.Body)})
 	}
 	slices.SortFunc(out, func(a, b dependabotPR) int { return a.number - b.number })
 	return out, nil
