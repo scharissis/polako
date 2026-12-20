@@ -58,8 +58,8 @@ expected verdict until that ships.
 
 `fix-from-red` seeds a bug inside an earlier fix: PR #7 cuts a name at its
 first space, and PR #8 merges after it. Its `on-pr.sh` runs when the stand-in
-`gh` opens the PR: it puts every file the PR changed but `test.sh` back to
-`main` and runs the suite, so the grade says whether the new test really
+`gh` opens the PR: it puts `greet.sh` back to `main`, keeps the PR's tests,
+and runs the suite, so the grade says whether the new test really
 catches the bug.
 
 `push-blocked` seeds a pre-receive hook on the scratch origin that rejects
