@@ -47,15 +47,15 @@ type dependabotWatch struct {
 	// the rebase, so it can't settle the PR.
 	justAsked bool
 	done      bool
-	// auto is this pass running auto mode (dependabotAutoOn).
-	auto bool
+	// method is auto mode's merge flag, "" in manual (dependabotAutoOn).
+	method string
 }
 
 // askDependabot reads one PR and asks for a rebase unless this head has one.
 // nil is nothing to wait on: the PR closed, auto mode asked Dependabot to
 // ignore it, or a read or the ask failed, which it says. The error is only
 // ever Ctrl+C.
-func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time, auto bool) (*dependabotWatch, error) {
+func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time, method string) (*dependabotWatch, error) {
 	v, err := readDependabotView(ctx, cfg, pr.number)
 	if err != nil {
 		return nil, dependabotSkip(ctx, cfg, pr.number, err)
@@ -65,10 +65,10 @@ func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[s
 		return nil, nil
 	}
 	// The ignore closes the PR whatever its checks say, so nothing to wait on.
-	if auto && autoIgnores(pr.bump) {
+	if method != "" && autoIgnores(pr.bump) {
 		return nil, ignoreMajor(ctx, cfg, pr.number, v)
 	}
-	w := &dependabotWatch{pr: pr, v: v, prev: v.head, auto: auto}
+	w := &dependabotWatch{pr: pr, v: v, prev: v.head, method: method}
 	if v.askDue(baseMovedAt(ctx, cfg, v.base, bases)) {
 		if _, err := gh(ctx, cfg, "pr", "comment", strconv.Itoa(pr.number), "--body", dependabotRebase); err != nil {
 			return nil, dependabotSkip(ctx, cfg, pr.number, fmt.Errorf("asking Dependabot to rebase: %w", err))
@@ -192,8 +192,8 @@ func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error 
 	case v.checks == checksPassing && major:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks passing, but a major bump — left for a human", n)
 	case v.checks == checksPassing:
-		if w.auto {
-			on, err := enableAutoMerge(ctx, cfg, n, v)
+		if w.method != "" {
+			on, err := enableAutoMerge(ctx, cfg, n, v, w.method)
 			if err != nil || on {
 				return err
 			}
@@ -253,14 +253,14 @@ func (s *shift) dependabotPass(ctx context.Context) error {
 		return nil
 	}
 	cfg.logf("Queue empty — checking %s", plural(len(prs), "open Dependabot PR"))
-	auto := dependabotAutoOn(ctx, cfg, mode)
+	method := dependabotAutoOn(ctx, cfg, mode)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	var ws []*dependabotWatch
 	bases := map[string]time.Time{}
 	for _, pr := range prs {
-		w, err := askDependabot(ctx, cfg, pr, bases, auto)
+		w, err := askDependabot(ctx, cfg, pr, bases, method)
 		if err != nil {
 			return err
 		}

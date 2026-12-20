@@ -12,6 +12,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -38,24 +39,41 @@ func autoMergeNoteHead(body string) (string, bool) {
 	return m[1], true
 }
 
-// dependabotAutoOn is whether this pass runs auto mode: the switch says auto
-// and the repo allows auto-merge. Anything less runs manual, with one line
-// saying why.
-func dependabotAutoOn(ctx context.Context, cfg config, mode dependabotMode) bool {
+// dependabotAutoOn is the merge flag this pass's auto mode uses, or "" for
+// manual: the switch says auto, the repo allows auto-merge, and some merge
+// method. Squash first, since a bump is one change; then whatever the repo
+// allows, so a repo with squash off still gets auto mode. Anything less runs
+// manual, with one line saying why.
+func dependabotAutoOn(ctx context.Context, cfg config, mode dependabotMode) string {
 	if mode != dependabotAuto {
-		return false
+		return ""
 	}
-	ok, err := readAutoMergeAllowed(ctx, cfg)
+	out, err := gh(ctx, cfg, "repo", "view", "--json", "autoMergeAllowed,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed")
+	var r struct {
+		Auto   bool `json:"autoMergeAllowed"`
+		Squash bool `json:"squashMergeAllowed"`
+		Merge  bool `json:"mergeCommitAllowed"`
+		Rebase bool `json:"rebaseMergeAllowed"`
+	}
+	if err == nil {
+		err = json.Unmarshal(out, &r)
+	}
 	switch {
 	case err != nil:
 		cfg.narrate(sevWarning, "Dependabot pass: couldn't read whether this repo allows auto-merge (%v) — running as manual this shift", err)
-		return false
-	case !ok:
+	case !r.Auto:
 		cfg.narrate(sevWarning, "Dependabot pass: auto mode is on, but this repo doesn't allow auto-merge — running as manual. "+
 			"Turn on \"Allow auto-merge\" in the repo's settings to use it")
-		return false
+	case r.Squash:
+		return "--squash"
+	case r.Merge:
+		return "--merge"
+	case r.Rebase:
+		return "--rebase"
+	default:
+		cfg.narrate(sevWarning, "Dependabot pass: GitHub reports no merge method allowed here — running as manual this shift")
 	}
-	return true
+	return ""
 }
 
 // autoIgnores is whether auto mode answers this bump with an ignore: a
@@ -84,7 +102,7 @@ func ignoreMajor(ctx context.Context, cfg config, n int, v dependabotView) error
 // head, once per head. on false — the call failed, or a person turned
 // auto-merge off on this head — falls back to manual's "ready to merge".
 // The error is only ever Ctrl+C.
-func enableAutoMerge(ctx context.Context, cfg config, n int, v dependabotView) (on bool, err error) {
+func enableAutoMerge(ctx context.Context, cfg config, n int, v dependabotView, method string) (on bool, err error) {
 	if v.head == "" {
 		return false, nil
 	}
@@ -96,7 +114,7 @@ func enableAutoMerge(ctx context.Context, cfg config, n int, v dependabotView) (
 		cfg.detailf("Dependabot PR #%d: auto-merge was turned off after polako turned it on for this head — leaving it off", n)
 		return false, nil
 	}
-	if _, err := gh(ctx, cfg, "pr", "merge", strconv.Itoa(n), "--auto", "--squash", "--match-head-commit", v.head); err != nil {
+	if _, err := gh(ctx, cfg, "pr", "merge", strconv.Itoa(n), "--auto", method, "--match-head-commit", v.head); err != nil {
 		return false, dependabotSkip(ctx, cfg, n, fmt.Errorf("turning on auto-merge: %w", err))
 	}
 	// With nothing left for GitHub to wait on, gh may merge at once rather

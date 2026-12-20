@@ -142,7 +142,8 @@ app opened on the repo itself, never a fork's.
 **Auto mode is the one exception to *nothing merges itself*.** With both
 switches marked ([setup.md](setup.md#dependabot-the-two-switches)) and the
 repo allowing auto-merge, a green minor or patch Dependabot PR gets `gh pr
-merge --auto --squash --match-head-commit <sha>`. GitHub merges it once
+merge --auto --squash --match-head-commit <sha>` (`--merge` or `--rebase`
+if squash is off). GitHub merges it once
 the repo's required checks and reviews pass, so your branch rules still
 hold it. With nothing left to wait on — no required check pending, or a
 token that can bypass the rules — the merge happens at that call. The sha

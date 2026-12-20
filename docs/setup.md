@@ -360,8 +360,8 @@ shift per checkout runs the pass at a time. `work -dependabot=false` skips
 it for one shift.
 
 In `auto`, the pass turns on GitHub auto-merge for a green minor or patch PR
-(`gh pr merge --auto --squash --match-head-commit`, pinned to the head it
-read) instead of calling it ready, and leaves a note; GitHub merges it once
+(`gh pr merge --auto --match-head-commit`, pinned to the head it read;
+squash unless the repo turned it off) instead of calling it ready, and leaves a note; GitHub merges it once
 the required checks pass, or at once if nothing is left to wait on. Turn
 auto-merge off on the PR and polako leaves it off for that head. A
 single-dependency major gets `@dependabot ignore this major version`, which

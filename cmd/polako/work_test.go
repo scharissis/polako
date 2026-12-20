@@ -162,6 +162,10 @@ type ghState struct {
 	// AutoMergeAllowed is `repo view`'s autoMergeAllowed — setup's
 	// dependabot row reads it in auto mode.
 	AutoMergeAllowed bool `json:"auto_merge_allowed"`
+	// NoSquash is a repo with squash merging turned off; merge commits and
+	// rebase merges are always on here. The Dependabot pass's auto mode
+	// picks its merge method from these.
+	NoSquash bool `json:"no_squash"`
 
 	// DefaultBranch is what `gh api repos/{owner}/{repo} --jq .default_branch`
 	// answers — unpark's own read (unparkDefaultBranch), the base half of the
@@ -749,6 +753,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		if strings.Contains(fields, "autoMergeAllowed") {
 			parts = append(parts, fmt.Sprintf(`"autoMergeAllowed":%v`, st.AutoMergeAllowed))
+		}
+		if strings.Contains(fields, "squashMergeAllowed") {
+			parts = append(parts, fmt.Sprintf(`"squashMergeAllowed":%v,"mergeCommitAllowed":true,"rebaseMergeAllowed":true`, !st.NoSquash))
 		}
 		if strings.Contains(fields, "viewerPermission") {
 			perm := st.ViewerPermission

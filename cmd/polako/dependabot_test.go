@@ -375,6 +375,21 @@ func TestDependabotAutoMergesAGreenMinorOncePerHead(t *testing.T) {
 	}
 }
 
+// A repo with squash merging off still gets auto mode, by another method.
+func TestDependabotAutoMergeWithoutSquash(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	st := autoDependabotRepo(greenDependabotPR(), true)
+	st.NoSquash = true
+	cfg, calls := dependabotDrain(t, st, true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := ghCalls(t, calls, "pr merge 20 --auto --merge --match-head-commit aaa"); got != 1 {
+		t.Errorf("merge-commit auto-merge calls = %d, want 1", got)
+	}
+}
+
 // A PR gh merges at once, with nothing left to wait on, gets no note
 // claiming auto-merge is on.
 func TestDependabotAutoMergedAtOnceGetsNoNote(t *testing.T) {

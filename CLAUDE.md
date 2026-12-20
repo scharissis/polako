@@ -329,8 +329,8 @@ in the PR body rather than doing it quietly.
   the other. One exception, opted into per repo: with both Dependabot
   switches marked and the repo allowing auto-merge, `work`'s Dependabot pass
   turns on GitHub auto-merge for a green minor or patch Dependabot PR
-  (`dependabot_auto.go`) — `gh pr merge --auto --squash
-  --match-head-commit`, pinned to the head whose checks it read, once per
+  (`dependabot_auto.go`) — `gh pr merge --auto --match-head-commit`,
+  squash where the repo allows it, pinned to the head whose checks it read, once per
   head, with a marked note so a person who turns it off isn't overruled on
   that head. GitHub merges it once the required checks pass — or, with
   nothing left to wait on, gh merges it at that call, which polako reads
