@@ -231,12 +231,12 @@ skill carries the same posture paragraph `implement-issue` does. See
 own, and neither posts anything anywhere.
 
 Everything else stays local. Run data is written to disk and has
-[three readers](run-data.md), all of them human-facing
-rendering that decides nothing: `polako stats`, the cost line `plan` and
-`health` print after their label pass, and `status`'s "last shift here"
-line, ready-row price and park reasons. `stats`'s
-[`-html`](run-data.md#keeping-a-copy--html) writes those numbers to a
-second local file and fetches nothing when opened; the [shift log](reference.md#the-shift-log--log) — the one local
+[three readers](run-data.md), all human-facing rendering that decides
+nothing: `polako stats`, the cost line `plan` and `health` print after
+their label pass, and `status`'s "last shift here" line, ready-row price
+and park reasons. `stats`'s [`-html`](run-data.md#keeping-a-copy--html)
+writes those numbers to a second local file and fetches nothing when
+opened; the [shift log](reference.md#the-shift-log--log) — the one local
 file holding transcript text — is written `0600` to your home directory,
 read back by nothing, turned off with `-log off`; `-notify` runs a command
 of yours on your own machine; the skill half, being a prompt, collects
