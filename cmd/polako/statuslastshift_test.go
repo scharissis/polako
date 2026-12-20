@@ -32,7 +32,7 @@ const lastShiftOtherRepo = `
 // wantLastShiftLine is the fixture's line read from dir — a test directory,
 // never the default, so the hint always carries -metrics.
 func wantLastShiftLine(dir string) string {
-	return "last shift here: Feb 21 02:10, 6h12m — 1 merged, 1 parked, $31.20 — " +
+	return "Feb 21 02:10, 6h12m — 1 merged, 1 parked, $31.20 — " +
 		"polako stats -shift bbbb0002 -metrics " + dir
 }
 
@@ -42,7 +42,7 @@ func TestLastShiftLineFromRunData(t *testing.T) {
 		"example--repo.jsonl":  lastShiftFixture,
 		"example--other.jsonl": lastShiftOtherRepo,
 	})
-	if got, want := lastShiftLine(readLastShift(dir, "example/repo", statusNow)), wantLastShiftLine(dir); got != want {
+	if got, want := lastShiftLine(report{}, readLastShift(dir, "example/repo", statusNow)), wantLastShiftLine(dir); got != want {
 		t.Errorf("line:\n got %q\nwant %q", got, want)
 	}
 }
@@ -63,9 +63,9 @@ func TestLastShiftNamesTheModels(t *testing.T) {
 `
 	dir := writePricingFixture(t, map[string]string{"example--repo.jsonl": recs})
 	ls := readLastShift(dir, "example/repo", statusNow)
-	want := "last shift here: Feb 21 02:10, 3h10m — 0 merged, 0 parked, $16.00, on claude-sonnet-5 and claude-opus-5-5[1m] — " +
+	want := "Feb 21 02:10, 3h10m — 0 merged, 0 parked, $16.00, on claude-sonnet-5 and claude-opus-5-5[1m] — " +
 		"polako stats -shift bbbb0002 -metrics " + dir
-	if got := lastShiftLine(ls); got != want {
+	if got := lastShiftLine(report{}, ls); got != want {
 		t.Errorf("line:\n got %q\nwant %q", got, want)
 	}
 	if got, want := toStatusDocLastShift(ls).Models, []string{"claude-sonnet-5", "claude-opus-5-5[1m]"}; !slices.Equal(got, want) {
@@ -96,8 +96,8 @@ func TestLastShiftLineUsesTheLocalZone(t *testing.T) {
 	t.Parallel()
 	dir := writePricingFixture(t, map[string]string{"example--repo.jsonl": lastShiftFixture})
 	now := statusNow.In(time.FixedZone("AEDT", 11*3600))
-	got := lastShiftLine(readLastShift(dir, "example/repo", now))
-	if !strings.HasPrefix(got, "last shift here: Feb 21 13:10, 6h12m") {
+	got := lastShiftLine(report{}, readLastShift(dir, "example/repo", now))
+	if !strings.HasPrefix(got, "Feb 21 13:10, 6h12m") {
 		t.Errorf("line = %q, want the start at 13:10 in +11:00", got)
 	}
 }
@@ -106,8 +106,8 @@ func TestLastShiftLineUsesTheLocalZone(t *testing.T) {
 func TestLastShiftLineNamesAnOlderYear(t *testing.T) {
 	t.Parallel()
 	dir := writePricingFixture(t, map[string]string{"example--repo.jsonl": lastShiftFixture})
-	got := lastShiftLine(readLastShift(dir, "example/repo", statusNow.AddDate(1, 0, 0)))
-	if !strings.HasPrefix(got, "last shift here: Feb 21 2026 02:10, 6h12m") {
+	got := lastShiftLine(report{}, readLastShift(dir, "example/repo", statusNow.AddDate(1, 0, 0)))
+	if !strings.HasPrefix(got, "Feb 21 2026 02:10, 6h12m") {
 		t.Errorf("line = %q, want the year named", got)
 	}
 }
@@ -119,8 +119,8 @@ func TestLastShiftWithNoRunsDropsTheSpan(t *testing.T) {
 {"v":1,"kind":"issue","ts":"2026-02-22T04:00:00Z","repo":"example/repo","shift":"dddd0004","issue":3,"pr":40,"outcome":"merged"}
 `
 	dir := writePricingFixture(t, map[string]string{"example--repo.jsonl": mergeOnly})
-	got := lastShiftLine(readLastShift(dir, "example/repo", statusNow))
-	if want := "last shift here: Feb 22 04:00 — 1 merged, 0 parked, $0.00 — polako stats -shift dddd0004 -metrics " + dir; got != want {
+	got := lastShiftLine(report{}, readLastShift(dir, "example/repo", statusNow))
+	if want := "Feb 22 04:00 — 1 merged, 0 parked, $0.00 — polako stats -shift dddd0004 -metrics " + dir; got != want {
 		t.Errorf("line:\n got %q\nwant %q", got, want)
 	}
 }
@@ -251,22 +251,23 @@ func TestStatusRunDataChangesOnlyItsOwnDetails(t *testing.T) {
 	without, withoutDoc := render("")
 
 	withLines := strings.Split(with, "\n")
-	i := slices.Index(withLines, wantLastShiftLine(metrics))
-	if i < 0 {
-		t.Fatalf("report with run data is missing %q\ngot:\n%s", wantLastShiftLine(metrics), with)
+	row := "Last shift here  " + wantLastShiftLine(metrics)
+	i := slices.Index(withLines, row)
+	if i < 1 || withLines[i-1] != "" {
+		t.Fatalf("report with run data is missing %q, set apart by a blank line\ngot:\n%s", row, with)
 	}
 	// Merged #1 ($5) and #3 ($10) make a $7.50 median; of the two ready
 	// issues only #4 is priced, since #3's branch already has PR #40.
 	wantText := strings.NewReplacer(
 		"#3, #4\n", "#3, #4 — about $7.50 at your median\n",
-		"#9, labelled", "#9 (budget), labelled",
+		"— #9\n", "— #9 (budget)\n",
 	).Replace(without)
-	for _, s := range []string{"#3, #4 — about $7.50 at your median", "#9 (budget), labelled"} {
+	for _, s := range []string{"#3, #4 — about $7.50 at your median", "— #9 (budget)\n"} {
 		if !strings.Contains(wantText, s) {
 			t.Fatalf("report with run data should carry %q\ngot:\n%s", s, with)
 		}
 	}
-	if got := strings.Join(slices.Delete(slices.Clone(withLines), i, i+1), "\n"); got != wantText {
+	if got := strings.Join(slices.Delete(slices.Clone(withLines), i-1, i+1), "\n"); got != wantText {
 		t.Errorf("reports differ by more than the run-data details\nwith:\n%s\nwant (plus the last-shift line):\n%s", with, wantText)
 	}
 

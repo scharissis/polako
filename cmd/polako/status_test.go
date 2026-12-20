@@ -97,7 +97,7 @@ func TestStatusReportsWhereTheBacklogStands(t *testing.T) {
 		"Ready         2 issues — #3, #5",
 		"Held back     1 issue — #13 (behind #3)",
 		"Awaiting you  1 issue — #7 (quiet 26h)",
-		"Parked        1 issue — #9, labelled needs-human",
+		"Parked        1 issue — #9\n",
 		"Next          #3 — its branch already has PR #40",
 		"#40  issue-3  #3     mergeable  passing  clear",
 		"Needs you\n  - Reply on #7\n  - Review and merge PR #40\n" +
@@ -126,7 +126,7 @@ func TestStatusReportsWhereTheBacklogStands(t *testing.T) {
   Ready         2 issues — #3, #5
   Held back     1 issue — #13 (behind #3)
   Awaiting you  1 issue — #7 (quiet 26h)
-  Parked        1 issue — #9, labelled needs-human
+  Parked        1 issue — #9
   Next          #3 — its branch already has PR #40, so it would wait on that rather than run the skill again
 
 Open PRs on issue branches
@@ -301,9 +301,9 @@ Open Dependabot PRs
 // containers — and every non-empty bucket has to have its own row in the
 // rendered report. The second half is the regression this guards against:
 // heldBack existed and was already counted by q.open() before this issue,
-// but queuePairs never rendered it, so a held-back issue was computed and
+// but the rows never rendered it, so a held-back issue was computed and
 // then silently dropped on the way to the terminal.
-func TestQueuePairsNameEveryOpenIssueExactlyOnce(t *testing.T) {
+func TestQueueRowsNameEveryOpenIssueExactlyOnce(t *testing.T) {
 	t.Parallel()
 	cfg, _ := statusConfigFor(t, &ghState{
 		Issues: map[string]*fakeIssue{
@@ -350,10 +350,10 @@ func TestQueuePairsNameEveryOpenIssueExactlyOnce(t *testing.T) {
 		}
 	}
 
-	pairs := queuePairs(snap)
+	rows := queueRows(snap)
 	hasRow := func(label string) bool {
-		for _, p := range pairs {
-			if p[0] == label {
+		for _, r := range rows {
+			if r.label == label {
 				return true
 			}
 		}
@@ -369,7 +369,7 @@ func TestQueuePairsNameEveryOpenIssueExactlyOnce(t *testing.T) {
 		"containers":   len(q.containers) > 0,
 	} {
 		if nonEmpty && !hasRow(label) {
-			t.Errorf("bucket %q is non-empty but queuePairs has no %q row\nrows: %+v", label, label, pairs)
+			t.Errorf("bucket %q is non-empty but queueRows has no %q row\nrows: %+v", label, label, rows)
 		}
 	}
 }
@@ -490,12 +490,12 @@ func TestStatusListsDesignRequests(t *testing.T) {
 		t.Fatalf("readStatus: %v", err)
 	}
 	var row string
-	for _, p := range queuePairs(snap) {
-		if p[0] == "design" {
-			row = p[1]
+	for _, r := range queueRows(snap) {
+		if r.label == "design" {
+			row = r.value
 		}
 	}
-	if want := "2 issues — #8, #9, labelled design"; row != want {
+	if want := "2 issues — #8, #9"; row != want {
 		t.Errorf("design row = %q, want %q", row, want)
 	}
 	got := needsYou(snap)
@@ -724,7 +724,7 @@ func TestStatusInheritsTheCurationGate(t *testing.T) {
 	// snapshot that showed neither would have no way to find the batch at all.
 	for _, want := range []string{
 		"Ready       1 issue — #3",
-		"Proposed    1 issue — #1, labelled proposed",
+		"Proposed    1 issue — #1\n",
 		"Containers  1 issue — #2 (1/3 closed)",
 		"#40  issue-1  #1     mergeable  passing  clear",
 		"Curate #1 (drop proposed to queue them)",
@@ -819,7 +819,7 @@ func TestStatusDoesNotCallAGatedBacklogCleared(t *testing.T) {
 
 // Issue #389: the same split on the drain's own exit — a parked issue is
 // still an open one, so a backlog holding only that is not a cleared one
-// either. This is already true structurally (queuePairs only says "cleared"
+// either. This is already true structurally (queueRows only says "cleared"
 // when q.open() is empty, and parked issues are counted in it), so this is a
 // regression guard rather than a fix.
 func TestStatusDoesNotCallAParkedBacklogCleared(t *testing.T) {
@@ -1653,7 +1653,7 @@ func TestStatusNeverNarratesTheProposedCount(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if want := "Proposed  1 issue — #9, labelled proposed"; !strings.Contains(out.String(), want) {
+	if want := "Proposed  1 issue — #9\n"; !strings.Contains(out.String(), want) {
 		t.Errorf("report is missing the proposed row despite the narration being silenced:\n%s", out.String())
 	}
 }
@@ -1666,7 +1666,8 @@ func TestRunStatusRejectsAnArgument(t *testing.T) {
 	}
 }
 
-// status prints its "plan" line from the usage probe when it answers.
+// status prints its Usage row from the usage probe when it answers, and
+// -json keeps its plan line.
 func TestStatusReportsThePlanLineWhenTheProbeAnswers(t *testing.T) {
 	t.Parallel()
 	cfg, _ := statusConfigFor(t, &ghState{Issues: map[string]*fakeIssue{"1": {Open: true}}})
@@ -1683,8 +1684,8 @@ func TestStatusReportsThePlanLineWhenTheProbeAnswers(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if !strings.Contains(out.String(), want) {
-		t.Errorf("text report missing the plan line:\n%s", out.String())
+	if row := "\nUsage  Session 42%, week 52% (resets Sep 2, 6pm) — polako was 29% of the last 24h\n"; !strings.Contains(out.String(), row) {
+		t.Errorf("text report missing %q:\n%s", row, out.String())
 	}
 
 	var jsonOut strings.Builder
@@ -1717,8 +1718,8 @@ func TestStatusOmitsThePlanLineWhenTheProbeCannotAnswer(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if strings.Contains(out.String(), "plan:") {
-		t.Errorf("text report has a plan line with no usage snapshot:\n%s", out.String())
+	if strings.Contains(out.String(), "Usage") {
+		t.Errorf("text report has a Usage row with no usage snapshot:\n%s", out.String())
 	}
 
 	var jsonOut strings.Builder

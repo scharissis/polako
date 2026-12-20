@@ -296,14 +296,23 @@ func formatUsageReset(t time.Time) string {
 	return t.Format("Jan 2, 3:04pm")
 }
 
-// usageLine builds the line `polako status` prints from a snapshot: "plan: session 42%, week 52% (resets Sep
-// 2, 6pm) — polako was 29% of the last 24h". Empty when there is nothing to
-// say — no session and no week pool at all — which callers treat as
-// absent rather than printing a row with nothing in it: a missing line
+// usageLine is `status -json`'s plan line: "plan: " and usageSummary, or ""
+// when that is.
+func usageLine(snap usageSnapshot) string {
+	if s := usageSummary(snap); s != "" {
+		return "plan: " + s
+	}
+	return ""
+}
+
+// usageSummary is what status's Usage row says: "session 42%, week 52%
+// (resets Sep 2, 6pm) — polako was 29% of the last 24h". Empty when there is
+// nothing to say — no session and no week pool at all — which callers treat
+// as absent rather than printing a row with nothing in it: a missing line
 // must never be mistakable for zero usage, and this, paired with the
 // caller's own nil check on the snapshot pointer, is the whole of how that
 // holds.
-func usageLine(snap usageSnapshot) string {
+func usageSummary(snap usageSnapshot) string {
 	session, hasSession := poolByLabel(snap.pools, "session")
 	week, hasWeek := poolByLabel(snap.pools, "week")
 	if !hasSession && !hasWeek {
@@ -320,7 +329,7 @@ func usageLine(snap usageSnapshot) string {
 		}
 		parts = append(parts, w)
 	}
-	line := "plan: " + strings.Join(parts, ", ")
+	line := strings.Join(parts, ", ")
 	if snap.hasAttribution && snap.attribution.hasPluginPercent {
 		period := "the reported window"
 		if snap.attribution.windowLabel != "" {

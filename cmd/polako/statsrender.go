@@ -435,17 +435,6 @@ func printRunTable(w io.Writer, rpt report, ds dataset) {
 // --- plain aligned text ---
 
 func printPairs(w io.Writer, rpt report, title string, pairs [][2]string) {
-	printPairsWith(w, rpt, title, pairs, nil)
-}
-
-// printPairsWith is printPairs with decorate applied to each value after it
-// is styled, so what decorate adds — status's issue titles — never decides
-// a row's colour: a title is anyone's to write, and "Fix failing test" must
-// not turn a ready row yellow.
-func printPairsWith(w io.Writer, rpt report, title string, pairs [][2]string, decorate func(string) string) {
-	if decorate == nil {
-		decorate = func(s string) string { return s }
-	}
 	if len(pairs) == 0 {
 		return
 	}
@@ -458,7 +447,7 @@ func printPairsWith(w io.Writer, rpt report, title string, pairs [][2]string, de
 		// before %-*s pads it would make the escape bytes count toward the
 		// width and misalign every row behind it.
 		label := rpt.cell(fmt.Sprintf("%-*s", width, p[0]))
-		fmt.Fprintf(w, "  %s  %s\n", label, decorate(rpt.cell(p[1])))
+		fmt.Fprintf(w, "  %s  %s\n", label, rpt.cell(p[1]))
 	}
 }
 

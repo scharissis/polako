@@ -180,7 +180,7 @@ type issueQueues struct {
 type issueDetail struct {
 	updated time.Time // zero when the listing carried no readable updatedAt
 	policy  labelChoice
-	title   string // cleanTitle'd; the drain reads it for the summary and footer only
+	title   string // safeTitle'd and whole; status cuts it to fit where it prints
 	url     string // the issue's page, for status's links only
 }
 
@@ -329,7 +329,7 @@ func sortIssueQueues(issues []ghIssue, claims claimView) issueQueues {
 	q := issueQueues{ready: make([]int, 0, len(issues)), detail: make(map[int]issueDetail, len(issues))}
 	for _, is := range issues {
 		policy, _ := parseLabelPolicy(is.Labels)
-		q.detail[is.Number] = issueDetail{updated: recTime(is.UpdatedAt), policy: policy, title: cleanTitle(is.Title),
+		q.detail[is.Number] = issueDetail{updated: recTime(is.UpdatedAt), policy: policy, title: safeTitle(is.Title),
 			url: is.URL}
 		taken, isTaken := claims.taken(is)
 		if claims.mine(is) {

@@ -31,8 +31,8 @@ package main
 // number in the text report (statustext.go) — never in -json, and never a
 // body, comment or PR text. A title is attacker-controllable on any repo that
 // accepts issues from outside the team, so it reaches the screen only through
-// cleanTitle (title.go): no escape sequence, control or bidi character, cut
-// to one short line.
+// safeTitle (title.go): no escape sequence, control or bidi character. Then
+// cutTitle fits it to its line.
 
 import (
 	"context"

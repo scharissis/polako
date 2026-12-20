@@ -220,11 +220,16 @@ func takenByHand(taken []takenInfo, issue int) bool {
 func takenRefs(taken []takenInfo) string {
 	refs := make([]string, len(taken))
 	for i, t := range taken {
-		who := strings.Join(t.assignees, ", ")
-		if t.byHand {
-			who += ", by hand"
-		}
-		refs[i] = fmt.Sprintf("#%d (%s)", t.number, who)
+		refs[i] = fmt.Sprintf("#%d (%s)", t.number, takenNote(t))
 	}
 	return strings.Join(refs, ", ")
+}
+
+// takenNote is who holds a taken issue: "bob, carol" or "dave, by hand".
+func takenNote(t takenInfo) string {
+	who := strings.Join(t.assignees, ", ")
+	if t.byHand {
+		who += ", by hand"
+	}
+	return who
 }
