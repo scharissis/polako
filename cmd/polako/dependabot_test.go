@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // dependabotRepo is a pretend repo with one green Dependabot PR, the pass's
@@ -220,6 +221,31 @@ func TestDependabotViewAsked(t *testing.T) {
 	} {
 		if got := view(c.comments).asked(); got != c.want {
 			t.Errorf("%s: asked = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A head older than the ask isn't taken as the rebase's answer until the ask
+// has had its grace: Dependabot may still be about to replace it.
+func TestDependabotViewAnswered(t *testing.T) {
+	t.Parallel()
+	asked := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	head := asked.Add(-time.Hour)
+	poll := 5 * time.Minute
+	for _, c := range []struct {
+		name          string
+		headAt, askAt time.Time
+		now           time.Time
+		want          bool
+	}{
+		{"no ask", head, time.Time{}, asked, true},
+		{"pushed since the ask", asked.Add(time.Minute), asked, asked.Add(time.Minute), true},
+		{"ask one poll old", head, asked, asked.Add(poll), false},
+		{"ask past its grace", head, asked, asked.Add(dependabotAskGrace * poll), true},
+	} {
+		v := dependabotView{headAt: c.headAt, askedAt: c.askAt}
+		if got := v.answered(poll, c.now); got != c.want {
+			t.Errorf("%s: answered = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

@@ -28,6 +28,10 @@ const (
 	// running after this many -poll intervals is the next shift's to read,
 	// not a reason to hold this one's exit.
 	dependabotMaxPolls = 12
+	// dependabotAskGrace is how many -poll intervals an ask gets before the
+	// head it was made on is taken as Dependabot's answer: it had nothing to
+	// rebase. Before that, that head's checks may be about to be replaced.
+	dependabotAskGrace = 3
 )
 
 // dependabotView is one read of a Dependabot PR: whether a rebase was already
@@ -63,6 +67,12 @@ func (v dependabotView) settled(prevHead string) bool {
 		return v.head == prevHead
 	}
 	return false
+}
+
+// answered reports checks that can be read as the rebased head's: Dependabot
+// pushed since the last ask, or the ask has had dependabotAskGrace polls.
+func (v dependabotView) answered(poll time.Duration, now time.Time) bool {
+	return !v.asked() || now.Sub(v.askedAt) >= dependabotAskGrace*poll
 }
 
 func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView, error) {
@@ -167,7 +177,7 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 			if w.done {
 				continue
 			}
-			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) {
+			if (i > 0 || !w.justAsked) && w.v.settled(w.prev) && w.v.answered(cfg.poll, time.Now()) {
 				s.reportDependabot(w)
 				w.done = true
 				continue
