@@ -86,6 +86,9 @@ func TestUnder(t *testing.T) {
 			t.Errorf("report lacks %q:\n%s", want, got)
 		}
 	}
+	if strings.Contains(got, "untried") {
+		t.Errorf("nothing was left untried, but the report says so:\n%s", got)
+	}
 	if status, _ := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); len(status) != 0 {
 		t.Errorf("the probe edited the worktree:\n%s", status)
 	}
@@ -102,15 +105,33 @@ func TestRunHonoursTheCap(t *testing.T) {
 	write("x.go", "package x\n\nfunc A(n int) bool { return n < 1 || n > 9 || n >= 4 }\n")
 	git("commit", "-qam", "change")
 
-	var out strings.Builder
-	if err := run(&out, dir, "HEAD~1", 2, time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	got := out.String()
-	for _, want := range []string{"3 comparisons on changed lines; trying 2", "1 more left untried", "2 of 2 flips survived"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("report lacks %q:\n%s", want, got)
+	for _, c := range []struct {
+		limit int
+		want  []string
+	}{
+		{2, []string{"3 comparisons on changed lines; trying 2", "1 more left untried", "2 of 2 flips survived"}},
+		{0, []string{"trying 0", "3 more left untried"}},
+	} {
+		var out strings.Builder
+		if err := run(&out, dir, "HEAD~1", c.limit, time.Minute); err != nil {
+			t.Fatal(err)
 		}
+		for _, want := range c.want {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("-max %d: report lacks %q:\n%s", c.limit, want, out.String())
+			}
+		}
+	}
+}
+
+func TestOneLineTruncatesPastSeventyRunes(t *testing.T) {
+	t.Parallel()
+	exact := strings.Repeat("é", 70)
+	if got := oneLine(exact); got != exact {
+		t.Errorf("a 70-rune comparison was cut: %q", got)
+	}
+	if got := oneLine(exact + "x"); got != strings.Repeat("é", 67)+"..." {
+		t.Errorf("a 71-rune comparison = %q, want 67 runes and ...", got)
 	}
 }
 
