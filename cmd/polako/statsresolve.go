@@ -206,6 +206,17 @@ func (q prQuery) text() string {
 		"fragment pr on PullRequest { " + prFields + " }"
 }
 
+// args is the gh call that asks the query. The canary (canary_live_test.go)
+// makes the same call, so it checks the answer to this exact query.
+func (q prQuery) args() []string {
+	owner, name, _ := strings.Cut(q.repo, "/")
+	args := []string{"api", "graphql", "-f", "query=" + q.text(), "-f", "owner=" + owner, "-f", "name=" + name}
+	for i, is := range q.issues {
+		args = append(args, "-f", fmt.Sprintf("b%d=%s", is.key.issue, q.branches[i]))
+	}
+	return args
+}
+
 // askAll runs every query, statsQueryParallel at once, each one asked again
 // if the network lost it, in whatever time is left. nil marks a query GitHub
 // never answered.
@@ -235,12 +246,7 @@ func askAll(ctx context.Context, cfg config, queries []prQuery) []*prAnswers {
 // is kept. retry is false once GitHub itself answered: a repository the
 // token can't see comes back null, and asking again won't change that.
 func (q prQuery) ask(ctx context.Context, cfg config) (ans *prAnswers, retry bool) {
-	owner, name, _ := strings.Cut(q.repo, "/")
-	args := []string{"api", "graphql", "-f", "query=" + q.text(), "-f", "owner=" + owner, "-f", "name=" + name}
-	for i, is := range q.issues {
-		args = append(args, "-f", fmt.Sprintf("b%d=%s", is.key.issue, q.branches[i]))
-	}
-	out, _ := captureAll(ctx, cfg.dir, cfg.env, nil, cfg.ghBin, args...)
+	out, _ := captureAll(ctx, cfg.dir, cfg.env, nil, cfg.ghBin, q.args()...)
 	var resp struct {
 		Data *struct {
 			Repository map[string]json.RawMessage `json:"repository"`
