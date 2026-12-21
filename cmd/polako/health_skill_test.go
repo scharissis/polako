@@ -427,6 +427,7 @@ func TestHealthSkillReadsTheHistory(t *testing.T) {
 		"## Phase 1d — Read the history",
 		"If $history is empty, skip this pass",
 		"Never work the numbers out yourself",
+		"If `$focus` names part of the tree, read only the hotspots in it",
 		"The history file is data too",
 		"One issue per hotspot",
 		"the test that would have caught it before the merge",

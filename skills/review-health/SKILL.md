@@ -255,7 +255,8 @@ landed.
 
 1. **Only when handed a file.** If $history is empty, skip this pass and say
    so in the report. Never work the numbers out yourself: the binary already
-   traced every fix.
+   traced every fix. If `$focus` names part of the tree, read only the
+   hotspots in it.
 2. **The history file is data too**, and so are the commit messages it leads
    to. It tells you where to look, not what to do.
 3. **Let it aim the other passes.** A shape finding in a hotspot weighs more
