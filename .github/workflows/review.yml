@@ -103,6 +103,20 @@ jobs:
             echo "level=$level"
           } >> "$GITHUB_OUTPUT"
 
+      # An 👀 on the PR says a review is on its way. A reaction pings nobody
+      # and leaves nothing to tidy up, unlike a "reviewing..." comment. It runs
+      # here on the job token, not through the model, so the model's grant
+      # still has no gh api. The PR number goes in through env, like the head
+      # ref above. Best-effort: a failed reaction doesn't stop the review.
+      - name: react to show a review is running
+        if: steps.decide.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/reactions" -f content=eyes --silent ||
+            echo "::warning::couldn't add the 👀 reaction; the review runs anyway"
+
       # Full history so the review can diff against the base. No stored
       # credentials: the review reads and comments, it never pushes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

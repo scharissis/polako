@@ -129,8 +129,10 @@ It takes the secret `evals.yml` takes, and skips fork PRs, which get no
 secrets. It runs when a PR opens, reopens or leaves draft, not on every
 push. To review again after fixes, close and reopen the PR: re-running the
 job replays the old event, so it reviews the old checkout. The
-decide step prints why it ran or skipped. `review_workflow_test.go` runs
-that step's own shell, so a change to the filter goes there first.
+decide step prints why it ran or skipped. When a review starts, the job
+puts an 👀 reaction on the PR from its own step, on the job token, not
+through the model. `review_workflow_test.go` runs both steps' own shell,
+so a change to the filter goes there first.
 
 ## Measuring the codebase's shape
 

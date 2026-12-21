@@ -123,6 +123,76 @@ func TestReviewWorkflowDecideStep(t *testing.T) {
 	}
 }
 
+// The 👀 reaction step, run under bash with a fake gh: it posts one eyes
+// reaction on the PR, and a gh that fails warns rather than failing the job,
+// since the review behind it matters more than the reaction.
+func TestReviewWorkflowReactsBeforeReviewing(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("no stock bash on Windows; the Linux and macOS jobs run this")
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash on PATH")
+	}
+	content := readRepoFile(t, ".github", "workflows", "review.yml")
+	step := strings.Index(content, "- name: react to show a review is running\n")
+	review := strings.Index(content, "- uses: anthropics/claude-code-action@")
+	if step < 0 || review < step {
+		t.Fatal(".github/workflows/review.yml no longer reacts to the PR before the review step")
+	}
+	block := content[step:review]
+	for _, want := range []string{
+		"if: steps.decide.outputs.go == 'true'",
+		"GH_TOKEN: ${{ github.token }}",
+		"PR: ${{ github.event.pull_request.number }}",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("review.yml's reaction step no longer has %q", want)
+		}
+	}
+	// The script is everything after `run: |`, up to the step's trailing
+	// blank line.
+	_, script, ok := strings.Cut(block, "run: |\n")
+	if !ok {
+		t.Fatal("review.yml's reaction step no longer runs a script")
+	}
+	script, _, _ = strings.Cut(script, "\n\n")
+	if strings.Contains(script, "${{") {
+		t.Error("review.yml's reaction step splices an expression into its script; pass it through env")
+	}
+
+	for _, fail := range []bool{false, true} {
+		dir := t.TempDir()
+		args := filepath.Join(dir, "args")
+		status := "0"
+		if fail {
+			status = "1"
+		}
+		fakeGh := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + args + "\nexit " + status + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(fakeGh), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(bash, "-e", "-c", script)
+		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
+			"GITHUB_REPOSITORY=owner/repo", "PR=42", "GH_TOKEN=x")
+		echo, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("fail=%v: the reaction step failed the job: %v", fail, err)
+		}
+		got, err := os.ReadFile(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "api\n--method\nPOST\nrepos/owner/repo/issues/42/reactions\n-f\ncontent=eyes\n--silent\n"; string(got) != want {
+			t.Errorf("fail=%v: gh ran with %q, want %q", fail, got, want)
+		}
+		if gotWarn := strings.HasPrefix(string(echo), "::warning::"); gotWarn != fail {
+			t.Errorf("fail=%v: the step echoed %q", fail, echo)
+		}
+	}
+}
+
 // The parts of review.yml a refactor could drop without any run failing: the
 // fork guard keeps outside PRs off this repo's account, the secrets are
 // evals.yml's, and the prompt is the review itself.
