@@ -297,14 +297,15 @@ an operator that the feature exists, or that a repo they made isn't seen.
 
 **Shape.** `setup_advice.go`: one row under Optional, from ticket 1's
 `resolveStatsRepo`. Found and private: ok, with the repo's name. Missing:
-advice only, with `gh repo create polako-stats --private --add-readme`.
-Not private: the same fix ticket 1's warning names. Lookup failed: unknown.
-`setup` takes `-stats-repo` too, so the row names the repo the other verbs
-use, and `off` reads as off. `-apply` never creates the repo. Document it
-in `docs/setup.md` and regenerate the docs blocks.
+advice only, with `gh repo create <owner>/<name> --private --add-readme` for
+the repo it looked up. Not private: the same fix ticket 1's warning names.
+Lookup failed: unknown. `setup` takes `-stats-repo` too, so the row names
+the repo the other verbs use, and `off` reads as off. `-apply` never creates
+the repo. Document it in `docs/setup.md` and regenerate the docs blocks.
 
-**Done when.** Fake-`gh` tests cover the five rows; no test sees a `repo
-create` call; `./scripts/check.sh` is green.
+**Done when.** Fake-`gh` tests cover the five rows; with `-stats-repo
+org/polako-stats` missing, the command names `org/polako-stats`; no test
+sees a `repo create` call; `./scripts/check.sh` is green.
 
 Depends on 1.
 
