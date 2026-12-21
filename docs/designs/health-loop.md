@@ -246,11 +246,13 @@ looked yesterday looks like one that never has.
 **Shape.** `health.go`: after a run that ended its own turn or was stopped
 at the cap, by hand or from a shift, record `HEAD` of `-dir` in
 `refs/polako/health/<lens>` for each lens it ran. Write it through `gh
-api` (`git/refs`), the credential every verb already proves, and without
-force, so a ref only moves forward. Nothing is written in three cases:
+api` (`git/refs`), the credential every verb already proves. Nothing is
+written in four cases:
 
 - The run crashed, stalled or was interrupted.
 - `HEAD` is not on the default branch (`git merge-base --is-ancestor`).
+- The ref's commit is not an ancestor of `HEAD`. GitHub does not refuse
+  a move back, so the binary has to.
 - `-focus` is set, or `-skill` is not the default.
 
 A refused write logs once and fails nothing. Amend `CLAUDE.md`'s "no
