@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -124,11 +125,12 @@ func canaryGH(ctx context.Context, t *testing.T) {
 		}
 		return out
 	}
+	reached := map[string]bool{} // "<cmd> <path>"
 	ask := func(cmd string, extra ...string) []map[string]any {
 		t.Helper()
 		noun, verb, _ := strings.Cut(cmd, " ")
 		raw, asked := canaryAskGH(ctx, t, root, append([]string{noun, verb}, extra...), fields[cmd])
-		canarySaveFile(t, strings.ReplaceAll(cmd, " ", "-")+".json", raw)
+		canarySaveFile(t, strings.Join(append([]string{noun, verb}, extra[:min(len(extra), 1)]...), "-")+".json", raw)
 		var list []map[string]any
 		if verb == "view" {
 			list = []map[string]any{{}}
@@ -140,19 +142,42 @@ func canaryGH(ctx context.Context, t *testing.T) {
 			t.Fatalf("gh %s listed nothing, so there's no shape to check", cmd)
 		}
 		for i, obj := range list {
-			for _, p := range checkShape(fmt.Sprintf("%s[%d]", cmd, i), obj, ghWants(asked)) {
+			problems, hit := checkShapeReach(fmt.Sprintf("%s[%d]", cmd, i), obj, ghWants(asked))
+			for _, p := range problems {
 				t.Error(p)
+			}
+			for path := range hit {
+				reached[cmd+" "+path] = true
 			}
 		}
 		return list
 	}
 	repo := ask("repo view")[0]
 	issues := ask("issue list", "--state", "all", "--limit", "5")
+	ask("issue list", "--state", "closed", "--limit", "5") // closed by a PR, some of them
 	ask("issue view", strconv.Itoa(canaryNumber(issues[0])))
 	prs := ask("pr list", "--state", "all", "--limit", "20")
 	ask("pr view", strconv.Itoa(canaryNumber(prs[0])))
+	// The newest PR may have no reviews, comments or checks yet, and a path
+	// into an empty list checks nothing. These have some.
+	for _, search := range []string{"review:approved", "comments:>0", "status:failure"} {
+		var found []map[string]any
+		canaryDecode(t, "pr search", run("pr-search.json", "pr", "list", "--state", "all", "--search", search, "--limit", "1", "--json", "number"), &found)
+		if len(found) > 0 {
+			ask("pr view", strconv.Itoa(canaryNumber(found[0])))
+		}
+	}
 	nameWithOwner, _ := repo["nameWithOwner"].(string)
 	canaryStatsQuery(ctx, t, root, nameWithOwner, prs, run)
+	// Data this repo lacks (a StatusContext, say) can't fail the canary, but
+	// the log says it went unchecked rather than passing in silence.
+	for _, cmd := range slices.Sorted(maps.Keys(fields)) {
+		for _, w := range ghWants(fields[cmd]) {
+			if !reached[cmd+" "+w.path] {
+				t.Logf("gh %s: no %s in this repo's data, so it went unchecked", cmd, w.path)
+			}
+		}
+	}
 }
 
 // canaryStatsQuery sends stats' own GraphQL query about the newest issue-N
