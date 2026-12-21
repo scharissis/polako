@@ -130,6 +130,13 @@ func canaryGH(ctx context.Context, t *testing.T) {
 		t.Helper()
 		noun, verb, _ := strings.Cut(cmd, " ")
 		raw, asked := canaryAskGH(ctx, t, root, append([]string{noun, verb}, extra...), fields[cmd])
+		for _, f := range fields[cmd] {
+			if !slices.Contains(asked, f) {
+				for _, w := range ghFieldShapes[f] {
+					reached[cmd+" "+w.path] = true // already an error, so not "unchecked" too
+				}
+			}
+		}
 		canarySaveFile(t, strings.Join(append([]string{noun, verb}, extra[:min(len(extra), 1)]...), "-")+".json", raw)
 		var list []map[string]any
 		if verb == "view" {

@@ -96,6 +96,9 @@ func TestCanaryNamesTheGHFieldThatMoved(t *testing.T) {
 		{`"committedDate":`, `"date":`, "pr view.commits[0].committedDate: missing"},
 		{`"state":"APPROVED"`, `"state":["APPROVED"]`, "pr view.reviews[0].state: was string, now array"},
 		{`"is_bot":false,"login":`, `"is_bot":false,"user":`, "pr view.author.login: missing"},
+		{`"conclusion":"SUCCESS"`, `"result":"SUCCESS"`, "pr view.statusCheckRollup[0].conclusion: missing"},
+		{`"authors":[{"login":`, `"authors":[{"user":`, "pr view.commits[0].authors[0].login: missing"},
+		{`"reactionGroups":[]`, `"reactionGroups":{}`, "pr view.comments[0].reactionGroups: was array, now object"},
 	})
 }
 
