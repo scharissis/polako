@@ -117,6 +117,17 @@ CLI ships `/claude-api prompt-audit`, it audits those too. Findings become
 **proposals** under `plan`'s curation gate and sizing contract; the audit's
 diff is never applied, and polako's own `CLAUDE.md` block is left out.
 
+It reads git history too, since fixes cluster where the tree can't show it.
+Before the run, health counts the repo's merged PRs and prints one line: the
+share that were fixes, of features fixed within 30 days, and of fixes that
+repaired a fix, each with its counts. It hands the run the five files still
+in the tree whose PRs were most often fixes, with the fixes behind each, and
+the run files one issue per file: the cases those fixes hit and the tests
+that would have caught them. The counting is `scripts/quality`'s. Where git
+can't tell, the line says why and the run goes on without it: a shallow
+clone (`git fetch --unshallow` fixes it), no PR merges (rebase merges leave
+none), or no PR titled `fix:` or `feat:`.
+
 It differs from `plan` only in what it plans from and what it attaches: no
 `-design` / `-brief` / `-milestone`, no milestone; `-focus` is the only
 free-text steer. The default `-tools` allowlist is narrower: three `gh` call
