@@ -229,6 +229,16 @@ func TestShallowRefuses(t *testing.T) {
 	}
 }
 
+// A line commit the log didn't parse — as when log.showSignature puts gpg
+// lines in front of a signed merge's record — is skipped, not dereferenced.
+func TestReadPRsSkipsAnUnparsedLineCommit(t *testing.T) {
+	commits := map[string]*commit{"a": {sha: "a", subject: "init"}}
+	prs, _, err := readPRs(t.TempDir(), commits, []string{"a", "b"})
+	if err != nil || len(prs) != 0 {
+		t.Errorf("readPRs = %v, %v; want no PRs and no error", prs, err)
+	}
+}
+
 func TestParsePR(t *testing.T) {
 	for _, tc := range []struct {
 		c    commit

@@ -64,8 +64,10 @@ func git(repo string, args ...string) (string, error) {
 // first-parent line through it, oldest first.
 func readHistory(repo, ref string) (map[string]*commit, []string, error) {
 	// %x1e ends a record and %x1f a field, so a body holding anything at all
-	// still parses.
-	out, err := git(repo, "log", "--format=%H%x1f%P%x1f%ct%x1f%s%x1f%b%x1e", ref)
+	// still parses. --no-show-signature: with log.showSignature set, gpg's
+	// lines would land in front of every signed commit's record, and every
+	// merge GitHub's web UI makes is signed.
+	out, err := git(repo, "log", "--no-show-signature", "--format=%H%x1f%P%x1f%ct%x1f%s%x1f%b%x1e", ref)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -156,7 +158,11 @@ func readPRs(repo string, commits map[string]*commit, line []string) ([]*pr, map
 	byMerge := map[string]*pr{}
 	var prs []*pr
 	for _, sha := range line {
-		p := parsePR(commits[sha])
+		c, ok := commits[sha]
+		if !ok {
+			continue // a record the log printed in some shape readHistory missed
+		}
+		p := parsePR(c)
 		if p == nil || leftOut(p) {
 			continue
 		}
