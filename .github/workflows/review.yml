@@ -18,7 +18,8 @@ name: Review
 
 on:
   # Once per PR, not per push: a review costs about what an eval case does.
-  # Re-run the job from the Actions tab to review again after fixes.
+  # To review again after fixes, close and reopen the PR. Re-running the job
+  # instead replays the old event: the old checkout and the old size.
   pull_request:
     types: [opened, reopened, ready_for_review]
 

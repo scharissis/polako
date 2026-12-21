@@ -127,7 +127,8 @@ bands: `low` under 30 changed lines, `medium` to 299, `high` from 300.
 
 It takes the secret `evals.yml` takes, and skips fork PRs, which get no
 secrets. It runs when a PR opens, reopens or leaves draft, not on every
-push; re-run the job from the Actions tab to review again after fixes. The
+push. To review again after fixes, close and reopen the PR: re-running the
+job replays the old event, so it reviews the old checkout. The
 decide step prints why it ran or skipped. `review_workflow_test.go` runs
 that step's own shell, so a change to the filter goes there first.
 

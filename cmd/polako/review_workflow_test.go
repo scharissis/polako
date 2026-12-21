@@ -137,6 +137,8 @@ func TestReviewWorkflowGuards(t *testing.T) {
 		`reviewable "$HEAD_REF"`,
 		"/code-review ${{ steps.decide.outputs.level }} --comment ${{ github.event.pull_request.number }}",
 		"persist-credentials: false",
+		// reopened is how a PR gets a second review at its current head.
+		"types: [opened, reopened, ready_for_review]",
 	} {
 		if !strings.Contains(content, want) {
 			t.Errorf(".github/workflows/review.yml no longer has %q", want)
