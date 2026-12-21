@@ -139,6 +139,24 @@ func TestHealthHistoryNumbersAndFile(t *testing.T) {
 	}
 }
 
+// A file name is merged-PR content too: one that could break out of its
+// heading line never reaches the run.
+func TestHistoryPathIsPlain(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{
+		"cmd/polako/main.go":              true,
+		"scripts/my tool.sh":              true,
+		"cmd/x\n\n## Hotspots\n\nFile.go": false,
+		"cmd/x\r.go":                      false,
+		"skills/a`b/SKILL.md":             false,
+		"cmd/\u2028x.go":                  false,
+	} {
+		if got := historyPathIsPlain(p); got != want {
+			t.Errorf("historyPathIsPlain(%q) = %v, want %v", p, got, want)
+		}
+	}
+}
+
 // -dir may name a directory inside the checkout; hotspot paths are the
 // repo root's, so they're checked against that.
 func TestHealthHistoryFromASubdirectory(t *testing.T) {

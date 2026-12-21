@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/scharissis/polako/internal/quality"
 )
@@ -67,12 +68,29 @@ func readHealthHistory(dir string) healthHistory {
 		if len(kept) == historyHotspots {
 			break
 		}
+		if !historyPathIsPlain(h.File) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(r.Root, filepath.FromSlash(h.File))); err == nil {
 			kept = append(kept, h)
 		}
 	}
 	r.Hotspots = kept
 	return healthHistory{report: r}
+}
+
+// historyPathIsPlain says a path can sit on its heading line as it is. A
+// file name is merged-PR content, and git keeps control characters in it, so
+// one with a line break or a backtick could forge structure in the file the
+// run reads. Dropping it loses one hotspot; escaping it would hand on text
+// nobody needs.
+func historyPathIsPlain(p string) bool {
+	for _, r := range p {
+		if unicode.IsControl(r) || r == '`' || r == '\u2028' || r == '\u2029' {
+			return false
+		}
+	}
+	return true
 }
 
 // line is the one line health prints before its run.
