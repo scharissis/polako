@@ -29,22 +29,11 @@ func (e *ShallowError) Error() string {
 // Measure reads ref's first-parent history in repo: every PR merged on or
 // after since (zero for all of it), and the topN hotspot files.
 func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
-	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
-		return Report{}, &ShallowError{Repo: repo}
-	}
-	// Diffs name paths from the top and blame resolves them from where it
-	// runs, so a repo given as a directory inside the checkout runs from the top.
-	if out, err := git(repo, "rev-parse", "--show-toplevel"); err == nil {
-		repo = strings.TrimSpace(out)
-	}
-	commits, line, err := readHistory(repo, ref)
+	repo, commits, line, err := open(repo, ref)
 	if err != nil {
-		return Report{}, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
+		return Report{}, err
 	}
-	if len(line) == 0 {
-		return Report{}, fmt.Errorf("%s has no commits", ref)
-	}
-	prs, byCommit, err := readPRs(repo, commits, line)
+	prs, byCommit, err := readPRs(repo, commits, line, since)
 	if err != nil {
 		return Report{}, err
 	}
@@ -69,4 +58,25 @@ func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
 	r := build(prs, origins, files, since, commits[tip].when, topN)
 	r.Ref, r.Root = tip, repo
 	return r, nil
+}
+
+// open reads ref's history in repo, refusing a shallow clone, and returns the
+// checkout's top level with it.
+func open(repo, ref string) (string, map[string]*commit, []string, error) {
+	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
+		return "", nil, nil, &ShallowError{Repo: repo}
+	}
+	// Diffs name paths from the top and blame resolves them from where it
+	// runs, so a repo given as a directory inside the checkout runs from the top.
+	if out, err := git(repo, "rev-parse", "--show-toplevel"); err == nil {
+		repo = strings.TrimSpace(out)
+	}
+	commits, line, err := readHistory(repo, ref)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
+	}
+	if len(line) == 0 {
+		return "", nil, nil, fmt.Errorf("%s has no commits", ref)
+	}
+	return repo, commits, line, nil
 }

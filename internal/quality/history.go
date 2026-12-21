@@ -151,9 +151,11 @@ func leftOut(p *pr) bool {
 }
 
 // readPRs returns every PR on the line, oldest first, with its own commits
-// and its diff's base resolved. Left-out PRs are dropped here, so nothing
-// later can count one, or trace a fix to one.
-func readPRs(repo string, commits map[string]*commit, line []string) ([]*pr, map[string]*pr, error) {
+// and, for those merged on or after since, its diff's base resolved: a
+// merge-base is a git call apiece, and nothing reads an older PR's diff.
+// Left-out PRs are dropped here, so nothing later can count one, or trace a
+// fix to one.
+func readPRs(repo string, commits map[string]*commit, line []string, since time.Time) ([]*pr, map[string]*pr, error) {
 	owner := landedBy(commits, line)
 	byMerge := map[string]*pr{}
 	var prs []*pr
@@ -169,7 +171,7 @@ func readPRs(repo string, commits map[string]*commit, line []string) ([]*pr, map
 		if m := conventional.FindStringSubmatch(p.title); m != nil {
 			p.kind = m[1]
 		}
-		if p.base == "" {
+		if p.base == "" && !p.when.Before(since) {
 			// Three dots, not two: M^1 also holds whatever main gained after
 			// the branch was cut, which isn't this PR's change.
 			out, err := git(repo, "merge-base", commits[sha].parents[0], p.head)
