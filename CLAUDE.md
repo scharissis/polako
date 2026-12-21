@@ -141,7 +141,15 @@ in the PR body rather than doing it quietly.
   outlives a restart with GitHub as the store; lines are read back only to
   add up the block's own total, never into a record, a cap or the log,
   since anyone who can edit the body can change them. Never on a
-  Dependabot PR, whose runs share one tally. A new destination beyond these
+  Dependabot PR, whose runs share one tally. The look-closely line
+  (`lookclosely.go`, issue #1031) is more new content in the same edit:
+  one line between `<!-- polako:look-closely -->` markers at the top of
+  the body, naming fix-hotspot files, a changed SKILL.md, a repair of a fix
+  and a dismissed spec-check finding — paths, PR numbers and fix counts
+  from git, fixed wording otherwise, no score. It reads the run's PLAN.md
+  and the body's `Introduced in #N`, checked against git, and writes
+  nothing else; `status` works out the first two again from git and the
+  PR's files. A new destination beyond these
   three, or widening `-post-summary` further, is a change to argue for out
   loud, not slip in.
 - **`update` runs only between shifts, and its write surface is the two
