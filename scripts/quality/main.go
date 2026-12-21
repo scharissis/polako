@@ -2,15 +2,10 @@
 // they needed fixing: the fix share, what each fix repaired, how soon
 // features needed one, and the files whose PRs were most often fixes. It is
 // the post-merge audit of docs/continuous-improvement.md's Pillar 5, run from
-// the history instead of by hand.
+// the history instead of by hand. The counting lives in internal/quality,
+// which `polako health` shares; this is its flags and its tables.
 //
-// Git alone, no network: a PR is the first-parent commit that landed it, so
-// a clone holds everything this needs. Like scripts/health it reports and
-// gates nothing.
-//
-// Why not count `fix:` commits: most of them are review-gate findings fixed
-// inside the feature's own PR before it merged. A fix *PR* is one that
-// shipped after something else had already merged, which is the signal.
+// Like scripts/health it reports and gates nothing.
 //
 // Run it through scripts/quality.sh (or quality.ps1). By hand:
 // `go run ./scripts/quality [-since YYYY-MM-DD] [-json]`.
@@ -22,9 +17,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"text/tabwriter"
 	"time"
+
+	"github.com/scharissis/polako/internal/quality"
 )
 
 func main() {
@@ -52,7 +48,7 @@ func run(args []string, w io.Writer) error {
 		}
 		since = t
 	}
-	r, err := measure(*repo, *ref, since, *topN)
+	r, err := quality.Measure(*repo, *ref, since, *topN)
 	if err != nil {
 		return err
 	}
@@ -66,47 +62,7 @@ func run(args []string, w io.Writer) error {
 	return nil
 }
 
-func measure(repo, ref string, since time.Time, topN int) (report, error) {
-	// A shallow clone cuts merges off from their parents and blame off from
-	// the commits that wrote a line, so every number would be quietly wrong.
-	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
-		return report{}, fmt.Errorf("%s is a shallow clone; run `git -C %s fetch --unshallow` first, since tracing a fix needs the full history", repo, repo)
-	}
-	commits, line, err := readHistory(repo, ref)
-	if err != nil {
-		return report{}, fmt.Errorf("%v (check that -repo is a git checkout and -ref names a commit in it)", err)
-	}
-	if len(line) == 0 {
-		return report{}, fmt.Errorf("%s has no commits", ref)
-	}
-	prs, byCommit, err := readPRs(repo, commits, line)
-	if err != nil {
-		return report{}, err
-	}
-	var fixes []*pr
-	files := map[*pr][]string{}
-	for _, p := range prs {
-		if p.when.Before(since) {
-			continue
-		}
-		if files[p], err = changedFiles(repo, p); err != nil {
-			return report{}, err
-		}
-		if p.isFix() {
-			fixes = append(fixes, p)
-		}
-	}
-	origins, err := traceAll(repo, fixes, byCommit)
-	if err != nil {
-		return report{}, err
-	}
-	tip := line[len(line)-1]
-	r := build(prs, origins, files, since, commits[tip].when, topN)
-	r.Ref = tip
-	return r, nil
-}
-
-func printReport(w io.Writer, r report) {
+func printReport(w io.Writer, r quality.Report) {
 	head := "quality: " + r.Ref[:min(7, len(r.Ref))]
 	if r.Since != "" {
 		head += ", PRs merged since " + r.Since

@@ -1,0 +1,67 @@
+// Package quality reads a repo's merged PRs out of git and works out how
+// often they needed fixing: the fix share, what each fix repaired, how soon
+// features needed one, and the files whose PRs were most often fixes.
+// scripts/quality prints it; `polako health` hands it to its run.
+//
+// Git alone, no network: a PR is the first-parent commit that landed it, so
+// a clone holds everything this needs.
+//
+// Why not count `fix:` commits: most of them are review-gate findings fixed
+// inside the feature's own PR before it merged. A fix *PR* is one that
+// shipped after something else had already merged, which is the signal.
+package quality
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// ShallowError is Measure refusing a shallow clone. A shallow clone cuts
+// merges off from their parents and blame off from the commits that wrote a
+// line, so every number would be quietly wrong.
+type ShallowError struct{ Repo string }
+
+func (e *ShallowError) Error() string {
+	return fmt.Sprintf("%s is a shallow clone; run `git -C %s fetch --unshallow` first, since tracing a fix needs the full history", e.Repo, e.Repo)
+}
+
+// Measure reads ref's first-parent history in repo: every PR merged on or
+// after since (zero for all of it), and the topN hotspot files.
+func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
+	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
+		return Report{}, &ShallowError{Repo: repo}
+	}
+	commits, line, err := readHistory(repo, ref)
+	if err != nil {
+		return Report{}, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
+	}
+	if len(line) == 0 {
+		return Report{}, fmt.Errorf("%s has no commits", ref)
+	}
+	prs, byCommit, err := readPRs(repo, commits, line)
+	if err != nil {
+		return Report{}, err
+	}
+	var fixes []*pr
+	files := map[*pr][]string{}
+	for _, p := range prs {
+		if p.when.Before(since) {
+			continue
+		}
+		if files[p], err = changedFiles(repo, p); err != nil {
+			return Report{}, err
+		}
+		if p.isFix() {
+			fixes = append(fixes, p)
+		}
+	}
+	origins, err := traceAll(repo, fixes, byCommit)
+	if err != nil {
+		return Report{}, err
+	}
+	tip := line[len(line)-1]
+	r := build(prs, origins, files, since, commits[tip].when, topN)
+	r.Ref = tip
+	return r, nil
+}

@@ -1,13 +1,13 @@
-package main
+package quality
 
 import (
 	"sort"
 	"time"
 )
 
-// row is one period's numbers. Every share is left to the printer, so the
+// Row is one period's numbers. Every share is left to the printer, so the
 // JSON carries the counts it was worked out from.
-type row struct {
+type Row struct {
 	Period  string `json:"period"`
 	PRs     int    `json:"prs"`
 	FixPRs  int    `json:"fix_prs"`
@@ -25,16 +25,21 @@ type row struct {
 	RunFix  int `json:"run_feature_fix_commits"`
 }
 
-type hotspot struct {
-	File  string `json:"file"`
-	PRs   int    `json:"prs"`
-	Fixes int    `json:"fix_prs"`
+// Hotspot is one file and how many of the PRs touching it were fixes.
+// FixedBy names those fix PRs, oldest first.
+type Hotspot struct {
+	File    string `json:"file"`
+	PRs     int    `json:"prs"`
+	Fixes   int    `json:"fix_prs"`
+	FixedBy []int  `json:"fixed_by"`
 }
 
-// repair is one fix PR and what it repaired. Origin is 0 when the blame led
-// nowhere: new files only, or lines from before the first PR.
-type repair struct {
+// Repair is one fix PR and what it repaired. Origin is 0 when the blame led
+// nowhere: new files only, or lines from before the first PR. Merge is the
+// first-parent commit that landed the fix.
+type Repair struct {
 	PR         int    `json:"pr"`
+	Merge      string `json:"merge"`
 	Merged     string `json:"merged"`
 	Origin     int    `json:"origin,omitempty"`
 	OriginKind string `json:"origin_kind,omitempty"`
@@ -42,13 +47,14 @@ type repair struct {
 	Days       int    `json:"days_after,omitempty"`
 }
 
-type report struct {
+// Report is what Measure works out of a ref's history.
+type Report struct {
 	Ref      string    `json:"ref"`
 	Since    string    `json:"since,omitempty"`
-	Months   []row     `json:"months"`
-	All      row       `json:"all"`
-	Hotspots []hotspot `json:"hotspots"`
-	Repairs  []repair  `json:"repairs"`
+	Months   []Row     `json:"months"`
+	All      Row       `json:"all"`
+	Hotspots []Hotspot `json:"hotspots"`
+	Repairs  []Repair  `json:"repairs"`
 }
 
 const day = 24 * time.Hour
@@ -56,7 +62,7 @@ const day = 24 * time.Hour
 // build works the numbers out of PRs already read and fixes already traced.
 // now is the ref's own commit time, so the same ref always gives the same
 // report.
-func build(prs []*pr, origins map[*pr]origin, files map[*pr][]string, since time.Time, now time.Time, topN int) report {
+func build(prs []*pr, origins map[*pr]origin, files map[*pr][]string, since time.Time, now time.Time, topN int) Report {
 	// fixedAfter holds, per feature, how long after it each fix that traced
 	// to it merged.
 	fixedAfter := map[*pr][]time.Duration{}
@@ -65,8 +71,8 @@ func build(prs []*pr, origins map[*pr]origin, files map[*pr][]string, since time
 			fixedAfter[o.pr] = append(fixedAfter[o.pr], f.when.Sub(o.pr.when))
 		}
 	}
-	months := map[string]*row{}
-	all := row{Period: "all"}
+	months := map[string]*Row{}
+	all := Row{Period: "all"}
 	for _, p := range prs {
 		if p.when.Before(since) {
 			continue
@@ -74,14 +80,14 @@ func build(prs []*pr, origins map[*pr]origin, files map[*pr][]string, since time
 		key := p.when.Format("2006-01")
 		m, ok := months[key]
 		if !ok {
-			m = &row{Period: key}
+			m = &Row{Period: key}
 			months[key] = m
 		}
-		for _, r := range []*row{m, &all} {
+		for _, r := range []*Row{m, &all} {
 			add(r, p, origins, fixedAfter[p], now)
 		}
 	}
-	var out report
+	var out Report
 	for _, m := range months {
 		out.Months = append(out.Months, *m)
 	}
@@ -92,13 +98,13 @@ func build(prs []*pr, origins map[*pr]origin, files map[*pr][]string, since time
 	return out
 }
 
-func repairs(prs []*pr, origins map[*pr]origin, since time.Time) []repair {
-	var out []repair
+func repairs(prs []*pr, origins map[*pr]origin, since time.Time) []Repair {
+	var out []Repair
 	for _, p := range prs {
 		if !p.isFix() || p.when.Before(since) {
 			continue
 		}
-		r := repair{PR: p.number, Merged: p.when.Format("2006-01-02")}
+		r := Repair{PR: p.number, Merge: p.merge, Merged: p.when.Format("2006-01-02")}
 		if o := origins[p]; o.pr != nil {
 			r.Origin, r.OriginKind, r.Weak = o.pr.number, o.pr.kind, o.weak
 			r.Days = int(p.when.Sub(o.pr.when) / day)
@@ -108,7 +114,7 @@ func repairs(prs []*pr, origins map[*pr]origin, since time.Time) []repair {
 	return out
 }
 
-func add(r *row, p *pr, origins map[*pr]origin, fixes []time.Duration, now time.Time) {
+func add(r *Row, p *pr, origins map[*pr]origin, fixes []time.Duration, now time.Time) {
 	r.PRs++
 	if p.isFix() {
 		r.FixPRs++
@@ -159,8 +165,8 @@ func fixedWithin(after []time.Duration, window time.Duration) bool {
 }
 
 // hotspots ranks files by how many of the PRs touching them were fixes.
-func hotspots(prs []*pr, files map[*pr][]string, since time.Time, topN int) []hotspot {
-	by := map[string]*hotspot{}
+func hotspots(prs []*pr, files map[*pr][]string, since time.Time, topN int) []Hotspot {
+	by := map[string]*Hotspot{}
 	for _, p := range prs {
 		if p.when.Before(since) {
 			continue
@@ -168,16 +174,17 @@ func hotspots(prs []*pr, files map[*pr][]string, since time.Time, topN int) []ho
 		for _, f := range files[p] {
 			h, ok := by[f]
 			if !ok {
-				h = &hotspot{File: f}
+				h = &Hotspot{File: f}
 				by[f] = h
 			}
 			h.PRs++
 			if p.isFix() {
 				h.Fixes++
+				h.FixedBy = append(h.FixedBy, p.number)
 			}
 		}
 	}
-	var out []hotspot
+	var out []Hotspot
 	for _, h := range by {
 		if h.Fixes > 0 {
 			out = append(out, *h)

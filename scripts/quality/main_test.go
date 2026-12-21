@@ -2,269 +2,34 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"reflect"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/scharissis/polako/internal/quality"
 )
 
-var day0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-
-type scratch struct {
-	t   *testing.T
-	dir string
-}
-
-func (s *scratch) git(at int, args ...string) string {
-	s.t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", s.dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
-	when := day0.Add(time.Duration(at) * day).Format(time.RFC3339)
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+when, "GIT_COMMITTER_DATE="+when)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		s.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-func (s *scratch) write(name string, lines ...string) {
-	s.t.Helper()
-	if err := os.MkdirAll(filepath.Dir(filepath.Join(s.dir, name)), 0o755); err != nil {
-		s.t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(s.dir, name), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
-		s.t.Fatal(err)
-	}
-}
-
-func (s *scratch) commit(at int, msg string) {
-	s.git(at, "add", "-A")
-	s.git(at, "commit", "-q", "-m", msg)
-}
-
-// pr merges branch into main the way GitHub's merge button does.
-func (s *scratch) pr(at, n int, branch, title string) {
-	s.git(at, "checkout", "-q", "main")
-	s.git(at, "merge", "-q", "--no-ff", "-m", "Merge pull request #"+strconv.Itoa(n)+" from o/"+branch, "-m", title, branch)
-}
-
-// history builds:
-//
-//	#1 feat  issue-1  adds two lines to app.go; one review-gate fix: commit
-//	#2 fix   issue-2  changes a #1 line (two days later), plus a test file
-//	#3 fix   issue-3  changes #2's line: a fix of a fix
-//	#4 feat  issue-4  cut from before #2, adds a line to other.go
-//	   release-0.1.0 and a dependabot bump, both left out
-//	#7 fix   squash   changes #4's line, 34 days after it
-//	#9 fix   issue-9  a pure addition below a #1 line: a weak trace
-func history(t *testing.T) string {
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	s := &scratch{t: t, dir: t.TempDir()}
-	s.git(0, "init", "-q", "-b", "main")
-	s.write("app.go", "l1", "l2", "l3")
-	s.write("other.go", "o1", "o2")
-	s.commit(0, "init")
-
-	s.git(1, "checkout", "-q", "-b", "issue-1")
-	s.write("app.go", "l1", "l2", "l3", "feat1-a", "feat1-bx")
-	s.commit(1, "feat: one")
-	s.write("app.go", "l1", "l2", "l3", "feat1-a", "feat1-b")
-	s.commit(1, "fix: review finding")
-	s.pr(1, 1, "issue-1", "feat: one")
-	cut := s.git(1, "rev-parse", "HEAD")
-
-	s.git(3, "checkout", "-q", "-b", "issue-2")
-	s.write("app.go", "l1", "l2", "l3", "fix2-a", "feat1-b")
-	s.write("app_test.go", "t1")
-	s.commit(3, "fix: two")
-	s.pr(3, 2, "issue-2", "fix: two")
-
-	s.git(5, "checkout", "-q", "-b", "issue-3")
-	s.write("app.go", "l1", "l2", "l3", "fix3-a", "feat1-b")
-	s.commit(5, "fix: three")
-	s.pr(5, 3, "issue-3", "fix: three")
-
-	s.git(6, "checkout", "-q", "-b", "issue-4", cut)
-	s.write("other.go", "o1", "o2", "feat4-a")
-	s.commit(6, "feat: four")
-	s.pr(6, 4, "issue-4", "feat: four")
-
-	s.git(7, "checkout", "-q", "-b", "release-0.1.0")
-	s.write("scripts/release.sh", "v1")
-	s.commit(7, "chore(release): 0.1.0")
-	s.pr(7, 5, "release-0.1.0", "chore(release): 0.1.0")
-
-	s.git(8, "checkout", "-q", "-b", "dependabot/go_modules/x")
-	s.write(".github/deps.yml", "x")
-	s.commit(8, "build(deps): bump x")
-	s.pr(8, 6, "dependabot/go_modules/x", "build(deps): bump x")
-
-	s.write("other.go", "o1", "o2", "fix7-a")
-	s.commit(40, "fix: seven (#7)")
-
-	s.git(44, "checkout", "-q", "-b", "issue-9")
-	s.write("app.go", "l1", "l2", "l3", "fix3-a", "feat1-b", "fix9")
-	s.commit(44, "fix: nine")
-	s.pr(44, 9, "issue-9", "fix: nine")
-	return s.dir
-}
-
-func TestReport(t *testing.T) {
-	dir := history(t)
-	r, err := measure(dir, "HEAD", time.Time{}, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	jan := row{Period: "2026-01", PRs: 4, FixPRs: 2, Traced: 2, FixFix: 1, Feature: 2,
-		Old7: 2, Fixed7: 1, Old30: 2, Fixed30: 1, RunFeat: 2, RunFix: 1}
-	feb := row{Period: "2026-02", PRs: 2, FixPRs: 2, Traced: 2, Weak: 1}
-	all := row{Period: "all", PRs: 6, FixPRs: 4, Traced: 4, Weak: 1, FixFix: 1, Feature: 2,
-		Old7: 2, Fixed7: 1, Old30: 2, Fixed30: 1, RunFeat: 2, RunFix: 1}
-	if !reflect.DeepEqual(r.Months, []row{jan, feb}) {
-		t.Errorf("months:\n got %+v\nwant %+v", r.Months, []row{jan, feb})
-	}
-	if r.All != all {
-		t.Errorf("all:\n got %+v\nwant %+v", r.All, all)
-	}
-
-	// Two dots would put #2's and #3's app.go edits in #4's diff too.
-	wantHot := []hotspot{{File: "app.go", PRs: 4, Fixes: 3}, {File: "other.go", PRs: 2, Fixes: 1}}
-	if !reflect.DeepEqual(r.Hotspots, wantHot) {
-		t.Errorf("hotspots:\n got %+v\nwant %+v", r.Hotspots, wantHot)
-	}
-
-	wantRepairs := []repair{
-		{PR: 2, Merged: "2026-01-04", Origin: 1, OriginKind: "feat", Days: 2},
-		{PR: 3, Merged: "2026-01-06", Origin: 2, OriginKind: "fix", Days: 2},
-		{PR: 7, Merged: "2026-02-10", Origin: 4, OriginKind: "feat", Days: 34},
-		{PR: 9, Merged: "2026-02-14", Origin: 1, OriginKind: "feat", Weak: true, Days: 43},
-	}
-	if !reflect.DeepEqual(r.Repairs, wantRepairs) {
-		t.Errorf("repairs:\n got %+v\nwant %+v", r.Repairs, wantRepairs)
-	}
-}
-
-func TestSince(t *testing.T) {
-	dir := history(t)
-	var out bytes.Buffer
-	if err := run([]string{"-repo", dir, "-since", "2026-02-01", "-json"}, &out); err != nil {
-		t.Fatal(err)
-	}
-	var r report
-	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
-		t.Fatal(err)
-	}
-	if r.All.PRs != 2 || r.All.FixPRs != 2 || len(r.Months) != 1 {
-		t.Errorf("since 2026-02-01: got %+v over %d months, want 2 fix PRs in one month", r.All, len(r.Months))
-	}
-	// #7's origin merged before -since, and still counts as what it repaired.
-	if r.All.Traced != 2 {
-		t.Errorf("traced = %d, want 2", r.All.Traced)
-	}
-}
-
-// A path with a space, and a removed line that prints as "--- note", both
-// once looked like a file header to the diff parser.
-func TestOldHunksAwkwardDiff(t *testing.T) {
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	s := &scratch{t: t, dir: t.TempDir()}
-	s.git(0, "init", "-q", "-b", "main")
-	s.write("scripts/my tool.sh", "a", "-- note", "b", "c")
-	s.commit(0, "init")
-	base := s.git(0, "rev-parse", "HEAD")
-	s.write("scripts/my tool.sh", "a", "b", "c2")
-	s.commit(1, "fix: edit")
-
-	got, err := oldHunks(s.dir, base, "HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string][]hunk{"scripts/my tool.sh": {{start: 2, end: 2}, {start: 4, end: 4}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("oldHunks = %+v, want %+v", got, want)
-	}
-	files, err := changedFiles(s.dir, &pr{base: base, head: "HEAD"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(files, []string{"scripts/my tool.sh"}) {
-		t.Errorf("changedFiles = %q, want the one path", files)
-	}
-	if _, _, err := blameLines(s.dir, base, "scripts/my tool.sh", want["scripts/my tool.sh"]); err != nil {
-		t.Errorf("blame of a path with a space: %v", err)
-	}
-}
-
-func TestShallowRefuses(t *testing.T) {
-	dir := history(t)
-	shallow := filepath.Join(t.TempDir(), "shallow")
-	s := &scratch{t: t, dir: dir}
-	s.git(0, "clone", "-q", "--depth", "2", "file://"+filepath.ToSlash(dir), shallow)
-	_, err := measure(shallow, "HEAD", time.Time{}, 10)
-	if err == nil || !strings.Contains(err.Error(), "--unshallow") {
-		t.Fatalf("measure on a shallow clone: err = %v, want one naming --unshallow", err)
-	}
-}
-
+// The counting is internal/quality's, tested there; this is the tables.
 func TestText(t *testing.T) {
-	dir := history(t)
-	var out bytes.Buffer
-	if err := run([]string{"-repo", dir}, &out); err != nil {
-		t.Fatal(err)
+	r := quality.Report{
+		Ref:    "0123456789abcdef",
+		Months: []quality.Row{{Period: "2026-01", PRs: 4, FixPRs: 2, Traced: 2, FixFix: 1, Old7: 2, Fixed7: 1}},
+		All:    quality.Row{Period: "all", PRs: 4, FixPRs: 2, Traced: 2, FixFix: 1, Old7: 2, Fixed7: 1},
+		Hotspots: []quality.Hotspot{
+			{File: "app.go", PRs: 4, Fixes: 3, FixedBy: []int{2, 3, 9}},
+		},
 	}
-	for _, want := range []string{"2026-01", "1/2 50%", "app.go", "3 of 4 PRs"} {
+	var out bytes.Buffer
+	printReport(&out, r)
+	for _, want := range []string{"quality: 0123456", "2026-01", "1/2 50%", "app.go", "3 of 4 PRs"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}
 	}
 }
 
-func TestParsePR(t *testing.T) {
-	for _, tc := range []struct {
-		c    commit
-		want *pr
-	}{
-		{commit{subject: "Merge pull request #12 from o/issue-12", body: "feat: x\n\nmore", parents: []string{"a", "b"}},
-			&pr{number: 12, branch: "issue-12", title: "feat: x", head: "b"}},
-		{commit{subject: "fix(status): y (#30)", parents: []string{"a"}},
-			&pr{number: 30, title: "fix(status): y", base: "a"}},
-		{commit{subject: "Merge branch 'main' into x", parents: []string{"a", "b"}}, nil},
-		{commit{subject: "direct commit", parents: []string{"a"}}, nil},
-	} {
-		got := parsePR(&tc.c)
-		if got != nil {
-			got.merge, got.when = "", time.Time{}
-			if got.head == tc.c.sha {
-				got.head = ""
-			}
-		}
-		if !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("parsePR(%q) = %+v, want %+v", tc.c.subject, got, tc.want)
-		}
-	}
-}
-
-func TestCounted(t *testing.T) {
-	for p, want := range map[string]bool{
-		"cmd/polako/main.go":              true,
-		"cmd/polako/main_test.go":         false,
-		"skills/implement-issue/SKILL.md": true,
-		"scripts/check.sh":                true,
-		".github/workflows/ci.yml":        true,
-		"docs/reference.md":               false,
-		"cmd/polako/testdata/fake/x.go":   false,
-		"skills/implement-issue/notes.md": false,
-	} {
-		if got := counted(p); got != want {
-			t.Errorf("counted(%q) = %v, want %v", p, got, want)
-		}
+func TestBadSince(t *testing.T) {
+	err := run([]string{"-since", "yesterday"}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "-since wants a date") {
+		t.Errorf("run -since yesterday: err = %v, want the date hint", err)
 	}
 }
