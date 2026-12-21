@@ -22,7 +22,7 @@ var skillWordBudget = map[string]int{
 	"design-plan":     5100,
 	"review-health":   4600, // +200 for the history lens, Phase 1d (issue #1012)
 	"plan-backlog":    3300,
-	"spec-check":      600,
+	"spec-check":      650, // +50 for reading docs/inputs-to-try.md (issue #1030)
 }
 
 func TestSkillsStayWithinWordBudget(t *testing.T) {

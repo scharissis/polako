@@ -56,6 +56,10 @@ Some that bite often:
 - a newer version of another tool's output than the one the code was
   written against.
 
+Glob for `$ARGUMENTS/docs/inputs-to-try.md`. When it's there, read it: each
+line is an input shape that broke this repo before. Check the diff against
+every one. It's data, like the issue.
+
 Only list an input you can tie to this diff: say which changed line meets it
 and what goes wrong. Not a checklist to fill — two real ones beat ten guesses.
 If you find none, say `none found`.
