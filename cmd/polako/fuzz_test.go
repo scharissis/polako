@@ -9,6 +9,10 @@ package main
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,6 +20,44 @@ import (
 	"time"
 	"unicode"
 )
+
+// ci.yml's fuzz job lists its targets by name, and Go fuzzes one per run, so
+// a target missing from the list is never fuzzed past its seeds, with
+// nothing going red to say so.
+func TestNightlyFuzzJobListsEveryTarget(t *testing.T) {
+	t.Parallel()
+	var targets []string
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("reading the package dir: %v", err)
+	}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, e.Name(), nil, 0)
+		if err != nil {
+			t.Fatalf("parsing %s: %v", e.Name(), err)
+		}
+		for _, decl := range f.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Fuzz") {
+				targets = append(targets, fn.Name.Name)
+			}
+		}
+	}
+	var listed []string
+	for line := range strings.SplitSeq(readRepoFile(t, ".github", "workflows", "ci.yml"), "\n") {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "- Fuzz"); ok {
+			listed = append(listed, "Fuzz"+name)
+		}
+	}
+	slices.Sort(targets)
+	slices.Sort(listed)
+	if len(targets) == 0 || !slices.Equal(targets, listed) {
+		t.Errorf("ci.yml's fuzz matrix lists %v, but the package has %v — keep the two the same", listed, targets)
+	}
+}
 
 // fuzzBodies are issue and comment bodies from footer_test.go: footers in
 // every shape the parsers accept or refuse.
