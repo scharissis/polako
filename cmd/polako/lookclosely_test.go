@@ -157,6 +157,52 @@ func TestSpliceLookRebuildsAndRemoves(t *testing.T) {
 	}
 }
 
+// A source that won't read isn't proof its reason went away. A restarted
+// shift with no history and no worktree keeps what the block says for those,
+// while the file list it can read still updates the SKILL.md reason.
+func TestLookCloselyKeepsReasonsWhoseSourceWontRead(t *testing.T) {
+	t.Parallel()
+	hot := "`a.go` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, against 29% repo-wide"
+	body := lookBegin + "\n**Look closely:** " + hot + "; changes `skills/s/SKILL.md`; repairs #6, itself a fix; " +
+		specReason + ".\n" + lookEnd + "\n\nSummary. Introduced in #6.\n"
+	cfg, path := drainConfig(t, "stream", &ghState{
+		PRs: map[string]*fakePR{"issue-1": {Number: 42, Files: []string{"a.go", "skills/t/SKILL.md"}, Body: body}},
+	})
+	// drainConfig's dir is no checkout: no history, no worktree list.
+	st := &issueState{}
+	noteLookClosely(context.Background(), cfg, 1, 42, st)
+	writeRanOn(context.Background(), cfg, 1, 42, st)
+	got := finalGhState(t, path).PRs["issue-1"].Body
+	want := lookBegin + "\n**Look closely:** " + hot + "; changes `skills/t/SKILL.md`; repairs #6, itself a fix; " +
+		specReason + ".\n" + lookEnd + "\n\nSummary. Introduced in #6.\n"
+	if got != want {
+		t.Errorf("body =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Within a shift, a later read that fails reuses what the earlier one found.
+func TestLookCloselyReusesThisShiftsFacts(t *testing.T) {
+	t.Parallel()
+	repo := lookRepo(t)
+	cfg, _ := drainConfig(t, "stream", &ghState{
+		PRs: map[string]*fakePR{"issue-1": {Number: 42, Files: []string{"a.go"}}},
+	})
+	cfg.dir = repo
+	wt := filepath.Join(repo, ".worktrees", "issue-1")
+	gitAt(t, repo, "worktree", "add", "-q", "-b", "issue-1", wt)
+	if err := os.WriteFile(filepath.Join(wt, planFile), []byte(dismissedPlan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := &issueState{}
+	noteLookClosely(context.Background(), cfg, 1, 42, st)
+	first := st.look.reasons("")
+	cfg.dir = t.TempDir() // history and the worktree are both gone now
+	noteLookClosely(context.Background(), cfg, 1, 42, st)
+	if got := st.look.reasons(""); strings.Join(got, "|") != strings.Join(first, "|") || len(got) != 2 {
+		t.Errorf("second read's reasons = %q, want the first's two, %q", got, first)
+	}
+}
+
 // A path that could forge structure in the body is left out of it.
 func TestLookCloselySkipsAPathThatIsNotPlain(t *testing.T) {
 	t.Parallel()

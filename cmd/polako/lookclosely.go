@@ -7,9 +7,10 @@ package main
 // model judgement.
 //
 // Written in writeRanOn's edit, so it costs no extra write. The facts come
-// from git, the PR's file list and the run's own PLAN.md; the one thing read
-// off the body is an `Introduced in #N`, and #N is checked against git before
-// it counts. Nothing here reaches a record or the shift log, and nothing a
+// from git, the PR's file list and the run's own PLAN.md. Read off the body
+// are an `Introduced in #N`, with #N checked against git before it counts,
+// and the block's own line, to keep a reason whose source won't read this
+// time. Nothing here reaches a record or the shift log, and nothing a
 // supervisor decides reads it.
 
 import (
@@ -38,21 +39,25 @@ const (
 )
 
 // lookFacts is what the binary found about one PR, before its body is read.
+// A source that wouldn't read — history, or PLAN.md once the worktree has
+// gone — isn't proof its reasons stopped holding, so its known flag is false
+// and spliceLook keeps what the block already says for it.
 type lookFacts struct {
 	hot []quality.FileRate
 	// repoPRs and repoFixes are the window's PRs and fix PRs, repo-wide.
 	repoPRs, repoFixes int
 	skills             []string
 	specDismissed      bool
-	// kind is a PR's conventional prefix per git, nil when history wouldn't
-	// read: an `Introduced in #N` then counts for nothing.
-	kind func(int) string
+	// rates is the history the hotspots and the repaired fix came from, kept
+	// so a later read that fails can reuse it.
+	rates                 quality.Rates
+	ratesKnown, planKnown bool
 }
 
 // key is the facts in a form writeRanOn can compare, so a remediation that
 // changed none of them costs no read.
 func (f lookFacts) key() string {
-	return fmt.Sprint(f.hot, f.repoPRs, f.repoFixes, f.skills, f.specDismissed, f.kind != nil)
+	return fmt.Sprint(f.hot, f.repoPRs, f.repoFixes, f.skills, f.specDismissed, f.ratesKnown, f.planKnown)
 }
 
 // prFilePaths is the paths a PR changes, as GitHub lists them.
@@ -88,7 +93,7 @@ func readLookRates(dir string) (quality.Rates, bool) {
 func lookFactsFor(files []string, rates quality.Rates, ratesOK bool) lookFacts {
 	var f lookFacts
 	if ratesOK {
-		f.repoPRs, f.repoFixes, f.kind = rates.PRs, rates.Fixes, rates.Kind
+		f.repoPRs, f.repoFixes, f.rates, f.ratesKnown = rates.PRs, rates.Fixes, rates, true
 	}
 	for _, p := range files {
 		// A path is merged-PR content; one with a backtick or a line break
@@ -109,9 +114,9 @@ func lookFactsFor(files []string, rates quality.Rates, ratesOK bool) lookFacts {
 }
 
 // noteLookClosely works the facts out for the PR's block, after the run that
-// opened it or a remediation that pushed to it. Best-effort: a read that fails
-// drops the reasons it would have given, and a file list that won't read
-// leaves the last facts standing rather than claiming there are none.
+// opened it or a remediation that pushed to it. Best-effort: a file list that
+// won't read leaves the last facts standing, and a source that won't read
+// falls back to what this shift last read from it, then to the block.
 func noteLookClosely(ctx context.Context, cfg config, issue, prNumber int, st *issueState) {
 	if issue <= 0 || prNumber == 0 || cfg.dryRun || st == nil {
 		return
@@ -120,27 +125,36 @@ func noteLookClosely(ctx context.Context, cfg config, issue, prNumber int, st *i
 	if err != nil {
 		return
 	}
+	prev := st.look
 	rates, ok := readLookRates(cfg.dir)
+	if !ok && prev != nil && prev.ratesKnown {
+		rates, ok = prev.rates, true
+	}
 	f := lookFactsFor(files, rates, ok)
-	f.specDismissed = specDismissedIn(issuePlan(ctx, cfg, issue))
+	if plan, ok := issuePlan(ctx, cfg, issue); ok {
+		f.specDismissed, f.planKnown = specDismissedIn(plan), true
+	} else if prev != nil && prev.planKnown {
+		f.specDismissed, f.planKnown = prev.specDismissed, true
+	}
 	st.look = &f
 }
 
-// issuePlan is the issue worktree's PLAN.md, "" when there's none to read.
-func issuePlan(ctx context.Context, cfg config, issue int) string {
+// issuePlan is the issue worktree's PLAN.md; ok is false when there's none
+// to read.
+func issuePlan(ctx context.Context, cfg config, issue int) (string, bool) {
 	list, err := git(ctx, cfg, "worktree", "list", "--porcelain")
 	if err != nil {
-		return ""
+		return "", false
 	}
 	dir := worktreeFor(string(list), issueBranch(cfg.branchPrefix, issue))
 	if dir == "" {
-		return ""
+		return "", false
 	}
 	b, err := os.ReadFile(filepath.Join(dir, planFile))
 	if err != nil {
-		return ""
+		return "", false
 	}
-	return string(b)
+	return string(b), true
 }
 
 // specDismissedIn says the review gate's spec check reported something the
@@ -177,44 +191,83 @@ var introducedIn = regexp.MustCompile(`Introduced in #(\d+)`)
 
 // repairedFixes is the PRs body says this one repairs that git calls fixes.
 func (f lookFacts) repairedFixes(body string) []int {
-	if f.kind == nil {
-		return nil
-	}
 	var out []int
 	for _, m := range introducedIn.FindAllStringSubmatch(body, -1) {
 		n, err := strconv.Atoi(m[1])
-		if err == nil && f.kind(n) == "fix" && !slices.Contains(out, n) {
+		if err == nil && f.rates.Kind(n) == "fix" && !slices.Contains(out, n) {
 			out = append(out, n)
 		}
 	}
 	return out
 }
 
-// reasons is each fact in words, quote wrapping a path. body is "" where
-// none is read, as in status.
-func (f lookFacts) reasons(body string, quote func(string) string) []string {
-	var out []string
-	for _, h := range f.hot {
-		out = append(out, fmt.Sprintf("%s is a fix hotspot: %d of %d PRs in 90 days were fixes, against %d%% repo-wide",
-			quote(h.File), h.Fixes, h.PRs, (100*f.repoFixes+f.repoPRs/2)/f.repoPRs))
+const (
+	lookLead    = "**Look closely:** "
+	specReason  = "the spec check dismissed a finding"
+	hotWords    = " is a fix hotspot: "
+	repairWords = "repairs #"
+)
+
+// reasons is the block's reasons, in order: hotspots, SKILL.md files,
+// repaired fixes, the spec check. A fact whose source didn't read keeps the
+// reasons the block in body already gives for it.
+func (f lookFacts) reasons(body string) []string {
+	old := lookReasonsIn(body)
+	var hot, repairs, spec []string
+	if f.ratesKnown {
+		for _, h := range f.hot {
+			hot = append(hot, fmt.Sprintf("`%s`%s%d of %d PRs in 90 days were fixes, against %d%% repo-wide",
+				h.File, hotWords, h.Fixes, h.PRs, (100*f.repoFixes+f.repoPRs/2)/f.repoPRs))
+		}
+		for _, n := range f.repairedFixes(body) {
+			repairs = append(repairs, fmt.Sprintf("%s%d, itself a fix", repairWords, n))
+		}
+	} else {
+		hot = keep(old, func(r string) bool { return strings.Contains(r, hotWords) })
+		repairs = keep(old, func(r string) bool { return strings.HasPrefix(r, repairWords) })
 	}
+	switch {
+	case f.specDismissed:
+		spec = []string{specReason}
+	case !f.planKnown:
+		spec = keep(old, func(r string) bool { return r == specReason })
+	}
+	out := hot
 	if len(f.skills) > 0 {
 		quoted := make([]string, len(f.skills))
 		for i, s := range f.skills {
-			quoted[i] = quote(s)
+			quoted[i] = "`" + s + "`"
 		}
 		out = append(out, "changes "+strings.Join(quoted, ", "))
 	}
-	for _, n := range f.repairedFixes(body) {
-		out = append(out, fmt.Sprintf("repairs #%d, itself a fix", n))
+	return append(append(out, repairs...), spec...)
+}
+
+// lookReasonsIn reads back the reasons the block in body gives, nil when
+// there is none. Only to carry a reason forward: never into a record or a
+// log, since anyone who can edit the body can change it.
+func lookReasonsIn(body string) []string {
+	begin, end := blockMarkers(body, lookBegin, lookEnd)
+	if begin < 0 {
+		return nil
 	}
-	if f.specDismissed {
-		out = append(out, "the spec check dismissed a finding")
+	for _, line := range strings.Split(body[begin+len(lookBegin):end], "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), lookLead); ok {
+			return strings.Split(strings.TrimSuffix(rest, "."), "; ")
+		}
+	}
+	return nil
+}
+
+func keep(xs []string, ok func(string) bool) []string {
+	var out []string
+	for _, x := range xs {
+		if ok(x) {
+			out = append(out, x)
+		}
 	}
 	return out
 }
-
-func backticks(s string) string { return "`" + s + "`" }
 
 // statusReasons is reasons cut to what fits a needs-you line. No body, so no
 // repaired fix, and no PLAN.md, so no spec check: status reads neither.
@@ -267,7 +320,7 @@ func markLookClosely(ctx context.Context, cfg config, prs []statusPR) error {
 func spliceLook(body string, f lookFacts) string {
 	// The block's own text never says "Introduced in", so reading the whole
 	// body, block included, finds only the run's line.
-	reasons := f.reasons(body, backticks)
+	reasons := f.reasons(body)
 	begin, end := blockMarkers(body, lookBegin, lookEnd)
 	if len(reasons) == 0 {
 		if begin < 0 {
@@ -283,7 +336,7 @@ func spliceLook(body string, f lookFacts) string {
 		}
 		return before + "\n\n" + after
 	}
-	block := lookBegin + "\n**Look closely:** " + strings.Join(reasons, "; ") + ".\n" + lookEnd
+	block := lookBegin + "\n" + lookLead + strings.Join(reasons, "; ") + ".\n" + lookEnd
 	if begin < 0 {
 		return block + "\n\n" + body
 	}
