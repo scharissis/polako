@@ -1,0 +1,142 @@
+name: Review
+
+# A PR from a Claude session outside polako skips the implement-issue review
+# gate, and from Aug 24 to Nov 20 those PRs needed about twice the fixes per
+# line that runs' PRs did. CLAUDE.md asks such a session to run /code-review
+# before opening its PR (#1006); this checks it happened by running one here
+# and leaving its findings as PR comments. A polako run's issue-N PR already
+# went through the gate, and a release or Dependabot PR isn't hand-made code,
+# so those are skipped.
+#
+# The PR's diff goes to the model, on the operator's account: the same
+# secret evals.yml takes, CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
+# Without one it says so and passes. A fork PR gets no secrets, so it is
+# skipped before a runner starts, which is what a public repo needs: only
+# someone who can push here gets a review run on this repo's account.
+#
+# Report-only: it comments, it never blocks a merge.
+
+on:
+  # Once per PR, not per push: a review costs about what an eval case does.
+  # To review again after fixes, close and reopen the PR. Re-running the job
+  # instead replays the old event: the old checkout and the old size.
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    # The action posts inline comments only once the session ends, so a job
+    # killed mid-review loses all of them. A high review fans out and can
+    # pass half an hour on a big PR.
+    timeout-minutes: 60
+    steps:
+      # The decision is echoed on every PR, so the workflow's own PR shows
+      # what it decided without spending anything.
+      - name: decide whether this PR gets a review
+        id: decide
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          # reviewable prints the decision for a head branch, and fails for
+          # one that doesn't get a review. issue-N is the skill's branch
+          # contract (-branch-prefix is issue- here), publish-X.Y.Z and
+          # release-X.Y.Z are release.yml's and start-release.yml's.
+          reviewable() {
+            case "$1" in
+            publish-[0-9]* | release-[0-9]*)
+              echo "skip: $1 is a release branch"
+              return 1
+              ;;
+            dependabot/*)
+              echo "skip: $1 is Dependabot's"
+              return 1
+              ;;
+            esac
+            if [[ "$1" =~ ^issue-[0-9]+$ ]]; then
+              echo "skip: $1 is a polako run's branch, and its review gate already ran"
+              return 1
+            fi
+            echo "review: $1 isn't a polako run, a release or Dependabot"
+          }
+
+          # The implement-issue gate's bands: under 30 changed lines, 30
+          # through 299, and 300 or more. The gate skips the skill below 30;
+          # here low is the cheapest real review there is.
+          reviewlevel() {
+            if [ "$1" -ge 300 ]; then
+              echo high
+            elif [ "$1" -ge 30 ]; then
+              echo medium
+            else
+              echo low
+            fi
+          }
+
+          go=false
+          changed=$((ADDITIONS + DELETIONS))
+          level=$(reviewlevel "$changed")
+          if decision=$(reviewable "$HEAD_REF"); then
+            if [ "$HAS_TOKEN" = true ]; then
+              go=true
+              decision="$decision; /code-review $level for $changed changed lines"
+            else
+              decision="skip: this repo has no CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY secret"
+              echo "::warning::no Claude secret, so no review ran"
+            fi
+          fi
+          echo "$decision"
+          {
+            echo "go=$go"
+            echo "level=$level"
+          } >> "$GITHUB_OUTPUT"
+
+      # An 👀 on the PR says a review is on its way. A reaction pings nobody
+      # and leaves nothing to tidy up, unlike a "reviewing..." comment. It runs
+      # here on the job token, not through the model, so the model's grant
+      # still has no gh api. The PR number goes in through env, like the head
+      # ref above. Best-effort: a failed reaction doesn't stop the review.
+      - name: react to show a review is running
+        if: steps.decide.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/reactions" -f content=eyes --silent ||
+            echo "::warning::couldn't add the 👀 reaction; the review runs anyway"
+
+      # Full history so the review can diff against the base. No stored
+      # credentials: the review reads and comments, it never pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.decide.outputs.go == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # github_token is the job's own, so no GitHub App install is needed and
+      # the token can't do more than the permissions above. The diff is model
+      # input, so the grant is comments and reads only: no `gh api`, which
+      # could approve, edit or close a PR with that token, and the gh verbs
+      # that change a PR are denied outright, whatever auto mode decides.
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        if: steps.decide.outputs.go == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
+          github_token: ${{ github.token }}
+          prompt: /code-review ${{ steps.decide.outputs.level }} --comment ${{ github.event.pull_request.number }}
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --disallowedTools "Bash(gh pr review:*),Bash(gh pr merge:*),Bash(gh pr close:*),Bash(gh pr edit:*),Bash(gh pr ready:*)"
