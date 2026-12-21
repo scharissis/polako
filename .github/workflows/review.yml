@@ -34,7 +34,10 @@ jobs:
   review:
     if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The action posts inline comments only once the session ends, so a job
+    # killed mid-review loses all of them. A high review fans out and can
+    # pass half an hour on a big PR.
+    timeout-minutes: 60
     steps:
       # The decision is echoed on every PR, so the workflow's own PR shows
       # what it decided without spending anything.
