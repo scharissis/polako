@@ -1,0 +1,75 @@
+name: Canary
+
+# polako parses what the Claude CLI and gh print: stream-json events, the
+# result's cost and usage, gh's --json fields, and the GraphQL query stats
+# sends. 13 fixes came from one of those changing under polako (#948's new
+# usage-limit wording, #960's running totals), each found mid-shift. This
+# installs the latest of both every day and checks the shapes polako reads
+# (cmd/polako/canary_*_test.go). A red run names the field that moved.
+#
+# Needs the secret evals.yml takes: CLAUDE_CODE_OAUTH_TOKEN (from `claude
+# setup-token`) or ANTHROPIC_API_KEY. Without one it says so and checks gh
+# alone. With one, it's a single haiku run of two turns, under a cent.
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: install the latest claude
+        run: |
+          npm install -g @anthropic-ai/claude-code@latest
+          claude --version
+
+      # The runner image's gh can be weeks old. The newest release goes first
+      # on PATH, checked against the release's own checksums.
+      - name: install the latest gh
+        run: |
+          dir="$RUNNER_TEMP/gh"
+          mkdir -p "$dir"
+          gh release download --repo cli/cli --dir "$dir" \
+            --pattern 'gh_*_linux_amd64.tar.gz' --pattern 'gh_*_checksums.txt'
+          (cd "$dir" && sha256sum --check --ignore-missing gh_*_checksums.txt)
+          tar -xzf "$dir"/gh_*_linux_amd64.tar.gz -C "$dir" --strip-components=1
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/gh" --version
+
+      # The secret goes to this step alone. Only problems are printed, never
+      # the stream itself, so the public log carries no transcript.
+      - name: check the shapes polako parses
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # An empty key would shadow a set token, so drop whichever is unset.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          skip=()
+          if [ -z "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::warning::no CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY secret, so only gh was checked — see CONTRIBUTING.md"
+            skip=(-canary-skip-claude)
+          fi
+          go test ./cmd/polako -run '^TestCanary$' -count=1 -v -canary "${skip[@]}"
