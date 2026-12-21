@@ -431,6 +431,7 @@ both rest on, so it wants its own design.
   second time gets past it, and only the skill's reading of the list can
   stop it then.
 - What a pass costs. The run records were not read.
-- Two writes were not tried here: creating a ref under `refs/polako/`
-  through `gh api`, and closing as a duplicate, which `gh` 2.89.0 offers.
-  If the ref is refused, ticket 6 falls back to the log issue above.
+- Both new writes were tried on this repo on 2026-12-21. Closing as a
+  duplicate works. A ref under `refs/polako/` can be created, moved and
+  deleted through `gh api`. GitHub moved it back with `force` false, so
+  ticket 6 checks that itself.
