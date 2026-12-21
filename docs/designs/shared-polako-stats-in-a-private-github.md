@@ -1,6 +1,6 @@
 # Shared stats: one run-data history across machines, in a private repo
 
-Scope: `cmd/polako` recorder and `stats`, a new `-stats-repo` flag, CLAUDE.md, `docs/run-data.md`, `docs/security.md`, `docs/teams.md`, `docs/reference.md` · Behavior change: with a private `<login>/polako-stats` repo in place, every shift uploads its records there and `stats` reports every machine's runs, not just this one's. With no such repo, nothing changes.
+Scope: `cmd/polako` recorder, `stats` and `setup`, a new `-stats-repo` flag, CLAUDE.md, `docs/run-data.md`, `docs/security.md`, `docs/teams.md`, `docs/reference.md` · Behavior change: with a private `<login>/polako-stats` repo in place, every shift uploads its records there and `stats` reports every machine's runs, not just this one's. With no such repo, nothing changes.
 
 Each machine keeps its own `~/.polako/metrics`, so `stats` sees one
 machine's slice. Someone who drains from a laptop and a desktop has two
@@ -20,7 +20,7 @@ the repo back.
 
 ## What exists today
 
-Measured on this worktree at `892f12c`, 2026-12-19. Read, not run.
+Measured on this worktree at `892f12c`, 2026-12-19; re-measured at `bf95b70`, 2026-12-21. Read, not run.
 
 - **Records are appended locally, one file per repo.** `recorder.go:append`
   writes one line per record to `<dir>/<owner>--<repo>.jsonl`, 0700/0600,
@@ -40,8 +40,8 @@ Measured on this worktree at `892f12c`, 2026-12-19. Read, not run.
   `attempt.go`, `issue.go` and `pr.go`.
 - **Every record carries a shift id.** `metrics.go:newShiftID`, 4 random
   bytes in hex — short enough to type, rare enough to name a file by.
-- **The login is already looked up.** `claims.go:claimsAccount` calls
-  `ghViewerLogin`; `unpark.go` runs `gh api user --jq .login`.
+- **The login is already looked up.** `claims.go:claimsAccount` and
+  `unpark.go` call `plumbing.go:ghViewerLogin`.
 - **No contents writes, no tar.** The only `repos/.../contents` call is
   `update.go`'s GET of one public file. A grep for `archive/tar` or
   `compress/gzip` under `cmd/polako` finds nothing. Both are stdlib.
@@ -59,6 +59,8 @@ Measured on this worktree at `892f12c`, 2026-12-19. Read, not run.
 
 At startup, `work`, `design`, `plan`, `health` and `stats` look up
 `<login>/polako-stats` in one GraphQL call. No repo means off, silently.
+polako never creates it: the operator does, once, and `setup` says whether
+it's there and prints the command.
 A repo that isn't private is refused with one warning that names the fix,
 and the run carries on with uploads off. `-stats-repo owner/name` points
 elsewhere (a team's org repo); `-stats-repo off` declines. With a repo, the
@@ -112,10 +114,32 @@ What each doc says after this lands:
 - **`docs/teams.md`**: the copy-by-hand recipe goes; one private org repo
   and `-stats-repo org/polako-stats` replace it.
 
+## Inputs to try
+
+- **No stats repo.** This is everyone's case until they create one. For a
+  repo GitHub can't find, the fake `gh` in `work_fakes_queries_test.go`
+  answers `NOT_FOUND` and exits 1. Expect the same here (not tried). Read
+  as a failed lookup, it would warn on every shift.
+- **A stats repo with no commit.** `gh repo create` without `--add-readme`
+  makes one. It probably has no tarball to download (not tried). Ticket 5
+  skips the backfill after a failed download, so the old history would
+  never be sent.
+- **A long history.** A run record is about 1 KB. 200 of them in base64 are
+  262 KB, and a command given that as one argument failed on Linux with
+  "argument list too long" (run on 2026-12-21).
+- **A folder of someone else's records.** `docs/teams.md` has people run
+  `stats -metrics <folder>` on a team's files. A backfill from there would
+  upload them all to the operator's own repo.
+- **`stats -window session`.** `statsrecords.go:sessionAnchor` calls
+  `loadRecords` once before the report does, so every source is read twice.
+- **`stats` while a shift runs.** Lines the shift hasn't uploaded yet go up
+  as a backfill, and later again in the shift's own file. The cross-file
+  dedupe counts them once.
+
 ## Drafted tickets
 
 Ordered by dependency. Sizes are the shape of the work, not money.
-1–3 are M1 (upload), 4–6 are M2 (read and backfill).
+1–3 are M1 (upload), 4–7 are M2 (read, backfill and report).
 
 ### 1. M1: Find the stats repo at startup
 
@@ -123,17 +147,19 @@ Ordered by dependency. Sizes are the shape of the work, not money.
 repo, and which. It has to cost one call and never stop a shift.
 
 **Shape.** New `statsrepo.go`: `resolveStatsRepo(ctx, cfg, spec)` returns
-`owner/name` or empty. Default spec does one `gh api graphql` asking
+`owner/name`, or empty and why (off, missing, not private, lookup failed),
+which ticket 7 prints. Default spec does one `gh api graphql` asking
 `viewer { login repository(name: "polako-stats") { nameWithOwner
 visibility } }`; `owner/name` asks for that repo's visibility; `off`
-returns empty with no call. Missing repo → empty, no output. Visibility
+returns empty with no call. Missing repo → empty, no output; `gh` exits 1
+for it, so tell its `NOT_FOUND` from a lookup that failed. Visibility
 other than `PRIVATE` → empty plus one warning naming the fix ("make it
 private, or pass -stats-repo off"). Lookup failure → empty plus one
 warning, 10s timeout. Register `-stats-repo` on `work`, `design`, `plan`,
 `health` and `stats` in `flags.go`, with a `POLAKO_STATS_REPO` env
 default. Document the flag in `docs/reference.md` and `docs/run-data.md`
-(the flag-docs test enforces it). Tests with the fake `gh`: missing,
-private, public, internal, `off`, named repo, timeout.
+(the flag-docs test enforces it). Tests with the fake `gh`: missing (exit 1
+and `NOT_FOUND`), private, public, internal, `off`, named repo, timeout.
 
 **Done when.** `go test ./cmd/polako -run StatsRepo` passes; the flag-docs
 test passes; `./scripts/check.sh` is green.
@@ -150,14 +176,16 @@ marshalled line in an in-memory buffer (the buffer is the source; nothing
 reads the local file back). New `statsupload.go`: `flush(ctx)` PUTs
 `repos/<stats>/contents/<owner>--<repo>/<YYYY-MM>/<shift>.jsonl` with the
 whole buffer, base64, and keeps the returned sha in memory for the next
-PUT. Serial, one call at a time. A 409 re-reads that file's sha and
-retries once. A 422 on first create means the path is taken (a shift-id
+PUT. The body goes in on stdin (`plumbing.go:ghStdin`, `--input -`), never
+as an argument. Serial, one call at a time. A 409 re-reads that file's sha
+and retries once. A 422 on first create means the path is taken (a shift-id
 collision): warn once and stop uploading for the shift. Every failure is
 10s at most and warns once; the shift carries on. Call `flush` after each
 issue's terminal record (`issue.go`) and at exit for every verb that
 records. The month is the shift's start month, so one shift is one file.
 `-dry-run` never flushes. Hermetic tests with the fake `gh`: create, update
-with sha, 409 retry, 422 stop, timeout, caps unaffected by the buffer.
+with sha, 409 retry, 422 stop, timeout, the body on stdin, caps unaffected
+by the buffer.
 
 **Done when.** A fake-`gh` test sees one PUT per issue end plus one at exit,
 each with the full file; a failing `gh` produces one warning and a shift
@@ -177,8 +205,9 @@ its argument (own private repo, records only, never the shift log, opt-in
 by creating it, caps still read the in-memory tally); "beyond these three"
 becomes "four"; note in "Write-only local artifacts" that records may also
 go to the stats repo. `docs/security.md`: a table row and a `### The stats
-repo` section. `docs/run-data.md`: the "never leaves your machine" and
-"write nothing at all" paragraphs. No code.
+repo` section, with the command that creates it: `gh repo create
+polako-stats --private --add-readme`. `docs/run-data.md`: the "never leaves
+your machine" and "write nothing at all" paragraphs. No code.
 
 **Done when.** The three docs say what's sent, where, the private-only
 rule and both off switches; `./scripts/check.sh` (README and docs tests)
@@ -193,17 +222,20 @@ Estimate: S
 **Problem.** Uploads are useless until `stats` reads them back.
 
 **Shape.** `statsrecords.go`: split `loadRecords` so it takes a list of
-named sources (path + reader), not one glob; the local glob becomes one
-producer. New `statsremote.go`: download `repos/<stats>/tarball` once
-through `gh api`, 30s timeout, read it with `compress/gzip` and
-`archive/tar`, and hand each `.jsonl` entry over as one more source. The
-existing cross-file dedupe then counts a line held both locally and in the
-repo once, and still keeps a within-file repeat. `stats`'s `read` line and
-`-json` `source` name the repo and how many files came from it. A failed
-download prints one line and reports local data only. Regenerate the docs
-blocks (`go test ./cmd/polako -run TestDocsGenerated -update`). Tests:
-a built-in-memory tarball overlapping a local file; a run recorded on both
-counts once; two identical runs in one shift's file count twice.
+named sources, not one glob; the local glob becomes one producer. A source
+can be read more than once, since `-window session` does. New
+`statsremote.go`: download `repos/<stats>/tarball` once through `gh api`,
+30s timeout, read it with `compress/gzip` and `archive/tar`, and hand each
+`.jsonl` entry over as one more source. The existing cross-file dedupe then
+counts a line held both locally and in the repo once, and still keeps a
+within-file repeat. `stats`'s `read` line and `-json` `source` name the repo
+and how many files came from it. A failed download prints one line and
+reports local data only. A stats repo with no commit isn't a failed
+download: it's a repo with no files. Regenerate the docs blocks (`go test
+./cmd/polako -run TestDocsGenerated -update`). Tests: a built-in-memory
+tarball overlapping a local file; a run recorded on both
+counts once; two identical runs in one shift's file count twice; `-window
+session`; a stats repo with no commit.
 
 **Done when.** The overlap test reports the local-only totals plus only the
 remote-only lines; a download failure still renders the local report;
@@ -225,9 +257,12 @@ the lines whose hash the repo's entries don't hold. If any, PUT them as
 Same content gives the same name, so a rerun that finds nothing missing
 writes nothing, and one that races itself hits a 422 it can ignore. Print
 `sent N records to <stats repo>` once. `-stats-repo off` skips it; so does
-a download that failed, since "missing" can't be known. Tests with the
-fake `gh`: first run sends all, second sends none, a partly uploaded
-history sends only the rest.
+a download that failed, since "missing" can't be known. So does a typed
+`-metrics` (`flags.go:flagWasSet`), since that folder may hold other
+people's records; `POLAKO_METRICS` still backfills. Bodies go in on stdin,
+as in ticket 2. Tests with the fake `gh`: first run sends all, second sends
+none, a partly uploaded history sends only the rest, a stats repo with no
+commit gets everything, a typed `-metrics` sends none.
 
 **Done when.** The rerun test shows zero PUTs; the count line matches the
 lines sent; `./scripts/check.sh` is green.
@@ -255,7 +290,31 @@ Depends on 5.
 
 Estimate: S
 
+### 7. M2: Report the stats repo in `setup`
+
+**Problem.** With no stats repo, every verb stays silent. So nothing tells
+an operator that the feature exists, or that a repo they made isn't seen.
+
+**Shape.** `setup_advice.go`: one row under Optional, from ticket 1's
+`resolveStatsRepo`. Found and private: ok, with the repo's name. Missing:
+advice only, with `gh repo create <owner>/<name> --private --add-readme` for
+the repo it looked up. Not private: the same fix ticket 1's warning names.
+Lookup failed: unknown. `setup` takes `-stats-repo` too, so the row names
+the repo the other verbs use, and `off` reads as off. `-apply` never creates
+the repo. Document it in `docs/setup.md` and regenerate the docs blocks.
+
+**Done when.** Fake-`gh` tests cover the five rows; with `-stats-repo
+org/polako-stats` missing, the command names `org/polako-stats`; no test
+sees a `repo create` call; `./scripts/check.sh` is green.
+
+Depends on 1.
+
+Estimate: S
+
 ## Considered and not proposed
+
+**Creating the stats repo from `setup -apply`.** Creating it is the opt-in,
+and one command the operator types says so better than a `[Y/n]`.
 
 **An orphan branch on the work repo, like `polako-evidence`.** Anyone who
 can read the work repo would see every cost, and on a public repo that's
