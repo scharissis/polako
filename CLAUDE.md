@@ -503,6 +503,13 @@ every case had passed: the nine the CLI runs, under the CLI, and
 `visual-change` by hand. Not all in one run yet, and some graders were
 reworded after their green runs, so one clean pass is still owed.
 
+Beside it, `canary.yml` (issue #1013) takes the same secret, says so without
+one and checks `gh` alone. Daily, it installs the latest `claude` and `gh`,
+runs one haiku `claude -p` and the `gh` calls polako makes, and checks the
+shapes polako parses: `TestCanary`, skipped without `-canary`, the same
+opt-in shape as `TestRefreshSnapshot`. It prints only problems, never the
+stream. CONTRIBUTING.md's "The daily canary" has the rest.
+
 **The suite is the verification.** A PR that changes a skill's `SKILL.md`
 runs the eval cases its change touches and quotes the per-case verdicts and
 the spend in its body — "say what was verified" in stricter form. An
