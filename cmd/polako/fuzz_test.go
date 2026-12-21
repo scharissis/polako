@@ -96,12 +96,16 @@ func FuzzParsePlanFooter(f *testing.F) {
 	for _, b := range fuzzBodies {
 		f.Add(b, "docs/VISION.md", "1a2b3c4", "edit freely; remove the `proposed` label to queue it.")
 	}
+	f.Add("", "a.md", "—", "edit freely")
 	f.Fuzz(func(t *testing.T, body, doc, sha, tail string) {
 		if got, ok := parsePlanFooter(body); ok && (!noSpace(got.doc) || strings.ContainsFunc(got.sha, unicode.IsSpace)) {
 			t.Fatalf("parsePlanFooter(%q) = %+v: doc and sha are single fields", body, got)
 		}
 		if !noSpace(doc) || !noSpace(sha) || !strings.HasSuffix(doc, ".md") && !isHexSHA(sha) {
 			return
+		}
+		if sha == "—" {
+			return // renders as `@ — — tail`, and the parser rightly cuts at the first ` — `
 		}
 		if strings.Contains(tail, "\n") {
 			return // a tail with a later footer line in it is a different body
