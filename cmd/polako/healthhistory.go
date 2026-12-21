@@ -80,10 +80,8 @@ func readHealthHistory(dir string) healthHistory {
 }
 
 // historyPathIsPlain says a path can sit on its heading line as it is. A
-// file name is merged-PR content, and git keeps control characters in it, so
-// one with a line break or a backtick could forge structure in the file the
-// run reads. Dropping it loses one hotspot; escaping it would hand on text
-// nobody needs.
+// file name is merged-PR content, and one with a line break or a backtick
+// could forge structure in the file the run reads.
 func historyPathIsPlain(p string) bool {
 	for _, r := range p {
 		if unicode.IsControl(r) || r == '`' || r == '\u2028' || r == '\u2029' {
@@ -175,9 +173,8 @@ func latest[T any](xs []T) []T {
 	return out
 }
 
-// writeHealthHistory writes the file under dir for the run and returns the
-// path the prompt names, or "" with the history left out when it can't be
-// written — the run goes on without the lens rather than not at all.
+// writeHealthHistory writes the file for the run and returns the path the
+// prompt names, or "" when it can't: the run goes on without the lens.
 func writeHealthHistory(cfg config, h healthHistory) (prompt string, cleanup func()) {
 	if !h.ok() {
 		return "", func() {}
