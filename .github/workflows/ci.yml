@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      fuzz:
+        description: Also run the fuzz job
+        type: boolean
+        default: false
   schedule:
     # Daily, so an overdue release turns main red within a day even with no
     # push or PR to trigger a run (issue #387) — someone sees it instead of
@@ -124,13 +129,16 @@ jobs:
 
   # The fuzz targets in cmd/polako/fuzz_test.go, past their seeds. Nightly
   # and by hand only: a few minutes a target is too slow for every PR, and
-  # `go test` already runs the seeds there. Go fuzzes one target per run, so
+  # `go test` already runs the seeds there. By hand means the `fuzz` input,
+  # not any dispatch: release.yml and start-release.yml dispatch this file
+  # onto release PRs, and a fuzz find there isn't the release's to fix.
+  # Go fuzzes one target per run, so
   # each gets its own job. A crash fails the job and uploads the input; the
   # fix PR commits it under cmd/polako/testdata/fuzz/, where `go test` then
   # runs it as a seed.
   fuzz:
     name: fuzz (${{ matrix.target }})
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || inputs.fuzz
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -45,7 +45,8 @@ the shipped skill and the documented flags all have to agree with the code.
 The parsers that read text back — polako's own footers and markers, the CLI's
 limit wording and stream events — have fuzz targets in
 `cmd/polako/fuzz_test.go`. `go test` runs their seeds. CI's `fuzz` job runs
-each target for three minutes, nightly or when started by hand. To fuzz one
+each target for three minutes, nightly or when CI is started by hand with its
+`fuzz` box ticked (`gh workflow run ci.yml -f fuzz=true`). To fuzz one
 locally:
 
 ```bash
