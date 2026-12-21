@@ -459,6 +459,24 @@ func fakeClaude(mode string) int {
 		// verbatim and no event type exists to hold it.
 		fmt.Fprintf(os.Stderr, "canary=%s\n", os.Getenv(envCanaryVar))
 		return fakeClaude("stream")
+	case "healthhistory":
+		// Reports the history file a `polako health` run was handed (the
+		// prompt's fourth argument, under the checkout claude runs in), line
+		// by line on stderr, which the narration carries verbatim.
+		prompt := strings.Fields(os.Args[slices.Index(os.Args, "-p")+1])
+		if len(prompt) < 5 {
+			fmt.Fprintln(os.Stderr, "handed: no history")
+		} else {
+			body, err := os.ReadFile(prompt[4])
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+				return 1
+			}
+			for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
+				fmt.Fprintf(os.Stderr, "handed: %s\n", line)
+			}
+		}
+		return fakeClaude("planempty")
 	case "gitorigin":
 		// Reports where this run's own git would push origin, the way the
 		// skill's `git push` will resolve it from the worktree it stands in.

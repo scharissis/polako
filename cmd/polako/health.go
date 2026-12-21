@@ -110,11 +110,15 @@ func runHealth(ctx context.Context, args []string, out io.Writer) error {
 // "against <dir>" announce, and a healthFacts record. Mirrors planRun minus
 // the milestone half.
 func healthRun(ctx context.Context, cfg config, opt healthOptions, _ io.Writer) error {
+	hist := readHealthHistory(cfg.dir)
+	cfg.logf("%s", hist.line())
+	history, cleanup := writeHealthHistory(cfg, hist)
+	defer cleanup()
 	return intakeRun(ctx, cfg, opt, intakeRunSpec{
 		verb:           "health",
 		milestone:      "",
 		announceTarget: "against " + cfg.dir,
-		prompt:         healthPrompt(cfg, opt),
+		prompt:         healthPrompt(cfg, opt, history),
 		record: func(cfg config, rep runReport, pf proposalFacts, _ string) {
 			cfg.rec.recordHealth(cfg, rep, healthFacts{proposalFacts: pf})
 		},
@@ -150,20 +154,29 @@ func healthDryRun(cfg config, opt healthOptions, hierarchical bool, out io.Write
 	} else {
 		cfg.logf("Issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
 	}
-	cfg.logf("Dry run — no proposed label, no run data; the invocation follows on stdout")
+	// The history is read, since it changes the invocation, but its file
+	// isn't written: a dry run leaves the checkout as it found it.
+	hist := readHealthHistory(cfg.dir)
+	cfg.logf("%s", hist.line())
+	history := ""
+	if hist.ok() {
+		history = healthHistoryPath
+	}
+	cfg.logf("Dry run — no proposed label, no run data, no history file; the invocation follows on stdout")
 
-	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt)))
+	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt, history)))
 	return err
 }
 
 // healthArgs is the headless health invocation, built through buildArgs so a
 // dry run prints the exact argv healthRun's real dispatch makes.
-func healthArgs(cfg config, opt healthOptions) []string {
-	return buildArgs(cfg, healthPrompt(cfg, opt), "")
+func healthArgs(cfg config, opt healthOptions, history string) []string {
+	return buildArgs(cfg, healthPrompt(cfg, opt, history), "")
 }
 
 // healthPrompt is the -p string the skill is invoked with: the slash command
-// and review-health's three declared arguments, repo, focus and cap. The repo
+// and review-health's declared arguments, repo, focus, cap and, when git
+// could tell, the history file (healthhistory.go) fourth. The repo
 // argument is always left empty — execClaude already runs the process with
 // cwd set to cfg.dir (see dispatchClaude), and review-health's own SKILL.md
 // says an empty $repo means "the repository the session is already in", so
@@ -171,6 +184,10 @@ func healthArgs(cfg config, opt healthOptions) []string {
 // explicit "" placeholder holds that argument's position open, so $focus and
 // $cap still bind to the second and third. The cap is there for the same
 // reason planPrompt passes it.
-func healthPrompt(cfg config, opt healthOptions) string {
-	return "/" + cfg.skill + ` ""` + intakeTailArgs(opt)
+func healthPrompt(cfg config, opt healthOptions, history string) string {
+	p := "/" + cfg.skill + ` ""` + intakeTailArgs(opt)
+	if history != "" {
+		p += " " + planSlashArg(history)
+	}
+	return p
 }
