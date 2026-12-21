@@ -229,7 +229,8 @@ func (f lookFacts) statusReasons() []string {
 	return out
 }
 
-// markLookClosely gives each detailed PR in status its look-closely reasons.
+// markLookClosely gives each PR status would ask you to merge its
+// look-closely reasons.
 // Best-effort like the rest of status's side reads: a PR whose files won't
 // read gets none, and history that won't read drops the hotspots only. The
 // one error is a cancelled context.
@@ -237,7 +238,9 @@ func markLookClosely(ctx context.Context, cfg config, prs []statusPR) error {
 	var rates quality.Rates
 	read, ratesOK := false, false
 	for i := range prs {
-		if !prs[i].detailed {
+		// Only a PR needsYouParts would ask you to merge shows reasons, so
+		// only those cost a read.
+		if v := prs[i].view; !prs[i].detailed || v.remediable() || v.checks == checksPending || v.checks == checksHuman {
 			continue
 		}
 		files, err := prFilePaths(ctx, cfg, prs[i].number)

@@ -202,14 +202,20 @@ func TestStatusNeedsYouShowsLookClosely(t *testing.T) {
 		"issue-1": {Number: 42, Files: []string{"a.go", "skills/s/SKILL.md"},
 			Body: "Introduced in #6, itself a fix.\n"},
 		"issue-2": {Number: 43, Files: []string{"b.go"}},
+		"issue-3": {Number: 44, Files: []string{"a.go"}},
 	}})
 	cfg.dir = lookRepo(t)
 	prs := []statusPR{
 		{number: 42, issue: 1, detailed: true, view: prView{checks: checksPassing}},
 		{number: 43, issue: 2, detailed: true, view: prView{checks: checksPassing}},
+		// Still running checks, so not yours to merge yet: no reasons read.
+		{number: 44, issue: 3, detailed: true, view: prView{checks: checksPending}},
 	}
 	if err := markLookClosely(context.Background(), cfg, prs); err != nil {
 		t.Fatal(err)
+	}
+	if prs[2].look != nil {
+		t.Errorf("a pending PR got reasons %q", prs[2].look)
 	}
 	got := needsYou(statusSnapshot{prs: prs})
 	want := "Needs you\n" +
