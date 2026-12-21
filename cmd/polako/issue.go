@@ -484,6 +484,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 		return a.classifyNoPR(runErr, wasBlocked)
 	}
 	a.record(pr.Number, outcomeOpenedPR)
+	noteLookClosely(ctx, cfg, r.issue, pr.Number, r.st)
 	writeRanOn(ctx, cfg, r.issue, pr.Number, r.st)
 	r.ledger.clearRetries()
 	return pr, nil

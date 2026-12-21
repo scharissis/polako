@@ -280,8 +280,10 @@ func ranOnHint(err error) string {
 	return ""
 }
 
-// writeRanOn puts the issue's lines on its PR, and under -post-summary what
-// this shift's runs on the issue cost (prcost.go): both blocks in one edit.
+// writeRanOn puts the issue's lines on its PR, under -post-summary what
+// this shift's runs on the issue cost (prcost.go), and the look-closely line
+// once noteLookClosely has read its facts (lookclosely.go): every block in
+// one edit.
 // issue is 0 for a Dependabot PR, whose runs share one tally (states' key
 // 0), so no cost block can be told apart there and none is written.
 // Best-effort: a write that fails for good is one warning, never a park or
@@ -300,7 +302,8 @@ func ranOnHint(err error) string {
 // warning.
 func writeRanOn(ctx context.Context, cfg config, issue, prNumber int, st *issueState) {
 	cost := cfg.postSummary && issue > 0 && st.tally.runs > 0
-	if cfg.dryRun || prNumber == 0 || (len(st.ranOn) == 0 && !cost) {
+	look := st.look != nil && issue > 0
+	if cfg.dryRun || prNumber == 0 || (len(st.ranOn) == 0 && !cost && !look) {
 		return
 	}
 	// Nothing new since this process last wrote: skip the read and the edit.
@@ -309,6 +312,9 @@ func writeRanOn(ctx context.Context, cfg config, issue, prNumber int, st *issueS
 	if cost {
 		sent += fmt.Sprint(st.tally)
 		what = "what ran on it and what it cost"
+	}
+	if look {
+		sent += st.look.key()
 	}
 	if sent == st.ranOnSent {
 		return
@@ -319,6 +325,9 @@ func writeRanOn(ctx context.Context, cfg config, issue, prNumber int, st *issueS
 		}
 		if cost {
 			body = spliceCost(body, cfg.shiftID, st.tally)
+		}
+		if look {
+			body = spliceLook(body, *st.look)
 		}
 		return body
 	}

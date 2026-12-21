@@ -541,6 +541,9 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 		parts = append(parts, issuesAsk("reply on ", reply, ""))
 	}
 	var mergeable, stuck, byHand []string
+	// A PR with look-closely reasons gets its own ask, so its reasons sit
+	// beside it rather than in a line about several PRs.
+	var looked []needsYouAsk
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
@@ -553,6 +556,9 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			// (snap.unattended, below).
 		case p.view.checks == checksHuman:
 			stuck = append(stuck, "#"+strconv.Itoa(p.number))
+		case p.view.checks != checksPending && len(p.look) > 0:
+			looked = append(looked, needsYouAsk{say: fmt.Sprintf("review and merge PR #%d — look closely: %s",
+				p.number, strings.Join(p.look, "; "))})
 		case p.view.checks != checksPending:
 			mergeable = append(mergeable, "#"+strconv.Itoa(p.number))
 		}
@@ -560,6 +566,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	if len(mergeable) > 0 {
 		parts = append(parts, needsYouAsk{say: "review and merge PR " + strings.Join(mergeable, ", ")})
 	}
+	parts = append(parts, looked...)
 	if len(stuck) > 0 {
 		parts = append(parts, needsYouAsk{say: "approve the checks waiting on you on PR " + strings.Join(stuck, ", ")})
 	}
