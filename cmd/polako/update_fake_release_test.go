@@ -1,9 +1,9 @@
 package main
 
-// The fake `gh release download` half of ticket 4's test seam — split out of
-// work_test.go (already well past this file's own accretion ceiling) rather
-// than grown further, since this block is self-contained: nothing else in
-// the fake-gh plumbing reads or writes fakeRelease.
+// The fake `gh release download` half of ticket 4's test seam — kept apart
+// from the fake-gh plumbing in work_fakes_test.go rather than grown into it,
+// since this block is self-contained: nothing else in the fake-gh plumbing
+// reads or writes fakeRelease.
 
 import (
 	"crypto/sha256"

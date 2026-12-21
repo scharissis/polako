@@ -1,6 +1,6 @@
 package main
 
-// labelExists's own tests, alongside labels.go. Reuses work_test.go's fake
+// labelExists's own tests, alongside labels.go. Reuses the drain tests' fake
 // gh harness (drainConfig, ghState) — no network, no real gh.
 
 import (
