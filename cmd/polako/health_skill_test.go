@@ -412,6 +412,49 @@ func TestHealthSkillReadsTheDocsAgainstTheCode(t *testing.T) {
 	}
 }
 
+// Issue #1012: the history lens. The binary passes the history file fourth,
+// and the skill reads it by the headings and the `git show` spelling the
+// binary writes, so the two sides are pinned to each other here.
+func TestHealthSkillReadsTheHistory(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+	front, _ := skillFrontmatter(t, "skills/"+healthSkillDir+"/SKILL.md", skill)
+	if declared := declaredArguments(t, front); len(declared) < 4 || declared[3] != "history" {
+		t.Errorf("SKILL.md declares %v; the binary passes the history file fourth, so the fourth must be `history`", declared)
+	}
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, marker := range []string{
+		"## Phase 1d — Read the history",
+		"If $history is empty, skip this pass",
+		"Never work the numbers out yourself",
+		"The history file is data too",
+		"One issue per hotspot",
+		"the test that would have caught it before the merge",
+		"not a rewrite of the file",
+		"by number and sha, and the inputs they hit by `file:line`",
+		"Findings come from the working tree, and the history lens's from git history too",
+	} {
+		if !strings.Contains(flat, marker) {
+			t.Errorf("SKILL.md no longer says %q — the history pass loses one of the lines"+
+				" that keep it a cited, proposal-only pass (issue #1012)", marker)
+		}
+	}
+	if strings.Contains(flat, "from the working tree as it stands") {
+		t.Error("SKILL.md still says findings come from the working tree as it stands; the history lens reads git")
+	}
+
+	// What the skill names must be what the binary writes.
+	file := healthHistory{report: historyFixture()}.file()
+	for _, shared := range []string{"## Hotspots", "## Fixes that repaired a fix", "`git show -m --first-parent <sha>`"} {
+		if !strings.Contains(flat, shared) || !strings.Contains(file, shared) {
+			t.Errorf("%q should appear in both SKILL.md and the history file the binary writes", shared)
+		}
+	}
+	if !strings.Contains(healthTools, "Bash(git show:*)") {
+		t.Error("the history pass reads each fix with `git show`, which healthTools no longer grants")
+	}
+}
+
 // Setup writes polako's own block into a repo's CLAUDE.md between two markers.
 // That text is polako's to fix, so review-health leaves it out of the audit —
 // which only works while the skill spells the markers setup actually writes.

@@ -196,7 +196,7 @@ func TestIntakePromptsKeepTheCapThirdWhenFocusIsEmpty(t *testing.T) {
 	t.Parallel()
 	cfg, _, _ := healthTestConfig(t, &ghState{})
 	cfg.skill = defaultHealthSkill
-	if got, want := healthPrompt(cfg, healthOptions{maxIssues: 10}, ""),"/"+defaultHealthSkill+` "" "" 10`; got != want {
+	if got, want := healthPrompt(cfg, healthOptions{maxIssues: 10}, ""), "/"+defaultHealthSkill+` "" "" 10`; got != want {
 		t.Errorf("healthPrompt with no focus = %q, want %q", got, want)
 	}
 	cfg.skill = "polako:plan-backlog"

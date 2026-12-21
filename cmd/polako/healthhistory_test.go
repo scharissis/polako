@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/scharissis/polako/internal/quality"
 )
 
 // historyRepo is a scratch checkout whose merges look like GitHub's: titled
@@ -65,6 +67,36 @@ func historyRepo(t *testing.T, titles [3]string) string {
 }
 
 var conventionalTitles = [3]string{"feat: one", "fix: two", "fix: three"}
+
+// historyFixture is a measured history with no repo behind it: one hotspot
+// and one fix of a fix.
+func historyFixture() quality.Report {
+	return quality.Report{
+		Ref: "abcdef0123456789",
+		All: quality.Row{PRs: 3, FixPRs: 2, Feature: 1, Old30: 1, Fixed30: 1, Traced: 2, FixFix: 1},
+		Hotspots: []quality.Hotspot{
+			{File: "app.go", PRs: 3, Fixes: 2, FixedBy: []int{2, 3}},
+		},
+		Repairs: []quality.Repair{
+			{PR: 2, Merge: "2222222aaaa", Origin: 1, OriginKind: "feat"},
+			{PR: 3, Merge: "3333333bbbb", Origin: 2, OriginKind: "fix"},
+		},
+	}
+}
+
+// A hotspot with more fixes than the file lists names the latest ones.
+func TestHealthHistoryFileCapsTheFixes(t *testing.T) {
+	t.Parallel()
+	r := historyFixture()
+	r.Hotspots[0].FixedBy = nil
+	for n := 1; n <= historyFixes+2; n++ {
+		r.Hotspots[0].FixedBy = append(r.Hotspots[0].FixedBy, n)
+	}
+	file := healthHistory{report: r}.file()
+	if !strings.Contains(file, "The latest 10:\n\n- #12 ") || strings.Contains(file, "- #2 2222222\n- #1") {
+		t.Errorf("want the latest %d fixes, newest first:\n%s", historyFixes, file)
+	}
+}
 
 func TestHealthHistoryNumbersAndFile(t *testing.T) {
 	t.Parallel()
