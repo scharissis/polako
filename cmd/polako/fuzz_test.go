@@ -9,10 +9,6 @@ package main
 // it stays a seed.
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,41 +16,22 @@ import (
 	"unicode"
 )
 
-// ci.yml's fuzz job lists its targets by name, and Go fuzzes one per run, so
-// a target missing from the list is never fuzzed past its seeds, with
-// nothing going red to say so.
-func TestNightlyFuzzJobListsEveryTarget(t *testing.T) {
+// ci.yml's fuzz job finds its targets with `go test -list '^Fuzz'`, so a new
+// target is fuzzed nightly with no list to update. The list has to keep
+// finding them, though: a matrix built from nothing would fuzz nothing.
+func TestNightlyFuzzJobFindsItsTargets(t *testing.T) {
 	t.Parallel()
-	var targets []string
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatalf("reading the package dir: %v", err)
-	}
-	fset := token.NewFileSet()
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, e.Name(), nil, 0)
-		if err != nil {
-			t.Fatalf("parsing %s: %v", e.Name(), err)
-		}
-		for _, decl := range f.Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Fuzz") {
-				targets = append(targets, fn.Name.Name)
-			}
+	ci := readRepoFile(t, ".github", "workflows", "ci.yml")
+	for _, want := range []string{
+		"go test ./cmd/polako -run '^$' -list '^Fuzz'",
+		"fromJSON(needs.fuzz-targets.outputs.targets)",
+	} {
+		if !strings.Contains(ci, want) {
+			t.Errorf("ci.yml's fuzz job no longer has %q; it should build its matrix from go test -list, not a hand-kept list", want)
 		}
 	}
-	var listed []string
-	for line := range strings.SplitSeq(readRepoFile(t, ".github", "workflows", "ci.yml"), "\n") {
-		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "- Fuzz"); ok {
-			listed = append(listed, "Fuzz"+name)
-		}
-	}
-	slices.Sort(targets)
-	slices.Sort(listed)
-	if len(targets) == 0 || !slices.Equal(targets, listed) {
-		t.Errorf("ci.yml's fuzz matrix lists %v, but the package has %v — keep the two the same", listed, targets)
+	if strings.Contains(ci, "- Fuzz") {
+		t.Errorf("ci.yml lists a fuzz target by name; drop it, since the matrix comes from go test -list")
 	}
 }
 
