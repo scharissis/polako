@@ -42,6 +42,21 @@ which covers the streaming, session-capture, crash and stall-watchdog paths for
 real. A second group of tests keeps the repository honest — the plugin manifest,
 the shipped skill and the documented flags all have to agree with the code.
 
+The parsers that read text back — polako's own footers and markers, the CLI's
+limit wording and stream events — have fuzz targets in
+`cmd/polako/fuzz_test.go`. `go test` runs their seeds. CI's `fuzz` job runs
+each target for three minutes, nightly or when CI is started by hand with its
+`fuzz` box ticked (`gh workflow run ci.yml -f fuzz=true`). It finds the
+targets with `go test -list '^Fuzz'`, so a new one needs no CI change. To fuzz
+one locally:
+
+```bash
+go test ./cmd/polako -run '^$' -fuzz '^FuzzParsePlanFooter$' -fuzztime 1m
+```
+
+A crash leaves its input under `cmd/polako/testdata/fuzz/` (the CI job uploads
+it). Commit that file with the fix, so `go test` keeps it as a seed.
+
 ## Replays on this repo's data
 
 Fixtures are written by the same run that writes the code, so they test the

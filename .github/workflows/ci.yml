@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      fuzz:
+        description: Also run the fuzz job
+        type: boolean
+        default: false
   schedule:
     # Daily, so an overdue release turns main red within a day even with no
     # push or PR to trigger a run (issue #387) — someone sees it instead of
@@ -121,6 +126,73 @@ jobs:
 
       - name: go build
         run: go build ./...
+
+  # The fuzz targets in cmd/polako/fuzz_test.go, past their seeds. Nightly
+  # and by hand only: a few minutes a target is too slow for every PR, and
+  # `go test` already runs the seeds there. By hand means the `fuzz` input,
+  # not any dispatch: release.yml and start-release.yml dispatch this file
+  # onto release PRs, and a fuzz find there isn't the release's to fix.
+  # Go fuzzes one target per run, so
+  # each gets its own job. A crash fails the job and uploads the input; the
+  # fix PR commits it under cmd/polako/testdata/fuzz/, where `go test` then
+  # runs it as a seed.
+  #
+  # The matrix comes from `go test -list`, not a list kept here: a target
+  # left off a hand-kept list is never fuzzed past its seeds, and nothing
+  # goes red to say so.
+  fuzz-targets:
+    if: github.event_name == 'schedule' || inputs.fuzz
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.list.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # An empty list fails here, by name, rather than as a matrix error.
+      - name: list the fuzz targets
+        id: list
+        run: |
+          list=$(go test ./cmd/polako -run '^$' -list '^Fuzz')
+          targets=$(printf '%s\n' "$list" | grep '^Fuzz' | jq -Rnc '[inputs]')
+          if [ "$targets" = "[]" ]; then
+            echo "no fuzz targets found in cmd/polako; check go test -list '^Fuzz' there"
+            exit 1
+          fi
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    needs: fuzz-targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.fuzz-targets.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go test ./cmd/polako -run '^$' -fuzz "^${TARGET}\$" -fuzztime 3m
+
+      - name: upload the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: cmd/polako/testdata/fuzz/
+          if-no-files-found: ignore
 
   cross-compile:
     name: cross-compile
