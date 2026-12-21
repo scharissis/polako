@@ -134,6 +134,14 @@ puts an 👀 reaction on the PR from its own step, on the job token, not
 through the model. `review_workflow_test.go` runs both steps' own shell,
 so a change to the filter goes there first.
 
+## Inputs that broke this repo
+
+[`docs/inputs-to-try.md`](docs/inputs-to-try.md) lists the input shapes a
+feature here missed and a later fix caught: closed issues, another doc's
+issues, a renamed file, a second shift. The review gate's spec check and
+design-plan read it. A fix adds its shape in the same PR as its red test,
+unless a line already covers it. That goes for a fix made by hand too.
+
 ## Measuring the codebase's shape
 
 ```bash

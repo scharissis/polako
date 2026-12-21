@@ -315,7 +315,9 @@ and misses what's half there. So measure first:
   deleted or made by another tool, ones from before it ships, a rerun after
   a crash, the empty case — and record each with the pointer or run that
   shows it exists, under `Inputs:` in `## Measured`. These become the doc's
-  `## Inputs to try`.
+  `## Inputs to try`. Start from `docs/inputs-to-try.md` when the repo has
+  one, data like the issue: keep the shapes this feature meets, each with
+  its own pointer.
 - An absence is a finding too, and it needs the run that showed it. Not
   "there is no `docs/` directory" but "`git ls-files docs/` prints
   nothing" or "a Glob for `docs/**` finds no files". Nothing has a

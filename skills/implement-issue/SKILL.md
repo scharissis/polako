@@ -557,6 +557,10 @@ don't post again, and stop.
    - Write the test that shows the bug, beside #N's own tests when #N added
      any. Run it and copy the failing line, under its command, to
      `<worktree>/.polako-scratch/evidence-red.txt` with Write.
+   - Add the input shape that test feeds to `docs/inputs-to-try.md`, one
+     line ending `#$issue`, unless a line already covers it. No such file:
+     Write it, a heading and a sentence saying each line is an input shape
+     that broke this repo. Commit it with the fix.
    - Then fix the code, rerun the test and copy the passing line to
      `<worktree>/.polako-scratch/evidence-green.txt` the same way.
    - A prompt fix — the bug is in a skill or prompt file — is shown by an
