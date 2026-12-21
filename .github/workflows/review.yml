@@ -108,8 +108,10 @@ jobs:
           persist-credentials: false
 
       # github_token is the job's own, so no GitHub App install is needed and
-      # the token can't do more than the permissions above. gh api is there
-      # because --comment may post a review through it; that token bounds it.
+      # the token can't do more than the permissions above. The diff is model
+      # input, so the grant is comments and reads only: no `gh api`, which
+      # could approve, edit or close a PR with that token, and the gh verbs
+      # that change a PR are denied outright, whatever auto mode decides.
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         if: steps.decide.outputs.go == 'true'
         with:
@@ -118,4 +120,5 @@ jobs:
           github_token: ${{ github.token }}
           prompt: /code-review ${{ steps.decide.outputs.level }} --comment ${{ github.event.pull_request.number }}
           claude_args: >-
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*)"
+            --disallowedTools "Bash(gh pr review:*),Bash(gh pr merge:*),Bash(gh pr close:*),Bash(gh pr edit:*),Bash(gh pr ready:*)"

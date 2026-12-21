@@ -142,6 +142,14 @@ func TestReviewWorkflowGuards(t *testing.T) {
 			t.Errorf(".github/workflows/review.yml no longer has %q", want)
 		}
 	}
+	// The diff can steer the model, and gh api with this job's token can
+	// approve, edit or close a PR.
+	if strings.Contains(content, "Bash(gh api") {
+		t.Error("review.yml grants gh api; the review only needs to read the PR and comment on it")
+	}
+	if !strings.Contains(content, "--disallowedTools \"Bash(gh pr review:*),Bash(gh pr merge:*)") {
+		t.Error("review.yml no longer denies the gh verbs that approve or merge a PR")
+	}
 	// The head ref is chosen by whoever pushed the branch; spliced into the
 	// script it runs as shell. It goes in through env only.
 	if strings.Contains(content, "reviewable \"${{") || strings.Contains(content, "reviewable ${{") {
