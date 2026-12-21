@@ -116,6 +116,21 @@ none, rather than passing it in silence.
 `-canary-skip-claude` drops the claude run. `-canary-save <dir>` also writes
 each raw output there, to see what moved or refresh `testdata/canary/`.
 
+## Reviews on hand-made PRs
+
+A polako run's PR has been through the skill's review gate. A PR from any
+other session hasn't, and those needed about twice the fixes per line. So
+[`review.yml`](.github/workflows/review.yml) runs `/code-review` on every
+PR whose head branch isn't `issue-N`, `publish-X.Y.Z`, `release-X.Y.Z` or
+`dependabot/...`, and comments what it finds. The level follows the gate's
+bands: `low` under 30 changed lines, `medium` to 299, `high` from 300.
+
+It takes the secret `evals.yml` takes, and skips fork PRs, which get no
+secrets. It runs when a PR opens, reopens or leaves draft, not on every
+push; re-run the job from the Actions tab to review again after fixes. The
+decide step prints why it ran or skipped. `review_workflow_test.go` runs
+that step's own shell, so a change to the filter goes there first.
+
 ## Measuring the codebase's shape
 
 ```bash

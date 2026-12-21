@@ -510,6 +510,14 @@ shapes polako parses: `TestCanary`, skipped without `-canary`, the same
 opt-in shape as `TestRefreshSnapshot`. It prints only problems, never the
 stream. CONTRIBUTING.md's "The daily canary" has the rest.
 
+`review.yml` (issue #1014) backs up "Before you open a PR" below. On a PR
+whose head isn't `issue-N`, a release branch or Dependabot's, it runs
+`/code-review` through `anthropics/claude-code-action`, sized by the
+skill's own bands, and comments what it finds. The PR's diff goes to the
+model on the same secret, and the job log is public. Fork PRs get no
+secrets, so it skips them before a runner starts; without a secret it says
+so and passes. It runs once per PR, not per push, and never blocks a merge.
+
 **The suite is the verification.** A PR that changes a skill's `SKILL.md`
 runs the eval cases its change touches and quotes the per-case verdicts and
 the spend in its body — "say what was verified" in stricter form. An
@@ -556,7 +564,8 @@ counts point the same way. So before `gh pr create`:
 
 - A fix starts from a failing test. The PR quotes the red run and names the
   PR it repairs.
-- Run `/code-review` on the diff and fix what it finds.
+- Run `/code-review` on the diff and fix what it finds. `review.yml`
+  runs one on the PR too, but only once it's open.
 - Changed a verb listed above? Run it on this repo with those commands.
 - Changed a `SKILL.md`? Run its eval cases, as "Checking your work" says.
 
