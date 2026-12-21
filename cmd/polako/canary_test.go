@@ -62,6 +62,7 @@ func TestCanaryNamesTheStreamFieldThatMoved(t *testing.T) {
 		{`"type":"tool_result"`, `"type":"result_block"`, "user.message.content[type=tool_result].tool_use_id: never seen in the run, so its block or key moved"},
 		{`{"type":"user"`, `{"type":"human"`, "no user event: the stream's event types moved"},
 		{`"type":"result"`, `"type":"final"`, "no result event: the stream's event types moved"},
+		{`"status":"allowed"`, `"state":"allowed"`, "rate_limit_event.rate_limit_info.status: missing"},
 		{`"subtype":"init"`, `"subtype":"start"`, "no system/init event: the stream's event types moved"},
 	})
 }
@@ -227,7 +228,10 @@ func skipped() { gh("issue", "view", "--json", "milestone") }
 func TestCanaryStreamSpecMatchesStreamEvent(t *testing.T) {
 	t.Parallel()
 	tags := map[string]bool{}
-	canaryJSONTags(reflect.TypeFor[streamEvent](), map[reflect.Type]bool{}, tags)
+	// rate_limit_info is raw on streamEvent; parseRateLimitInfo decodes it.
+	for _, typ := range []reflect.Type{reflect.TypeFor[streamEvent](), reflect.TypeFor[rateLimitInfo]()} {
+		canaryJSONTags(typ, map[reflect.Type]bool{}, tags)
+	}
 	checked := map[string]bool{}
 	for _, wants := range streamShapes {
 		for _, w := range wants {

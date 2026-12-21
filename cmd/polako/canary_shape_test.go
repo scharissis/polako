@@ -154,6 +154,12 @@ var streamShapes = map[string][]shapeWant{
 		{"message.content[type=tool_use].input", "object"},
 		{"message.usage", "object"},
 	}, usageWants("message.usage.")...),
+	// Not in streamRequired, but an ordinary run streams one too. limited()
+	// reads it to tell a plan limit from a crash.
+	"rate_limit_event": {
+		{"rate_limit_info", "object"}, {"rate_limit_info.status", "string"},
+		{"rate_limit_info.resetsAt", "number"}, {"rate_limit_info.rateLimitType", "string"},
+	},
 	"user": {
 		{"message", "object"}, {"message.content", "array"},
 		{"message.content[type=tool_result].tool_use_id", "string"},
@@ -177,11 +183,10 @@ var streamShapes = map[string][]shapeWant{
 // By key name, not path: tool_use_id is checked on a tool_result block, so it
 // counts as checked on a permission_denied event too, which needs a refusal.
 var streamUnchecked = map[string]string{
-	"rate_limit_info": "only on a rate_limit_event, which the CLI sends near a limit",
-	"error":           "an assistant event's error class, only on a refused request; also control_response's",
-	"response":        "control_response only, which needs -remote",
-	"request_id":      "control_response only, which needs -remote",
-	"session_url":     "control_response only, which needs -remote",
+	"error":       "an assistant event's error class, only on a refused request; also control_response's",
+	"response":    "control_response only, which needs -remote",
+	"request_id":  "control_response only, which needs -remote",
+	"session_url": "control_response only, which needs -remote",
 }
 
 // streamRequired are the events the canary's run streams: the three every
