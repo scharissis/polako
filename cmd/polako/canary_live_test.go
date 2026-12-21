@@ -36,8 +36,12 @@ var (
 )
 
 // canaryPrompt asks for one tool call, so the stream carries a tool_use and
-// its tool_result as well as the events every run has.
-const canaryPrompt = "Use the Read tool on canary.txt in the current directory, then reply with its one word and nothing else."
+// its tool_result as well as the events every run has. The file's word is
+// one the name doesn't give away, so the reply proves the Read ran.
+const (
+	canaryPrompt = "Use the Read tool on canary.txt in the current directory, then reply with its one word and nothing else."
+	canaryWord   = "sparrow"
+)
 
 func TestCanary(t *testing.T) {
 	t.Parallel()
@@ -56,7 +60,7 @@ func canaryClaude(ctx context.Context, t *testing.T) {
 	}
 	// A temp dir, so the run loads no repo's CLAUDE.md and reads nothing real.
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "canary.txt"), []byte("canary\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "canary.txt"), []byte(canaryWord+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg := config{permissionMode: "acceptEdits", model: "haiku", tools: "Read"}
@@ -77,21 +81,23 @@ func canaryClaude(ctx context.Context, t *testing.T) {
 			rep.observe(ev)
 		}
 	}
-	for what, ok := range map[string]bool{
-		"an init event":          rep.started,
-		"a result event":         rep.hasResult,
-		"the model":              rep.model != "",
-		"the CLI version":        rep.claudeVer != "",
-		"a session id":           rep.sessionID != "",
-		"a cost":                 rep.costUSD > 0,
-		"output tokens":          rep.usage.Out > 0,
-		"a per-model breakdown":  len(rep.modelUsage) > 0,
-		"a turn count":           rep.turns > 0,
-		"an ok status":           rep.status() == "ok",
-		"no refusal of its Read": !rep.permissionRefused,
+	for want, ok := range map[string]bool{
+		"an init event":            rep.started,
+		"a result event":           rep.hasResult,
+		"the model":                rep.model != "",
+		"the CLI version":          rep.claudeVer != "",
+		"a session id":             rep.sessionID != "",
+		"a cost":                   rep.costUSD > 0,
+		"output tokens":            rep.usage.Out > 0,
+		"a per-model breakdown":    len(rep.modelUsage) > 0,
+		"a turn count":             rep.turns > 0,
+		"a tool call":              rep.toolUses > 0,
+		"the file's word, replied": strings.Contains(strings.ToLower(rep.lastResultText), canaryWord),
+		"status ok":                rep.status() == "ok",
+		"its Read let through":     !rep.permissionRefused,
 	} {
 		if !ok {
-			t.Errorf("polako's fold of the stream found no %s", what)
+			t.Errorf("polako's fold of the stream wanted %s and didn't get it", want)
 		}
 	}
 	t.Logf("claude %s ran %s: %s, %d turns, %d tool calls", rep.claudeVer, rep.model, usd(rep.costUSD), rep.turns, rep.toolUses)

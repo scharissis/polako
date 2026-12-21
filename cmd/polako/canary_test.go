@@ -58,6 +58,9 @@ func TestCanaryNamesTheStreamFieldThatMoved(t *testing.T) {
 		{`"id":"msg_1"`, `"message_id":"msg_1"`, "assistant.message.id: missing"},
 		{`"output_tokens":17`, `"output_tokens":null`, "assistant.message.usage.output_tokens: was number, now null"},
 		{`"tool_use_id":"toolu_1"`, `"toolUseId":"toolu_1"`, "user.message.content[0].tool_use_id: missing"},
+		{`"type":"tool_use"`, `"type":"tool_call"`, "assistant.message.content[type=tool_use].name: never seen in the run, so its block or key moved"},
+		{`"type":"tool_result"`, `"type":"result_block"`, "user.message.content[type=tool_result].tool_use_id: never seen in the run, so its block or key moved"},
+		{`{"type":"user"`, `{"type":"human"`, "no user event: the stream's event types moved"},
 		{`"type":"result"`, `"type":"final"`, "no result event: the stream's event types moved"},
 		{`"subtype":"init"`, `"subtype":"start"`, "no system/init event: the stream's event types moved"},
 	})

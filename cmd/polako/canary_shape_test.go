@@ -30,15 +30,30 @@ type shapeWant struct {
 }
 
 func checkShape(at string, v any, wants []shapeWant) []string {
-	var out []string
-	for _, w := range wants {
-		out = append(out, shapeAt(at, v, strings.Split(w.path, "."), w.kind)...)
-	}
-	return out
+	problems, _ := checkShapeReach(at, v, wants)
+	return problems
 }
 
-func shapeAt(at string, v any, segs []string, kind string) []string {
+// checkShapeReach is checkShape that also says which wants reached a value,
+// or already failed on the way. A `key[]` over an empty array, a filter
+// nothing matched, or a path below a null passes having checked nothing,
+// and a caller that needs the path seen reads that here.
+func checkShapeReach(at string, v any, wants []shapeWant) (problems []string, reached map[string]bool) {
+	reached = map[string]bool{}
+	for _, w := range wants {
+		hit := false
+		got := shapeAt(at, v, strings.Split(w.path, "."), w.kind, &hit)
+		if hit || len(got) > 0 {
+			reached[w.path] = true
+		}
+		problems = append(problems, got...)
+	}
+	return problems, reached
+}
+
+func shapeAt(at string, v any, segs []string, kind string, hit *bool) []string {
 	if len(segs) == 0 {
+		*hit = true
 		return kindProblem(at, v, kind)
 	}
 	if v == nil {
@@ -52,7 +67,7 @@ func shapeAt(at string, v any, segs []string, kind string) []string {
 	if seg == "*" {
 		var out []string
 		for _, k := range slices.Sorted(maps.Keys(obj)) {
-			out = append(out, shapeAt(at+"."+k, obj[k], segs[1:], kind)...)
+			out = append(out, shapeAt(at+"."+k, obj[k], segs[1:], kind, hit)...)
 		}
 		return out
 	}
@@ -66,7 +81,7 @@ func shapeAt(at string, v any, segs []string, kind string) []string {
 	}
 	at += "." + key
 	if !each {
-		return shapeAt(at, child, segs[1:], kind)
+		return shapeAt(at, child, segs[1:], kind, hit)
 	}
 	arr, ok := child.([]any)
 	if !ok {
@@ -80,7 +95,7 @@ func shapeAt(at string, v any, segs []string, kind string) []string {
 				continue
 			}
 		}
-		out = append(out, shapeAt(fmt.Sprintf("%s[%d]", at, i), el, segs[1:], kind)...)
+		out = append(out, shapeAt(fmt.Sprintf("%s[%d]", at, i), el, segs[1:], kind, hit)...)
 	}
 	return out
 }
@@ -169,15 +184,20 @@ var streamUnchecked = map[string]string{
 	"session_url":     "control_response only, which needs -remote",
 }
 
-// streamRequired are the events every run streams.
-var streamRequired = []string{"system/init", "assistant", "result"}
+// streamRequired are the events the canary's run streams: the three every
+// run has, and the user event carrying its Read's tool_result.
+var streamRequired = []string{"system/init", "assistant", "user", "result"}
 
 // checkStream checks every event of a stream-json transcript polako has a
-// shape for, and that each required event showed up at all.
+// shape for, that each required event showed up at all, and that each path
+// of an event that showed up was seen somewhere in the run. The last is what
+// catches a renamed block type: content[type=tool_use] would match nothing,
+// and a path that matches nothing passes.
 func checkStream(raw []byte) []string {
 	var out []string
 	seen := map[string]bool{}
 	said := map[string]bool{}
+	reached := map[string]bool{}
 	for i, line := range bytes.Split(raw, []byte("\n")) {
 		if line = bytes.TrimSpace(line); len(line) == 0 {
 			continue
@@ -197,16 +217,27 @@ func checkStream(raw []byte) []string {
 			continue
 		}
 		seen[key] = true
-		for _, p := range checkShape(key, ev, wants) {
+		problems, hit := checkShapeReach(key, ev, wants)
+		for _, p := range problems {
 			if !said[p] {
 				said[p] = true
 				out = append(out, p)
 			}
 		}
+		for path := range hit {
+			reached[key+"."+path] = true
+		}
 	}
 	for _, key := range streamRequired {
 		if !seen[key] {
 			out = append(out, fmt.Sprintf("no %s event: the stream's event types moved", key))
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(seen)) {
+		for _, w := range streamShapes[key] {
+			if p := key + "." + w.path; !reached[p] {
+				out = append(out, p+": never seen in the run, so its block or key moved")
+			}
 		}
 	}
 	return out
