@@ -139,6 +139,21 @@ func TestHealthHistoryNumbersAndFile(t *testing.T) {
 	}
 }
 
+// -dir may name a directory inside the checkout; hotspot paths are the
+// repo root's, so they're checked against that.
+func TestHealthHistoryFromASubdirectory(t *testing.T) {
+	t.Parallel()
+	dir := historyRepo(t, conventionalTitles)
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h := readHealthHistory(sub)
+	if !h.ok() || len(h.report.Hotspots) != 1 || h.report.Hotspots[0].File != "app.go" {
+		t.Errorf("from a subdirectory: skip %q, hotspots %+v; want app.go", h.skip, h.report.Hotspots)
+	}
+}
+
 // Each way git can't tell is one line naming why, and nothing handed on.
 func TestHealthHistorySkipReasons(t *testing.T) {
 	t.Parallel()

@@ -67,7 +67,7 @@ func readHealthHistory(dir string) healthHistory {
 		if len(kept) == historyHotspots {
 			break
 		}
-		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(h.File))); err == nil {
+		if _, err := os.Stat(filepath.Join(r.Root, filepath.FromSlash(h.File))); err == nil {
 			kept = append(kept, h)
 		}
 	}

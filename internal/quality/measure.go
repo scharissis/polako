@@ -32,6 +32,11 @@ func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
 	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
 		return Report{}, &ShallowError{Repo: repo}
 	}
+	// Diffs name paths from the top and blame resolves them from where it
+	// runs, so a repo given as a directory inside the checkout runs from the top.
+	if out, err := git(repo, "rev-parse", "--show-toplevel"); err == nil {
+		repo = strings.TrimSpace(out)
+	}
 	commits, line, err := readHistory(repo, ref)
 	if err != nil {
 		return Report{}, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
@@ -62,6 +67,6 @@ func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
 	}
 	tip := line[len(line)-1]
 	r := build(prs, origins, files, since, commits[tip].when, topN)
-	r.Ref = tip
+	r.Ref, r.Root = tip, repo
 	return r, nil
 }

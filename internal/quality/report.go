@@ -47,8 +47,10 @@ type Repair struct {
 	Days       int    `json:"days_after,omitempty"`
 }
 
-// Report is what Measure works out of a ref's history.
+// Report is what Measure works out of a ref's history. Every path in it is
+// relative to Root, the checkout's top level.
 type Report struct {
+	Root     string    `json:"-"`
 	Ref      string    `json:"ref"`
 	Since    string    `json:"since,omitempty"`
 	Months   []Row     `json:"months"`
