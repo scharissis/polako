@@ -107,6 +107,12 @@ hand from the Actions tab, or locally with both tools signed in:
 go test ./cmd/polako -run '^TestCanary$' -count=1 -v -canary
 ```
 
+Not covered yet: polako's `gh api` REST reads (issue comments, labels,
+milestones), the GraphQL in `retire.go` and `plandoclinks.go`, and
+`claude plugin list --json` and `claude auth status --json`. A run logs
+each `gh` path its data never reached, say a StatusContext on a repo with
+none, rather than passing it in silence.
+
 `-canary-skip-claude` drops the claude run. `-canary-save <dir>` also writes
 each raw output there, to see what moved or refresh `testdata/canary/`.
 
