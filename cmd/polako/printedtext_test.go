@@ -14,6 +14,7 @@ package main
 // run's prose, which is a grader's job.
 
 import (
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"regexp"
@@ -63,9 +64,13 @@ var notPrintedText = []textMatch{
 	{"scripts/release.sh", "CHANGELOG.md", "the repo's own changelog"},
 	{"scripts/release.ps1", "CHANGELOG.md", "the repo's own changelog"},
 	{".github/workflows/cut-release.yml", "CHANGELOG.md", "the repo's own changelog"},
-	{"scripts/smoke.ps1", "$line -match", "lines of the repo's own changelog"},
+	{"scripts/smoke.ps1", "$line -match", "lines of the repo's own changelog: the section's heading"},
+	{"scripts/smoke.ps1", "$line -match", "lines of the repo's own changelog: the next heading"},
 	{"scripts/smoke.sh", `grep -v '^[[:space:]]*$'`, "picks the line to quote back; decides nothing"},
-	{".github/workflows/release.yml", "grep -qx smoke", "`--jq` output, one check name per line"},
+	{"scripts/smoke.sh", "version skew", "picks the skew line to quote back; decides nothing"},
+	{"scripts/smoke.ps1", "version skew", "picks the skew line to quote back; decides nothing"},
+	{".github/workflows/release.yml", "grep -qx smoke", "`--jq` output, one check name per line: the rulesets"},
+	{".github/workflows/release.yml", "grep -qx smoke", "`--jq` output, one check name per line: classic protection"},
 	{".github/workflows/release.yml", `grep -c '^\* '`, "bullets of the changelog section the release carries"},
 	{".github/workflows/start-release.yml", `grep -Eq '^feat`, "commit subjects, git's --format=%s field"},
 	{".github/workflows/start-release.yml", `grep -Eq '^[0-9]+`, "validates the version input"},
@@ -92,19 +97,32 @@ func textMatchLines(text string) []string {
 	return hits
 }
 
-// textMatchProblems checks every file's matches against both lists. Every
-// problem names the file and the fix.
+// textMatchProblems checks every file's matches against the lists. Each
+// entry stands for one line: two lines sharing a substring take two entries,
+// so a new match can't ride on an old one's. Every problem names the file and
+// the fix.
 func textMatchProblems(files map[string]string, lists ...[]textMatch) []string {
+	type key struct{ file, has string }
+	want := map[key]int{}
+	var keys []key
+	for _, list := range lists {
+		for _, e := range list {
+			k := key{e.file, e.has}
+			if want[k] == 0 {
+				keys = append(keys, k)
+			}
+			want[k]++
+		}
+	}
 	var problems []string
-	used := map[textMatch]bool{}
+	got := map[key]int{}
 	for name, text := range files {
 		for _, line := range textMatchLines(text) {
 			covered := false
-			for _, list := range lists {
-				for _, e := range list {
-					if e.file == name && strings.Contains(line, e.has) {
-						covered, used[e] = true, true
-					}
+			for _, k := range keys {
+				if k.file == name && strings.Contains(line, k.has) {
+					covered = true
+					got[k]++
 				}
 			}
 			if !covered {
@@ -112,11 +130,12 @@ func textMatchProblems(files map[string]string, lists ...[]textMatch) []string {
 			}
 		}
 	}
-	for _, list := range lists {
-		for _, e := range list {
-			if !used[e] {
-				problems = append(problems, e.file+": no line matches "+e.has+" any more — take its entry out of printedtext_test.go")
-			}
+	for _, k := range keys {
+		switch n := got[k]; {
+		case n == 0:
+			problems = append(problems, fmt.Sprintf("%s: no line matches %s any more — take its entry out of printedtext_test.go", k.file, k.has))
+		case n != want[k]:
+			problems = append(problems, fmt.Sprintf("%s: %d lines match %s but %d entries name it — give each line its own entry, with why", k.file, n, k.has, want[k]))
 		}
 	}
 	return problems
@@ -207,5 +226,9 @@ func TestTextMatchProblemsCatchesEachShape(t *testing.T) {
 	}
 	if got := textMatchProblems(map[string]string{"x.sh": "true"}, allow); len(got) != 1 || !strings.Contains(got[0], "take its entry out") {
 		t.Errorf("a stale entry: got %q, want one problem naming it", got)
+	}
+	riding := "grep -qi \"no run data\" <<<\"$out\"\ngrep -qi \"no run data\" <<<\"$(polako status)\""
+	if got := textMatchProblems(map[string]string{"x.sh": riding}, allow); len(got) != 1 || !strings.Contains(got[0], "give each line its own entry") {
+		t.Errorf("a second line riding on one entry: got %q, want one problem naming it", got)
 	}
 }
