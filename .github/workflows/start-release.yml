@@ -106,6 +106,21 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_REPLACE: ${{ inputs.replace }}
         run: |
+          # keepVersion prints the open PR's version $1 unless the bump's $2
+          # is higher. A rebuild never lowers it: a person may have started
+          # that PR with a bigger bump or an explicit number. It moves only
+          # when auto now asks for more, a feat: merged since, say.
+          # release_body_test.go runs this copy.
+          keepVersion() {
+            local k1 k2 k3 n1 n2 n3
+            IFS=. read -r k1 k2 k3 <<<"$1"
+            IFS=. read -r n1 n2 n3 <<<"$2"
+            if (( n1 > k1 || (n1 == k1 && (n2 > k2 || (n2 == k2 && n3 > k3))) )); then
+              echo "$2"
+            else
+              echo "$1"
+            fi
+          }
           current=$(jq -r .version .claude-plugin/plugin.json)
           next=$INPUT_VERSION
           bump=$INPUT_BUMP
@@ -134,18 +149,6 @@ jobs:
               minor) next=$maj.$((min + 1)).0 ;;
               patch) next=$maj.$min.$((pat + 1)) ;;
             esac
-          fi
-          if ! printf '%s' "$next" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::\"$next\" is not an X.Y.Z version"
-            exit 1
-          fi
-          if [ "$next" = "$current" ]; then
-            echo "::error::the version is already $current — pick a bump, or a different explicit version"
-            exit 1
-          fi
-          if [ -n "$(git ls-remote origin "refs/tags/v$next")" ]; then
-            echo "::error::v$next is already tagged; a tag never moves, so releasing again needs a new number"
-            exit 1
           fi
           # Any open release PR, not only $next's: auto can move from a patch
           # to a minor as features land, and a second PR would sit beside the
@@ -179,6 +182,21 @@ jobs:
               echo "::error::$replace_head has commits this workflow didn't make, so it's left alone. Add what merged since to its notes by hand."
               exit 1
             fi
+            if [ -z "$INPUT_VERSION" ]; then
+              next=$(keepVersion "${replace_head#release-}" "$next")
+            fi
+          fi
+          if ! printf '%s' "$next" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::\"$next\" is not an X.Y.Z version"
+            exit 1
+          fi
+          if [ "$next" = "$current" ]; then
+            echo "::error::the version is already $current — pick a bump, or a different explicit version"
+            exit 1
+          fi
+          if [ -n "$(git ls-remote origin "refs/tags/v$next")" ]; then
+            echo "::error::v$next is already tagged; a tag never moves, so releasing again needs a new number"
+            exit 1
           fi
           rebuild=false
           if [ "$replace_head" = "release-$next" ]; then

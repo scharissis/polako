@@ -39,9 +39,10 @@ from a patch to a minor as features land.
   bump. Nothing ships until a person merges that PR.
 - **A release PR is open, holds only the workflow's own commit, and
   something merged since:** it rebuilds the PR, since those merges ship in
-  the release but its notes never name them. Same version, the branch's one
-  commit is redone in place. If the version moved, a new PR opens and the
-  old one is closed, naming it.
+  the release but its notes never name them. The branch's one commit is
+  redone in place, at the PR's own version. Only if `auto` now asks for a
+  higher one (a `feat:` merged since) does a new PR open, and the old one is
+  closed, naming it. A rebuild never lowers a version a person picked.
 - **A person pushed to the release PR:** it's left alone. The run's summary
   lists the merges its notes miss.
 - **The last release PR was closed unmerged:** that means "not yet". It
