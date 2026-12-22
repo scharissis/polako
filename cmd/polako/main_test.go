@@ -108,6 +108,11 @@ func TestMain(m *testing.M) {
 		recordFakeArgs()
 		os.Exit(fakeGo(os.Args[1:]))
 	}
+	// The deadcode fake go install wrote: a health run's children carry the
+	// claude fixture too, so argv decides.
+	if dir := os.Getenv(fakeDeadcodeEnv); dir != "" && len(os.Args) > 1 && os.Args[1] == "-json" {
+		os.Exit(fakeDeadcode(dir, os.Args[1:]))
+	}
 	// git's own credential helper call, when a shift signs git in with gh:
 	// `<gh> auth git-credential get`. Gated on a variable of its own rather
 	// than on argv alone, since `claude auth status` starts with auth too.
@@ -270,6 +275,9 @@ func fakeGo(args []string) int {
 		return 0
 	}
 	if len(args) >= 1 && args[0] == "install" {
+		if dir := os.Getenv(fakeDeadcodeEnv); dir != "" {
+			return fakeInstallDeadcode(dir, args)
+		}
 		return 0
 	}
 	fmt.Fprintf(os.Stderr, "fake go: unrecognized argv %v\n", args)
@@ -468,6 +476,22 @@ func fakeClaude(mode string) int {
 			fmt.Fprintln(os.Stderr, "handed: no history")
 		} else {
 			body, err := os.ReadFile(prompt[4])
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+				return 1
+			}
+			for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
+				fmt.Fprintf(os.Stderr, "handed: %s\n", line)
+			}
+		}
+		return fakeClaude("planempty")
+	case "healthdeadcode":
+		// The same for the dead-code file, the prompt's fifth argument.
+		prompt := strings.Fields(os.Args[slices.Index(os.Args, "-p")+1])
+		if len(prompt) < 6 {
+			fmt.Fprintln(os.Stderr, "handed: no dead code")
+		} else {
+			body, err := os.ReadFile(prompt[5])
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
 				return 1

@@ -5,11 +5,12 @@
 //
 // Run it from the repo root: `go run ./scripts/lint`. Each tool runs once per
 // GOOS the release builds, and an unused function counts only if every GOOS
-// that builds its file finds it unused, so a helper only a _windows.go file
-// calls passes on Linux.
+// that builds its file finds it unused (internal/deadcode), so a helper only
+// a _windows.go file calls passes on Linux.
 //
 // deadcode runs without tests as roots, on purpose: a function only a test
 // calls is code the product never runs, kept alive by a test that pins it.
+// Its pin is internal/deadcode's, which `polako health` runs too.
 package main
 
 import (
@@ -21,22 +22,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/scharissis/polako/internal/deadcode"
 )
 
-const (
-	staticcheckPkg = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
-	deadcodePkg    = "golang.org/x/tools/cmd/deadcode@v0.54.0"
-)
-
-type target struct{ goos, goarch string }
-
-func (t target) String() string { return t.goos + "/" + t.goarch }
-
-// releaseTargets is one target per GOOS release.yml builds. Each tool only
-// sees the files a target's build includes, so each GOOS gets its own run.
-// No file here is tagged by arch, so one arch per GOOS is enough.
-// TestReleaseTargets holds this list to release.yml.
-var releaseTargets = []target{{"linux", "amd64"}, {"darwin", "arm64"}, {"windows", "amd64"}}
+const staticcheckPkg = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 
 // allowlist is dead code kept on purpose: "path: Func" (deadcode's name,
 // "Type.Method" for a method) to the reason it stays. An entry that matches
@@ -88,8 +78,8 @@ func install(dir, pkg string) (string, error) {
 }
 
 // targetEnv is the environment for one release target's run.
-func targetEnv(t target) []string {
-	return append(hostEnv(), "GOOS="+t.goos, "GOARCH="+t.goarch)
+func targetEnv(t deadcode.Target) []string {
+	return append(hostEnv(), "GOOS="+t.GOOS, "GOARCH="+t.GOARCH)
 }
 
 // hostEnv is the environment without GOOS and GOARCH, so a tool builds and
@@ -107,15 +97,15 @@ func hostEnv() []string {
 
 // runStaticcheck runs staticcheck once per release GOOS and merges the runs
 // with its own -merge, which reports an unused object only if no run used it
-// — the same rule unreached applies to deadcode.
+// — the same rule deadcode.Unreached applies.
 func runStaticcheck(dir string) error {
 	bin, err := install(dir, staticcheckPkg)
 	if err != nil {
 		return err
 	}
 	var runs []string
-	for _, t := range releaseTargets {
-		path := filepath.Join(dir, "staticcheck-"+t.goos+".bin")
+	for _, t := range deadcode.Targets {
+		path := filepath.Join(dir, "staticcheck-"+t.GOOS+".bin")
 		f, err := os.Create(path)
 		if err != nil {
 			return err
@@ -142,9 +132,9 @@ func runStaticcheck(dir string) error {
 }
 
 // runDeadcode runs deadcode once per release GOOS and keeps what no run
-// reaches (unreached).
+// reaches (deadcode.Unreached).
 func runDeadcode(dir string, out io.Writer) error {
-	bin, err := install(dir, deadcodePkg)
+	bin, err := install(dir, deadcode.Pkg)
 	if err != nil {
 		return err
 	}
@@ -152,8 +142,8 @@ func runDeadcode(dir string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	reports := map[target][]finding{}
-	for _, t := range releaseTargets {
+	reports := map[deadcode.Target][]deadcode.Finding{}
+	for _, t := range deadcode.Targets {
 		cmd := exec.Command(bin, "-json", "./...")
 		cmd.Env = targetEnv(t)
 		var stdout bytes.Buffer
@@ -161,16 +151,16 @@ func runDeadcode(dir string, out io.Writer) error {
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("deadcode for %s failed (%v); its output is above", t, err)
 		}
-		fs, err := parseDeadcode(stdout.Bytes(), root)
+		fs, err := deadcode.Parse(stdout.Bytes(), root)
 		if err != nil {
 			return fmt.Errorf("deadcode for %s: %v", t, err)
 		}
 		reports[t] = fs
 	}
 
-	dead, stale := applyAllowlist(unreached(reports, builds), allowlist)
+	dead, stale := applyAllowlist(deadcode.Unreached(reports, deadcode.Builds(root)), allowlist)
 	for _, f := range dead {
-		fmt.Fprintf(out, "%s:%d:%d: unreachable func: %s\n", f.file, f.line, f.col, f.name)
+		fmt.Fprintf(out, "%s:%d:%d: unreachable func: %s\n", f.File, f.Line, f.Col, f.Name)
 	}
 	var problems []string
 	if n := len(dead); n > 0 {

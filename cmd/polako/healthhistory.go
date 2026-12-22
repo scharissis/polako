@@ -179,14 +179,21 @@ func writeHealthHistory(cfg config, h healthHistory) (prompt string, cleanup fun
 	if !h.ok() {
 		return "", func() {}
 	}
-	path := filepath.Join(cfg.dir, filepath.FromSlash(healthHistoryPath))
+	return writeHealthScratch(cfg, healthHistoryPath, h.file(), "history")
+}
+
+// writeHealthScratch writes body to rel under cfg.dir for the run, and
+// returns rel and its removal, or "" when it can't: the run goes on without
+// that lens.
+func writeHealthScratch(cfg config, rel, body, what string) (prompt string, cleanup func()) {
+	path := filepath.Join(cfg.dir, filepath.FromSlash(rel))
 	err := os.MkdirAll(filepath.Dir(path), 0o755)
 	if err == nil {
-		err = os.WriteFile(path, []byte(h.file()), 0o600)
+		err = os.WriteFile(path, []byte(body), 0o600)
 	}
 	if err != nil {
-		cfg.narrate(sevWarning, "Couldn't write the history file, so this run goes without it: %v", err)
+		cfg.narrate(sevWarning, "Couldn't write the %s file, so this run goes without it: %v", what, err)
 		return "", func() {}
 	}
-	return healthHistoryPath, func() { os.Remove(path) }
+	return rel, func() { os.Remove(path) }
 }

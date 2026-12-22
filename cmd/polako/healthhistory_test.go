@@ -235,7 +235,7 @@ func TestHealthDryRunNamesTheHistoryFile(t *testing.T) {
 	cfg, _, _ := healthTestConfig(t, &ghState{})
 	cfg.dir = historyRepo(t, conventionalTitles)
 	var out strings.Builder
-	if err := healthDryRun(cfg, healthOptions{maxIssues: 4, dryRun: true}, true, &out); err != nil {
+	if err := healthDryRun(context.Background(), cfg, healthOptions{maxIssues: 4, dryRun: true}, true, &out); err != nil {
 		t.Fatal(err)
 	}
 	if want := `'/polako:review-health "" "" 4 ` + healthHistoryPath + `'`; !strings.Contains(out.String(), want) {

@@ -20,7 +20,7 @@ import (
 var skillWordBudget = map[string]int{
 	"implement-issue": 12200, // +200 for the edge probe step (issue #1009)
 	"design-plan":     5100,
-	"review-health":   4600, // +200 for the history lens, Phase 1d (issue #1012)
+	"review-health":   4800, // +200 for the history lens, Phase 1d (issue #1012), +200 for the dead-code lens, Phase 1e (issue #1045)
 	"plan-backlog":    3300,
 	"spec-check":      800, // +50 for reading docs/inputs-to-try.md (issue #1030), +150 for the messages check (issue #1032)
 }
