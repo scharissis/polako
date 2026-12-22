@@ -13,6 +13,21 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.57.0]
+
+### What's Changed
+* fix: plan's "closest" note says it's only a similar title by @scharissis in https://github.com/scharissis/polako/pull/1088 (closes #1068)
+* fix: plan and health name the gate label an issue needs to be queued by @scharissis in https://github.com/scharissis/polako/pull/1091 (closes #1076)
+* test: run the macOS CI job on an Intel Mac for now by @scharissis in https://github.com/scharissis/polako/pull/1092 (closes #1079)
+* test: re-run a CI job that GitHub never started by @scharissis in https://github.com/scharissis/polako/pull/1093 (closes #1080)
+* feat: open the release PR when a release is overdue, instead of failing CI by @scharissis in https://github.com/scharissis/polako/pull/1094 (closes #1081)
+* feat: find the private stats repo at startup by @scharissis in https://github.com/scharissis/polako/pull/1097 (closes #1069)
+* fix: a restarted shift waits on its open PR before a new issue by @scharissis in https://github.com/scharissis/polako/pull/1099
+* feat: upload each shift's records to the stats repo by @scharissis in https://github.com/scharissis/polako/pull/1102 (closes #1070)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.56.0...v0.57.0
+
 ## [0.56.0]
 
 ### What's Changed
