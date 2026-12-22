@@ -132,8 +132,14 @@ bad job ended that way.
 It leaves the run red when any job really failed, a billing limit included;
 when a newer CI run exists on the branch; and after the 10th attempt, about
 two and a half hours of waiting. Its log prints which. GitHub runs this kind
-of workflow only from `main`, so a change to it does nothing until it merges. `retry_workflow_test.go` runs
-its `verdict()` under bash, so a change to the rule goes there first.
+of workflow only from `main`, so a change to it does nothing until it merges.
+`retry_workflow_test.go` runs its `verdict()` under bash, so a change to the
+rule goes there first.
+
+Not seen yet: whether a re-run's own finish starts Retry CI again. The re-run
+is asked for on the job token, and GitHub starts few workflows from what that
+token does. If a second lost attempt stays red with no Retry CI run beside
+it, it retries once, and the job has to wait on each attempt itself.
 
 ## Reviews on hand-made PRs
 
