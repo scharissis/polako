@@ -95,10 +95,13 @@ func missingRecords(local []recordSource, repo *statsRepoRead) (files []backfill
 		var sums [][sha256.Size]byte
 		for _, line := range sourceLines(src) {
 			var head struct {
+				Kind string `json:"kind"`
 				Repo string `json:"repo"`
 			}
-			// A torn line isn't a record, and the shift writing it may not be done.
-			if json.Unmarshal(line, &head) != nil {
+			// A torn line isn't a record, and the shift writing it may not be
+			// done. Nor is some other tool's JSON left in the folder: only
+			// records may leave the machine, and every one has these two.
+			if json.Unmarshal(line, &head) != nil || head.Kind == "" || head.Repo == "" {
 				continue
 			}
 			ownRepo = ownRepo || strings.EqualFold(head.Repo, repo.name)

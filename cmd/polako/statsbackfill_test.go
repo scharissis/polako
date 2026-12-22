@@ -154,6 +154,13 @@ func TestStatsBackfillSendsOnlyWhatIsMissing(t *testing.T) {
 			local: map[string]string{"r--r.jsonl": strings.TrimSuffix(a, "\n")},
 			want:  map[string]string{"r--r": a}, sent: 1,
 		},
+		"JSON that isn't a record": {
+			local: map[string]string{
+				"r--r.jsonl":       a + `{"kind":"note","text":"secret"}` + "\n" + `{"repo":"r/r","text":"secret"}` + "\n",
+				"transcript.jsonl": `{"type":"assistant","message":{"content":"secret"}}` + "\n",
+			},
+			want: map[string]string{"r--r": a}, sent: 1,
+		},
 		"no local records": {},
 	} {
 		t.Run(name, func(t *testing.T) {
