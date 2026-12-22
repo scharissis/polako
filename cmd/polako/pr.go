@@ -55,7 +55,8 @@ func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, 
 // supervisePR waits on an open PR until it leaves the OPEN state, dispatching a
 // remediation run whenever GitHub reports the branch CONFLICTING, its checks
 // red, or a reviewer asking for changes. A branch that's merely BEHIND a base
-// the repo requires it to match gets GitHub's own update instead, no run.
+// the repo requires it to match gets GitHub's own update instead, no run, and
+// a check GitHub never started is asked for again (rerunLost).
 // Status is checked immediately on entry, then once per poll interval.
 //
 // A trusted `/polako` comment nothing has answered dispatches a fourth kind
@@ -81,6 +82,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	var updatedHead string
 	var updateFails int
 	var held missingWait
+	reruns := rerunMemo{told: map[string]bool{}, ahead: map[string]int{}}
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -100,7 +102,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 				pr.checks = unknownCell
 			}
 		}
-		if err == nil && pr.state == "OPEN" && st.claimed && (pr.remediable() || pr.wantsUpdate() || !early) {
+		if err == nil && pr.state == "OPEN" && st.claimed && (pr.remediable() || pr.wantsUpdate() || pr.checks == checksLost || !early) {
 			// Before anything that would touch the PR, and on every poll-timed
 			// check: the free check watches the PR, not the issue, so a
 			// reassignment shows up here within -poll.
@@ -158,6 +160,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 		default:
 			quiet = true
 			held.see(cfg, prNumber, issueBranch(cfg.branchPrefix, issue), pr, time.Now())
+			rerunLost(ctx, cfg, prNumber, &pr, reruns)
 			words := pr.waitWords()
 			cfg.sink().liveUpdate(func(n *shiftNow) {
 				n.act = activity{kind: liveMerge, since: since, next: time.Now().Add(cfg.poll), checks: words}

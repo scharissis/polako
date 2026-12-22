@@ -300,13 +300,13 @@ or `WAITING`) reports as `needs a human` instead, so a real failure beside it
 is still seen. A required check that hasn't reported isn't green either: the
 wait names it, and 10 still minutes later suggests a new commit.
 
-**A check that never started isn't a broken branch.** When GitHub finds no
-machine for a job it ends it `CANCELLED`, or `FAILURE` under a billing limit.
-polako reads the job: no machine and no steps gets no fix run, on its own PRs
-or Dependabot's. The wait and `status` name it and give the command,
-`gh run rerun <run> --failed`; if that ends the same way, the job's page says
-why: a billing limit, or a mistake in the workflow. A real failure beside it
-still gets a run, told about that alone. A job that ran goes by its check.
+**A check that never started isn't a broken branch.** A job GitHub finds no
+machine for ends `CANCELLED`, or `FAILURE` under a billing limit, and gets no
+fix run; a real failure beside it does. On its own PR, if no other check is
+bad, polako asks GitHub to start that workflow run again, up to three times by
+GitHub's own count, so a restart carries on. Out of tries, not allowed to, on
+a job someone cancelled, or on a Dependabot PR, it gives you
+`gh run rerun <run> --failed`; `gh run view <run> --web` shows why.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
