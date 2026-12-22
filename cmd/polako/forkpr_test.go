@@ -222,6 +222,27 @@ func TestStatusLeavesAForksBrokenPRToAPerson(t *testing.T) {
 	}
 }
 
+// A fork's PR that is ready to merge, or waiting for someone to let its checks
+// run, says it's a fork's: beside polako's own it would read as polako's work.
+func TestStatusMarksAForksPRInItsAsks(t *testing.T) {
+	t.Parallel()
+	pr := func(n int, fork bool, checks string, look ...string) statusPR {
+		return statusPR{number: n, issue: 1, crossRepo: fork, detailed: true, look: look,
+			view: prView{checks: checks, mergeable: "MERGEABLE"}}
+	}
+	got := needsYou(statusSnapshot{prs: []statusPR{pr(9, false, checksPassing), pr(66, true, checksPassing),
+		pr(67, true, checksHuman), pr(68, true, checksPassing, "a.go is a fix hotspot")}})
+	for _, want := range []string{
+		"Review and merge PR #9, #66 (from a fork)",
+		"Approve the checks waiting on you on PR #67 (from a fork)",
+		"Review and merge PR #68 (from a fork) — look closely: a.go is a fix hotspot",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("needsYou is missing %q\ngot:\n%s", want, got)
+		}
+	}
+}
+
 // A fork's merged PR says nothing about the issue's branch, even one whose
 // head is the local tip.
 func TestTidyIgnoresAForksMergedPR(t *testing.T) {

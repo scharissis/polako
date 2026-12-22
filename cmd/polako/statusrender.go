@@ -562,7 +562,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			// unless it has sat broken long enough that no shift is running
 			// (snap.unattended, below).
 		case p.view.checks == checksHuman:
-			stuck = append(stuck, "#"+strconv.Itoa(p.number))
+			stuck = append(stuck, "#"+strconv.Itoa(p.number)+forkMark(p))
 		case p.view.checks == checksLost:
 			lost = append(lost, lostAsk(p.number, p.view.lost))
 		case p.dropped:
@@ -571,10 +571,10 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			// Too soon to say the check won't come, or the rules wouldn't
 			// read: neither is ready to merge, and neither has an ask yet.
 		case p.view.checks != checksPending && len(p.look) > 0:
-			looked = append(looked, needsYouAsk{say: fmt.Sprintf("review and merge PR #%d — look closely: %s",
-				p.number, strings.Join(p.look, "; "))})
+			looked = append(looked, needsYouAsk{say: fmt.Sprintf("review and merge PR #%d%s — look closely: %s",
+				p.number, forkMark(p), strings.Join(p.look, "; "))})
 		case p.view.checks != checksPending:
-			mergeable = append(mergeable, "#"+strconv.Itoa(p.number))
+			mergeable = append(mergeable, "#"+strconv.Itoa(p.number)+forkMark(p))
 		}
 	}
 	// The one ask a Dependabot PR gets: the pass answers every other verdict,
@@ -651,6 +651,15 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	parts = append(parts, designClauses(snap.queues.design)...)
 	parts = append(parts, heldEpicClauses(snap.queues.containers)...)
 	return append(parts, planDocClauses(snap.plans)...)
+}
+
+// forkMark follows a fork's PR number in an ask to merge it or let its checks
+// run: beside an issue-N title it would otherwise read as polako's own work.
+func forkMark(p statusPR) string {
+	if p.crossRepo {
+		return " (from a fork)"
+	}
+	return ""
 }
 
 // heldEpicClauses is the ask for finished containers a human holds. One
