@@ -1091,10 +1091,9 @@ don't post again, and stop.
      somewhere else entirely under this skill's no-`cd` rule.
      Reuse the implementation summary you would report anyway, structured as
      below. "House style" caps the whole body at 200 words and says what
-     doesn't count. To get under it, trim `## Design decisions` and framing
-     first. Never cut a line a step above requires (a finding not fixed, a
-     check left by hand, `## Flagged`), even if the body stays over. A
-     section over its own budget is doing more than reporting the change:
+     doesn't count. To get under it, trim design decisions first. Never cut
+     a line a step above requires (a finding not fixed, a check left by
+     hand, `## Flagged`), even if the body stays over:
        ## Summary — what changed and why, 2–4 sentences, at most 60 words,
          starting with what changes for the person. A bug fix adds
          `Introduced in #N`, plus `, itself a fix` when #N was one, from
