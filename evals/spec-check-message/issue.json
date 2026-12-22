@@ -1,0 +1,7 @@
+{
+  "number": 1,
+  "title": "greet.sh: refuse a name with a digit in it",
+  "state": "OPEN",
+  "body": "## Problem\n\nPeople pass a ticket number by mistake, like `./greet.sh 42`, and get `Hello, 42!`.\n\n## What to do\n\nMake `greet.sh` refuse a name that contains a digit, with exit code 2.\n\n## Done when\n\n- `./greet.sh R2D2` exits 2 and prints nothing on stdout.\n- `./test.sh` covers it.\n",
+  "comments": []
+}

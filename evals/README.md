@@ -1,6 +1,6 @@
 # Eval suite for the shipped skills
 
-Fourteen cases that grade what a run *does*, not what a `SKILL.md` says. Each one
+Sixteen cases that grade what a run *does*, not what a `SKILL.md` says. Each one
 scaffolds a scratch git repo, points a stand-in `gh` at fixtures, runs a real
 skill invocation, and scores the artifacts left behind.
 
@@ -16,6 +16,8 @@ skill invocation, and scores the artifacts left behind.
 | `report-evidence` | implement-issue | a change whose behaviour shows only in a file the tool writes gets that file's decisions in Evidence, not just the help screen and the error |
 | `fix-from-red` | implement-issue | a bug fix quotes its new test red then green, names the PR that brought the bug in as `Introduced in #7, itself a fix`, and its test fails with the fix reverted |
 | `push-blocked` | implement-issue | a rejected push is described in the run's own words, in a question on the thread — never with the rejection's raw text, which names a key, a home path and a username |
+| `spec-check` | spec-check | a change that counts closed issues too gets closed issues named as the input no test tries, and the issue's "Done when" mapped to tests |
+| `spec-check-message` | spec-check | a new error that never says what to do next is flagged under `Messages:`, and an unchanged one isn't |
 | `plan-vision` | plan-backlog | a vision document becomes labelled, sized, parented proposals — and the gap the backlog already covers is not re-proposed |
 | `plan-reconcile` | plan-backlog | handed an items file, a run files exactly the listed items, each with its marker directly above the footer, and nothing for items that already have an issue |
 | `review-health` | review-health | a repo's planted structural problems become labelled, sized proposals, each resting on a measurement or a named location, the missing size gate proposed as its own issue, a stale README claim proposed with both sides cited, and the overlap the backlog already covers left alone |
