@@ -123,6 +123,11 @@ func TestDefaultToolsDoNotGrantGhWholesale(t *testing.T) {
 				entry, why)
 		}
 	}
+	// polako itself re-runs a check GitHub never started (lostrerun.go). A run
+	// that could would clear its own red checks instead of fixing them.
+	if strings.Contains(defaultTools, "gh run rerun") || strings.Contains(defaultTools, "gh api") {
+		t.Error("defaultTools lets a run re-run its own checks; only the binary may")
+	}
 }
 
 // A CI remediation reads the failing job logs, and a gh call that raises a
