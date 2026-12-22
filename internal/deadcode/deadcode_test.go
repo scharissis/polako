@@ -1,7 +1,10 @@
 package deadcode
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -41,16 +44,21 @@ func TestUnreached(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	raw := []byte(`[{"Name":"main","Path":"x/cmd/polako","Funcs":[
-		{"Name":"T.m","Position":{"File":"/repo/cmd/polako/a.go","Line":7,"Col":2}},
-		{"Name":"out","Position":{"File":"/elsewhere/b.go","Line":1,"Col":1}}]}]`)
-	fs, err := Parse(raw, "/repo")
+	// Native absolute paths: /repo has no drive letter, so on Windows it
+	// isn't absolute and Parse rightly leaves it alone.
+	root := t.TempDir()
+	inside := filepath.Join(root, "cmd", "polako", "a.go")
+	outside := filepath.Join(t.TempDir(), "b.go")
+	raw := fmt.Appendf(nil, `[{"Name":"main","Path":"x/cmd/polako","Funcs":[
+		{"Name":"T.m","Position":{"File":%s,"Line":7,"Col":2}},
+		{"Name":"out","Position":{"File":%s,"Line":1,"Col":1}}]}]`, quote(t, inside), quote(t, outside))
+	fs, err := Parse(raw, root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Finding{
 		{File: "cmd/polako/a.go", Line: 7, Col: 2, Name: "T.m", Pkg: "x/cmd/polako", PkgName: "main"},
-		{File: "/elsewhere/b.go", Line: 1, Col: 1, Name: "out", Pkg: "x/cmd/polako", PkgName: "main"},
+		{File: filepath.ToSlash(outside), Line: 1, Col: 1, Name: "out", Pkg: "x/cmd/polako", PkgName: "main"},
 	}
 	if !slices.Equal(fs, want) {
 		t.Errorf("Parse = %+v\nwant %+v", fs, want)
@@ -63,6 +71,16 @@ func TestParse(t *testing.T) {
 	if _, err := Parse([]byte("deadcode: oops"), "/repo"); err == nil {
 		t.Error("output that isn't JSON must be an error, not a clean run")
 	}
+}
+
+// quote JSON-encodes s, so a Windows path's backslashes survive.
+func quote(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestVersion(t *testing.T) {
