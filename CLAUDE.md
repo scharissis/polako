@@ -157,12 +157,13 @@ in the PR body rather than doing it quietly.
   PR's files. The fourth is the stats repo (`statsrepo.go`,
   `statsupload.go`, issue #1070): `<login>/polako-stats`, or the one
   `-stats-repo` names. A shift that records runs PUTs its own file there
-  after each issue ends and at exit. The argument: it's the operator's own
-  private repo, and it holds records only, the same lines the local file
+  after each issue ends and at exit. The argument: it's a private
+  repo the operator owns or names, and it holds records only, the same lines the local file
   gets — never the shift log, never issue or PR text. Creating the repo is
   the opt-in: polako never creates it, with none there nothing is sent, and
-  `-stats-repo off` declines. A public or internal repo is refused, so the
-  numbers reach nobody the operator didn't add, and so is the repo being
+  `-stats-repo off` declines. A public or internal repo is refused, checked
+  once at startup, so the numbers reach only whoever can read the repo the
+  operator picked — in an org's, that's its members. So is the repo being
   worked on, since each upload is a commit to the default branch. Nothing
   decides anything from it: the caps still read the shift's in-memory tally,
   and a shift reads back only its own file's sha, to retry a refused write.
