@@ -195,6 +195,30 @@ type statsDocBy struct {
 	// ModelMoved is the text table's model note, -by tag only: each request
 	// inside a tag that ran on more than one model.
 	ModelMoved []statsDocTagMove `json:"model_moved,omitempty"`
+	// FixedLaterRef is the commit the "fixed later" numbers were traced at;
+	// FixedLaterSkipped says why they weren't. Both absent when nothing in
+	// scope merged, or stats ran with no checkout to read.
+	FixedLaterRef     string `json:"fixed_later_ref,omitempty"`
+	FixedLaterSkipped string `json:"fixed_later_skipped,omitempty"`
+}
+
+// statsDocFixed is a group's "Fixed later" cell as numbers: Fixed of Of
+// merged PRs 30 days old or more needed a fix PR within 30 days. Share is
+// absent when Of is 0, the cell's "-".
+type statsDocFixed struct {
+	Fixed     int      `json:"fixed"`
+	Of        int      `json:"of"`
+	TooRecent int      `json:"too_recent"`
+	Share     *float64 `json:"share,omitempty"`
+}
+
+func statsDocFixedFrom(t fixedTally) *statsDocFixed {
+	doc := &statsDocFixed{Fixed: t.fixed, Of: t.of, TooRecent: t.recent}
+	if t.of > 0 {
+		share := float64(t.fixed) / float64(t.of)
+		doc.Share = &share
+	}
+	return doc
 }
 
 // statsDocIssueRow is `-by issue`'s row, the typed source issueRows formats
@@ -210,18 +234,22 @@ type statsDocIssueRow struct {
 	CostUSD     float64 `json:"cost_usd"`
 	Tokens      int64   `json:"tokens"`
 	WallSeconds int64   `json:"wall_seconds"`
+	// FixedLater is "fixed", "clean" or "too_recent" for a merged PR the
+	// checkout traced, absent otherwise.
+	FixedLater string `json:"fixed_later,omitempty"`
 }
 
 // statsDocGroupRow is one row of `-by model`, `-by tag`, `-by shift` or
-// `-by reason`.
+// `-by reason`. FixedLater is absent when nothing was traced.
 type statsDocGroupRow struct {
-	Name         string   `json:"name"`
-	Issues       int      `json:"issues"`
-	Merged       int      `json:"merged"`
-	Runs         int      `json:"runs"`
-	CostUSD      float64  `json:"cost_usd"`
-	PerMergedUSD *float64 `json:"per_merged_usd,omitempty"`
-	Tokens       int64    `json:"tokens"`
+	Name         string         `json:"name"`
+	Issues       int            `json:"issues"`
+	Merged       int            `json:"merged"`
+	Runs         int            `json:"runs"`
+	CostUSD      float64        `json:"cost_usd"`
+	PerMergedUSD *float64       `json:"per_merged_usd,omitempty"`
+	Tokens       int64          `json:"tokens"`
+	FixedLater   *statsDocFixed `json:"fixed_later,omitempty"`
 }
 
 // statsDocRun is one row of the `-runs` run log — the same ledger runRows
@@ -434,6 +462,7 @@ func statsDocSpansFrom(spans []time.Duration) statsDocSpans {
 }
 
 func statsDocByFrom(ds dataset, issues []*issueStats, by string) statsDocBy {
+	traced := ds.fixed.read && ds.fixed.skip == ""
 	if by == byIssue {
 		rows := make([]statsDocIssueRow, 0, len(issues))
 		for _, is := range issues {
@@ -441,9 +470,10 @@ func statsDocByFrom(ds dataset, issues []*issueStats, by string) statsDocBy {
 				Repo: is.key.repo, Issue: is.key.issue, Outcome: is.outcome(),
 				Runs: len(is.runs), Questions: is.questions(),
 				CostUSD: is.cost, Tokens: is.tokens.total(), WallSeconds: is.wallMS / 1000,
+				FixedLater: string(is.fate),
 			})
 		}
-		return statsDocBy{Kind: by, Issues: rows}
+		return withFixedLater(statsDocBy{Kind: by, Issues: rows}, ds.fixed, traced)
 	}
 
 	groups, order := groupTotals(ds, by)
@@ -462,12 +492,23 @@ func statsDocByFrom(ds dataset, issues []*issueStats, by string) statsDocBy {
 			perMerged := g.cost / float64(wins)
 			row.PerMergedUSD = &perMerged
 		}
+		if traced {
+			row.FixedLater = statsDocFixedFrom(tallyFixed(issues, g.issues))
+		}
 		rows = append(rows, row)
 	}
 	doc := statsDocBy{Kind: by, Groups: rows, Spanning: spanningCount(groups, order)}
 	if by == byTag {
 		doc.ModelMoved = statsDocTagMovesFrom(movedTags(ds))
 	}
+	return withFixedLater(doc, ds.fixed, traced)
+}
+
+func withFixedLater(doc statsDocBy, fl fixedLater, traced bool) statsDocBy {
+	if traced {
+		doc.FixedLaterRef = fl.tip
+	}
+	doc.FixedLaterSkipped = fl.skip
 	return doc
 }
 

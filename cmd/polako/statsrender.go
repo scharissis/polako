@@ -45,7 +45,7 @@ func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary s
 
 	switch opt.by {
 	case byIssue:
-		printIssueTable(w, rpt, issues)
+		printIssueTable(w, rpt, ds, issues)
 	case byModel, byTag, byShift, byReason, byVersion, byRepo:
 		printGroupTable(w, rpt, ds, issues, opt.by)
 	}
@@ -333,7 +333,7 @@ func confounded(spans []time.Duration) string {
 // issueHeader and issueRows are split out from the printing so the HTML report
 // can lay out the very same cells. Two renderers deriving the same table twice
 // is two chances to disagree about what a column means.
-var issueHeader = []string{"Issue", "Outcome", "Runs", "Questions", "Cost", "Tokens", "Wall"}
+var issueHeader = []string{"Issue", "Outcome", "Runs", "Questions", "Cost", "Tokens", "Wall", "Fixed later"}
 
 // issueLeft is how many of issueHeader's columns are names rather than numbers.
 const issueLeft = 2
@@ -349,13 +349,17 @@ func issueRows(issues []*issueStats) [][]string {
 			usd(is.cost),
 			count(is.tokens.total()),
 			dur(time.Duration(is.wallMS) * time.Millisecond),
+			fateCell(is.fate),
 		})
 	}
 	return rows
 }
 
-func printIssueTable(w io.Writer, rpt report, issues []*issueStats) {
+func printIssueTable(w io.Writer, rpt report, ds dataset, issues []*issueStats) {
 	printTable(w, rpt, "By issue", issueHeader, issueRows(issues), issueLeft)
+	if note := ds.fixed.note(); note != "" {
+		fmt.Fprintf(w, "  %s\n", note)
+	}
 }
 
 // noValue fills a table cell a record has nothing for — most often the session

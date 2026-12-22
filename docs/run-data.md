@@ -175,7 +175,7 @@ Human latency
 | `-since` | *(all of it)* | Only count records newer than this, e.g. `-since 168h`. |
 | `-window` | *(off)* | Report a calendar-aligned window instead of `-since`: `today`, `week`, `month` or `session` — see [Calendar windows](#calendar-windows--window) below. Errors if `-since` is also given. |
 | `-shift` | *(every shift)* | Only count records from one shift — its id, or `last` for the newest shift in scope. |
-| `-by` | *(none)* | Add a breakdown table: `issue`, `model`, `tag`, `shift`, `reason`, `version` or `repo` — `reason` groups by why each run happened (`implement`, `resume`, `answers`, ...; see the `Reasons` line above) rather than by a configuration knob; `version` groups by the skill release that ran (`plugin_version`), oldest first rather than by cost; `repo` puts each repository's numbers side by side, where `-repo` narrows to one. |
+| `-by` | *(none)* | Add a breakdown table: `issue`, `model`, `tag`, `shift`, `reason`, `version` or `repo` — `reason` groups by why each run happened (`implement`, `resume`, `answers`, ...; see the `Reasons` line above) rather than by a configuration knob; `version` groups by the skill release that ran (`plugin_version`), oldest first rather than by cost; `repo` puts each repository's numbers side by side, where `-repo` narrows to one. Every table ends in a **Fixed later** column — see [On fixed later](#reading-it-back-polako-stats) below. |
 | `-runs` | *(off)* | Add the run log: one row per run, with the session id that reopens it — see [Reopening a past run](#reopening-a-past-run--runs). |
 | `-html` | *(off)* | Also write the report to this path, as one self-contained HTML file — see [Keeping a copy](#keeping-a-copy--html). |
 | `-json` | `false` | Print one JSON document to stdout instead of the text report — see [As JSON](#as-json--json) below. |
@@ -205,6 +205,33 @@ or close ends one in flight; a park ends only in a merge after it, as
 `merged 9 (90%, 2 after a park)`. The `Terminal` line's `(N from GitHub)`
 counts both; `-json` has `from_github` and `merged_after_park`. Issues GitHub
 won't answer for get a `Note` (`github_note`). Nothing is written back.
+
+**On fixed later:** a cheaper model or a new skill version that ships more
+bugs would look like a win on cost alone, so every `-by` table ends in a
+**Fixed later** column. For each merged PR in scope, `stats` reads the git
+checkout it runs in and asks whether a later `fix:` PR repaired that PR's
+lines within 30 days — the blame `scripts/quality` uses. A group's cell is
+`1/3 33%`: of its merged PRs 30 days old or more, how many needed one.
+`-by issue` says `fixed`, `clean` or `too recent` per row. A PR younger
+than 30 days is too recent, even one already fixed, so the share isn't
+skewed by the young ones that broke fast; `—` means none is old enough.
+
+```
+By tag
+  Tag         Issues  Merged  Runs    Cost  $/merged  Tokens  Fixed later
+  baseline        14      12    20  $46.20     $3.85   52.1M     3/10 30%
+  terse-plan       9       8    11  $19.80     $2.48   28.4M      1/6 17%
+  Fixed later: of merged PRs 30 days old or more, how many a fix PR repaired within 30 days, traced in scharissis/polako's origin/main at 7d3e2a1. 4 PRs too recent to tell.
+```
+
+Run it from a full clone of the repo the runs worked, fetched lately: it
+traces origin's default branch, whatever is checked out. The note names
+the repo, branch and commit it traced, and counts
+PRs too recent, missing from the checkout's history (pull, or it was
+rebase-merged) and on other repos. A shallow clone, or a folder that isn't
+a clone, skips the column and says why. It costs a `git blame` per fix
+merged since the oldest PR in scope, so it runs only behind `-by` or
+`-html`. No GitHub call, and nothing it works out is written anywhere.
 
 **On resumed sessions:** a crashed run and the `--resume` that finishes its
 work are two records, and `stats` sums both — including `unfinished`, a
@@ -398,101 +425,6 @@ comment or PR text either. An empty window still gets a file, saying so.
 
 ## As JSON: `-json`
 
-```bash
-polako stats -json | jq .
-```
-
-```json
-{
-  "dir": "/Users/you/.polako/metrics",
-  "scope": {},
-  "source": {
-    "files": 2,
-    "records": 11,
-    "skipped": 1,
-    "unread": [],
-    "window_from": "2026-08-20T09:00:00Z",
-    "window_to": "2026-08-24T11:03:11Z",
-    "repos": ["scharissis/other", "scharissis/polako"]
-  },
-  "issues": {
-    "terminal": { "merged": 3, "needs_human": 1 },
-    "done": 4,
-    "in_flight": 1,
-    "from_github": 0, "merged_after_park": 0,
-    "park_reasons": { "produced_nothing": 1 },
-    "priced": 4,
-    "runs_per_issue": { "mean": 1.5, "median": 1.5 },
-    "cost_per_issue_usd": { "mean": 1.925, "median": 2 },
-    "tokens_per_issue": { "mean": 4620475, "median": 3921950 },
-    "tokens_per_issue_split": { "in": 2250, "out": 35225, "cache_read": 4362500, "cache_write": 220500 }
-  },
-  "runs": {
-    "total": 7,
-    "statuses": { "crash": 1, "no-turns": 1, "ok": 5 },
-    "reasons": { "answers": 1, "implement": 4, "remediate": 1, "resume": 1 },
-    "outcomes": { "nothing": 3, "opened_pr": 3, "posted_questions": 1 },
-    "turns": 131,
-    "tool_uses": 115,
-    "approximated": 1,
-    "ran_on": [{ "provider": "anthropic", "model": "claude-opus-5", "effort": "inherited", "runs": 5 },
-               { "provider": "anthropic", "model": "claude-sonnet-5", "effort": "inherited", "runs": 2 }]
-  },
-  "cost": {
-    "total_usd": 8.1,
-    "per_day_usd": 1.98,
-    "merged": 3,
-    "per_merged_usd": 2.7,
-    "tokens": { "in": 9400, "out": 145900, "cache_read": 18050000, "cache_write": 912000 },
-    "total_tokens": 19117300
-  },
-  "latency": {
-    "blocked_on_answers": { "count": 1, "median_seconds": 11400, "max_seconds": 11400 },
-    "pr_to_merge": { "count": 3, "median_seconds": 4800, "max_seconds": 7200 }
-  },
-  "epochs": [
-    { "model": "claude-opus-5", "first": "2026-08-20T09:00:00Z", "last": "2026-08-23T09:00:00Z", "runs": 4 },
-    { "model": "claude-sonnet-5", "first": "2026-08-22T09:00:00Z", "last": "2026-08-24T09:00:00Z", "runs": 2 }
-  ]
-}
-```
-
-Field for field, this is `polako stats` above: `source` is the
-`Read`/`Window`/`Repos` lines, `issues`/`runs`/`cost`/`latency` the four
-summary sections (`runs.ran_on` the `Ran on` line), `epochs` the `Models`
-line — always there, `[]` when the line isn't printed, each entry adding
-`first_claude_version` when the records have one. `-by` and `run_log` are
-top-level fields present only when given:
-
-```bash
-polako stats -json -by tag -runs | jq '.by, .run_log[0]'
-```
-
-```json
-{
-  "kind": "tag",
-  "groups": [
-    { "name": "baseline", "issues": 3, "merged": 2, "runs": 5, "cost_usd": 6.7, "per_merged_usd": 3.35, "tokens": 16889000 },
-    { "name": "terse-plan", "issues": 2, "merged": 1, "runs": 2, "cost_usd": 1.4, "per_merged_usd": 1.4, "tokens": 2228300 }
-  ]
-}
-{
-  "started": "2026-08-20T09:00:00Z", "repo": "scharissis/polako", "issue": 12,
-  "reason": "implement", "status": "ok", "outcome": "posted_questions", "provider": "anthropic",
-  "model": "claude-opus-5", "effort": "inherited", "session": "s12a", "attempt": 0,
-  "cost_usd": 1.1, "tokens": 4232000, "wall_seconds": 1200
-}
-```
-
-`.by.issues` holds the rows instead of `.by.groups` when `-by issue` was
-given. Under `-by tag`, `.by.model_moved` lists each tag whose one request
-ran on more than one model — `{ "tag", "requested", "models" }`, with
-`requested` reading `inherit` for no request — and is absent when none did. Outcome, status, reason and park-reason values are the raw on-disk
-vocabulary this page documents (`opened_pr`, not "opened pr"). Every array
-and breakdown map defaults to `[]`/`{}`, never `null`; a handful of fields
-are conditionally *absent* instead — `park_reasons`, `change_per_issue`,
-`per_day_usd`, `per_merged_usd`, the four `*_per_issue*` fields — exactly
-when the text report's matching line is. `-by` and `run_log` are omitted,
-not empty, when their flag wasn't given. With `-json -html` together, the
-"wrote the HTML report to …" line moves to stderr, so stdout carries
-exactly the document a `| jq` pipeline expects.
+`-json` prints the same report as one JSON document on stdout, for jq or a
+script: `polako stats -json | jq .`. [stats-json.md](stats-json.md) has the
+document field by field, `-by` and `-runs` included.

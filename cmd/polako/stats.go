@@ -33,6 +33,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/scharissis/polako/internal/quality"
 )
 
 // The -by groupings. Kept short: JSONL is already jq, DuckDB and spreadsheet
@@ -107,7 +109,8 @@ type statsOptions struct {
 // stdout can carry exactly one JSON document and nothing else; in text mode
 // the confirmation still goes to out, unchanged.
 func runStats(args []string, out, errOut io.Writer, now time.Time, rpt report) error {
-	cfg := config{claudeBin: "claude", ghBin: "gh", usageTimeout: defaultUsageProbeTimeout}
+	// dir "." is the checkout the -by tables' "Fixed later" column reads.
+	cfg := config{dir: ".", claudeBin: "claude", ghBin: "gh", usageTimeout: defaultUsageProbeTimeout}
 	return runStatsWith(cfg, args, out, errOut, now, rpt)
 }
 
@@ -264,6 +267,12 @@ func statsReport(ctx context.Context, cfg config, opt statsOptions, dir string, 
 	if opt.shift == "" {
 		resolution = resolveFromGitHub(ctx, cfg, issues)
 	}
+	// After the resolution, which is what turns a PR GitHub merged into a
+	// merged issue. Only behind -by or -html: the blame is the slow part,
+	// and only their tables show it.
+	if opt.by != "" || opt.html != "" {
+		ds.fixed = readFixedLater(ctx, cfg, issues)
+	}
 
 	// The plan-cost cross-check needs the same probe attribution -window
 	// week may already have fetched above, reused here rather than asked
@@ -319,6 +328,9 @@ type dataset struct {
 	// report names this rather than what was typed, so a "last" run says which
 	// drain it turned out to cover.
 	shift string
+	// fixed is what the -by tables' "Fixed later" column read from git. Set
+	// by statsReport, not the reader: it is the checkout's, not the records'.
+	fixed fixedLater
 }
 
 // enriched reports whether GitHub's answer about the PR reached this record.
@@ -365,6 +377,8 @@ type issueStats struct {
 	// park is the needs_human record a resolved merge overturned, nil for
 	// any other issue. See written.
 	park *issueRecord
+	// fate is what became of its merged PR, "" until readFixedLater traced it.
+	fate quality.Fate
 }
 
 func (is *issueStats) questions() int {

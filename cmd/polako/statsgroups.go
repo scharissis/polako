@@ -24,12 +24,15 @@ func printGroupTable(w io.Writer, rpt report, ds dataset, issues []*issueStats, 
 			fmt.Fprintf(w, "  %s\n", note)
 		}
 	}
+	if note := ds.fixed.note(); note != "" {
+		fmt.Fprintf(w, "  %s\n", note)
+	}
 }
 
 // groupHeader names the first column after whatever is being grouped by, so
 // the same builder serves every -by kind but issue.
 func groupHeader(by string) []string {
-	return []string{sentence(by), "Issues", "Merged", "Runs", "Cost", "$/merged", "Tokens"}
+	return []string{sentence(by), "Issues", "Merged", "Runs", "Cost", "$/merged", "Tokens", "Fixed later"}
 }
 
 const groupLeft = 1
@@ -89,6 +92,7 @@ func groupRows(ds dataset, issues []*issueStats, by string) (rows [][]string, sp
 		rows = append(rows, []string{
 			g.name, strconv.Itoa(len(g.issues)), strconv.Itoa(wins),
 			strconv.Itoa(g.runs), usd(g.cost), perMerge, count(g.tokens),
+			tallyFixed(issues, g.issues).cell(),
 		})
 	}
 	return rows, spanningCount(groups, order)

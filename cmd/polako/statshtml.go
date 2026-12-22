@@ -197,7 +197,7 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion {
 		rep.Tables = append(rep.Tables, groupTable(ds, issues, opt.by))
 	}
-	rep.Tables = append(rep.Tables, perIssueTable(issues))
+	rep.Tables = append(rep.Tables, perIssueTable(ds, issues))
 	if opt.runs {
 		rep.Tables = append(rep.Tables, runLogTable(ds))
 	}
@@ -535,9 +535,10 @@ func round2(f float64) float64 { return math.Round(f*100) / 100 }
 
 // --- tables ---
 
-func perIssueTable(issues []*issueStats) htmlTable {
+func perIssueTable(ds dataset, issues []*issueStats) htmlTable {
 	t := htmlTableOf("By issue", issueHeader, issueRows(issues), issueLeft,
 		"No issues in this window")
+	t.Note = ds.fixed.note()
 	hrefs := make([]string, 0, len(issues))
 	for _, is := range issues {
 		hrefs = append(hrefs, issueURL(is.key.repo, is.key.issue))
@@ -556,6 +557,7 @@ func groupTable(ds dataset, issues []*issueStats, by string) htmlTable {
 			t.Note = strings.TrimSpace(t.Note + " " + moved)
 		}
 	}
+	t.Note = strings.TrimSpace(t.Note + " " + ds.fixed.note())
 	return t
 }
 

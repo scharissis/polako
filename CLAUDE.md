@@ -19,7 +19,7 @@ that can only Read, Grep and Glob to check the issue's ask, the inputs no
 test tries, and whether each new message says what to do next. Five skills, ten verbs. The binary's other six
 verbs start no runs: `status` reads GitHub (plus one line of local run data),
 `stats` reads the run data (and asks GitHub how in-flight and parked issues'
-PRs ended), `tidy` reclaims finished worktrees and branches, `unpark` lists
+PRs ended, and the checkout's git which merged PRs needed a fix later), `tidy` reclaims finished worktrees and branches, `unpark` lists
 parked issues and clears the ones the operator approves, `update` moves both
 halves to the published release,
 and `setup` reports whether a repository is ready.

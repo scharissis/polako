@@ -317,12 +317,12 @@ func TestStatsByIssue(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", fixtureDir(t), "-by", byIssue)
 	want := `By issue
-  Issue                 Outcome      Runs  Questions   Cost  Tokens  Wall
-  scharissis/other#5    merged          1          0  $1.00    1.6M   45m
-  scharissis/polako#12  merged          2          1  $3.60   10.6M   50m
-  scharissis/polako#13  merged          2          0  $3.00    6.3M   39m
-  scharissis/polako#14  needs human     1          0  $0.10     53k   30m
-  scharissis/polako#15  in flight       1          0  $0.40  635.4k   12m
+  Issue                 Outcome      Runs  Questions   Cost  Tokens  Wall  Fixed later
+  scharissis/other#5    merged          1          0  $1.00    1.6M   45m            —
+  scharissis/polako#12  merged          2          1  $3.60   10.6M   50m            —
+  scharissis/polako#13  merged          2          0  $3.00    6.3M   39m            —
+  scharissis/polako#14  needs human     1          0  $0.10     53k   30m            —
+  scharissis/polako#15  in flight       1          0  $0.40  635.4k   12m            —
 `
 	if !strings.Contains(out, want) {
 		t.Errorf("-by issue table differs\n--- got ---\n%s\n--- want ---\n%s", out, want)
@@ -334,27 +334,27 @@ func TestStatsByModelAndTag(t *testing.T) {
 	t.Parallel()
 	dir := fixtureDir(t)
 	wantModel := `By model
-  Model            Issues  Merged  Runs   Cost  $/merged  Tokens
-  claude-opus-5         3       2     5  $7.00     $3.50   17.5M
-  claude-sonnet-5       2       1     2  $1.10     $1.10    1.6M
+  Model            Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  claude-opus-5         3       2     5  $7.00     $3.50   17.5M            —
+  claude-sonnet-5       2       1     2  $1.10     $1.10    1.6M            —
 `
 	if got := stats(t, "-metrics", dir, "-by", byModel); !strings.Contains(got, wantModel) {
 		t.Errorf("-by model table differs\n--- got ---\n%s\n--- want ---\n%s", got, wantModel)
 	}
 	wantTag := `By tag
-  Tag         Issues  Merged  Runs   Cost  $/merged  Tokens
-  baseline         3       2     5  $6.70     $3.35   16.9M
-  terse-plan       2       1     2  $1.40     $1.40    2.2M
+  Tag         Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  baseline         3       2     5  $6.70     $3.35   16.9M            —
+  terse-plan       2       1     2  $1.40     $1.40    2.2M            —
 `
 	if got := stats(t, "-metrics", dir, "-by", byTag); !strings.Contains(got, wantTag) {
 		t.Errorf("-by tag table differs\n--- got ---\n%s\n--- want ---\n%s", got, wantTag)
 	}
 	wantReason := `By reason
-  Reason     Issues  Merged  Runs   Cost  $/merged  Tokens
-  resume          1       1     1  $3.00     $3.00    5.5M
-  answers         1       1     1  $2.50     $2.50    6.4M
-  implement       4       3     4  $2.20     $0.73    6.6M
-  remediate       1       0     1  $0.40         —  635.4k
+  Reason     Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  resume          1       1     1  $3.00     $3.00    5.5M            —
+  answers         1       1     1  $2.50     $2.50    6.4M            —
+  implement       4       3     4  $2.20     $0.73    6.6M            —
+  remediate       1       0     1  $0.40         —  635.4k            —
   (2 issues span more than one reason, and are counted under each)
 `
 	if got := stats(t, "-metrics", dir, "-by", byReason); !strings.Contains(got, wantReason) {
@@ -458,11 +458,11 @@ func TestStatsByShift(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", drainFixtureDir(t), "-by", byShift)
 	want := `By shift
-  Shift     Issues  Merged  Runs   Cost  $/merged  Tokens
-  cccc3333       1       1     1  $3.00     $3.00      3M
-  bbbb2222       1       1     1  $2.00     $2.00      2M
-  aaaa1111       1       1     1  $1.00     $1.00      1M
-  (none)         1       1     1  $0.50     $0.50    500k
+  Shift     Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  cccc3333       1       1     1  $3.00     $3.00      3M            —
+  bbbb2222       1       1     1  $2.00     $2.00      2M            —
+  aaaa1111       1       1     1  $1.00     $1.00      1M            —
+  (none)         1       1     1  $0.50     $0.50    500k            —
 `
 	if !strings.Contains(out, want) {
 		t.Errorf("-by shift table differs\n--- got ---\n%s\n--- want ---\n%s", out, want)

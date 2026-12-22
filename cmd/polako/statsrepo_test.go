@@ -18,9 +18,9 @@ func TestStatsByRepoText(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", writeRecords(t, fixtureRepos), "-by", byRepo)
 	want := `By repo
-  Repo  Issues  Merged  Runs   Cost  $/merged  Tokens
-  b/b        2       0     2  $6.00         —       0
-  a/a        1       1     2  $1.50     $1.50       0
+  Repo  Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  b/b        2       0     2  $6.00         —       0            —
+  a/a        1       1     2  $1.50     $1.50       0            —
 `
 	if !hasLine(out, want) {
 		t.Errorf("-by repo table differs\n--- got ---\n%s\n--- want ---\n%s", out, want)
