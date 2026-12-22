@@ -294,7 +294,7 @@ func decide(repo, ref string, f facts, prs []pr, now time.Time) (verdict, error)
 		if _, err := git(repo, "cat-file", "-e", p.HeadRefOid+"^{commit}"); err != nil {
 			return v, fmt.Errorf("#%d's head %s isn't in %s; fetch the release branches first (git fetch origin '+refs/heads/release-*:refs/remotes/origin/release-*')", p.Number, p.HeadRefOid, repo)
 		}
-		base, err := git(repo, "merge-base", p.HeadRefOid, ref)
+		base, err := notesBase(repo, ref, p.HeadRefOid)
 		if err != nil {
 			return v, err
 		}
@@ -330,6 +330,23 @@ func decide(repo, ref string, f facts, prs []pr, now time.Time) (verdict, error)
 	}
 	v.Action = actStart
 	return v, nil
+}
+
+// notesBase is the main commit the PR's notes were written against: the
+// parent of the oldest commit on head's first-parent line that main lacks.
+// Not the merge-base: once someone merges main into the PR ("Update
+// branch"), the merge-base is main's tip, and the PR would read as up to
+// date while its notes miss everything that merge brought in.
+func notesBase(repo, ref, head string) (string, error) {
+	own, err := git(repo, "rev-list", "--first-parent", head, "--not", ref)
+	if err != nil {
+		return "", err
+	}
+	if own == "" {
+		return git(repo, "merge-base", head, ref)
+	}
+	lines := strings.Split(own, "\n")
+	return git(repo, "rev-parse", lines[len(lines)-1]+"^")
 }
 
 // onlyBotCommit reports whether head is base plus start-release.yml's one

@@ -200,6 +200,21 @@ func TestPRAPersonPushedToIsLeft(t *testing.T) {
 	}
 }
 
+// GitHub's "Update branch" merges main into the PR. That's a person's push,
+// and the merged-in PRs are still missing from its notes.
+func TestPRWithMainMergedInIsLeft(t *testing.T) {
+	s := released(t)
+	s.commit(40, "", "cmd/polako/a.go", "Merge pull request #5 from o/issue-5")
+	s.releasePR(30, "0.2.0")
+	s.commit(20, "", "cmd/polako/b.go", "Merge pull request #7 from o/issue-7")
+	s.git(10, "", "switch", "-q", "release-0.2.0")
+	s.git(10, "", "merge", "-q", "--no-edit", "main")
+	head := s.git(0, "", "rev-parse", "HEAD")
+	s.git(0, "", "switch", "-q", "main")
+	open := pr{Number: 6, HeadRefName: "release-0.2.0", HeadRefOid: head, State: "OPEN"}
+	check(t, s, []pr{open}).want(t, 1, actLeave, "", "Someone pushed to #6", "Merge pull request #7")
+}
+
 func TestTwoOpenPRsAreLeft(t *testing.T) {
 	s := released(t)
 	s.commit(40, "", "cmd/polako/a.go", "Merge pull request #5 from o/issue-5")
