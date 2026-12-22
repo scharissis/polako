@@ -261,9 +261,10 @@ func goosNames(ts []deadcode.Target) string {
 // file renders the dead-code file the run is handed.
 func (h healthDeadcode) file() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Dead code\n\nFound by deadcode %s, run for %s. A function is listed only if no\n"+
-		"one of those builds reaches it. Only main and internal packages are listed,\n"+
-		"since other modules may call any other package.\n", deadcode.Version(), h.ran())
+	fmt.Fprintf(&b, "# Dead code\n\nFound by deadcode %s, run for %s. A function is listed only if none\n"+
+		"of those builds reaches it, so one only another platform's files call (a\n"+
+		"_freebsd.go, a _linux_arm64.go) may be listed. Only main and internal\n"+
+		"packages are listed, since other modules may call any other package.\n", deadcode.Version(), h.ran())
 	if len(h.failed) > 0 {
 		fmt.Fprintf(&b, "\n%s didn't build, so a function only its files call may be listed.\n", goosNames(h.failed))
 	}

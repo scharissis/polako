@@ -32,7 +32,9 @@ func (t Target) String() string { return t.GOOS + "/" + t.GOARCH }
 // Targets is one target per GOOS polako's release.yml builds. The tool only
 // sees the files a target's build includes, so each GOOS gets its own run.
 // No file polako has is tagged by arch, so one arch per GOOS is enough.
-// TestTargets holds this list to release.yml.
+// TestTargets holds this list to release.yml. Health runs the same list on
+// other repos, as issue #1045 asked; a caller in a file only another
+// platform builds is unseen there, which its file says.
 var Targets = []Target{{"linux", "amd64"}, {"darwin", "arm64"}, {"windows", "amd64"}}
 
 // Finding is one function deadcode reported.

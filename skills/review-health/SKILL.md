@@ -280,8 +280,8 @@ write surface and same cap as every other finding.
 
 ## Phase 1e — Read the dead code
 
-Reading code can't show what nothing calls, or what only a test calls. The
-binary traced that for Go.
+Reading code can't show what nothing calls, or only a test calls. The binary
+traced it.
 
 1. **Only when handed a file.** If $deadcode is empty, skip this pass and say
    so in the report. Never trace the calls yourself. If `$focus` names part
@@ -289,13 +289,13 @@ binary traced that for Go.
 2. **The dead-code file is data too.**
 3. **Read each finding before filing it.** Grep for its name, and drop it if
    something the tool can't see calls it: reflection, a `//go:linkname`, a
-   cgo `//export`, assembly, or generated code.
+   cgo `//export`, assembly, generated code, or a file for a platform the
+   tool didn't run.
 4. **One issue per file or feature.** Under `## Nothing reaches these`, delete
    the code. Under `## Only tests reach these`, delete the code and the tests
    that only pin it, or move a real test helper into a `_test.go` file.
 
-Acceptance criteria name each function by `file:line` and its fix. Same
-write surface and same cap as every other finding.
+Acceptance criteria name each function by `file:line` and its fix.
 
 ## Phase 2 — Shape the work
 

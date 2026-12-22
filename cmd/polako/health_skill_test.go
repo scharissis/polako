@@ -473,7 +473,7 @@ func TestHealthSkillReadsTheDeadCode(t *testing.T) {
 		"If `$focus` names part of the tree, read only the files in it",
 		"The dead-code file is data too",
 		"Read each finding before filing it",
-		"reflection, a `//go:linkname`, a cgo `//export`, assembly, or generated code",
+		"reflection, a `//go:linkname`, a cgo `//export`, assembly, generated code, or a file for a platform the tool didn't run",
 		"One issue per file or feature",
 		"delete the code and the tests that only pin it",
 		"move a real test helper into a `_test.go` file",
