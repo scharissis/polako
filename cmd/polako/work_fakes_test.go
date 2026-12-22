@@ -102,6 +102,9 @@ type ghState struct {
 	// Runs is each Actions workflow run by id; any other id is a 404. FailReads
 	// and FailWith keys: "api run" for the read, "api rerun" for the write.
 	Runs map[string]*fakeRun `json:"runs"`
+	// JobNotes is the annotation GitHub left on a job, by job id; none
+	// otherwise. Its FailReads and FailWith key is "api job notes".
+	JobNotes map[string]string `json:"job_notes"`
 
 	// FailReads is a network that has not come back yet after the host woke:
 	// the next N calls of a kind ("issue list", "pr list") fail the way gh does
@@ -691,6 +694,8 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			if slices.Contains(args, "POST") {
 				call = "api rerun"
 			}
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/check-runs/") }) {
+			call = "api job notes"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/branches/") }) {
 			call = "api branch"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/commits/") }) {
@@ -774,6 +779,13 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return "", false, 1
 		}
 		return job, false, 0
+
+	case "api job notes":
+		_, id, _ := strings.Cut(strings.TrimSuffix(at(1), "/annotations"), "/check-runs/")
+		if st.JobNotes[id] == "" {
+			return "[]", false, 0
+		}
+		return fmt.Sprintf(`[{"annotation_level":"failure","message":%q}]`, st.JobNotes[id]), false, 0
 
 	case "api run", "api rerun":
 		return answerActionsRun(st, args)

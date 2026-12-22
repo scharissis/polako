@@ -260,6 +260,60 @@ func TestDrainLeavesALostJobBesideAnotherBadCheck(t *testing.T) {
 	}
 }
 
+// A job someone cancelled, a deployment a reviewer turned down and a run a
+// newer one pushed out of its queue all end with no machine and no steps too.
+// Only GitHub's note on the job tells them from one no machine took.
+func TestDrainLeavesAJobStoppedOnPurpose(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		note  string
+		posts int
+	}{
+		"cancelled by hand": {"The run was canceled by @octocat.", 0},
+		"pushed out":        {"Canceling since a higher priority waiting request for 'e2e' exists", 0},
+		"reviewer said no":  {"The deployment was rejected or didn't satisfy other protection rules.", 0},
+		"branch rule":       {`Branch "issue-1" is not allowed to deploy to prod due to environment protection rules.`, 0},
+		"no machine":        {"The job was not acquired by Runner of type hosted even after multiple attempts", 1},
+		"billing":           {"The job was not started because recent account payments have failed or your spending limit needs to be increased.", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st := lostState(map[string]*fakeRun{"123": {Attempt: 1, Starts: true}})
+			st.JobNotes = map[string]string{"70": tc.note}
+			out, calls := drainLost(t, st)
+			if n := ghCalls(t, calls, rerunCall); n != tc.posts {
+				t.Errorf("asked %d times, want %d", n, tc.posts)
+			}
+			if tc.posts == 0 {
+				wantOnce(t, out, "mac on PR #12 was cancelled or refused before it started, so polako won't re-run it. "+
+					"`gh run view 123 --web` shows why; if it should run, run it again: `gh run rerun 123 --failed`")
+			}
+		})
+	}
+}
+
+// Notes the token can't read stop nothing; a blip reading them waits a poll,
+// since going ahead could overrule somebody.
+func TestDrainReadsTheNotesBeforeARerun(t *testing.T) {
+	t.Parallel()
+	for name, fail := range map[string]fakeFailure{
+		"not allowed": {Times: 99, Stderr: notAllowed}, "blip": {Times: 1, Stderr: "gh: Bad Gateway (HTTP 502)"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st := lostState(map[string]*fakeRun{"123": {Attempt: 1, Starts: true}})
+			st.FailWith = map[string]*fakeFailure{"api job notes": &fail}
+			out, calls := drainLost(t, st)
+			if n := ghCalls(t, calls, rerunCall); n != 1 {
+				t.Errorf("asked %d times, want once", n)
+			}
+			if said := strings.Contains(out, "Transient: re-running mac"); said != (name == "blip") {
+				t.Errorf("transient line said = %v\ngot:\n%s", said, out)
+			}
+		})
+	}
+}
+
 // Reassigned while the shift waits: the re-run is the new owner's to ask for.
 func TestSupervisePRStepsBackBeforeARerun(t *testing.T) {
 	t.Parallel()

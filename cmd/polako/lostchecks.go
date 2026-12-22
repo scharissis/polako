@@ -28,6 +28,7 @@ var actionsJobURL = regexp.MustCompile(`/actions/runs/([0-9]+)/job/([0-9]+)(?:[?
 type lostCheck struct {
 	name string // safeTitle'd: a workflow names its own jobs
 	run  string
+	job  string
 }
 
 // markLost sets neverStarted, or replaced, on each check whose job GitHub
@@ -116,7 +117,8 @@ func lostChecks(nodes []checkNode) []lostCheck {
 	var out []lostCheck
 	for _, n := range nodes {
 		if n.neverStarted {
-			out = append(out, lostCheck{name: safeTitle(n.Name), run: actionsJobURL.FindStringSubmatch(n.DetailsURL)[1]})
+			m := actionsJobURL.FindStringSubmatch(n.DetailsURL)
+			out = append(out, lostCheck{name: safeTitle(n.Name), run: m[1], job: m[2]})
 		}
 	}
 	return out

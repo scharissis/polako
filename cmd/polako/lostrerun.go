@@ -58,6 +58,10 @@ func stuckAnyway(n checkNode) bool {
 func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []lostCheck, said map[string]bool) bool {
 	names := fewNames(lostNames(lost))
 	attempt, going, err := readActionsRun(ctx, cfg, run)
+	var stopped bool
+	if err == nil && !going && attempt <= maxReruns && !said[run] {
+		stopped, err = anyStopped(ctx, cfg, lost)
+	}
 	if err == nil {
 		switch {
 		case going:
@@ -71,6 +75,12 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 			}
 			return false
 		case said[run]:
+			return false
+		case stopped:
+			said[run] = true
+			cfg.narrate(sevWarning, "%s on PR #%d was cancelled or refused before it started, so polako won't re-run it. "+
+				"`gh run view %s --web` shows why; if it should run, %s: `%s`",
+				names, prNumber, run, lostAgain(lost), lostCommands(lost)[0])
 			return false
 		}
 		cfg.logf("GitHub never started %s on PR #%d — asking it to %s (%d of %d)",
@@ -98,6 +108,42 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 			names, prNumber, err, refusedAdvice(err, lost))
 	}
 	return false
+}
+
+// stoppedWords are what GitHub writes on a job that never started because
+// someone, or a rule, stopped it: cancelled by hand, pushed out of a
+// concurrency queue by a newer run, or refused by a deployment's reviewer or
+// branch rule. The job itself looks the same as one no machine took. Running
+// it again would overrule that person, or push the newer run out in turn.
+var stoppedWords = []string{
+	"canceled by", "higher priority waiting request", "deployment was rejected", "protection rules",
+}
+
+// anyStopped reads what GitHub wrote on each job; a check run and its job
+// share an id. Notes it can't see say nothing, so they stop nothing.
+func anyStopped(ctx context.Context, cfg config, lost []lostCheck) (bool, error) {
+	for _, l := range lost {
+		out, err := gh(ctx, cfg, "api", "repos/{owner}/{repo}/check-runs/"+l.job+"/annotations")
+		if err != nil {
+			if updateRefused(err) && !isRateLimitError(err) {
+				continue
+			}
+			return false, err
+		}
+		var notes []struct {
+			Message string `json:"message"`
+		}
+		if err := json.Unmarshal(out, &notes); err != nil {
+			return false, fmt.Errorf("parsing the notes on Actions job %s: %w", l.job, err)
+		}
+		for _, n := range notes {
+			msg := strings.ToLower(n.Message)
+			if slices.ContainsFunc(stoppedWords, func(w string) bool { return strings.Contains(msg, w) }) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // refusedAdvice is the way out of a refusal. Only a token that may not ask is

@@ -247,7 +247,7 @@ func TestAReplacedLostJobCountsForNothing(t *testing.T) {
 // and past three names the line counts.
 func TestLostWords(t *testing.T) {
 	t.Parallel()
-	lost := []lostCheck{{"a", "1"}, {"b", "1"}, {"c", "1"}, {"d", "1"}}
+	lost := []lostCheck{{name: "a", run: "1"}, {name: "b", run: "1"}, {name: "c", run: "1"}, {name: "d", run: "1"}}
 	if got, want := lostWords(lost), "GitHub never started a, b, c and 1 more — run them again: `gh run rerun 1 --failed`"; got != want {
 		t.Errorf("lostWords = %q, want %q", got, want)
 	}

@@ -52,8 +52,8 @@ when no other check is bad, at most three times per workflow run. The run id
 comes from GitHub's own check link, never from issue or PR text. `gh run rerun`
 stays out of the allowlist, so a run can't re-roll its own red checks. The
 token needs write access to Actions; without it polako says so and waits.
-A job someone cancels before it gets a machine looks the same to GitHub's
-API, so polako starts that again too.
+It reads GitHub's note on the job first, and leaves one that was cancelled,
+pushed out of a queue by a newer run, or refused by a deployment rule.
 
 What the allowlist can't close: `Bash(git:*)` includes `git push`, which
 opening a PR requires; build commands run whatever the checked-out repo's
