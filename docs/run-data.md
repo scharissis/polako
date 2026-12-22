@@ -243,7 +243,8 @@ nothing and says nothing.
 
 - It sends every repo's records, whatever `-repo` or `-since` say, and kinds
   `Read` doesn't count, like `plan`'s.
-- It takes 30s at most. A failure warns once; the next `stats` sends the rest.
+- It takes a minute at most, smallest file first. A failure warns once and
+  stops; the next `stats` tries the rest.
 - `-stats-repo off` sends nothing. Neither does a `-metrics` you type, since
   that folder may hold other people's records. `POLAKO_METRICS` still sends.
 - It won't send to a repo your records say polako has worked on.

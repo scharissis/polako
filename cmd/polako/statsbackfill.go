@@ -14,13 +14,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 )
 
 // statsBackfillTimeout covers every file together, so a machine with many
 // repos never holds the terminal for longer. What didn't fit goes next time.
-const statsBackfillTimeout = 30 * time.Second
+// Longer than the download's: the report is already printed, and base64 makes
+// a long history a third bigger on the slower half of the link.
+const statsBackfillTimeout = time.Minute
 
 // backfillFile is the records one local file has and the stats repo lacks.
 type backfillFile struct {
@@ -126,6 +129,10 @@ func missingRecords(local []recordSource, repo *statsRepoRead) (files []backfill
 			records: len(sums),
 		})
 	}
+	// Smallest first: one too big to send in time would otherwise use up every
+	// run's minute before the rest got a turn. It can't be split, because the
+	// reader drops a repeat it finds in a second file.
+	slices.SortStableFunc(files, func(a, b backfillFile) int { return cmp.Compare(len(a.content), len(b.content)) })
 	return files, ownRepo
 }
 
@@ -143,9 +150,7 @@ func sourceLines(src recordSource) [][]byte {
 	}
 	var lines [][]byte
 	for line := range bytes.Lines(body) {
-		if line = bytes.TrimSpace(line); len(line) > 0 {
-			lines = append(lines, line)
-		}
+		lines = append(lines, bytes.TrimSpace(line))
 	}
 	return lines
 }

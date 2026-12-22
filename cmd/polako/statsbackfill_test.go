@@ -190,7 +190,8 @@ func TestStatsBackfillSendsOnlyWhatIsMissing(t *testing.T) {
 
 func TestStatsBackfillFailures(t *testing.T) {
 	t.Parallel()
-	one, two := oldRun("a/a", 1), oldRun("b/b", 2)+oldRun("b/b", 3)
+	// The smaller goes first, though its name sorts last.
+	big, small := oldRun("a/a", 2)+oldRun("a/a", 3), oldRun("b/b", 1)
 	fail := func(times int, stderr string) ghState {
 		return ghState{FailWith: map[string]*fakeFailure{"api stats-put": {Times: times, Stderr: stderr}}}
 	}
@@ -202,7 +203,7 @@ func TestStatsBackfillFailures(t *testing.T) {
 		warn string
 	}{
 		// Already there under its content's name: the next file still goes.
-		{"already there", ghState{StatsFiles: map[string]string{backfillPath("a--a", one): "blob"}}, 2, 1, ""},
+		{"already there", ghState{StatsFiles: map[string]string{backfillPath("b--b", small): "blob"}}, 2, 1, ""},
 		{"the branch moved", fail(1, "gh: is at a but expected b (HTTP 409)"), 3, 2, ""},
 		{"a branch rule", fail(2, "gh: is at a but expected b (HTTP 409)"), 0, 0,
 			"Older run data not uploaded to acme/numbers (GitHub refused the write twice, check the repo has no branch rule that blocks a push) — the next stats tries again; -stats-repo off silences this"},
@@ -219,7 +220,7 @@ func TestStatsBackfillFailures(t *testing.T) {
 			if tc.st.StatsPutHangs {
 				cfg.statsRepoTimeout = 500 * time.Millisecond
 			}
-			dir := recordsDir(t, map[string]string{"a--a.jsonl": one, "b--b.jsonl": two})
+			dir := recordsDir(t, map[string]string{"a--a.jsonl": big, "b--b.jsonl": small})
 			if got := backfillStats(context.Background(), cfg, dir, repoHolding(t, nil)); got != tc.sent {
 				t.Errorf("sent %d, want %d", got, tc.sent)
 			}
