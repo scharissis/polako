@@ -533,8 +533,9 @@ HEAD resolves to right now>", then one line per check, "ok" or what failed.
    refresh, a move of `$refresh` into `docs/designs/done/` counts as that
    one file.
 6. The document is inside its limits: 1,300 words outside the tickets, 200
-   a ticket. Cut before you commit. On a refresh, a draft that was already
-   over must not grow, but needn't be cut to fit.
+   a ticket. Cut before you commit. A doc this run edits rather than
+   writes, a refresh or an "extend", may already be over. Don't cut what
+   still holds to make it fit; keep what this run adds short.
 
 Fix what failed, commit the fix, and rerun the checklist, which rewrites
 `Reviewed through` to the new HEAD. A resumed run whose `Reviewed through`
