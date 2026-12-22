@@ -289,6 +289,37 @@ func TestHealthUploadsItsRecord(t *testing.T) {
 	}
 }
 
+func TestPlanUploadsItsRecord(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, path := planRunConfig(t, &ghState{Labels: []string{proposedLabel}}, "plan")
+	uploads(&cfg, metricsOff)
+	cfg.maxIssues = 10
+	opt := planOptions{intakeOptions: intakeOptions{maxIssues: 10}, design: "VISION.md"}
+	if err := planRun(context.Background(), cfg, opt, "", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if puts := checkPuts(t, path, ":1"); len(puts) == 1 && !strings.Contains(puts[0].Content, `"kind":"plan"`) {
+		t.Errorf("uploaded %s, want the plan record", puts[0].Content)
+	}
+}
+
+func TestDesignUploadsAtIssueEndAndExit(t *testing.T) {
+	t.Parallel()
+	captureLog(t)
+	cfg, path := designTestConfig(t, "design", &ghState{
+		Issues: map[string]*fakeIssue{"1": {Open: true, Labels: []string{designLabel}}},
+		Labels: []string{designLabel, awaitingAnswerLabel},
+	})
+	uploads(&cfg, metricsOff)
+	if err := designRun(context.Background(), cfg, 1); err != nil {
+		t.Fatal(err)
+	}
+	if puts := checkPuts(t, path, ":2", "blob1:2"); len(puts) > 0 && !strings.Contains(puts[0].Content, `"kind":"design-issue"`) {
+		t.Errorf("uploaded %s, want the design-issue record", puts[0].Content)
+	}
+}
+
 // plan and health print no startup recap, so preflight says it for them.
 func TestIntakePreflightNamesTheStatsRepo(t *testing.T) {
 	t.Parallel()
