@@ -8,6 +8,16 @@ import (
 	"testing"
 )
 
+// lastRefusalDetail renders only the most recent refusal: the single-entry
+// probe addRefusals' recency tests read (a refusal recurring after another
+// has to sort last). The product prints every refusal (joinRefusalDetails).
+func (r runReport) lastRefusalDetail() string {
+	if len(r.refusals) == 0 {
+		return ""
+	}
+	return refusalRender(r.refusals[len(r.refusals)-1])
+}
+
 // The near-match hint is what turns "no such command" into a fix, and the
 // bare-vs-namespaced confusion is symmetrical, so both directions must hit.
 func TestNearMatchesBridgesPluginNamespacing(t *testing.T) {

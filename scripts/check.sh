@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything CI runs, run locally: gofmt, vet, tests.
+# Everything CI runs, run locally: gofmt, vet, staticcheck and deadcode, tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,6 +24,10 @@ fi
 
 echo "==> go vet"
 go vet ./...
+
+# Pinned versions through the go command, never go.mod: see scripts/lint.
+echo "==> staticcheck and deadcode"
+go run ./scripts/lint
 
 echo "==> go test"
 go test ./...

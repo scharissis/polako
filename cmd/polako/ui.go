@@ -153,7 +153,6 @@ func (c config) narrate(sev severity, format string, args ...any) {
 }
 func (c config) logf(format string, args ...any)    { c.sink().logf(format, args...) }
 func (c config) detailf(format string, args ...any) { c.sink().detailf(format, args...) }
-func (c config) fatal(format string, args ...any)   { c.sink().fatal(format, args...) }
 
 func (u *ui) detailf(format string, args ...any) {
 	s := fmt.Sprintf(format, args...)
@@ -395,7 +394,7 @@ func (r report) command(s string) string { return r.style.wrap("\x1b[36m", s) }
 // review still blocking, a park, an unreviewed proposal, or a state nobody
 // looked up. Substring match because a cell can carry more than the marker
 // alone — checksCell appends the failing checks' names, for one. "proposed"
-// belongs beside "parked": needsYou treats curating one and deciding the
+// belongs beside "parked": needsYouParts treats curating one and deciding the
 // other with the same urgency, so the report should too. setupMissing and
 // setupUnknown are setup's own two words for the same two ideas — a failing
 // row and one nobody could answer — so its rows highlight on a TTY exactly

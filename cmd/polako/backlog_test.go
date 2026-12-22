@@ -10,6 +10,16 @@ import (
 	"testing"
 )
 
+// selectableIssues parses a `gh issue list` payload and sorts it with claims
+// off, the shape most queue tests start from.
+func selectableIssues(raw []byte) (issueQueues, error) {
+	issues, err := parseIssueList(raw)
+	if err != nil {
+		return issueQueues{}, err
+	}
+	return sortIssueQueues(issues, claimView{}), nil
+}
+
 // A gh from before sub-issues rejects the whole --json set rather than the one
 // field it does not know, so the listing asks again without it. Containers
 // and blockedBy dependencies are both workable/invisible on such a host —

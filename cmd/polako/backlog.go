@@ -4,7 +4,7 @@ package main
 // acts on: ready now, waiting on a human answer, parked, proposed, a design
 // request, held back by
 // an unmerged dependency, or a container that is never worked at all. Both
-// readers — the drain and `status` — come through selectableIssues, so an
+// readers — the drain and `status` — come through sortIssueQueues, so an
 // exclusion added here reaches every one of them at once.
 
 import (
@@ -193,7 +193,7 @@ type containerInfo struct {
 	// held is true when a human has put needs-human or proposed on the
 	// container: either one means hands off, so a finished container carrying
 	// one is left for a person to close rather than closed by the drain. The
-	// same exclusion precedence selectableIssues uses everywhere else — a label
+	// same exclusion precedence sortIssueQueues uses everywhere else — a label
 	// a human wrote outranks what the drain would otherwise do.
 	held bool
 	// closed is true when the container issue itself is closed. Only
@@ -255,8 +255,16 @@ func (q issueQueues) open() []int {
 	return all
 }
 
-// selectableIssues reads a `gh issue list
-// --json number,labels,subIssuesSummary,blockedBy` payload and sorts it into
+func parseIssueList(raw []byte) ([]ghIssue, error) {
+	var issues []ghIssue
+	if err := json.Unmarshal(raw, &issues); err != nil {
+		return nil, fmt.Errorf("parsing issue list: %w", err)
+	}
+	return issues, nil
+}
+
+// sortIssueQueues sorts a parsed `gh issue list
+// --json number,labels,subIssuesSummary,blockedBy` payload into
 // the queues: issues ready now, issues already waiting on a human answer,
 // issues a previous drain parked, issues a machine proposed that nobody has
 // approved, design requests, and issues put down for this pass because a
@@ -291,25 +299,9 @@ func (q issueQueues) open() []int {
 //
 // Every list comes back ascending because the drain works them lowest first,
 // and `gh issue list` guarantees no order of its own.
-func selectableIssues(raw []byte) (issueQueues, error) {
-	issues, err := parseIssueList(raw)
-	if err != nil {
-		return issueQueues{}, err
-	}
-	return sortIssueQueues(issues, claimView{}), nil
-}
-
-func parseIssueList(raw []byte) ([]ghIssue, error) {
-	var issues []ghIssue
-	if err := json.Unmarshal(raw, &issues); err != nil {
-		return nil, fmt.Errorf("parsing issue list: %w", err)
-	}
-	return issues, nil
-}
-
-// sortIssueQueues is selectableIssues on an already-parsed listing, so
-// `status` can sort the issues outside its gate label by the same rules
-// (statusgate.go). claims is the zero claimView with claims off.
+//
+// `status` sorts the issues outside its gate label here too, by the same
+// rules (statusgate.go). claims is the zero claimView with claims off.
 func sortIssueQueues(issues []ghIssue, claims claimView) issueQueues {
 	// The state a blockedBy node names is what settles openness. A gh whose
 	// node carries no state at all falls back to this — presence among the

@@ -7,16 +7,16 @@ import (
 	"testing"
 )
 
-// refLockErr is git's own wording for a fetch that lost the race to update a
+// errRefLock is git's own wording for a fetch that lost the race to update a
 // remote-tracking ref, as capture wraps it.
-var refLockErr = fmt.Errorf("git fetch origin --quiet: exit status 1: error: cannot lock ref " +
+var errRefLock = fmt.Errorf("git fetch origin --quiet: exit status 1: error: cannot lock ref " +
 	"'refs/remotes/origin/main': is at 9c49155e0a1b2c3d4e5f60718293a4b5c6d7e8f9 but expected " +
 	"d32d345e0a1b2c3d4e5f60718293a4b5c6d7e8f9\n ! d32d345..0869031  main -> origin/main  (unable to update local ref)")
 
 func TestGitRefLockRace(t *testing.T) {
 	t.Parallel()
-	if !gitRefLockRace(refLockErr) {
-		t.Errorf("gitRefLockRace missed git's own ref-lock message:\n%v", refLockErr)
+	if !gitRefLockRace(errRefLock) {
+		t.Errorf("gitRefLockRace missed git's own ref-lock message:\n%v", errRefLock)
 	}
 	for _, msg := range []string{
 		"git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.",
@@ -47,7 +47,7 @@ func TestRetryFetchRetriesARefLockRaceAtOnce(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
 	calls := 0
-	err := retryFetch(context.Background(), config{ui: testUI(t), ghRetryWait: 1}, fakeFetch(&calls, refLockErr))
+	err := retryFetch(context.Background(), config{ui: testUI(t), ghRetryWait: 1}, fakeFetch(&calls, errRefLock))
 	if err != nil {
 		t.Fatalf("err = %v, want the retry to succeed", err)
 	}
@@ -70,7 +70,7 @@ func TestRetryFetchReportsAPersistentRefLockRace(t *testing.T) {
 	calls := 0
 	errs := make([]error, 2*ghReads)
 	for i := range errs {
-		errs[i] = refLockErr
+		errs[i] = errRefLock
 	}
 	err := retryFetch(context.Background(), config{ui: testUI(t), ghRetryWait: 1}, fakeFetch(&calls, errs...))
 	if err == nil || !gitRefLockRace(err) {

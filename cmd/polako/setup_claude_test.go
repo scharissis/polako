@@ -12,6 +12,11 @@ import (
 	"testing"
 )
 
+// claudeMdBlock is the block a run writes into a CLAUDE.md with no block yet.
+func claudeMdBlock(dir string) string {
+	return claudeMdBlockFor(dir, "")
+}
+
 func TestClaudeMdCheckCommand(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

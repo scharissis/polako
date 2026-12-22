@@ -671,7 +671,7 @@ func planDocStatusFrom(path string, issues, linked []ghPlanIssue) planDocStatus 
 // need you. A done doc not yet moved to done/ keeps its row, since the move is
 // still owed. Absent when there is nothing to say — no local docs/designs and
 // no gone footer either — the same "no line on a healthy backlog" rule
-// needsYou (statusrender.go) follows. -json keeps every doc.
+// formatNeedsYouText (statusrender.go) follows. -json keeps every doc.
 func printPlanDocs(w io.Writer, rpt report, plans planDocsSnapshot) {
 	// Only a gone doc an open issue still names is worth a line: one whose
 	// issues are all closed is a plan that ran its course and was deleted.

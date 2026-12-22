@@ -464,8 +464,13 @@ in the PR body rather than doing it quietly.
 ./scripts/check.sh
 ```
 
-That's gofmt, `go vet` and the full suite — the same three things CI runs on
-Linux, macOS and Windows. The plugin manifests have their own validator:
+That's gofmt, `go vet`, staticcheck, deadcode and the full suite — the same
+things CI runs on Linux, macOS and Windows. staticcheck and deadcode come
+from `go run ./scripts/lint`, which pins their versions so neither enters
+`go.mod`. Both run once per release GOOS, and deadcode fails on a function
+none of them reaches, test-only helpers included: delete it, move it into a
+`_test.go` file, or allowlist it in `scripts/lint/main.go` with its reason.
+The plugin manifests have their own validator:
 
 ```bash
 claude plugin validate .

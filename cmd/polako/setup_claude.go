@@ -103,14 +103,6 @@ func packageJSONHasTestScript(dir string) bool {
 	return !strings.Contains(strings.ToLower(script), "no test specified")
 }
 
-// claudeMdBlock is the block this run would write today, sized to dir's own
-// detected check command. Never ends in a newline — extractClaudeMdBlock
-// doesn't either, and the two have to compare equal for a rerun on an
-// already-correct CLAUDE.md to come out byte-identical.
-func claudeMdBlock(dir string) string {
-	return claudeMdBlockFor(dir, "")
-}
-
 // claudeMdCheckLineRe matches the block's one substituted line, capturing
 // whatever command currently sits there.
 var claudeMdCheckLineRe = regexp.MustCompile("(?m)^- Check your work with `(.+)`\\.$")
@@ -136,7 +128,9 @@ func claudeMdExistingCheckCommand(existing string) string {
 // comes back unknown, a human's own fill-in already sitting in existing's
 // block is kept rather than reverted to the placeholder — claudeMdCheckCommand
 // has no way to see that fill-in, so treating unknown as "nothing to keep"
-// would make every rerun undo it.
+// would make every rerun undo it. Never ends in a newline —
+// extractClaudeMdBlock doesn't either, and the two have to compare equal for
+// a rerun on an already-correct CLAUDE.md to come out byte-identical.
 func claudeMdBlockFor(dir, existing string) string {
 	command := claudeMdCheckCommand(dir)
 	if command == claudeMdCheckCommandUnknown {
