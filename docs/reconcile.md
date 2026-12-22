@@ -50,6 +50,17 @@ item's milestone, or `edit` or `comment` on a stale one. Stubs no single
 item claims, and markers for items the doc no longer has, are listed under
 the table.
 
+A missing item's note can read `similar title: #257`: the issue whose title
+shares the most words with the item, but too few to guess it. That isn't a
+match, and plan leaves the issue alone and files the item. Often the two
+only share a few words. But on a doc older than item markers it can be the
+issue that did the item's work. If it is, add the item's marker to that
+issue's body on a line of its own, then rerun:
+
+```
+<!-- polako:item=VISION/M9 -->
+```
+
 Reads only, like the rest of `status`: two `gh` listings, the repository's
 visibility and your login, and `git show` and `git grep` in the checkout.
 No issue text is printed. `-json` prints the same table as one document,

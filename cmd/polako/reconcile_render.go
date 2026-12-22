@@ -129,7 +129,7 @@ func reconNoteCell(r reconRow) string {
 		notes = append(notes, "also marked: "+issueRefs(r.dupes))
 	}
 	if r.closest > 0 {
-		notes = append(notes, "closest #"+strconv.Itoa(r.closest))
+		notes = append(notes, "similar title: #"+strconv.Itoa(r.closest))
 	}
 	for _, s := range r.stubs {
 		notes = append(notes, "stub "+s.String())
@@ -137,13 +137,22 @@ func reconNoteCell(r reconRow) string {
 	return strings.Join(notes, "; ")
 }
 
-// reconFooter is the lines under the table: what a ? means, and what no row
-// owns. asking is plan about to put the guesses to the operator; status
-// never does, so it doesn't promise a prompt.
+// similarTitleLine says what a "similar title" note is not. Bare, it read as
+// a match, or a warning to weigh before answering plan's prompt; plan does
+// nothing with it, and some name the issue that really did the item's work.
+const similarTitleLine = "A similar title isn't a match, and plan leaves that issue alone. " +
+	"If it did the item's work, add the item's marker to it and rerun, or plan files the item again."
+
+// reconFooter is the lines under the table: what a ? and a similar title
+// mean, and what no row owns. asking is plan about to put the guesses to the
+// operator; status never does, so it doesn't promise a prompt.
 func reconFooter(res reconResult, asking bool) []string {
 	var lines []string
 	if l := guessFootnote(res, asking); l != "" {
 		lines = append(lines, l)
+	}
+	if slices.ContainsFunc(res.rows, func(r reconRow) bool { return r.closest > 0 }) {
+		lines = append(lines, similarTitleLine)
 	}
 	if len(res.loose) > 0 {
 		var paths []string

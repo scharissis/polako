@@ -4,9 +4,10 @@ docs/designs/let-polako-auto-merge-narrow-proven-size.md (let-polako-auto-merge-
   id  item                                      state    issue  pr  action  note
   T1  M1: Add a go/ast move-only checker        missing             create  
   T2  M1: Prove a PR from git at its head SHA   missing             create  
-  T3  M1: Write the move proof into the PR...   missing             create  closest #842
-  T4  M1: Mark every comment polako writes...   missing             create  closest #819
+  T3  M1: Write the move proof into the PR...   missing             create  similar title: #842
+  T4  M1: Mark every comment polako writes...   missing             create  similar title: #819
   T5  M2: Check green the way a human merge...  missing             create  
   T6  M2: Merge a proven, green PR and say so   missing             create  
-  T7  M2: Record auto-merges in the run data    missing             create  closest #844
+  T7  M2: Record auto-merges in the run data    missing             create  similar title: #844
   T8  M2: Count auto-merges in stats            missing             create  
+A similar title isn't a match, and plan leaves that issue alone. If it did the item's work, add the item's marker to it and rerun, or plan files the item again.
