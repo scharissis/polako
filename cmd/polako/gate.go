@@ -345,9 +345,8 @@ func skewComparison(binary string, cfg config) (self, plugin string, behind, ok 
 }
 
 // semverLess reports whether a names an earlier release than b — a named
-// wrapper over slices.Compare, the same primitive TestShippingFixesDoNotSitUnreleased
-// (repo_test.go) already uses to compare two [3]int release triples, rather
-// than a second hand-rolled loop over the same shape.
+// wrapper over slices.Compare rather than a hand-rolled loop over two [3]int
+// release triples.
 func semverLess(a, b [3]int) bool {
 	return slices.Compare(a[:], b[:]) < 0
 }

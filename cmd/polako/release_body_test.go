@@ -81,6 +81,25 @@ func TestPublishPRBodyNamesSkillPRs(t *testing.T) {
 	}
 }
 
+// The morning job rebuilds a release PR with the auto bump. That must never
+// lower a version a person picked when they started the PR (issue #1081).
+func TestReleaseRebuildKeepsTheOpenPRsVersion(t *testing.T) {
+	t.Parallel()
+	fn := workflowFunc(t, "start-release.yml", "keepVersion", "a rebuild keeps the open PR's version with it")
+	cases := []struct{ open, auto, want string }{
+		{"0.2.0", "0.1.1", "0.2.0"},   // a person's minor; auto says patch
+		{"1.0.0", "0.2.0", "1.0.0"},   // a person's major
+		{"0.1.1", "0.1.1", "0.1.1"},   // same version: rebuilt in place
+		{"0.1.1", "0.2.0", "0.2.0"},   // a feat: merged since
+		{"0.9.0", "0.10.0", "0.10.0"}, // by number, not lexically
+	}
+	for _, c := range cases {
+		if got := strings.TrimSpace(runShell(t, fn+"\nkeepVersion "+c.open+" "+c.auto, "")); got != c.want {
+			t.Errorf("keepVersion %s %s = %q, want %q", c.open, c.auto, got, c.want)
+		}
+	}
+}
+
 // Every shipped skill needs a verb in the publish PR body, or a release that
 // changes it tells the reader nothing about how to try it. A new skill
 // without one fails here, not on its first publish.

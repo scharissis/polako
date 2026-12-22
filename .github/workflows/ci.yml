@@ -11,9 +11,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # Daily, so an overdue release turns main red within a day even with no
-    # push or PR to trigger a run (issue #387) — someone sees it instead of
-    # the next PR going red for a reason its own branch can't fix.
+    # Daily, for the fuzz job below. An overdue release no longer turns this
+    # red: release-due.yml opens the release PR instead (issue #1081).
     - cron: "17 6 * * *"
 
 permissions:
@@ -34,20 +33,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      # Full history and tags: TestShippingFixesDoNotSitUnreleased compares main
-      # against the newest release tag, and the default shallow checkout has
-      # neither. The test fails loudly here rather than skipping if they are
-      # missing.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      # actions/checkout only fetches the ref the triggering event names — on
-      # a pull_request run that's the merge ref, not main — so
-      # TestShippingFixesDoNotSitUnreleased has no other path to origin/main's
-      # own history without this.
-      - name: fetch main
-        run: git fetch origin main
 
       # Windows runners keep TEMP on C:, a much slower disk than the D: the
       # workspace is on, and every t.TempDir, git fixture copy and the fake-CLI

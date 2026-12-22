@@ -6,6 +6,7 @@ name: Start a release
 # linked bullet with its author and the issues it closed, capped by a compare
 # link. Reading that section, adding prose where a change deserves it, and
 # merging the PR is the human half; cut-release.yml takes over from the merge.
+# release-due.yml runs it too, each morning a release is overdue.
 # Nothing here releases anything: a PR this workflow opens can sit, be edited,
 # or be closed unmerged, and nobody downstream ever sees it.
 
@@ -20,6 +21,22 @@ on:
       version:
         description: "Explicit X.Y.Z instead of a bump (leave empty to use the bump)"
         required: false
+  # release-due.yml calls this each morning a release is overdue, or when the
+  # open release PR's notes have fallen behind main. replace names that PR:
+  # same version, its one commit is rebuilt in place; a new version, a new PR
+  # opens and the old one is closed, naming it.
+  workflow_call:
+    inputs:
+      bump:
+        type: string
+        default: auto
+      version:
+        type: string
+        default: ""
+      replace:
+        description: "The open release PR to rebuild or replace"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -87,7 +104,23 @@ jobs:
           # so a crafted input is a value, never shell.
           INPUT_BUMP: ${{ inputs.bump }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_REPLACE: ${{ inputs.replace }}
         run: |
+          # keepVersion prints the open PR's version $1 unless the bump's $2
+          # is higher. A rebuild never lowers it: a person may have started
+          # that PR with a bigger bump or an explicit number. It moves only
+          # when auto now asks for more, a feat: merged since, say.
+          # release_body_test.go runs this copy.
+          keepVersion() {
+            local k1 k2 k3 n1 n2 n3
+            IFS=. read -r k1 k2 k3 <<<"$1"
+            IFS=. read -r n1 n2 n3 <<<"$2"
+            if (( n1 > k1 || (n1 == k1 && (n2 > k2 || (n2 == k2 && n3 > k3))) )); then
+              echo "$2"
+            else
+              echo "$1"
+            fi
+          }
           current=$(jq -r .version .claude-plugin/plugin.json)
           next=$INPUT_VERSION
           bump=$INPUT_BUMP
@@ -117,6 +150,42 @@ jobs:
               patch) next=$maj.$min.$((pat + 1)) ;;
             esac
           fi
+          # Any open release PR, not only $next's: auto can move from a patch
+          # to a minor as features land, and a second PR would sit beside the
+          # first. The one exception is the PR this run was asked to replace.
+          # A fork's PR never counts, whatever its branch is called: anyone
+          # can open one. Listed into a variable first, so a failed gh fails
+          # the step instead of reading as no PRs.
+          list=$(gh pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)]')
+          release='^release-[0-9]+\.[0-9]+\.[0-9]+$'
+          blocking=$(jq -r --arg re "$release" --arg keep "$INPUT_REPLACE" '.[]
+            | select((.headRefName | test($re)) and ((.number | tostring) != $keep)) | .url' <<<"$list")
+          if [ -n "$blocking" ]; then
+            echo "::error::a release PR is already open — edit and merge that one, or close it: $blocking"
+            exit 1
+          fi
+          replace_head=""
+          replace_sha=""
+          if [ -n "$INPUT_REPLACE" ]; then
+            replace_head=$(jq -r --arg re "$release" --arg keep "$INPUT_REPLACE" '.[]
+              | select(((.number | tostring) == $keep) and (.headRefName | test($re))) | .headRefName' <<<"$list")
+            if [ -z "$replace_head" ]; then
+              echo "::error::#$INPUT_REPLACE is no longer an open release PR, so there's nothing to rebuild. The next Release due run looks again."
+              exit 1
+            fi
+            # Only this workflow's own commit is rebuilt. Anything else on the
+            # branch, a merge of main included, is a person's.
+            git fetch -q origin "refs/heads/$replace_head"
+            replace_sha=$(git rev-parse FETCH_HEAD)
+            if [ "$(git log --format=%ce "HEAD..$replace_sha")" != "41898282+github-actions[bot]@users.noreply.github.com" ]; then
+              echo "::error::$replace_head has commits this workflow didn't make, so it's left alone. Add what merged since to its notes by hand."
+              exit 1
+            fi
+            if [ -z "$INPUT_VERSION" ]; then
+              next=$(keepVersion "${replace_head#release-}" "$next")
+            fi
+          fi
           if ! printf '%s' "$next" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::\"$next\" is not an X.Y.Z version"
             exit 1
@@ -129,17 +198,17 @@ jobs:
             echo "::error::v$next is already tagged; a tag never moves, so releasing again needs a new number"
             exit 1
           fi
-          open=$(gh pr list --head "release-$next" --state open --json url --jq '.[].url')
-          if [ -n "$open" ]; then
-            echo "::error::a release PR for $next is already open — edit and merge that one: $open"
-            exit 1
+          rebuild=false
+          if [ "$replace_head" = "release-$next" ]; then
+            rebuild=true
           fi
           # A previous run may have pushed the branch and then died before its
           # PR opened — the createPullRequest permission being off is the
           # usual cause. A scaffold nobody has touched is regenerated from
           # main, so sweeping it aside loses nothing; a branch carrying
-          # anybody else's commits is not this workflow's to delete.
-          if [ -n "$(git ls-remote origin "refs/heads/release-$next")" ]; then
+          # anybody else's commits is not this workflow's to delete. A rebuild
+          # overwrites its own branch below instead.
+          if [ "$rebuild" = false ] && [ -n "$(git ls-remote origin "refs/heads/release-$next")" ]; then
             # `|| committer=""` and not `|| true`: a failed gh api prints its
             # error envelope to stdout, and capturing that would read as a
             # human committer and refuse a branch this workflow owns.
@@ -156,12 +225,17 @@ jobs:
           {
             echo "current=$current"
             echo "next=$next"
+            echo "rebuild=$rebuild"
+            echo "replace_sha=$replace_sha"
           } >> "$GITHUB_OUTPUT"
 
       - name: open the release PR
         env:
           CURRENT: ${{ steps.version.outputs.current }}
           NEXT: ${{ steps.version.outputs.next }}
+          REBUILD: ${{ steps.version.outputs.rebuild }}
+          REPLACE: ${{ inputs.replace }}
+          REPLACE_SHA: ${{ steps.version.outputs.replace_sha }}
           # Opened with the operator's own token when the repo has one:
           # GitHub holds the pull_request workflows of every bot-authored PR
           # behind an "Approve workflows to run" button on a private repo,
@@ -237,7 +311,23 @@ jobs:
           git switch -c "release-$NEXT"
           git add .claude-plugin/plugin.json CHANGELOG.md
           git commit -m "chore(release): $NEXT"
-          git push origin "release-$NEXT"
+          if [ "$REBUILD" = true ]; then
+            # The lease refuses if anyone pushed after the check above.
+            lease="--force-with-lease=refs/heads/release-$NEXT:$REPLACE_SHA"
+            if [ "$HAS_RELEASE_TOKEN" = true ]; then
+              # A push made with the workflow's own token starts no checks on
+              # the open PR, so the operator's token pushes, the way it opens
+              # PRs. The empty extraheader drops the workflow token
+              # actions/checkout left in git's config, which would win.
+              git -c "http.https://github.com/.extraheader=" push "$lease" \
+                "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" \
+                "HEAD:refs/heads/release-$NEXT"
+            else
+              git push "$lease" origin "HEAD:refs/heads/release-$NEXT"
+            fi
+          else
+            git push origin "release-$NEXT"
+          fi
 
           # The body is the changelog's bullets, grouped by the PR title's
           # conventional-commit type, most impactful first, so a breaking
@@ -294,21 +384,41 @@ jobs:
             echo "If a change alters what an unattended run does, add an **Operator"
             echo "impact** line to the CHANGELOG.md section before merging."
           } > /tmp/body.md
-          if ! gh pr create --base main --head "release-$NEXT" \
-              --title "chore(release): $NEXT" --body-file /tmp/body.md; then
-            # Leave nothing behind: a failed run that keeps its branch makes
-            # the re-run fail differently, which reads as a second bug. The
-            # usual cause has a one-checkbox fix, so name it.
-            git push origin ":refs/heads/release-$NEXT"
-            echo "::error::could not open the release PR; the scaffold branch was deleted again. If the error above says GitHub Actions is not permitted to create pull requests, enable it once — Settings → Actions → General → Workflow permissions → 'Allow GitHub Actions to create and approve pull requests' — then re-run this workflow."
-            exit 1
+          if [ "$REBUILD" = true ]; then
+            if ! gh pr edit "$REPLACE" --body-file /tmp/body.md; then
+              echo "::error::rebuilt release-$NEXT, but couldn't update #$REPLACE's body. Its commit is current; re-run this workflow or paste the body from the log."
+              cat /tmp/body.md
+              exit 1
+            fi
+          else
+            if ! url=$(gh pr create --base main --head "release-$NEXT" \
+                --title "chore(release): $NEXT" --body-file /tmp/body.md); then
+              # Leave nothing behind: a failed run that keeps its branch makes
+              # the re-run fail differently, which reads as a second bug. The
+              # usual cause has a one-checkbox fix, so name it.
+              git push origin ":refs/heads/release-$NEXT"
+              echo "::error::could not open the release PR; the scaffold branch was deleted again. If the error above says GitHub Actions is not permitted to create pull requests, enable it once — Settings → Actions → General → Workflow permissions → 'Allow GitHub Actions to create and approve pull requests' — then re-run this workflow."
+              exit 1
+            fi
+            echo "opened $url"
+            # The version moved since the old PR opened (a feat: merged, say).
+            # Its branch held only this workflow's commit, checked above, so
+            # closing it and deleting the branch loses nothing.
+            if [ -n "$REPLACE" ]; then
+              if ! gh pr close "$REPLACE" --delete-branch \
+                  --comment "Replaced by $url: what merged since moves the release to $NEXT."; then
+                echo "::error::opened $url, but couldn't close #$REPLACE. Close it by hand."
+                exit 1
+              fi
+            fi
           fi
 
           # A PR opened with the operator's token triggers pull_request CI by
-          # itself. Only the bot-authored fallback needs this explicit
-          # dispatch — GitHub suppresses runs for events the workflow token
-          # caused — and it runs under the workflow token, since the
-          # fine-grained PAT is deliberately not granted Actions access.
+          # itself, and so does a rebuild it pushed. Only the bot-authored
+          # fallback needs this explicit dispatch — GitHub suppresses runs
+          # for events the workflow token caused — and it runs under the
+          # workflow token, since the fine-grained PAT is deliberately not
+          # granted Actions access.
           if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
             GH_TOKEN=$WORKFLOW_TOKEN gh workflow run ci.yml --ref "release-$NEXT"
           fi

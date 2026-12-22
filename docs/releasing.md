@@ -14,16 +14,46 @@ under its version and skips anything that resolves to the same string. Commits
 that land on `main` without a bump reach nobody. Bumping the field is the only
 thing that moves an installed user.
 
-`TestShippingFixesDoNotSitUnreleased` enforces that: it fails once a non-merge
-commit touching `skills/` or `cmd/` has sat above the newest release tag for
-more than a day, naming the commits and pointing at a `chore(release)` bump.
-Test-only changes and a release already in flight are exempt; the day of grace
-is there so ordinary work between releases doesn't turn the build red. CI runs
-this daily (`schedule:` in `ci.yml`) as well as on push, PR and dispatch, so an
-overdue release goes red on `main` within a day instead of on whatever PR
-happens to open next — and it skips, rather than fails, on a `pull_request`
-event, since a PR can't cut a release and gating one on this only blocks
-unrelated work.
+So a release is **overdue** once a change touching `skills/` or `cmd/` has
+sat on `main` above the newest release tag for more than a day. Test-only
+changes and a release already in flight (`plugin.json` bumped, tag not yet
+cut) don't count; the day of grace lets a morning's fixes batch up.
+[`scripts/releasedue`](../scripts/releasedue/main.go) checks it, and its exit
+code is the answer: 0 not overdue, 1 overdue, 2 it can't tell (a shallow
+clone, say). By hand:
+
+```bash
+go run ./scripts/releasedue
+```
+
+`go run` turns a 2 into a 1, so `go build` it first if that matters.
+
+### The morning job
+
+*Release due* ([`release-due.yml`](../.github/workflows/release-due.yml))
+runs that check each morning, and from the Actions tab. It looks at every
+open `release-X.Y.Z` PR, not only the next version's, since `auto` can move
+from a patch to a minor as features land.
+
+- **Overdue, no release PR open:** it runs *Start a release* with the `auto`
+  bump. Nothing ships until a person merges that PR.
+- **A release PR is open, holds only the workflow's own commit, and
+  something merged since:** it rebuilds the PR, since those merges ship in
+  the release but its notes never name them. The branch's one commit is
+  redone in place, at the PR's own version. Only if `auto` now asks for a
+  higher one (a `feat:` merged since) does a new PR open, and the old one is
+  closed, naming it. A rebuild never lowers a version a person picked.
+- **A person pushed to the release PR:** it's left alone. The run's summary
+  lists the merges its notes miss.
+- **The last release PR was closed unmerged:** that means "not yet". It
+  waits until another change on `skills/` or `cmd/` merges.
+
+A rebuild pushes with `RELEASE_TOKEN` when the secret is set, since a push
+made with the workflow's own token starts no checks; without it, it
+dispatches `ci.yml` onto the branch, the same fallback a new PR gets. If the
+job can't tell or can't open the PR, its own run goes red. CI doesn't: an
+overdue release no longer fails the test suite or turns the README badge
+red.
 
 ## Cutting a release
 
@@ -80,7 +110,8 @@ workflow says so in a comment on the PR and leaves it to you.
 | `polako--v0.4.0` | The Claude plugin tooling. `claude plugin tag` creates it, and refuses if `plugin.json` and the marketplace entry disagree. It is also what the marketplace entry's `ref` pins to, and what a `dependencies` range would resolve against. |
 | `v0.4.0` | Go modules — `go install ...@v0.4.0` only resolves semver tags — and the trigger for the binary release workflow. |
 
-1. **Start a release** — Actions → *Start a release*. The bump defaults to
+1. **Start a release** — Actions → *Start a release*, or let
+   [the morning job](#the-morning-job) open it. The bump defaults to
    `auto`: minor if any `feat:` (or breaking `!:`) commit landed since the
    last release, patch otherwise, never major. Pick one by hand when that
    reading is wrong ([What to bump](#what-to-bump)). It opens the release PR: one
