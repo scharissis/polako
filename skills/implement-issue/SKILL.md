@@ -801,7 +801,8 @@ don't post again, and stop.
         `Spec check: done` and each line under it into `## Review`. Triage
         every `Ask:` line reading `missing` and every `Inputs:` line: one
         you agree with is "pending", fixed below with a test that tries it,
-        plus the code change if that test fails; one you don't — already
+        plus the code change if that test fails. `Messages:` lines the
+        same, fixed by rewording the message; one you don't — already
         shown another way, untestable, ruled out on the thread — is "not
         fixed — <why>", and the PR's `## Verification` lists those. A
         `Flagged:` line goes in `## Flagged`, a `by hand:` one in
