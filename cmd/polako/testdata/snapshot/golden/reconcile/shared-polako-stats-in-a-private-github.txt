@@ -5,6 +5,7 @@ docs/designs/shared-polako-stats-in-a-private-github.md (shared-polako-stats-in-
   T1  M1: Find the stats repo at startup        missing             create  
   T2  M1: Upload a shift's records to the s...  missing             create  
   T3  M1: Name the stats repo as a destination  missing             create  
-  T4  M2: Read the stats repo in stats          missing             create  closest #257
-  T5  M2: Backfill local history into the s...  missing             create  closest #622
-  T6  M2: Replace the team recipe with a sh...  missing             create  closest #905
+  T4  M2: Read the stats repo in stats          missing             create  similar title: #257
+  T5  M2: Backfill local history into the s...  missing             create  similar title: #622
+  T6  M2: Replace the team recipe with a sh...  missing             create  similar title: #905
+A similar title isn't a match, and plan leaves that issue alone. If it did the item's work, add the item's marker to it and rerun, or plan files the item again.

@@ -3,13 +3,14 @@ scharissis/polako
 docs/designs/done/status.md (status) @ 6eac518 — 10 items: 2 done, 8 missing
   id   item                                      state    issue  pr    action  note
   T1   One report, in order                      missing               create  
-  T2   The footer parser takes only a path       missing               create  closest #509
-  T3   The plans section says only what's ac...  missing               create  closest #510
-  T4   A row for held-back issues                missing               create  closest #511
+  T2   The footer parser takes only a path       missing               create  similar title: #509
+  T3   The plans section says only what's ac...  missing               create  similar title: #510
+  T4   A row for held-back issues                missing               create  similar title: #511
   T5   setup marks the gate label                done     #512?  #585  mark    by title
   T6   Gate-aware rows                           missing               create  
-  T7   The last shift, from run data             missing               create  closest #514
+  T7   The last shift, from run data             missing               create  similar title: #514
   T8   Price the queue, name the park reasons    done     #515?  #597  mark    by title
   T9   Free detail from the listing              missing               create  
   T10  A pointer to tidy                         missing               create  
 #512?, #515? are guesses: no marker ties them to their items, so plan matched them by title.
+A similar title isn't a match, and plan leaves that issue alone. If it did the item's work, add the item's marker to it and rerun, or plan files the item again.

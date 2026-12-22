@@ -244,6 +244,53 @@ func TestWeakGuessesAtTheFloor(t *testing.T) {
 	}
 }
 
+// A title under the guess bar is named as a similar title, and a line under
+// the table says it isn't a match — for plan (asking) and status alike, beside
+// the guess line when there is one, and not at all when no row has one.
+func TestSimilarTitleNoteSaysItIsNoMatch(t *testing.T) {
+	t.Parallel()
+	doc, err := parseDocItems("docs/designs/x.md", "## Drafted tickets\n\n"+
+		"### 1. Widget importer parser\n\nBody.\n\n"+
+		"### 2. HTTP fetcher with retries\n\nBody.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	similar := reconIssue{Number: 9, State: "OPEN", Title: "widget importer parser alpha bravo charlie delta echo foxtrot golf"}
+	guess := reconIssue{Number: 4, State: "OPEN", Title: "feat: add the http fetcher"}
+	const line = "A similar title isn't a match, and plan leaves that issue alone. " +
+		"If it did the item's work, add the item's marker to it and rerun, or plan files the item again.\n"
+	render := func(issues []reconIssue, asking bool) (string, reconResult) {
+		res := reconcile(reconInput{doc: doc, trustAll: true, branchPrefix: "issue-", issues: issues})
+		var out strings.Builder
+		renderRecon(&out, report{}, "o/r", res, asking)
+		return out.String(), res
+	}
+	for _, asking := range []bool{true, false} {
+		printed, res := render([]reconIssue{similar, guess}, asking)
+		for _, want := range []string{"similar title: #9", "#4? is a guess", line} {
+			if !strings.Contains(printed, want) {
+				t.Errorf("asking=%v: table missing %q:\n%s", asking, want, printed)
+			}
+		}
+		if strings.Contains(printed, "closest") {
+			t.Errorf("asking=%v: table still says closest:\n%s", asking, printed)
+		}
+		if guessAt, lineAt := strings.Index(printed, "is a guess"), strings.Index(printed, line); lineAt >= 0 && guessAt > lineAt {
+			t.Errorf("asking=%v: the similar-title line comes before the guess line:\n%s", asking, printed)
+		}
+		var js strings.Builder
+		if err := renderReconJSON(&js, "o/r", res); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(js.String(), `"closest": 9`) {
+			t.Errorf("-json lost its closest field:\n%s", js.String())
+		}
+	}
+	if printed, _ := render([]reconIssue{guess}, false); strings.Contains(printed, "similar title") {
+		t.Errorf("a table with no similar title printed its line:\n%s", printed)
+	}
+}
+
 // When an ID's old text now belongs to the doc's first item, the marker
 // follows the text there, renumbered.
 func TestReconcileRenumberedToFirstRow(t *testing.T) {
