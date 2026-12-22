@@ -292,13 +292,14 @@ the cause, runs the suite locally, and pushes. All three are bounded by
 merely `BEHIND` a repo that requires up-to-date branches gets GitHub's own
 "Update branch", no run — once approved, if the repo requires a review.
 
-Two rules stop a treadmill: nothing is dispatched while a check is still
-running, since diagnosing half a suite wastes the run; and a run that ends
-without moving the branch has said all it's going to, so the issue parks.
-Only conclusions a branch change could fix count as failures — `NEUTRAL`
-and `SKIPPED` are green, and a check stopped on a person (`CANCELLED`, or a
-deployment gate at `ACTION_REQUIRED` or `WAITING`) reports as `needs a
-human` instead, so a real failure beside a gated check is still seen.
+Two rules stop a treadmill: nothing is dispatched while a check is running,
+since half a suite wastes the run; and a run that doesn't move the branch has
+said all it's going to, so the issue parks. Only conclusions a branch change
+could fix count as failures — `NEUTRAL` and `SKIPPED` are green, and a check
+stopped on a person (`CANCELLED`, or a deployment gate at `ACTION_REQUIRED`
+or `WAITING`) reports as `needs a human` instead, so a real failure beside it
+is still seen. A required check that hasn't reported isn't green either: the
+wait names it, and 10 still minutes later suggests a new commit.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
@@ -315,8 +316,7 @@ at a diff that no longer exists — and a conflicting PR with an open review
 comes back to you for a fresh look. The same treadmill rule applies: a run
 that finishes without moving the branch or posting shots parks rather than
 re-reading the same comments every poll. It needs no branch-protection
-review rule either: it reads the reviews themselves, not GitHub's summary
-`reviewDecision`, empty in that case.
+review rule either: it reads the reviews, not GitHub's `reviewDecision`.
 
 **So is a `/polako` comment** — GitHub won't let you request changes on a
 PR your own token opened. A top-level comment whose first word is `/polako`,

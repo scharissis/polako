@@ -73,7 +73,7 @@ func (w *dependabotWatch) updateAnswered(poll time.Duration, now time.Time) bool
 // ignore it, or a read or the ask failed, which it says. The error is only
 // ever Ctrl+C.
 func askDependabot(ctx context.Context, cfg config, pr dependabotPR, bases map[string]time.Time, method string) (*dependabotWatch, error) {
-	v, err := readDependabotView(ctx, cfg, pr.number)
+	v, err := readDependabotChecks(ctx, cfg, pr.number)
 	if err != nil {
 		return nil, dependabotSkip(ctx, cfg, pr.number, err)
 	}
@@ -179,7 +179,7 @@ func (s *shift) waitDependabot(ctx context.Context, ws []*dependabotWatch) error
 			if w.done {
 				continue
 			}
-			v, err := readDependabotView(ctx, cfg, w.pr.number)
+			v, err := readDependabotChecks(ctx, cfg, w.pr.number)
 			switch {
 			case err != nil:
 				if err := dependabotSkip(ctx, cfg, w.pr.number, err); err != nil {
@@ -238,6 +238,10 @@ func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error 
 	case v.checks == checksFailing:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks failing (%s) — left for a human", n, strings.Join(v.failing, ", "))
 		return fileDependabotIssue(ctx, cfg, n, v)
+	case v.checks == checksMissing:
+		// Never auto-merged: gh merges at once for a token allowed past the
+		// rule, required check or not.
+		cfg.narrate(sevWarning, "Dependabot PR #%d: %s — left for a human", n, missingWords(v.missing))
 	default:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", n, v.checks)
 	}

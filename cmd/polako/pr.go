@@ -80,6 +80,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	// row it has failed for a reason other than a refusal.
 	var updatedHead string
 	var updateFails int
+	var held missingWait
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -91,6 +92,14 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	for {
 		pr, err := prStatus(ctx, cfg, prNumber)
 		pr.commands = unanswered(pr.commands, st.answeredComments)
+		if err == nil {
+			// Its own failure, never the poll's: a rules read that keeps
+			// failing mustn't hold up a hand-off or a branch update.
+			if rerr := pr.readMissing(ctx, cfg, nil); rerr != nil {
+				cfg.detailf("PR #%d: %v", prNumber, rerr)
+				pr.checks = unknownCell
+			}
+		}
 		if err == nil && pr.state == "OPEN" && st.claimed && (pr.remediable() || pr.wantsUpdate() || !early) {
 			// Before anything that would touch the PR, and on every poll-timed
 			// check: the free check watches the PR, not the issue, so a
@@ -148,6 +157,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			}
 		default:
 			quiet = true
+			held.see(cfg, prNumber, issueBranch(cfg.branchPrefix, issue), pr, time.Now())
 			words := pr.waitWords()
 			cfg.sink().liveUpdate(func(n *shiftNow) {
 				n.act = activity{kind: liveMerge, since: since, next: time.Now().Add(cfg.poll), checks: words}

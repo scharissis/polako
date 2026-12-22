@@ -145,6 +145,8 @@ func checksMark(checks string) string {
 		return markError
 	case checksPending:
 		return "*"
+	case checksMissing:
+		return markWarning
 	}
 	return ""
 }

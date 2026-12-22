@@ -12,7 +12,6 @@ import (
 	"io"
 	"slices"
 	"strconv"
-	"strings"
 )
 
 // dependabotAuthor is how gh names the Dependabot app as a PR author.
@@ -30,6 +29,10 @@ type dependabotPR struct {
 	url     string
 	checks  string
 	failing []string
+	// What withRequired works checks and missing out from.
+	base     string
+	reported []string
+	missing  []string
 	// bump is read off the raw title and body; the body itself isn't kept.
 	bump bump
 }
@@ -39,7 +42,7 @@ type dependabotPR struct {
 func listDependabotPRs(ctx context.Context, cfg config) ([]dependabotPR, error) {
 	raw, err := retryRead(ctx, cfg, "listing Dependabot PRs", func() ([]byte, error) {
 		return gh(ctx, cfg, "pr", "list", "--author", dependabotAuthor, "--state", "open", "--limit", "100",
-			"--json", "number,title,body,headRefName,headRefOid,isCrossRepository,statusCheckRollup,url")
+			"--json", "number,title,body,headRefName,headRefOid,baseRefName,isCrossRepository,statusCheckRollup,url")
 	})
 	if err != nil {
 		return nil, err
@@ -56,6 +59,7 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 		Body              string      `json:"body"`
 		HeadRefName       string      `json:"headRefName"`
 		HeadRefOid        string      `json:"headRefOid"`
+		BaseRef           string      `json:"baseRefName"`
 		IsCrossRepository bool        `json:"isCrossRepository"`
 		Rollup            []checkNode `json:"statusCheckRollup"`
 		URL               string      `json:"url"`
@@ -75,7 +79,8 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 			failing[i] = safeTitle(name)
 		}
 		out = append(out, dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
-			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing, bump: bumpKind(p.Title, p.Body)})
+			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing,
+			base: p.BaseRef, reported: checkNames(p.Rollup), bump: bumpKind(p.Title, p.Body)})
 	}
 	slices.SortFunc(out, func(a, b dependabotPR) int { return a.number - b.number })
 	return out, nil
@@ -83,10 +88,23 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 
 // checksCell is the Checks column, worded like the issue-branch table's.
 func (p dependabotPR) checksCell() string {
-	if p.checks == checksFailing {
-		return fmt.Sprintf("%s (%s)", p.checks, strings.Join(p.failing, ", "))
+	return checksWords(p.checks, p.failing, p.missing)
+}
+
+// markDependabotMissing holds each listed PR's verdict to what its base
+// requires. Only status asks: the Dependabot pass reads each PR again.
+func markDependabotMissing(ctx context.Context, cfg config, prs []dependabotPR) error {
+	memo := map[string][]string{}
+	for i := range prs {
+		p := &prs[i]
+		if err := markMissing(ctx, cfg, p.number, &p.checks, func() (err error) {
+			p.checks, p.missing, err = withRequired(ctx, cfg, p.base, p.checks, p.reported, memo)
+			return err
+		}); err != nil {
+			return err
+		}
 	}
-	return p.checks
+	return nil
 }
 
 // printDependabotPRs is the open Dependabot PRs, which no issue branch

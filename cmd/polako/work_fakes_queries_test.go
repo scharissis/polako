@@ -54,6 +54,31 @@ func answerBranchProtection(st *ghState) (out string, changed bool, code int) {
 	return "{}", false, 0
 }
 
+// rulesJSON is `api .../rules/branches/<base>`: every ruleset rule on the
+// branch, of which one kind lists checks.
+func rulesJSON(checks []string) string {
+	rules := `{"type":"deletion"},{"type":"pull_request","parameters":{"required_approving_review_count":0}}`
+	if len(checks) > 0 {
+		nodes := make([]string, len(checks))
+		for i, c := range checks {
+			nodes[i] = fmt.Sprintf(`{"context":%q}`, c)
+		}
+		rules += `,{"type":"required_status_checks","parameters":{"required_status_checks":[` + strings.Join(nodes, ",") + `]}}`
+	}
+	return "[" + rules + "]"
+}
+
+// branchJSON is `api .../branches/<base>`, cut to its protection half.
+func branchJSON(checks []string) string {
+	level := "off"
+	if len(checks) > 0 {
+		level = "non_admins"
+	}
+	list, _ := json.Marshal(append([]string{}, checks...))
+	return fmt.Sprintf(`{"name":"main","protection":{"enabled":%v,"required_status_checks":{"enforcement_level":%q,"contexts":%s}}}`,
+		len(checks) > 0, level, list)
+}
+
 // prAlias is one `pN: pullRequest(number: N)` in stats's PR query, and
 // branchAlias one `bN: pullRequests(headRefName: $bN, ...)`.
 var (
