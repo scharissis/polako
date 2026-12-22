@@ -33,3 +33,4 @@ line, and name the shape, not the bug.
 - A check that ended `CANCELLED` or `FAILURE` with no machine and no steps,
   alone or beside a real failure. #1082
 - A fork's PR on an `issue-N` branch, alone or beside polako's own. #1101
+- That fork's PR checked out locally with `gh pr checkout`. #1101
