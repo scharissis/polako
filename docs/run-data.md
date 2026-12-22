@@ -230,8 +230,9 @@ did (below) without reviews; older records carry none.
 **On issues merged off-shift:** a drain writes a terminal record only when it
 sees the merge, so one merged while no shift watched reads in flight, or
 parked if a human finished it. `stats` asks GitHub about each — the last PR
-its runs recorded, and the newest on its `-branch-prefix` branch — in GraphQL
-queries of 25 issues: state, times and size, no text, 10s at most. A merge
+its runs recorded, and the newest on its `-branch-prefix` branch, never a
+fork's — in GraphQL queries of 25 issues: state, times and size, no text, 10s
+at most. A merge
 or close ends one in flight; a park ends only in a merge after it, as
 `merged 9 (90%, 2 after a park)`. The `Terminal` line's `(N from GitHub)`
 counts both; `-json` has `from_github` and `merged_after_park`. Issues GitHub

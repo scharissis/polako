@@ -317,7 +317,9 @@ in the PR body rather than doing it quietly.
   committed to the default branch.
 - **`issue-N` branch naming is a contract.** The supervisor finds a PR by its
   head branch; the skill names the branch. Change either side and you must
-  change both — `-branch-prefix` has to keep working.
+  change both — `-branch-prefix` has to keep working. The name alone proves
+  nothing: anyone can open a PR from a fork's `issue-N`, so every lookup by
+  branch asks for `isCrossRepository` and drops those (issue #1101).
 - **The plan footer is a contract, like `issue-N` branch naming.** Every issue
   `plan` files ends with `Proposed by polako plan from <doc> @ <sha> — ...`;
   the binary parses it (`parsePlanFooter`), `repo_test.go` asserts
