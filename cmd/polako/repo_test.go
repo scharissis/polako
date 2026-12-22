@@ -662,9 +662,10 @@ func TestPlanSkillCarriesTheHouseStyle(t *testing.T) {
 	flat := strings.Join(strings.Fields(skill), " ")
 	for _, marker := range []string{
 		"CLAUDE.md is not loaded",
-		"terse, plain, informal English",
+		"plain, informal English",
 		"active voice, no rhetorical flourish",
-		"fits one screen",
+		"at most 250 words, or 500 for an epic",
+		"its `Decide:` block starts by saying it is a design record to close",
 	} {
 		if !strings.Contains(flat, marker) {
 			t.Errorf("SKILL.md's house-style copy no longer says %q — the skill runs where"+
@@ -736,6 +737,10 @@ func TestPlanSkillStatesTheDocumentLayout(t *testing.T) {
 	}
 }
 
+// proposalDecideLine opens the issue body template in plan-backlog and
+// review-health: the 40 words a curator can decide from (issue #1111).
+const proposalDecideLine = "Decide: <what changes for the person>. <The evidence>. <What could break.> — at most 40 words, whole sentences\n\n    ## Summary — what this proposes and why"
+
 // issue #273: the proposed-issue body template named five sections and bounded
 // none of them, so a curator deciding whether to lift the `proposed` label had
 // to read however much the run felt like writing. Mirrors
@@ -745,9 +750,9 @@ func TestPlanSkillBodySectionsAllHaveBudgets(t *testing.T) {
 	t.Parallel()
 	skill := planSkill(t)
 
-	start := strings.Index(skill, "## Summary — what this proposes and why")
+	start := strings.Index(skill, proposalDecideLine)
 	if start < 0 {
-		t.Fatal("SKILL.md's issue body template no longer starts with `## Summary`")
+		t.Fatalf("SKILL.md's issue body template no longer opens with %q", proposalDecideLine)
 	}
 	// The footer line is the anchor, not `Depends on:` — that line's issue
 	// numbers also appear earlier as a worked example in Phase 2's prose, so
@@ -1517,7 +1522,7 @@ func TestSkillDeclaresTheEvidenceArgument(t *testing.T) {
 // narrower upload ban once a second channel — the evidence ref — existed to
 // publish through; a rewrite that drops either silently reopens "upload
 // anything anywhere" or lets a run pad the section past what a reviewer
-// reads in a minute.
+// will read.
 func TestEvidenceSectionCapsShotsAndNarrowsTheUploadBan(t *testing.T) {
 	t.Parallel()
 	skill := readRepoFile(t, "skills", skillDir, "SKILL.md")
@@ -1531,7 +1536,7 @@ func TestEvidenceSectionCapsShotsAndNarrowsTheUploadBan(t *testing.T) {
 
 	if !strings.Contains(flat, "at most four shots or pairs") {
 		t.Error("the Evidence section's budget no longer caps shots at four — without a" +
-			" number, a run captured evidence could pad the PR body past a minute's read")
+			" number, captured evidence could pad the PR body without limit, since the word limit skips it")
 	}
 	if !strings.Contains(flat, "the evidence ref is the one sanctioned channel; never any other upload") {
 		t.Error("the Evidence section no longer narrows the upload ban to name the evidence ref" +
@@ -1835,13 +1840,110 @@ func TestSkillCarriesTheHouseStyle(t *testing.T) {
 	flat := strings.Join(strings.Fields(skill), " ")
 	for _, marker := range []string{
 		"CLAUDE.md is not loaded",
-		"terse, plain, informal English",
+		"plain, informal English",
 		"active voice, no rhetorical flourish",
-		"reads in a minute",
+		"\"House style\" caps the whole body at 200 words",
+		"## Summary — what changed and why, 2–4 sentences, at most 60 words",
 	} {
 		if !strings.Contains(flat, marker) {
 			t.Errorf("SKILL.md's house-style copy no longer says %q — the skill runs where"+
 				" polako's CLAUDE.md is not loaded, so this is the only copy of the rule", marker)
+		}
+	}
+}
+
+const (
+	styleBegin = "<!-- polako:style:begin -->"
+	styleEnd   = "<!-- polako:style:end -->"
+)
+
+// styleBlock is the one marked block of word limits and writing rules in
+// text, its wrapping and indentation flattened: CLAUDE.md's copy sits inside a
+// bullet, and only the wording has to match.
+func styleBlock(text string) (string, error) {
+	if b, e := strings.Count(text, styleBegin), strings.Count(text, styleEnd); b != 1 || e != 1 {
+		return "", fmt.Errorf("has %d %s and %d %s markers, want one of each", b, styleBegin, e, styleEnd)
+	}
+	_, rest, _ := strings.Cut(text, styleBegin)
+	block, _, ok := strings.Cut(rest, styleEnd)
+	if !ok {
+		return "", fmt.Errorf("has %s before %s", styleEnd, styleBegin)
+	}
+	return strings.Join(strings.Fields(block), " "), nil
+}
+
+// Issue #1111: each skill's length rule was a phrase nothing could count, and
+// its writing rule had no example. docs/writing.md holds the one block; every
+// place that needs it carries a copy, because a skill runs in repos where
+// neither that page nor CLAUDE.md is there to read.
+func TestHouseStyleCopiesMatch(t *testing.T) {
+	t.Parallel()
+	want, err := styleBlock(readRepoFile(t, "docs", "writing.md"))
+	if err != nil {
+		t.Fatalf("docs/writing.md %v", err)
+	}
+	for _, rule := range []string{
+		"Fenced blocks, tables and blocks between `<!-- polako:… -->` markers don't count.",
+		"PR body: 200 words. Its Summary comes first, at most 60.",
+		"Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:` block of at most 40: what changes, the evidence, what could break.",
+		"Design doc: 1,300 words outside its tickets, and 200 a ticket.",
+		"keeps the argument, even over 200 words",
+		`Write whole sentences. Not "Not split." but "This PR doesn't split the file."`,
+		"Say what changes for the person first. Name code only where the reader must find it. Not \"`pickNext` skips held issues\" but \"A shift leaves a teammate's issues alone.\"",
+		`Use words, not symbols. Not "566→586" but "grew from 566 to 586".`,
+		`Explain any word the project coined, the first time you use it. A reader who hasn't met "accretion check" can't guess it.`,
+		`Don't use dashes as glue. Not "It fails — no token." but "It fails because there is no token."`,
+	} {
+		if !strings.Contains(want, rule) {
+			t.Errorf("docs/writing.md's block no longer says %q", rule)
+		}
+	}
+	for _, path := range [][]string{
+		{"CLAUDE.md"},
+		{"skills", skillDir, "SKILL.md"},
+		{"skills", designSkillDir, "SKILL.md"},
+		{"skills", planSkillDir, "SKILL.md"},
+		{"skills", healthSkillDir, "SKILL.md"},
+	} {
+		name := strings.Join(path, "/")
+		text := readRepoFile(t, path...)
+		flat := strings.Join(strings.Fields(text), " ")
+		// A phrase left beside the block is a second limit nobody can count.
+		for _, old := range []string{"terse", "reads in a minute", "reads in ten minutes", "fits one screen", "ten-minute budget"} {
+			if strings.Contains(flat, old) {
+				t.Errorf("%s says %q again. Use the block's word limits and rules instead.", name, old)
+			}
+		}
+		got, err := styleBlock(text)
+		if err != nil {
+			t.Errorf("%s %v. Copy the block from docs/writing.md.", name, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("%s's house-style block differs from docs/writing.md's. Make the edit there, then copy it to every file this test lists.\n got: %s\nwant: %s",
+				name, got, want)
+		}
+	}
+}
+
+func TestStyleBlockReadsWordingNotLayout(t *testing.T) {
+	t.Parallel()
+	flat, err := styleBlock("x\n" + styleBegin + "\n- one two\n  three\n" + styleEnd + "\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	indented, err := styleBlock("- x\n\n  " + styleBegin + "\n  - one\n    two three\n  " + styleEnd + "\n")
+	if err != nil || indented != flat {
+		t.Errorf("an indented, rewrapped copy read as %q (%v), want %q", indented, err, flat)
+	}
+	reworded, err := styleBlock(styleBegin + "\n- one two\n  four\n" + styleEnd)
+	if err != nil || reworded == flat {
+		t.Errorf("a reworded copy read as the same block (%v)", err)
+	}
+	for _, bad := range []string{"no block", styleBegin + " unclosed", styleEnd + styleBegin,
+		styleBegin + "a" + styleEnd + styleBegin + "b" + styleEnd} {
+		if _, err := styleBlock(bad); err == nil {
+			t.Errorf("styleBlock(%q) gave no error", bad)
 		}
 	}
 }
@@ -1925,10 +2027,10 @@ func TestPRBodySectionsAllHaveBudgets(t *testing.T) {
 	}
 	spec := skill[start:end]
 
-	// A budget is a length word: a sentence/line count, "one screen", "a
-	// minute". Each section needs one before the next heading starts.
+	// A budget is a length word: a sentence, word or line count. Each section
+	// needs one before the next heading starts.
 	sections := []string{"## Summary", "## Evidence", "## Design decisions", "## Scope", "## Verification"}
-	budget := regexp.MustCompile(`sentence|line each|one to|screen|minute|paragraph|at most|no more than`)
+	budget := regexp.MustCompile(`sentence|line each|one to|paragraph|at most|no more than`)
 	for i, h := range sections {
 		from := strings.Index(spec, h)
 		if from < 0 {

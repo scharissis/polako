@@ -104,10 +104,11 @@ func TestDesignSkillCarriesTheHouseStyle(t *testing.T) {
 
 	for _, marker := range []string{
 		"CLAUDE.md is not loaded",
-		"terse, plain, informal English",
+		"plain, informal English",
 		"active voice, no rhetorical flourish",
-		"reads in ten minutes",
-		"fits one screen",
+		"1,300 words outside the tickets, 200 a ticket. Cut before you commit.",
+		"This skill's PR body has no Summary, so only the 200 applies to it.",
+		"at most 200 words in total",
 		"Describe, don't paste",
 		"never as raw",
 	} {

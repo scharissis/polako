@@ -239,9 +239,10 @@ func TestHealthSkillCarriesTheHouseStyle(t *testing.T) {
 	flat := strings.Join(strings.Fields(skill), " ")
 	for _, marker := range []string{
 		"CLAUDE.md is not loaded",
-		"terse, plain, informal English",
+		"plain, informal English",
 		"active voice, no rhetorical flourish",
-		"fits one screen",
+		"at most 250 words, or 500 for an epic",
+		"its `Decide:` block starts by saying it is a design record to close",
 	} {
 		if !strings.Contains(flat, marker) {
 			t.Errorf("SKILL.md's house-style copy no longer says %q — the skill runs where"+
@@ -298,9 +299,9 @@ func TestHealthSkillBodySectionsAllHaveBudgets(t *testing.T) {
 	t.Parallel()
 	skill := healthSkill(t)
 
-	start := strings.Index(skill, "## Summary — what this proposes and why")
+	start := strings.Index(skill, proposalDecideLine)
 	if start < 0 {
-		t.Fatal("SKILL.md's issue body template no longer starts with `## Summary`")
+		t.Fatalf("SKILL.md's issue body template no longer opens with %q", proposalDecideLine)
 	}
 	// The footer line is the anchor, not `Depends on:` — that line's issue
 	// numbers also appear earlier as a worked example in Phase 2's prose, so
