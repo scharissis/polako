@@ -180,8 +180,8 @@ in the PR body rather than doing it quietly.
   (`dependabot_switch.go`) — `polako-dependabot` behind a default-*yes*
   question, so `-yes` turns it on, and `polako-automerge` behind a
   default-no one asked only once the first is on, so `-yes` never turns
-  auto-merge on; it reads `autoMergeAllowed` and never changes it — and
-  proposes repo files
+  auto-merge on; it reads the repo's "Allow auto-merge" setting and never
+  changes it — and proposes repo files
   (issues #416 and #417) through one commit on a
   `polako-setup` branch, built in a worktree
   at `.worktrees/polako-setup`, pushed, behind one PR a human merges — the

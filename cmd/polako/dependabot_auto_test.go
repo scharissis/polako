@@ -126,6 +126,26 @@ func TestDependabotAutoMergeDisallowedFallsBack(t *testing.T) {
 	}
 }
 
+// A token GitHub hides the merge settings from runs as manual too, but the
+// line blames the access, not a setting nobody has seen.
+func TestDependabotAutoMergeUnreadableFallsBack(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	st := autoDependabotRepo(greenDependabotPR(), true)
+	st.NoMergeSettings = true
+	cfg, calls := dependabotDrain(t, st, true)
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := ghCalls(t, calls, "pr merge"); got != 0 {
+		t.Errorf("pr merge called %d times with the setting unread", got)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "only to accounts with write access") || strings.Contains(out, "this repo doesn't allow auto-merge") {
+		t.Errorf("the fallback should name the missing access\ngot:\n%s", out)
+	}
+}
+
 // A person who turned auto-merge off on a head polako turned it on for
 // isn't overruled: the PR is called ready instead.
 func TestDependabotAutoLeavesAHumansOffAlone(t *testing.T) {

@@ -161,6 +161,32 @@ func TestCanaryAsksForEveryFieldPolakoDoes(t *testing.T) {
 	}
 }
 
+// TestCanaryAsksOnlyForFieldsGHHas holds polako's --json fields to gh's own
+// list before a merge, not on the next day's canary. The suite's fake gh
+// answers whatever polako asks, so a field gh never had passed every test:
+// autoMergeAllowed did, and auto mode never worked for it.
+func TestCanaryAsksOnlyForFieldsGHHas(t *testing.T) {
+	t.Parallel()
+	has := map[string][]string{}
+	for line := range strings.Lines(readCanaryFixture(t, "gh-fields.txt")) {
+		if cmd, fields, ok := strings.Cut(line, ":"); ok && !strings.HasPrefix(line, "#") {
+			has[cmd] = strings.Fields(fields)
+		}
+	}
+	asked, _, err := polakoJSONFields(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range slices.Sorted(maps.Keys(asked)) {
+		for _, f := range asked[cmd] {
+			if !slices.Contains(has[cmd], f) {
+				t.Errorf("polako asks gh %s for %s, which gh doesn't have: read it through gh api, "+
+					"or add it to testdata/canary/gh-fields.txt if `gh %s --json` lists it now", cmd, f, cmd)
+			}
+		}
+	}
+}
+
 func TestCanaryScanReadsEachWayAFieldListIsBuilt(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

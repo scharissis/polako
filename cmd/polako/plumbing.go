@@ -261,7 +261,7 @@ func captureAll(ctx context.Context, dir string, env []string, stdin io.Reader, 
 			return out, ctx.Err()
 		}
 		return out, fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err,
-			strings.TrimSpace(trimErrorPage(errBuf.String())))
+			strings.TrimSpace(trimFieldList(trimErrorPage(errBuf.String()))))
 	}
 	return out, nil
 }
@@ -294,6 +294,16 @@ var errorPage = regexp.MustCompile(`(?i) body: "(\\[rnt]|\s)*<[a-z!?][^\n]*`)
 // that would otherwise fill every log line the error reaches.
 func trimErrorPage(stderr string) string {
 	return errorPage.ReplaceAllString(stderr, "")
+}
+
+// fieldList matches the list of every field gh has, one a line, that it
+// prints after refusing a --json field it doesn't: 70 lines for `repo view`.
+var fieldList = regexp.MustCompile(`(?s)\s*\nAvailable fields:.*`)
+
+// trimFieldList drops that list from a command's stderr. The line before it
+// names the refused field, which is all unknownJSONField or a reader needs.
+func trimFieldList(stderr string) string {
+	return fieldList.ReplaceAllString(stderr, "")
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

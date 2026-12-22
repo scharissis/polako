@@ -383,6 +383,21 @@ func TestTrimErrorPageKeepsTheStatus(t *testing.T) {
 	}
 }
 
+// gh answers a --json field it lacks with all of its fields, one a line.
+// The refusal stays, since unknownJSONField reads it; the list goes.
+func TestTrimFieldListKeepsTheRefusal(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Unknown JSON field: \"nope\"\nAvailable fields:\n  archivedAt\n  url\n": `Unknown JSON field: "nope"`,
+		"HTTP 404: Not Found\n": "HTTP 404: Not Found\n",
+		"":                      "",
+	} {
+		if got := trimFieldList(in); got != want {
+			t.Errorf("trimFieldList(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // A remediation that adds nothing since the last write costs no gh call: the
 // gh here doesn't exist, so any call would log a warning.
 func TestWriteRanOnSkipsWhenNothingIsNew(t *testing.T) {
