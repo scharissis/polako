@@ -303,10 +303,10 @@ wait names it, and 10 still minutes later suggests a new commit.
 **A check that never started isn't a broken branch.** A job GitHub finds no
 machine for ends `CANCELLED`, or `FAILURE` under a billing limit, and gets no
 fix run; a real failure beside it does. On its own PR, if no other check is
-bad, polako asks GitHub to run it again: at most three times per commit, by
-GitHub's own count, so a restart carries on. Out of tries, not allowed to, or
-on a Dependabot PR, it gives you `gh run rerun <run> --failed`; the job's page
-says why: a billing limit, or a mistake in the workflow.
+bad, polako asks GitHub to start that workflow run again, up to three times by
+GitHub's own count, so a restart carries on. Out of tries, not allowed to, on
+a job someone cancelled, or on a Dependabot PR, it gives you
+`gh run rerun <run> --failed`; `gh run view <run> --web` shows why.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
