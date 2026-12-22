@@ -248,7 +248,7 @@ skill carries the same posture paragraph `implement-issue` does. See
 | Ran-on block | One line per provider · model · effort that worked on a PR, in a marked block above the closing `Closes #N` and attribution lines of that PR's body — a provider name, a model id, an effort level. No cost, tokens or account. Not a new destination: the body already carries the skill's text. | On, no switch. `-dry-run` writes none. |
 | Evidence images | A PNG a run captured as real output, pushed to the `polako-evidence` orphan branch on your own origin and embedded by commit sha — in the PR body from the skill, in a PR comment from a review remediation — readable by anyone who can already read that repo. | On, for a run whose diff touches browser-rendered files in a repo with a script to serve them, and for a review remediation whose review asks for shots or whose fix changes those files. [`-visual-evidence`](reference.md) on `polako work`, default on, is the off switch — it appends `no-evidence`, the skill's own second argument, to the invocation, and leaves the screenshot steps out of the review prompt. |
 | [`-remote`](reference.md#watching-a-shift-from-anywhere--remote) | Each run's session, registered with Remote Control through the operator's own claude.ai account — watchable and typeable from claude.ai/code or the app, the same visibility an interactive `claude --remote-control` session has. | On. `-remote=false` keeps runs to this machine. |
-| [The stats repo](run-data.md#the-stats-repo--stats-repo) | A shift's run-data records, the same lines the local file gets, committed to a private GitHub repo: your own `<your login>/polako-stats`, or the one `-stats-repo` names, a team's say. Readable by whoever can read that repo. | Off until you create the repo, then on. `-stats-repo off` declines. `-dry-run` uploads nothing. |
+| [The stats repo](run-data.md#the-stats-repo--stats-repo) | A shift's run-data records, the same lines the local file gets, committed to a private GitHub repo: your own `<your login>/polako-stats`, or the one `-stats-repo` names, a team's say. Running `stats` uploads this machine's older records too. Readable by whoever can read that repo. | Off until you create the repo, then on. `-stats-repo off` declines. `-dry-run` uploads nothing. |
 
 `plan` and `health` have no `-post-summary` of their own. With a stats repo,
 they upload their records too.
@@ -319,7 +319,10 @@ gh repo create polako-stats --private --add-readme
 ```
 
 polako never creates it for you. From then on `work`, `design`, `plan` and
-`health` each upload their own run-data records there.
+`health` each upload their own run-data records there. Running `stats` uploads
+this machine's older ones: every record in its metrics folder the repo doesn't
+have yet, for every repo you've run polako on. Before you name a team's repo,
+check you're happy for the team to see all of them.
 
 - **What's in it:** [the records](run-data.md) and nothing else. Numbers,
   repo names, issue and PR numbers, session ids, your own `-run-tag`s, and
@@ -333,12 +336,15 @@ polako never creates it for you. From then on `work`, `design`, `plan` and
   the repo you're working on, since each upload is a commit to the default
   branch. polako checks once, at startup: make the repo public later and
   what's already there goes public with it.
-- **What reads it back:** `stats`, to print its report, and nothing else. It
-  downloads the repo into memory and writes nothing to it. The spending caps
-  count in memory, so nothing in that repo can change what a shift does.
+- **What reads it back:** `stats`, to print its report and see which records
+  are missing, and nothing else. It downloads the repo into memory. The
+  spending caps count in memory, so nothing in that repo can change what a
+  shift does.
 - **How to decline:** don't create it, pass `-stats-repo off`, or set
-  `POLAKO_STATS_REPO=off` for good. `-metrics off` alone doesn't: it stops
-  the local file, not the upload.
+  `POLAKO_STATS_REPO=off` for good. That stops `stats` uploading too, and so
+  does typing `-metrics <dir>`: that folder may hold other people's records.
+  `-metrics off` alone doesn't stop a shift: it turns off the local file, not
+  the upload.
 
 ### The published-version read, and why it isn't in that table either
 

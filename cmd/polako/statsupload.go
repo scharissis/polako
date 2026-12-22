@@ -93,24 +93,31 @@ func (up *statsUpload) send(ctx context.Context, cfg config, path string) error 
 	return up.put(ctx, cfg, path)
 }
 
-// put is one PUT of the whole file. The body goes in on stdin: a long shift's
-// is past what Linux takes as one argument.
+// put is one PUT of the whole file.
 func (up *statsUpload) put(ctx context.Context, cfg config, path string) error {
+	sha, err := putStatsFile(ctx, cfg, path, "polako: run data, shift "+cfg.shiftID, up.lines.Bytes(), up.sha)
+	if err != nil {
+		return err
+	}
+	up.sha = sha
+	return nil
+}
+
+// putStatsFile commits one file to the stats repo and returns its new blob.
+// sha is the blob it replaces, empty to create. The body goes in on stdin: a
+// long shift's is past what Linux takes as one argument.
+func putStatsFile(ctx context.Context, cfg config, path, message string, content []byte, sha string) (string, error) {
 	body, err := json.Marshal(struct {
 		Message string `json:"message"`
 		Content []byte `json:"content"` // base64, which is how encoding/json writes bytes
 		SHA     string `json:"sha,omitempty"`
-	}{"polako: run data, shift " + cfg.shiftID, up.lines.Bytes(), up.sha})
+	}{message, content, sha})
 	if err != nil {
-		return err
+		return "", err
 	}
 	out, err := ghStdin(ctx, cfg, string(body), "api", "-X", "PUT", statsContentsURL(cfg, path),
 		"--input", "-", "--jq", ".content.sha")
-	if err != nil {
-		return err
-	}
-	up.sha = strings.TrimSpace(string(out))
-	return nil
+	return strings.TrimSpace(string(out)), err
 }
 
 // statsFileSHA is the file's current blob, or empty when there is no such

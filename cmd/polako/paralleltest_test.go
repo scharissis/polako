@@ -47,6 +47,7 @@ var serialAllow = map[string]string{
 	"TestNewRecorderDefaultsUnderTheHomeDirectory":        "homeDir(t) sets HOME/USERPROFILE",
 	"TestDesignRefusesABriefThatIsAFilePath":              "homeDir(t) sets HOME/USERPROFILE, for a quoted ~",
 	"TestStatsReadsTheMetricsDirectoryFromTheEnvironment": "t.Setenv(POLAKO_METRICS)",
+	"TestStatsBackfillsOnceFromTheOwnMetricsDirectory":    "t.Setenv(POLAKO_METRICS)",
 	"TestStatusWatchIgnoresTheEnvironment":                "t.Setenv(POLAKO_WATCH, POLAKO_POLL)",
 	"TestExplicitSinceBeatsAWindowEnvDefault":             "t.Setenv(POLAKO_WINDOW)",
 	"TestExplicitWindowBeatsASinceEnvDefault":             "t.Setenv(POLAKO_SINCE)",

@@ -65,11 +65,12 @@ they meet. With one in place, a shift uploads its records there after each
 issue ends and at exit, as one file,
 `<owner>--<repo>/<YYYY-MM>/<shift>.jsonl`. They're the same lines the local
 file gets. [`stats`](#reading-it-back-polako-stats) reads them back beside
-the local files; nothing else does.
+the local files; nothing else does. It also uploads the older records this
+machine has and the repo lacks.
 
 An upload that fails warns once and the shift carries on. The next one sends
-everything again, so nothing is lost unless the last one fails. A dry run
-uploads nothing.
+everything again. If the last one fails, the next `stats` on this machine
+sends what's missing from the local file. A dry run uploads nothing.
 
 `work`, `design`, `plan`, `health` and `stats` look for
 `<your login>/polako-stats` at startup, in one call, 10s at most. polako
@@ -204,7 +205,7 @@ Human latency
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-metrics` | `~/.polako/metrics` | Directory to read records from — the same path a shift writes to. |
-| `-stats-repo` | `<your login>/polako-stats` | The private repo to share run data through, or `off` — see [The stats repo](#the-stats-repo--stats-repo). `stats` reads it beside `-metrics`. |
+| `-stats-repo` | `<your login>/polako-stats` | The private repo to share run data through, or `off` — see [The stats repo](#the-stats-repo--stats-repo). `stats` reads it beside `-metrics`, and sends it the records it lacks. |
 | `-repo` | *(every repository)* | Only count records for one repository, `owner/name`. |
 | `-since` | *(all of it)* | Only count records newer than this, e.g. `-since 168h`. |
 | `-window` | *(off)* | Report a calendar-aligned window instead of `-since`: `today`, `week`, `month` or `session` — see [Calendar windows](#calendar-windows--window) below. Errors if `-since` is also given. |
@@ -234,6 +235,18 @@ says how many files came from it:
 The duplicates are this machine's own uploads, counted once. `-json` has the
 repo as `source.stats_repo`. A download that fails prints one warning and the
 report covers local records only. `-stats-repo off` reads `-metrics` alone.
+
+After the report, `stats` uploads the local records the repo lacks, as
+`<owner>--<repo>/backfill/<hash>.jsonl`, and the last line (on stderr under
+`-json`) says how many: `Sent 212 records to you/polako-stats`. A rerun sends
+nothing and says nothing.
+
+- It sends every repo's records, whatever `-repo` or `-since` say, and kinds
+  `Read` doesn't count, like `plan`'s.
+- It takes 30s at most. A failure warns once; the next `stats` sends the rest.
+- `-stats-repo off` sends nothing. Neither does a `-metrics` you type, since
+  that folder may hold other people's records. `POLAKO_METRICS` still sends.
+- It won't send to a repo your records say polako has worked on.
 
 **Blocked on answers** is the gap between the run that posted questions and
 the re-run that folded the reply in; **PR open to merge** ends when somebody
