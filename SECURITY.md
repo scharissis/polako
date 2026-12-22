@@ -29,8 +29,8 @@ version rather than being backported.
 - Anything that gets polako to merge a pull request, commit to a default
   branch, or work an issue the queue rules exclude — `needs-human`, `proposed`,
   a container issue, or an issue without the `-label` gate label.
-- Anything that sends data off the machine other than the two paths named in
-  [docs/security.md](docs/security.md): `-remote` and `-post-summary`.
+- Anything that sends data off the machine other than what
+  [docs/security.md](docs/security.md#what-leaves-the-machine) lists.
 - Anything that writes issue, comment or pull request text into a run-data
   record or a `-notify` hook. Those carry numbers, identifiers and your own
   labels by design, which is what makes them safe to share.
