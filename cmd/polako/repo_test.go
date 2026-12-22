@@ -1888,11 +1888,11 @@ func TestHouseStyleCopiesMatch(t *testing.T) {
 		"Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:` block of at most 40: what changes, the evidence, what could break.",
 		"Design doc: 1,300 words outside its tickets, and 200 a ticket.",
 		"keeps the argument, even over 200 words",
-		"Write whole sentences.",
-		"Say what changes for the person first.",
-		"Use words, not symbols.",
-		"Explain any word the project coined",
-		"Don't use dashes as glue.",
+		`Write whole sentences. Not "Not split." but "This PR doesn't split the file."`,
+		"Say what changes for the person first. Name code only where the reader must find it. Not \"`pickNext` skips held issues\" but \"A shift leaves a teammate's issues alone.\"",
+		`Use words, not symbols. Not "566→586" but "grew from 566 to 586".`,
+		`Explain any word the project coined, the first time you use it. A reader who hasn't met "accretion check" can't guess it.`,
+		`Don't use dashes as glue. Not "It fails — no token." but "It fails because there is no token."`,
 	} {
 		if !strings.Contains(want, rule) {
 			t.Errorf("docs/writing.md's block no longer says %q", rule)
@@ -1906,7 +1906,15 @@ func TestHouseStyleCopiesMatch(t *testing.T) {
 		{"skills", healthSkillDir, "SKILL.md"},
 	} {
 		name := strings.Join(path, "/")
-		got, err := styleBlock(readRepoFile(t, path...))
+		text := readRepoFile(t, path...)
+		flat := strings.Join(strings.Fields(text), " ")
+		// A phrase left beside the block is a second limit nobody can count.
+		for _, old := range []string{"terse", "reads in a minute", "reads in ten minutes", "fits one screen", "ten-minute budget"} {
+			if strings.Contains(flat, old) {
+				t.Errorf("%s says %q again. Use the block's word limits and rules instead.", name, old)
+			}
+		}
+		got, err := styleBlock(text)
 		if err != nil {
 			t.Errorf("%s %v. Copy the block from docs/writing.md.", name, err)
 			continue
