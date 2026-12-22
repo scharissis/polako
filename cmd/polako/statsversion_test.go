@@ -20,11 +20,11 @@ func TestStatsByVersionSortsOldestFirst(t *testing.T) {
 	t.Parallel()
 	out := stats(t, "-metrics", writeRecords(t, fixtureVersions), "-by", byVersion)
 	want := `By version
-  Version  Issues  Merged  Runs   Cost  $/merged  Tokens
-  (none)        1       0     1  $0.25         —       0
-  0.9.0         1       0     1  $1.00         —       0
-  0.10.0        2       1     2  $7.00     $7.00       0
-  dev           1       0     1  $9.00         —       0
+  Version  Issues  Merged  Runs   Cost  $/merged  Tokens  Fixed later
+  (none)        1       0     1  $0.25         —       0            —
+  0.9.0         1       0     1  $1.00         —       0            —
+  0.10.0        2       1     2  $7.00     $7.00       0            —
+  dev           1       0     1  $9.00         —       0            —
   (1 issue spans more than one version, and is counted under each)
 `
 	if !hasLine(out, want) {
