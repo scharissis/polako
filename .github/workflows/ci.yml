@@ -22,7 +22,13 @@ permissions:
 jobs:
   test:
     name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # The macOS job runs on an Intel Mac for now. GitHub is short of Apple
+    # silicon ones: from 15 October to 22 December 2026 it never started 35
+    # of our macOS jobs, and it started every other job. It expects more
+    # Macs in early 2027. Go back once macos-latest starts within a minute
+    # for a working week. os stays macos-latest because the job's name comes
+    # from it, and main's ruleset requires the check by that name.
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
