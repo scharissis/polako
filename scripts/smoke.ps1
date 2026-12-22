@@ -300,10 +300,12 @@ try {
         }
     }
 
+    # Keyed on the exit status of -json, never on the text report's wording.
+    # See smoke.sh.
     if ($drain) {
         New-Item -ItemType Directory -Path "$tmp\metrics" -Force | Out-Null
-        $out = & $drain stats -metrics "$tmp\metrics" 2>&1 | Out-String
-        if ($LASTEXITCODE -eq 0 -and $out -match 'no run data') {
+        $out = & $drain stats -json -metrics "$tmp\metrics" 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) {
             Ok '`stats` reads an empty run-data directory'
         } else {
             Bad '`stats` failed on an empty run-data directory' (($out -split "`r?`n")[0])
@@ -341,9 +343,8 @@ try {
             Bad "``go install ...@$semverTag`` reports ""$got"", not ""$want""" `
                 "the module version is not the tag; check that $semverTag is a plain semver tag on the module root"
         }
-    } elseif ((Get-Content "$tmp\goinstall.log" -Raw) -match 'unknown revision|invalid version') {
-        Bad "``go install ...@$semverTag`` cannot resolve that version" (LastLine "$tmp\goinstall.log")
     } else {
+        # One failure line whatever go said. See smoke.sh.
         Bad "``go install ...@$semverTag`` failed" (LastLine "$tmp\goinstall.log")
     }
 

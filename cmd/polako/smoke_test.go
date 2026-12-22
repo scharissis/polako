@@ -1,10 +1,12 @@
 package main
 
 // scripts/smoke.sh and smoke.ps1 run the release binary and look for a few
-// fixed phrases in what it prints. Each test here holds one phrase to both
-// sides: the binary still prints it, and both scripts still look for it,
-// ignoring case. The binary's wording moves with its own Go tests; nothing
-// moved the scripts with it, and that went wrong two ways. A check that
+// fixed phrases in what it prints, where `work -dry-run` has no structured
+// form (printedtext_test.go lists them). Each phrase test here holds one
+// phrase to both sides: the binary still prints it, and both scripts still
+// look for it, ignoring case. The binary's wording moves with its own Go
+// tests; nothing moved the scripts with it, and that went wrong two ways. A
+// check that
 // wants its phrase goes red on a sound release: 0.52.0's sentence case
 // turned "no run data" into "No run data". A check that wants its phrase
 // absent goes blind instead: smoke.sh's skew check could not fire from
@@ -13,6 +15,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -54,20 +57,23 @@ func TestSmokePairCheckMatchesTheDryRunNote(t *testing.T) {
 	smokeLooksFor(t, phrase)
 }
 
-// The smoke's stats check runs `stats -metrics` on an empty directory it just
-// made, and wants a clean exit that says there's nothing there.
+// The smoke's stats check runs `stats -json -metrics` on an empty directory it
+// just made, and wants a clean exit — keyed on the exit status, not on any
+// wording (issue #1034).
 func TestSmokeStatsCheckMatchesTheEmptyReport(t *testing.T) {
 	t.Parallel()
-	const phrase = "no run data"
-	// One buffer for both, as the script's 2>&1 reads them.
-	var out bytes.Buffer
-	if err := runStatsWith(offlineStats, []string{"-metrics", t.TempDir()}, &out, &out, fixtureNow, report{}); err != nil {
-		t.Fatalf("stats on an empty directory failed, which the smoke reads as a broken release: %v", err)
+	var out, errOut bytes.Buffer
+	if err := runStatsWith(offlineStats, []string{"-json", "-metrics", t.TempDir()}, &out, &errOut, fixtureNow, report{}); err != nil {
+		t.Fatalf("stats -json on an empty directory failed, which the smoke reads as a broken release: %v\n%s", err, &errOut)
 	}
-	if !strings.Contains(strings.ToLower(out.String()), phrase) {
-		t.Errorf("stats on an empty directory no longer says %q, so the smoke fails a sound release:\n%s", phrase, &out)
+	if !json.Valid(out.Bytes()) {
+		t.Errorf("stats -json on an empty directory printed something other than one JSON document:\n%s", &out)
 	}
-	smokeLooksFor(t, phrase)
+	for _, script := range []string{"smoke.sh", "smoke.ps1"} {
+		if !strings.Contains(readRepoFile(t, "scripts", script), `stats -json -metrics "$tmp`) {
+			t.Errorf("scripts/%s no longer runs `stats -json -metrics` on its empty directory", script)
+		}
+	}
 }
 
 // The smoke's skew check passes when its phrase is absent, so a reworded
