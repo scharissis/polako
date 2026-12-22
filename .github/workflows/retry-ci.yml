@@ -1,0 +1,56 @@
+name: Retry CI
+
+# When GitHub has no runner for a job, it gives up after 15 minutes: the job
+# ends "cancelled" with no runner and no steps, and the whole CI run counts
+# as failed. Nothing in the repo is broken, so this asks again. It touches
+# only runs where every bad job ended that way. One real failure and it
+# leaves the run red.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: re-run the jobs that never got a runner
+        # bash, not the default, for pipefail: a failed jobs lookup has to
+        # fail the step, not pass jq nothing and re-run nothing.
+        shell: bash
+        run: |
+          # verdict reads an attempt's jobs and says "rerun" or why not. An
+          # attempt is 15 minutes, so 10 of them is two and a half hours.
+          verdict() {
+            jq -r --argjson attempt "$1" '
+              [.jobs[] | select(.conclusion | IN("success", "skipped", "neutral") | not)] as $bad
+              | [$bad[] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0 and (.steps | length) == 0)] as $lost
+              | if ($bad | length) == 0 then "leave: no job failed"
+                elif ($lost | length) < ($bad | length) then "leave: a job really failed"
+                elif $attempt >= 10 then "leave: 10 attempts and still no runner"
+                else "rerun" end'
+          }
+          # A newer run on the branch already tests newer code, and a run
+          # cancelled to make way for it looks just like a lost one.
+          newest=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch="$BRANCH" -f per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN" ]; then
+            echo "leave: a newer CI run exists on $BRANCH"
+            exit 0
+          fi
+          said=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" | verdict "$ATTEMPT")
+          echo "$said"
+          if [ "$said" = rerun ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/rerun-failed-jobs"
+          fi

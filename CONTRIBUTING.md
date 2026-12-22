@@ -121,6 +121,26 @@ none, rather than passing it in silence.
 `-canary-skip-claude` drops the claude run. `-canary-save <dir>` also writes
 each raw output there, to see what moved or refresh `testdata/canary/`.
 
+## CI jobs GitHub never started
+
+When GitHub has no machine for a job, it gives up after 15 minutes. The job
+ends cancelled with no runner and no steps, and the CI run goes red with
+nothing wrong in the repo. [`retry-ci.yml`](.github/workflows/retry-ci.yml)
+runs after each failed CI run and re-runs the failed jobs, but only when every
+bad job ended that way.
+
+It leaves the run red when any job really failed, a billing limit included;
+when a newer CI run exists on the branch; and after the 10th attempt, about
+two and a half hours of waiting. Its log prints which. GitHub runs this kind
+of workflow only from `main`, so a change to it does nothing until it merges.
+`retry_workflow_test.go` runs its `verdict()` under bash, so a change to the
+rule goes there first.
+
+Not seen yet: whether a re-run's own finish starts Retry CI again. The re-run
+is asked for on the job token, and GitHub starts few workflows from what that
+token does. If a second lost attempt stays red with no Retry CI run beside
+it, it retries once, and the job has to wait on each attempt itself.
+
 ## Reviews on hand-made PRs
 
 A polako run's PR has been through the skill's review gate. A PR from any
