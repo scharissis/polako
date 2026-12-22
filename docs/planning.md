@@ -128,6 +128,20 @@ can't tell, the line says why and the run goes on without it: a shallow
 clone (`git fetch --unshallow` fixes it), no PR merges (rebase merges leave
 none), or no PR titled `fix:` or `feat:`.
 
+On a Go module it traces calls too, since reading code can't show what
+nothing calls. Before the run, health installs x/tools `deadcode` at the
+version `scripts/check.sh` pins, outside the repo's `go.mod`, and runs it for
+linux, darwin and windows, with tests as roots and without. It prints one
+line of counts and hands the run two lists: functions nothing reaches, and
+functions only tests reach. A function counts only if no platform reaches
+it, and an exported one outside a main or `internal/` package is left out,
+since other modules may call it. The run checks each one, then files one
+issue per file: delete the code and the tests that only pin it, or move a
+real test helper into a `_test.go` file. With no `go.mod` in `-dir`, a tool
+that won't install (offline, or Go older than 1.26 with
+`GOTOOLCHAIN=local`) or a run that fails, the line says why and the run
+goes on without it. A repo with no main package gets the first list only.
+
 It differs from `plan` only in what it plans from and what it attaches: no
 `-design` / `-brief` / `-milestone`, no milestone; `-focus` is the only
 free-text steer. The default `-tools` allowlist is narrower: three `gh` call

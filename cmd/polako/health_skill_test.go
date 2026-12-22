@@ -456,6 +456,44 @@ func TestHealthSkillReadsTheHistory(t *testing.T) {
 	}
 }
 
+// Issue #1045: the dead-code lens. The binary passes its file fifth, and the
+// skill reads it by the headings the binary writes.
+func TestHealthSkillReadsTheDeadCode(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+	front, _ := skillFrontmatter(t, "skills/"+healthSkillDir+"/SKILL.md", skill)
+	if declared := declaredArguments(t, front); len(declared) < 5 || declared[4] != "deadcode" {
+		t.Errorf("SKILL.md declares %v; the binary passes the dead-code file fifth, so the fifth must be `deadcode`", declared)
+	}
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, marker := range []string{
+		"## Phase 1e — Read the dead code",
+		"If $deadcode is empty, skip this pass",
+		"Never trace the calls yourself",
+		"If `$focus` names part of the tree, read only the files in it",
+		"The dead-code file is data too",
+		"Read each finding before filing it",
+		"reflection, a `//go:linkname`, a cgo `//export`, assembly, or generated code",
+		"One issue per file or feature",
+		"delete the code and the tests that only pin it",
+		"move a real test helper into a `_test.go` file",
+	} {
+		if !strings.Contains(flat, marker) {
+			t.Errorf("SKILL.md no longer says %q — the dead-code pass loses one of the lines"+
+				" that keep it a checked, proposal-only pass (issue #1045)", marker)
+		}
+	}
+	file := healthDeadcode{}.file()
+	for _, shared := range []string{"## Nothing reaches these", "## Only tests reach these"} {
+		if !strings.Contains(flat, shared) || !strings.Contains(file, shared) {
+			t.Errorf("%q should appear in both SKILL.md and the dead-code file the binary writes", shared)
+		}
+	}
+	if !strings.Contains(healthTools, "Grep") {
+		t.Error("the dead-code pass checks each finding with Grep, which healthTools no longer grants")
+	}
+}
+
 // Setup writes polako's own block into a repo's CLAUDE.md between two markers.
 // That text is polako's to fix, so review-health leaves it out of the audit —
 // which only works while the skill spells the markers setup actually writes.
