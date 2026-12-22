@@ -572,6 +572,13 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			mergeable = append(mergeable, "#"+strconv.Itoa(p.number))
 		}
 	}
+	// The one ask a Dependabot PR gets: the pass answers every other verdict,
+	// or leaves the PR to be read in its own table.
+	for _, p := range snap.dependabot {
+		if p.checks == checksLost {
+			lost = append(lost, lostAsk(p.number, p.lost))
+		}
+	}
 	if len(mergeable) > 0 {
 		parts = append(parts, needsYouAsk{say: "review and merge PR " + strings.Join(mergeable, ", ")})
 	}

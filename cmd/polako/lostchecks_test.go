@@ -144,7 +144,8 @@ func TestStatusNamesAJobThatNeverStarted(t *testing.T) {
 	}
 	out := needsYou(snap)
 	want := "  - GitHub never started test (macos-latest) and lint on PR #12. Run them again:\n" +
-		"      gh run rerun 123 --failed\n      gh run rerun 125 --failed"
+		"      gh run rerun 123 --failed\n      gh run rerun 125 --failed\n" +
+		"  - GitHub never started mac on PR #20. Run it again:\n      gh run rerun 124 --failed"
 	if !strings.Contains(out, want) {
 		t.Errorf("needs you is missing %q\ngot:\n%s", want, out)
 	}
