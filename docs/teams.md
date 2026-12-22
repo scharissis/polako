@@ -86,8 +86,8 @@ With claims on, every shift sorts the open issues the same way:
   polako skips it, yours too.
 
 Your own claims come first: your shift works the issues you hold, lowest
-first, before any unassigned one. After a restart it finishes your issue
-before starting another.
+first, before any unassigned one. An issue whose PR is open goes ahead of
+the others. After a restart it finishes your issue before starting another.
 
 ## Claiming
 

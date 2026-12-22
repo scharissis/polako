@@ -1045,7 +1045,8 @@ func TestDrainSurvivesAFlakyGh(t *testing.T) {
 		PRs: map[string]*fakePR{"issue-1": {Number: 9, State: "MERGED"}},
 		FailReads: map[string]int{
 			"issue list":               1, // deciding what to work
-			"pr list":                  1, // restart safety, the first thing an issue is put through
+			"pr list":                  1, // which issues already have an open PR
+			"pr list --head":           1, // restart safety, the first thing an issue is put through
 			"issue view labels,parent": 1, // the model:/effort: label read at pickup
 			"issue view state":         1, // reading whether the merge closed the issue
 		},
@@ -1061,6 +1062,7 @@ func TestDrainSurvivesAFlakyGh(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"Transient: listing open issues failed",
+		"Transient: listing open PRs failed",
 		"Transient: reading #1's model/effort labels failed",
 		"Transient: looking up the PR on branch issue-1 failed",
 		"Transient: reading #1's state failed",
