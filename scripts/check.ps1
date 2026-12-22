@@ -1,4 +1,4 @@
-# Everything CI runs, run locally: gofmt, vet, tests.
+# Everything CI runs, run locally: gofmt, vet, staticcheck and deadcode, tests.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
@@ -20,6 +20,11 @@ if ($unformatted) {
 
 Write-Host '==> go vet'
 go vet ./...
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Pinned versions through the go command, never go.mod: see scripts/lint.
+Write-Host '==> staticcheck and deadcode'
+go run ./scripts/lint
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> go test'
