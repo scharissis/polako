@@ -173,6 +173,9 @@ type leftWork struct {
 	// machine's disk and nowhere else — is worse to miss than a spurious
 	// "not pushed" is to over-report.
 	pushed bool
+	// foreign is a branch that came from someone else's PR (foreignBranch), so
+	// a shift parks on it and nothing pushes it.
+	foreign bool
 }
 
 // salvageable reports whether a run got far enough that a person should start
@@ -309,6 +312,7 @@ func inspectLeftWork(ctx context.Context, cfg config, issue int) leftWork {
 		}
 	}
 	w.pushed, _ = branchPushed(ctx, cfg, w.branch)
+	w.foreign = foreignBranch(ctx, cfg, w.branch)
 	if list, err := git(ctx, cfg, "worktree", "list", "--porcelain"); err == nil {
 		w.path = worktreeFor(string(list), w.branch)
 	}

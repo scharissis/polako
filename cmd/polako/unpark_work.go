@@ -165,6 +165,9 @@ func nextShiftLine(w parkWork, local leftWork) string {
 		}
 		return line
 	}
+	if local.foreign {
+		return fmt.Sprintf("parks again — the local branch %s came from someone else's PR; rename it first", w.branch)
+	}
 	if w.onOrigin && w.ahead > 0 {
 		return fmt.Sprintf("resumes %s from its %s", w.branch, plural(w.ahead, "commit"))
 	}

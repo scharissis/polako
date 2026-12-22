@@ -100,7 +100,7 @@ func TestTheShiftWontBuildOnACheckedOutForkPR(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			captureLog(t)
+			buf := captureLog(t)
 			_, checkout := upstream(t)
 			squashShaped(t, checkout, "issue-1", "mallory's change")
 			gitAt(t, checkout, "config", "branch.issue-1.remote", conf[0])
@@ -108,6 +108,12 @@ func TestTheShiftWontBuildOnACheckedOutForkPR(t *testing.T) {
 			cfg, path := drainConfig(t, "implementmerged", &ghState{Issues: map[string]*fakeIssue{"1": {Open: true}},
 				PRs: map[string]*fakePR{"mallory:issue-1": forkPR("OPEN")}})
 			cfg.dir = checkout
+			if err := dryRun(context.Background(), cfg, io.Discard); err != nil {
+				t.Fatalf("dryRun: %v", err)
+			}
+			if want := "Issue #1 would be parked"; !strings.Contains(buf.String(), want) {
+				t.Errorf("-dry-run doesn't say %q\ngot:\n%s", want, buf.String())
+			}
 			drainOrGiveUp(t, cfg)
 			st := finalGhState(t, path)
 			if !st.Issues["1"].Open || !slices.Contains(st.Issues["1"].Labels, needsHumanLabel) {
@@ -123,6 +129,27 @@ func TestTheShiftWontBuildOnACheckedOutForkPR(t *testing.T) {
 				t.Errorf("origin has issue-1 (%s), want the fork's commits kept off it", got)
 			}
 		})
+	}
+}
+
+// A fix run on polako's own PR works in the local issue-1 too, so a fork's one
+// parks the issue before the run.
+func TestNoFixRunOnACheckedOutForkBranch(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	_, checkout := upstream(t)
+	squashShaped(t, checkout, "issue-1", "mallory's change")
+	gitAt(t, checkout, "config", "branch.issue-1.merge", "refs/pull/66/head")
+	cfg, path := drainConfig(t, "fixci", &ghState{Issues: map[string]*fakeIssue{"1": {Open: true}},
+		PRs: map[string]*fakePR{"mallory:issue-1": forkPR("OPEN"),
+			"issue-1": {Number: 9, State: "OPEN", Head: "h1", Checks: []string{"FAILURE"}}}})
+	cfg.dir = checkout
+	drainOrGiveUp(t, cfg)
+	if st := finalGhState(t, path); !slices.Contains(st.Issues["1"].Labels, needsHumanLabel) {
+		t.Errorf("#1 = %+v, want it parked", st.Issues["1"])
+	}
+	if strings.Contains(buf.String(), fixRunNote) {
+		t.Errorf("a fix run went out:\n%s", buf.String())
 	}
 }
 

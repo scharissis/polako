@@ -153,6 +153,9 @@ func TestNextShiftLine(t *testing.T) {
 		{"not read", parkWork{read: false, branch: "issue-40"}, leftWork{}, "not read"},
 		{"nothing pushed to origin, but local commits", parkWork{read: true, branch: "issue-50"},
 			leftWork{branch: "issue-50", commits: 2}, "resumes from the local worktree"},
+		{"a fork's PR checked out here", parkWork{read: true, branch: "issue-60"},
+			leftWork{branch: "issue-60", commits: 2, foreign: true},
+			"parks again — the local branch issue-60 came from someone else's PR; rename it first"},
 	} {
 		if got := nextShiftLine(tc.work, tc.local); got != tc.want {
 			t.Errorf("%s: nextShiftLine = %q, want %q", tc.name, got, tc.want)

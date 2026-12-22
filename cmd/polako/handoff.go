@@ -92,7 +92,7 @@ func stepBack(ctx context.Context, cfg config, issue int) string {
 	if _, err := git(ctx, cfg, "rev-parse", "--verify", "-q", "refs/heads/"+w.branch); err != nil {
 		return "no local branch to clean up"
 	}
-	if foreignBranch(ctx, cfg, w.branch) {
+	if w.foreign {
 		return "left its branch alone: it came from someone else's PR"
 	}
 	var did []string

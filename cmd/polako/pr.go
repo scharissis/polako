@@ -138,6 +138,10 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 			return pr.state, nil
 		case overspent != "" && pr.remediable():
 			return "", park(parkBudget, "%s", overspent)
+		case pr.remediable() && foreignBranch(ctx, cfg, issueBranch(cfg.branchPrefix, issue)):
+			// A fix run works in that branch, so it would fix and push the
+			// wrong one.
+			return "", foreignBranchPark(issueBranch(cfg.branchPrefix, issue))
 		case pr.mergeable == "CONFLICTING":
 			if err := handleConflicts(ctx, cfg, issue, prNumber, pr, st, tally, remChoice, &failures); err != nil {
 				return "", err
