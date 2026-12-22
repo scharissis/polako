@@ -34,12 +34,13 @@ at `~/.polako/metrics/<owner>--<repo>.jsonl` (directory `0700`, files
 `0600`), one append-only file per repository, never inside your checkout.
 
 **Run data never leaves your machine unless you ask it to** — no telemetry
-endpoint, no phone-home. The one exception is
+endpoint, no phone-home. Creating [a stats repo](#the-stats-repo--stats-repo)
+is one way to ask. The other is
 [`-post-summary`](#putting-it-on-the-pr--post-summary), off by default,
 which keeps a block of numbers in your own PR's body; the installed skill
 itself collects nothing, it's a prompt.
-[`-remote`](reference.md#watching-a-shift-from-anywhere--remote) is a second
-exception: each run registers with Remote Control, readable through the
+[`-remote`](reference.md#watching-a-shift-from-anywhere--remote) is a separate
+channel: each run registers with Remote Control, readable through the
 operator's own claude.ai account — no run data, only the live session — see
 [security.md](security.md#-remote) for what that channel actually
 carries.
@@ -47,7 +48,7 @@ carries.
 To write nothing at all:
 
 ```bash
-polako work -metrics off
+polako work -metrics off -stats-repo off
 ```
 
 Records are write-only, with exactly three readers — `stats`, the cost line
@@ -58,8 +59,14 @@ the supervisor does next. Writes are best-effort: a failure warns once.
 ## The stats repo: `-stats-repo`
 
 Each machine keeps its own records. A private GitHub repo of yours is where
-they'll meet. For now polako only finds it: nothing is sent there or read
-from it yet.
+they meet. With one in place, a shift uploads its records there after each
+issue ends and at exit, as one file,
+`<owner>--<repo>/<YYYY-MM>/<shift>.jsonl`. They're the same lines the local
+file gets. `stats` doesn't read them back yet.
+
+An upload that fails warns once and the shift carries on. The next one sends
+everything again, so nothing is lost unless the last one fails. A dry run
+uploads nothing.
 
 `work`, `design`, `plan`, `health` and `stats` look for
 `<your login>/polako-stats` at startup, in one call, 10s at most. polako
@@ -69,12 +76,14 @@ never creates it.
   A name you typed wrong looks the same.
 - **Public or internal:** not used, with one warning. Make it private, or
   pass `-stats-repo off`.
+- **The repo you're working on:** not used either, since each upload is a
+  commit to the default branch.
 - **GitHub didn't answer**, or the value isn't `owner/name`: one warning,
   and the run carries on without it.
 
 `-stats-repo owner/name` points at another repo, a team's say.
 `-stats-repo off` skips the lookup. `POLAKO_STATS_REPO` sets either for good.
-It's separate from `-metrics`.
+It's separate from `-metrics`: `-metrics off` alone still uploads.
 
 ## Capping what a shift spends
 

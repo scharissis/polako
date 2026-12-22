@@ -337,6 +337,8 @@ func (s *shift) finish(ctx context.Context, err error) error {
 	if err != nil && !errors.Is(err, context.Canceled) {
 		notify(ctx, s.cfg, notification{event: notifyStopped, reason: err.Error()})
 	}
+	// Detached, so a Ctrl+C still sends the runs since the last issue ended.
+	s.cfg.rec.flush(context.WithoutCancel(ctx), s.cfg)
 	return err
 }
 

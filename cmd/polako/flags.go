@@ -241,7 +241,8 @@ type config struct {
 	notifyCmd string
 
 	// Run-data capture. tag labels a batch of runs so configurations can be
-	// compared later; rec is the sink, and writes nothing when -metrics is off.
+	// compared later; rec is the sink: no local file when -metrics is off, no
+	// upload without a stats repo.
 	// postSummary is the one opt-in that shows those numbers to anybody else:
 	// a numbers-only cost block in each PR's body (prcost.go).
 	//
@@ -257,8 +258,8 @@ type config struct {
 	// resolved to at startup, empty for none (statsrepo.go).
 	statsRepoSpec string
 	statsRepo     string
-	// statsRepoTimeout is a test seam: zero, every real config, means
-	// statsRepoLookupTimeout.
+	// statsRepoTimeout is a test seam over the lookup and each upload: zero,
+	// every real config, means statsRepoLookupTimeout.
 	statsRepoTimeout time.Duration
 
 	// Where the per-shift log lives; empty means -log off. The file itself is

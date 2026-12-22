@@ -271,6 +271,11 @@ func preflightPairs(cfg config) [][2]string {
 		pairs = append(pairs, [2]string{"Remote",
 			"on — runs show in your claude.ai account to watch and type into (-remote=false keeps them local)"})
 	}
+	if cfg.statsRepo != "" && !cfg.dryRun {
+		// The numbers leave this machine, so say where to, every time.
+		pairs = append(pairs, [2]string{"Stats repo",
+			cfg.statsRepo + " — run data goes there too, numbers only (-stats-repo off)"})
+	}
 	if cfg.rec.enabled() {
 		// The one place the id is ever shown. Nothing reads it back, so a
 		// report on this drain alone is unaskable unless this line is where an
@@ -287,8 +292,12 @@ func preflightPairs(cfg config) [][2]string {
 	if cfg.rec.enabled() {
 		// Say where the data goes, every time, unprompted: it is the whole of
 		// the answer to "what does this tool record".
+		where := "local"
+		if cfg.statsRepo != "" {
+			where = "this machine's copy"
+		}
 		pairs = append(pairs, [2]string{"Run data",
-			homeTilde(cfg.rec.dir) + " — numbers only, local (-metrics off)"})
+			homeTilde(cfg.rec.dir) + " — numbers only, " + where + " (-metrics off)"})
 	}
 	return pairs
 }

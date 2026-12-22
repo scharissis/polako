@@ -198,13 +198,20 @@ func intakePreflight(ctx context.Context, cfg *config, opt *intakeOptions, verb 
 		return false, err
 	}
 
+	// Ahead of the provider read, which recording() decides.
+	cfg.statsRepo, _ = resolveStatsRepo(ctx, *cfg, cfg.statsRepoSpec)
+	if cfg.statsRepo != "" && !opt.dryRun {
+		// work and design say this in their startup recap, which these verbs
+		// don't print.
+		cfg.logf("This run's data goes to %s too, numbers only (-stats-repo off)", cfg.statsRepo)
+	}
 	if !opt.dryRun {
 		// The record pins which CLI and which installed skill produced the
 		// run's numbers, the same two the drain's preflight reads. Best-effort:
 		// a version that will not answer leaves the field empty rather than
 		// stopping the run over telemetry.
 		cfg.claudeVersion = claudeVersion(ctx, *cfg)
-		if cfg.rec.enabled() {
+		if cfg.recording() {
 			cfg.provider = claudeProvider(ctx, *cfg)
 		}
 		cfg.pluginVersion, _, _ = pluginVersion(ctx, *cfg)
@@ -213,7 +220,6 @@ func intakePreflight(ctx context.Context, cfg *config, opt *intakeOptions, verb 
 			declareProposedLabel(ctx, *cfg)
 		}
 	}
-	cfg.statsRepo, _ = resolveStatsRepo(ctx, *cfg, cfg.statsRepoSpec)
 	return hierarchical, nil
 }
 
@@ -324,6 +330,7 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 		notify(context.WithoutCancel(ctx), cfg, notification{
 			event: notifyProposed, reason: proposedNotifyReason(pass.created, pass.epics, gate)})
 	}
+	cfg.rec.flush(context.WithoutCancel(ctx), cfg)
 
 	// Order of the exit conditions: a failed label pass is the loudest, because
 	// it means a proposal may be sitting unguarded. Then an interrupt — the
