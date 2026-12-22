@@ -130,8 +130,8 @@ func TestDrainStopsRerunningAtTheLimitAcrossARestart(t *testing.T) {
 			if n := ghCalls(t, calls, rerunCall); n != want {
 				t.Errorf("asked %d times, want %d", n, want)
 			}
-			wantOnce(t, out, fmt.Sprintf("GitHub never started mac on PR #12 in %d tries — not asking again. "+
-				"The job's page says why; once that's sorted, run it again: `gh run rerun 123 --failed`", max(attempt, 4)))
+			wantOnce(t, out, fmt.Sprintf("GitHub never started mac on PR #12, and that run is on attempt %d — not asking again. "+
+				"`gh run view 123 --web` shows why; once that's sorted, run it again: `gh run rerun 123 --failed`", max(attempt, 4)))
 		})
 	}
 }
@@ -186,6 +186,26 @@ func TestDrainSaysOnceWhenItMayNotRerun(t *testing.T) {
 			wantOnce(t, out, "— run it again from an account that can: `gh run rerun 123 --failed`")
 		})
 	}
+}
+
+// A run that's too old, or gone, is refused whoever asks: another account
+// won't help, a new commit does.
+func TestDrainSuggestsACommitForARunNobodyCanRerun(t *testing.T) {
+	t.Parallel()
+	const advice = "— try `gh run rerun 123 --failed`, and if GitHub turns that down too, push a new commit"
+	t.Run("too old", func(t *testing.T) {
+		t.Parallel()
+		st := lostState(map[string]*fakeRun{"123": {Attempt: 1}})
+		st.FailWith = map[string]*fakeFailure{"api rerun": {Times: 99,
+			Stderr: "gh: Unable to retry this workflow run because it was created over a month ago (HTTP 403)"}}
+		out, _ := drainLost(t, st)
+		wantOnce(t, out, advice)
+	})
+	t.Run("gone", func(t *testing.T) {
+		t.Parallel()
+		out, _ := drainLost(t, lostState(nil))
+		wantOnce(t, out, advice)
+	})
 }
 
 // A blip or a spent rate limit answers nothing: the next poll asks again.

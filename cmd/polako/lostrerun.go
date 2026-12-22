@@ -65,9 +65,9 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 		case attempt > maxReruns:
 			if !said[run] {
 				said[run] = true
-				cfg.narrate(sevWarning, "GitHub never started %s on PR #%d in %d tries — not asking again. "+
-					"The job's page says why; once that's sorted, %s: `%s`",
-					names, prNumber, attempt, lostAgain(lost), lostCommands(lost)[0])
+				cfg.narrate(sevWarning, "GitHub never started %s on PR #%d, and that run is on attempt %d — not asking again. "+
+					"`gh run view %s --web` shows why; once that's sorted, %s: `%s`",
+					names, prNumber, attempt, run, lostAgain(lost), lostCommands(lost)[0])
 			}
 			return false
 		case said[run]:
@@ -94,10 +94,21 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 		cfg.narrate(sevWarning, "Transient: re-running %s on PR #%d failed (%v) — will retry", names, prNumber, err)
 	case !said[run]:
 		said[run] = true
-		cfg.narrate(sevWarning, "GitHub won't let polako re-run %s on PR #%d (%v) — %s from an account that can: `%s`",
-			names, prNumber, err, lostAgain(lost), lostCommands(lost)[0])
+		cfg.narrate(sevWarning, "GitHub won't let polako re-run %s on PR #%d (%v) — %s",
+			names, prNumber, err, refusedAdvice(err, lost))
 	}
 	return false
+}
+
+// refusedAdvice is the way out of a refusal. Only a token that may not ask is
+// helped by another account: GitHub also turns down a run that's over a month
+// old, or gone, whoever asks, and that one needs a new commit.
+func refusedAdvice(err error, lost []lostCheck) string {
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "not accessible") || strings.Contains(msg, "must have") {
+		return fmt.Sprintf("%s from an account that can: `%s`", lostAgain(lost), lostCommands(lost)[0])
+	}
+	return fmt.Sprintf("try `%s`, and if GitHub turns that down too, push a new commit", lostCommands(lost)[0])
 }
 
 // readActionsRun is a workflow run's attempt number, and whether it's queued
