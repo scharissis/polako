@@ -538,7 +538,9 @@ func TestChecksPromptTakesABranch(t *testing.T) {
 	t.Parallel()
 	p := checksPrompt(20, "dependabot/npm/x-1.1", []string{"test", "lint"})
 	for _, want := range []string{"Checks on PR #20 (branch dependabot/npm/x-1.1) are failing: test, lint.",
-		"`gh pr checks 20`", "`gh run list --branch dependabot/npm/x-1.1`"} {
+		"`gh pr checks 20`", 
+		// By commit too: a fork's branch can share the name (issue #1101).
+		"`gh run list --branch dependabot/npm/x-1.1 --commit <the PR's head sha>`"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt is missing %q\ngot: %s", want, p)
 		}
