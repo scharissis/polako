@@ -45,7 +45,8 @@ operator's own claude.ai account — no run data, only the live session — see
 [security.md](security.md#-remote) for what that channel actually
 carries.
 
-To write nothing at all:
+To write nothing at all, turn off both: `-metrics off` stops the local file,
+`-stats-repo off` the upload to a stats repo.
 
 ```bash
 polako work -metrics off -stats-repo off
@@ -428,8 +429,9 @@ Parked #48 for a human: claude crashed and 3 resume attempts failed
 `claude --resume 0f8c1e22-6b4d-4a01-9c3e-2d5f77a1b0e9` reopens #48's last run
 ```
 
-It stays local: the id goes to the terminal and the record file, never onto
-the issue thread.
+The id goes to the terminal, the shift log and the record, so to
+[a stats repo](#the-stats-repo--stats-repo) if you have one, never onto the
+issue thread.
 
 ## Keeping a copy: `-html`
 

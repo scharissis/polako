@@ -75,9 +75,14 @@ in the PR body rather than doing it quietly.
   `status`. Records hold numbers, identifiers and
   operator-chosen labels only — never issue, comment or PR text. A read from
   these files anywhere else turns telemetry back into state.
-  No run-data record leaves the machine except by explicit request:
-  `-post-summary`, default off, keeps those same numbers in a marked
-  `## Cost` block in the operator's own PR's body (`prcost.go`). `stats` does name each record's repository to
+  No run-data record leaves the machine except by explicit request, and
+  there are two. `-post-summary`, default off, keeps those same numbers in a
+  marked `## Cost` block in the operator's own PR's body (`prcost.go`). And
+  records may also go to the stats repo (`statsupload.go`), once the operator
+  has created one. The upload sends an in-memory copy, never the local file
+  read back. `stats` is the only thing allowed to read that repo's records,
+  as a second source for the same rendering, and it doesn't yet; no other
+  reader. `stats` does name each record's repository to
   GitHub, on by default (issue #621), and with it each in-flight or parked
   issue's PR number and `issue-N` branch name, in one GraphQL query per 25
   issues, to learn how those PRs ended and how big they were. Those are
@@ -149,9 +154,21 @@ in the PR body rather than doing it quietly.
   from git, fixed wording otherwise, no score. It reads the run's PLAN.md
   and the body's `Introduced in #N`, checked against git, and writes
   nothing else; `status` works out the first two again from git and the
-  PR's files. A new destination beyond these
-  three, or widening `-post-summary` further, is a change to argue for out
-  loud, not slip in.
+  PR's files. The fourth is the stats repo (`statsrepo.go`,
+  `statsupload.go`, issue #1070): `<login>/polako-stats`, or the one
+  `-stats-repo` names. A shift that records runs PUTs its own file there
+  after each issue ends and at exit. The argument: it's the operator's own
+  private repo, and it holds records only, the same lines the local file
+  gets — never the shift log, never issue or PR text. Creating the repo is
+  the opt-in: polako never creates it, with none there nothing is sent, and
+  `-stats-repo off` declines. A public or internal repo is refused, so the
+  numbers reach nobody the operator didn't add, and so is the repo being
+  worked on, since each upload is a commit to the default branch. Nothing
+  decides anything from it: the caps still read the shift's in-memory tally,
+  and a shift reads back only its own file's sha, to retry a refused write.
+  A failed upload warns once and the shift carries on.
+  A new destination beyond these four, or widening `-post-summary` further,
+  is a change to argue for out loud, not slip in.
 - **`update` runs only between shifts, and its write surface is the two
   release channels.** `work` never updates itself — a shift's binary and
   skill don't change under it by polako's hand. Checking what's published is
@@ -300,7 +317,9 @@ in the PR body rather than doing it quietly.
   milestones. Every such write is built from the doc and fixed wording,
   never from issue text, and none touches a label or an issue's state, so
   nothing a run reads can approve its own work. The model's allowlist is
-  unchanged. `plan -retire` starts no run at all: its whole write surface
+  unchanged. The binary also uploads the run's records to the stats repo, if
+  there is one — numbers, and never to the repo being planned. `plan
+  -retire` starts no run at all: its whole write surface
   is one `gh issue create`, the retire issue above.
 - **An issue with sub-issues is a container.** It's never worked, whatever its
   labels — a hand-made parent is protected too. Detection is structural, not

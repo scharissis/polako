@@ -248,11 +248,12 @@ skill carries the same posture paragraph `implement-issue` does. See
 | Ran-on block | One line per provider · model · effort that worked on a PR, in a marked block above the closing `Closes #N` and attribution lines of that PR's body — a provider name, a model id, an effort level. No cost, tokens or account. Not a new destination: the body already carries the skill's text. | On, no switch. `-dry-run` writes none. |
 | Evidence images | A PNG a run captured as real output, pushed to the `polako-evidence` orphan branch on your own origin and embedded by commit sha — in the PR body from the skill, in a PR comment from a review remediation — readable by anyone who can already read that repo. | On, for a run whose diff touches browser-rendered files in a repo with a script to serve them, and for a review remediation whose review asks for shots or whose fix changes those files. [`-visual-evidence`](reference.md) on `polako work`, default on, is the off switch — it appends `no-evidence`, the skill's own second argument, to the invocation, and leaves the screenshot steps out of the review prompt. |
 | [`-remote`](reference.md#watching-a-shift-from-anywhere--remote) | Each run's session, registered with Remote Control through the operator's own claude.ai account — watchable and typeable from claude.ai/code or the app, the same visibility an interactive `claude --remote-control` session has. | On. `-remote=false` keeps runs to this machine. |
+| [The stats repo](run-data.md#the-stats-repo--stats-repo) | A shift's run-data records, the same lines the local file gets, committed to a private GitHub repo of yours: `<your login>/polako-stats`, or the one `-stats-repo` names. Readable by whoever can read that repo. | Off until you create the repo, then on. `-stats-repo off` declines. `-dry-run` uploads nothing. |
 
-`plan` and `health` don't change this — neither has a `-post-summary` of its
-own, and neither posts anything anywhere.
+`plan` and `health` have no `-post-summary` of their own. With a stats repo,
+they upload their records too.
 
-Everything else stays local. Run data is written to disk and has
+Everything else stays local. Run data is also written to disk, and those files have
 [three readers](run-data.md), all human-facing rendering that decides
 nothing: `polako stats`, the cost line `plan` and `health` print after
 their label pass, and `status`'s "last shift here" line, ready-row price
@@ -306,6 +307,34 @@ the same caps and look step apply. The review run publishes through the same
 recipe the skill uses — a private index, never `--force` — and a comment of
 the PR author's is the only kind the supervisor reads as an answer, so a
 stranger's link can't stand a review down.
+
+### The stats repo
+
+This one is a new destination: a GitHub repo polako otherwise never touches.
+It's yours, it's private, and nothing goes there until you create it:
+
+```bash
+gh repo create polako-stats --private --add-readme
+```
+
+polako never creates it for you. From then on `work`, `design`, `plan` and
+`health` each upload their own run-data records there.
+
+- **What's in it:** [the records](run-data.md) and nothing else. Numbers,
+  repo names, issue and PR numbers, session ids, your own `-run-tag`s, and
+  the doc and milestone a `plan` was given. Never the shift log, never issue,
+  comment or PR text.
+- **Who can read it:** whoever can read the repo, so in an org's repo that's
+  every member with access, and they see your costs. A public or internal
+  repo is refused with a warning, and the run carries on without it. So is
+  the repo you're working on, since each upload is a commit to the default
+  branch. polako checks once, at startup: make the repo public later and
+  what's already there goes public with it.
+- **What reads it back:** nothing yet, and only `stats` ever may. The spending
+  caps count in memory, so nothing in that repo can change what a shift does.
+- **How to decline:** don't create it, or pass `-stats-repo off`, or set
+  `POLAKO_STATS_REPO=off` for good. `-metrics off` alone doesn't: it stops
+  the local file, not the upload.
 
 ### The published-version read, and why it isn't in that table either
 
