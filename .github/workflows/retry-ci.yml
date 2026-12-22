@@ -26,6 +26,9 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
       - name: re-run the jobs that never got a runner
+        # bash, not the default, for pipefail: a failed jobs lookup has to
+        # fail the step, not pass jq nothing and re-run nothing.
+        shell: bash
         run: |
           # verdict reads an attempt's jobs and says "rerun" or why not. An
           # attempt is 15 minutes, so 10 of them is two and a half hours.

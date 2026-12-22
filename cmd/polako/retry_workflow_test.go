@@ -64,4 +64,9 @@ func TestRetryWorkflowWatchesCI(t *testing.T) {
 	if !strings.Contains(retry, "/actions/workflows/ci.yml/runs") {
 		t.Error("retry-ci.yml no longer looks up ci.yml's newest run, so it would run old commits again")
 	}
+	// Without pipefail a failed jobs lookup hands jq nothing, and the step
+	// passes having re-run nothing.
+	if !strings.Contains(retry, "        shell: bash\n") {
+		t.Error("retry-ci.yml's step has to run under `shell: bash`, the one that sets pipefail")
+	}
 }
