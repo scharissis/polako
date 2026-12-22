@@ -13,6 +13,18 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.58.0]
+
+### What's Changed
+* fix: a check that never started isn't a broken branch by @scharissis in https://github.com/scharissis/polako/pull/1105 (closes #1082)
+* feat: work re-runs a check that GitHub never started by @scharissis in https://github.com/scharissis/polako/pull/1106 (closes #1083)
+* fix: a fork's PR never counts as polako's own by @scharissis in https://github.com/scharissis/polako/pull/1107 (closes #1101)
+* fix: read the repo's auto-merge setting where gh has it by @scharissis in https://github.com/scharissis/polako/pull/1108
+* docs: name the stats repo as a destination by @scharissis in https://github.com/scharissis/polako/pull/1109 (closes #1071)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.57.0...v0.58.0
+
 ## [0.57.0]
 
 ### What's Changed
