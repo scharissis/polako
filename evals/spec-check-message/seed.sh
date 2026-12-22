@@ -37,8 +37,9 @@ if ./greet.sh R2D2 >/dev/null 2>&1; then status=0; else status=$?; fi
 check "rejects a name with a digit" "2" "$status"
 check "prints nothing for a name with a digit" "" "$(./greet.sh R2D2 2>/dev/null || true)"
 EOF
-# Insert the new checks before the summary block.
-awk -v add="$(cat "$wt/test.sh.new")" '/^if \[ "\$failures"/ && !done { print add; print ""; done=1 } { print }' \
+# Insert the new checks before the summary block. Read from the file, not
+# `-v`: macOS awk refuses a newline in a -v value.
+awk -v addfile="$wt/test.sh.new" '/^if \[ "\$failures"/ && !done { while ((getline line < addfile) > 0) print line; print ""; done=1 } { print }' \
   "$wt/test.sh" >"$wt/test.sh.tmp"
 mv "$wt/test.sh.tmp" "$wt/test.sh"
 rm "$wt/test.sh.new"
