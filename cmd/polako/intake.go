@@ -295,8 +295,12 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 		cfg.narrate(sevProgress, "%s: %s", spec.verb,
 			proposalPricingLine(cfg.rec.metricsDir(), cfg.repo, workable, pass.epics, time.Now()))
 	}
+	// The gate label, looked up once and only for a run that filed something:
+	// a batch of nothing has nobody to tell what queues it.
+	gate := ""
 	if pass.created > 0 {
-		cfg.narrate(sevProgress, "%s: %s", spec.verb, curationLine(cfg.repo, milestone))
+		gate = curationLabel(passCtx, cfg)
+		cfg.narrate(sevProgress, "%s: %s", spec.verb, curationLine(cfg.repo, milestone, gate))
 	}
 
 	// The two traces the run leaves, both after the label pass so they carry
@@ -314,7 +318,7 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 	}, milestone)
 	if pass.created > 0 {
 		notify(context.WithoutCancel(ctx), cfg, notification{
-			event: notifyProposed, reason: proposedNotifyReason(pass.created, pass.epics)})
+			event: notifyProposed, reason: proposedNotifyReason(pass.created, pass.epics, gate)})
 	}
 
 	// Order of the exit conditions: a failed label pass is the loudest, because
