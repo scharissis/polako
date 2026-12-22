@@ -366,6 +366,47 @@ func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
 	}
 }
 
+// Issue #1032: half the wording fixes since Aug 24 were a message that didn't
+// say what to do next. The spec check reads each new one the way a stuck
+// person would, by this repo's docs/writing.md or, elsewhere, its own copy of
+// the rule, and the gate fixes what it finds like any other finding.
+func TestSpecCheckReadsEveryNewMessage(t *testing.T) {
+	t.Parallel()
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	skill := flat(readRepoFile(t, "skills", "spec-check", "SKILL.md"))
+	for _, want := range []string{
+		"## 3. Messages",
+		"an error, a refusal, a park reason, a hint, help text",
+		"Take its before (the removed text, or `new`) and its after (the added text",
+		"`$ARGUMENTS/.polako-scratch/evidence-cli.txt`",
+		"does it say what to do next, naming a command that works?",
+		"`$ARGUMENTS/docs/writing.md` when Glob finds it, else this one",
+		"List only the messages that fail, or `none found`.",
+		"terse, plain, informal English",
+		"Messages: - <changed file:line> — before: <text> | new — after: <text>",
+		"`Inputs:` and `Messages:` may read `- none found`",
+	} {
+		if !strings.Contains(skill, want) {
+			t.Errorf("spec-check's SKILL.md no longer says %q", want)
+		}
+	}
+	// Ask, Inputs, Messages, Flagged: the gate copies the report into
+	// PLAN.md by these headings, in this order.
+	ask, inputs := strings.Index(skill, "Ask: -"), strings.Index(skill, "Inputs: -")
+	messages, flagged := strings.Index(skill, "Messages: -"), strings.Index(skill, "Flagged: -")
+	if ask < 0 || ask >= inputs || inputs >= messages || messages >= flagged {
+		t.Error("spec-check's report shape should list Ask, Inputs, Messages, then Flagged")
+	}
+	agent := flat(readRepoFile(t, "agents", "spec-check.md"))
+	if !strings.Contains(agent, "3. Does each message a person reads") {
+		t.Error("agents/spec-check.md no longer names the messages question")
+	}
+	gate := flat(readRepoFile(t, "skills", skillDir, "SKILL.md"))
+	if !strings.Contains(gate, "plus the code change if that test fails. `Messages:` lines the same, fixed by rewording the message;") {
+		t.Error("implement-issue's review gate no longer triages the spec check's Messages lines")
+	}
+}
+
 // planSkillDir now lives in plan.go, beside the `plan` verb that runs it.
 
 func planSkill(t *testing.T) string {
