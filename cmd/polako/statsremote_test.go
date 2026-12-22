@@ -237,7 +237,7 @@ func TestStatsReportsLocalDataWhenTheDownloadFails(t *testing.T) {
 	}{
 		{"network down", ghState{StatsTarball: whole, FailReads: map[string]int{"api stats-tarball": 1}}, "GitHub gave no usable answer, check `gh auth status`"},
 		{"no answer", ghState{StatsTarball: whole, StatsTarballHangs: true}, "gh didn't answer in 1s"},
-		{"can't read the files", refused("gh: Not Found (HTTP 404)"), "GitHub won't let this account read its files, check gh's token can"},
+		{"can't read the files", refused("gh: Not Found (HTTP 404)"), "GitHub won't let this account read its files, check `gh auth status` and that the token can read the repo's contents)"},
 		{"token lacks the scope", refused("gh: Resource not accessible by personal access token (HTTP 403)"), "GitHub won't let this account read its files"},
 		{"rate limit", refused("gh: API rate limit exceeded (HTTP 403)"), "GitHub's rate limit is used up, wait for it to reset"},
 		{"server error", refused("gh: HTTP 502"), "GitHub had a server error"},

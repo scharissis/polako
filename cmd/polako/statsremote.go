@@ -51,7 +51,7 @@ func readStatsRepo(ctx context.Context, cfg config) (sources []recordSource, rea
 	case statsRepoIsEmpty(getCtx, cfg):
 		return nil, true
 	}
-	cfg.narrate(sevWarning, "Couldn't read the stats repo %s (%s) — this report covers local records only; run stats again, or pass -stats-repo off",
+	cfg.narrate(sevWarning, "Couldn't read the stats repo %s (%s) — this report covers local records only; -stats-repo off silences this",
 		cfg.statsRepo, statsDownloadFailure(err, timeout))
 	return nil, false
 }
@@ -100,9 +100,9 @@ func tarballSources(archive []byte) ([]recordSource, error) {
 func statsDownloadFailure(err error, timeout time.Duration) string {
 	switch {
 	case errors.Is(err, errStatsArchive):
-		return "the download was cut short or isn't an archive"
+		return "the download was cut short or isn't an archive, run stats again"
 	case statusIs(err, 404), statusIs(err, 403) && ghRefused(err):
-		return "GitHub won't let this account read its files, check gh's token can"
+		return "GitHub won't let this account read its files, check `gh auth status` and that the token can read the repo's contents"
 	case statusIs(err, 403), statusIs(err, 429):
 		return "GitHub's rate limit is used up, wait for it to reset"
 	}
