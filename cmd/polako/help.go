@@ -49,8 +49,6 @@ type verbHelpSpec struct {
 // function — this reaches them all without pulling ten flag sets apart.
 type fullHelpWriter struct{ io.Writer }
 
-func (fullHelpWriter) fullHelp() {}
-
 // flagSetReceiver is the test seam: an output that implements it is handed
 // the flag set, so help_test.go checks the groups and examples against the
 // verb's real flags.
@@ -132,7 +130,7 @@ func printVerbHelp(fs *flag.FlagSet, verb string) {
 	if r, ok := out.(flagSetReceiver); ok {
 		r.receiveFlagSet(fs)
 	}
-	_, full := out.(interface{ fullHelp() })
+	_, full := out.(fullHelpWriter)
 	spec := verbHelps[verb]
 	var b strings.Builder
 	b.WriteString(spec.summary + "\n\nUsage: " + spec.usage + "\n\nExamples:\n")

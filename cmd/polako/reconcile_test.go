@@ -17,6 +17,17 @@ import (
 // issues.json is before plan reconciled, issues-after.json after it applied
 // every action and filed M9.
 
+// guesses is how many items are matched only by a guess.
+func (r reconResult) guesses() int {
+	n := 0
+	for _, row := range r.rows {
+		if row.guessed() {
+			n++
+		}
+	}
+	return n
+}
+
 func readReconFixture(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "reconcile", name))

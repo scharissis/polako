@@ -427,22 +427,14 @@ func needsYouFlat(asks []needsYouAsk) []string {
 	return out
 }
 
-// needsYou is the closing block: the things on GitHub that only a person can
-// move, in the order they are usually dealt with, one ask per line. One line
-// joined with semicolons was tried first, and with three asks that each carry
-// a command it read as one run-on sentence nobody could act on. Absent when
-// there are none, because "needs you: nothing" on every healthy backlog is
-// one an operator learns to skip past. Plain text; renderStatus styles it.
-func needsYou(snap statusSnapshot) string {
-	return formatNeedsYouText(needsYouParts(snap), newStatusText(report{}, snap))
-}
-
-// formatNeedsYou is formatNeedsYouText with no titles or links to add.
-func formatNeedsYou(asks []needsYouAsk, rpt report) string {
-	return formatNeedsYouText(asks, statusText{rpt: rpt})
-}
-
-// formatNeedsYouText lays the asks out: a bullet per ask, and each command
+// formatNeedsYouText lays out the closing block: the things on GitHub that
+// only a person can move, in the order they are usually dealt with, one ask
+// per line. One line joined with semicolons was tried first, and with three
+// asks that each carry a command it read as one run-on sentence nobody could
+// act on. Absent when there are none, because "needs you: nothing" on every
+// healthy backlog is one an operator learns to skip past.
+//
+// The layout: a bullet per ask, and each command
 // indented under it. The indent is only spaces, which a shell ignores, so a
 // whole copied line still runs. Only the header is bold — a whole bold block
 // is no louder than a bold header, just harder to read — and commands get
@@ -530,7 +522,7 @@ var parkNeedsYouClause = map[string]string{
 	parkUnknown:    "parked for a reason polako couldn't name",
 }
 
-// needsYouParts is needsYou's derivation on its own, one ask per item, so
+// needsYouParts is the closing block's derivation on its own, one ask per item, so
 // the JSON renderer can carry the same list structured rather than joined
 // into prose — the "second renderer, not a second pipeline" rule applied to
 // this line specifically.

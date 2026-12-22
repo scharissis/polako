@@ -7,8 +7,35 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 )
+
+// sentenceCase reports whether a headline reads as a sentence: a capital
+// first letter, and no later word capitalised like a title ("Public Repo").
+// A word with a capital past its first letter (GitHub) or none lowercase
+// (PATH) is a name, not title case.
+func sentenceCase(s string) bool {
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return false
+	}
+	first, _ := utf8.DecodeRuneInString(words[0])
+	if !unicode.IsUpper(first) {
+		return false
+	}
+	for _, w := range words[1:] {
+		r, size := utf8.DecodeRuneInString(w)
+		if !unicode.IsUpper(r) {
+			continue
+		}
+		rest := w[size:]
+		if rest != "" && strings.ToLower(rest) == rest && strings.IndexFunc(rest, unicode.IsLetter) >= 0 {
+			return false
+		}
+	}
+	return !strings.HasSuffix(s, ".")
+}
 
 // refusalCase is one converted refusal: the error, and the exact sentence it
 // printed before it had a block (issue #930). prefix marks a plain whose

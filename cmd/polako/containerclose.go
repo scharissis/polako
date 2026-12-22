@@ -38,7 +38,7 @@ func finishedContainerComment(c containerInfo) string {
 // not commented, not closed, named in the exit summary as theirs to close. That
 // opt-out needs no new flag — needs-human on the container already means hands
 // off everywhere else, and exclusion beats inclusion the same way
-// selectableIssues orders it.
+// sortIssueQueues orders it.
 //
 // The comment and the close are two different questions and one flag cannot
 // answer both. The comment is gated on the marker: the thread is read once per

@@ -622,7 +622,7 @@ func TestApplySetupCreatesMissingRequiredLabelsIdempotently(t *testing.T) {
 	// A second pass finds nothing left to create.
 	_, rows2, _ := readSetup(context.Background(), cfg, false)
 	var out2 strings.Builder
-	rows2, _ = applySetup(context.Background(), newSetupPrompt(strings.NewReader(""), &out2, true), cfg, rows2, defs)
+	_, _ = applySetup(context.Background(), newSetupPrompt(strings.NewReader(""), &out2, true), cfg, rows2, defs)
 	if out2.String() != "" {
 		t.Errorf("second -apply -yes run wrote %q, want nothing left to create", out2.String())
 	}

@@ -204,7 +204,7 @@ func readParkedIssues(ctx context.Context, cfg config, only int, localWork bool)
 	if only != 0 {
 		if !slices.Contains(parked, only) {
 			// Not just "isn't labelled needs-human" — an open, needs-human
-			// issue with sub-issues is a container (selectableIssues,
+			// issue with sub-issues is a container (sortIssueQueues,
 			// backlog.go), structurally excluded from q.parked whatever its
 			// labels, so that overclaims the reason as often as it states it.
 			return nil, fmt.Errorf("#%d isn't a parked issue unpark can act on — check it's open, "+

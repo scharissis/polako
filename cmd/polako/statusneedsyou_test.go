@@ -5,6 +5,16 @@ import (
 	"testing"
 )
 
+// needsYou is the closing block as plain text, with snap's titles and links.
+func needsYou(snap statusSnapshot) string {
+	return formatNeedsYouText(needsYouParts(snap), newStatusText(report{}, snap))
+}
+
+// formatNeedsYou is formatNeedsYouText with no titles or links to add.
+func formatNeedsYou(asks []needsYouAsk, rpt report) string {
+	return formatNeedsYouText(asks, statusText{rpt: rpt})
+}
+
 // Several drafts share one sentence, so they share one ask: the commands are
 // what differ, one per line, newest first.
 func TestNeedsYouGroupsDraftsUnderOneAsk(t *testing.T) {

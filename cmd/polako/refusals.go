@@ -444,9 +444,8 @@ const refusalCap = 20
 
 // addRefusals appends new refusal entries, keeping refusals ordered by
 // recency: a refusal identical to one already present is moved to the end
-// rather than dropped in place, so lastRefusalDetail — which reads the last
-// entry — always names the most recently occurring refusal, not the first
-// time it happened. Capped at refusalCap by evicting the oldest entry, so a
+// rather than dropped in place, so the last entry always names the most
+// recently occurring refusal, not the first time it happened. Capped at refusalCap by evicting the oldest entry, so a
 // run stuck looping on the same wall cannot grow this without bound while
 // the most recent refusals — the ones a park would actually report — are
 // never the ones forgotten.
@@ -512,11 +511,10 @@ func (r runReport) refusalWorkedAround() bool {
 	return len(r.refusals) > 0 && r.toolSucceededAfterRefusal && !r.lastResultIsAsk
 }
 
-// refusalRender is lastRefusalDetail and refusalDetails' shared rendering of
-// one refusal — "<tool>: <command>" when it was correlated to a tool_use, or
-// the tool_result's own text otherwise — the same rendering
-// permissionRefusedDetail used to produce, minus the 120-char clip toolDetail
-// applied for a log line (command is data here, not display).
+// refusalRender is one refusal as joinRefusalDetails prints it —
+// "<tool>: <command>" when it was correlated to a tool_use, or the
+// tool_result's own text otherwise — minus the 120-char clip toolDetail
+// applies for a log line (command is data here, not display).
 func refusalRender(ref refusal) string {
 	if ref.tool == "" {
 		return ref.command
@@ -524,29 +522,12 @@ func refusalRender(ref refusal) string {
 	return ref.tool + ": " + ref.command
 }
 
-// lastRefusalDetail renders only the most recent refusal — kept as the
-// single-entry probe addRefusals' own recency tests read (a refusal
-// recurring after another has to sort last), even though a park's aside now
-// reads refusalDetails, every refusal a run drew, instead of this alone.
-func (r runReport) lastRefusalDetail() string {
-	if len(r.refusals) == 0 {
-		return ""
-	}
-	return refusalRender(r.refusals[len(r.refusals)-1])
-}
-
-// refusalDetails renders every refusal a run drew, in order, for a park's
-// terminal-only aside — issue #432:
-// #390 drew five refusals and only ever one reached the operator. "" when
-// there were none.
-func (r runReport) refusalDetails() string {
-	return joinRefusalDetails(r.refusals)
-}
-
-// joinRefusalDetails is refusalDetails' rendering, shared with a permission
-// park that has to report refusals spanning more than one run — a worked-
+// joinRefusalDetails renders every refusal in order, for a park's
+// terminal-only aside — issue #432: #390 drew five refusals and only ever one
+// reached the operator. It takes a list rather than a runReport because a
+// permission park can report refusals spanning more than one run — a worked-
 // around refusal deferred from an earlier resume (deferredRefusal.refusals),
-// combined with whatever this run added of its own.
+// combined with whatever this run added of its own. "" when there were none.
 func joinRefusalDetails(refusals []refusal) string {
 	if len(refusals) == 0 {
 		return ""

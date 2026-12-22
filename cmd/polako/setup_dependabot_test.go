@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+// String names a mode in these tests' failure messages.
+func (m dependabotMode) String() string {
+	switch m {
+	case dependabotManual:
+		return "manual"
+	case dependabotAuto:
+		return "auto"
+	}
+	return "off"
+}
+
 // --- the Dependabot switches ---
 
 // dependabotState is a repo with the three required labels plus whatever

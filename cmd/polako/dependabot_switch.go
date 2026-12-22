@@ -32,16 +32,6 @@ const (
 	dependabotAuto
 )
 
-func (m dependabotMode) String() string {
-	switch m {
-	case dependabotManual:
-		return "manual"
-	case dependabotAuto:
-		return "auto"
-	}
-	return "off"
-}
-
 // switchMark is what one label lookup says about a switch label.
 type switchMark int
 

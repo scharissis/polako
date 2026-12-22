@@ -248,17 +248,6 @@ func (r reconResult) count(s itemState) int {
 	return n
 }
 
-// guesses is how many items are matched only by a guess.
-func (r reconResult) guesses() int {
-	n := 0
-	for _, row := range r.rows {
-		if row.guessed() {
-			n++
-		}
-	}
-	return n
-}
-
 // Weak guesses: a title whose wordOverlap with an item is at least weakBar
 // is a guess; at least weakFloor is only named as the closest.
 const (

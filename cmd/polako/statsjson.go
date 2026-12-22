@@ -109,7 +109,7 @@ type tokenSplitDoc struct {
 }
 
 func tokenSplitDocFrom(t tokenCounts) tokenSplitDoc {
-	return tokenSplitDoc{In: t.In, Out: t.Out, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}
+	return tokenSplitDoc(t)
 }
 
 // statsDocIssues mirrors issuePairs. RunsPerIssue, CostPerIssueUSD,
