@@ -128,6 +128,18 @@ names the comments rather than quoting them, and holds the run to
 account can already react to. Only a 👀 from the PR's author marks a
 comment handled, so a stranger's reaction can't silence one.
 
+**A fork's PR is never polako's.** polako finds an issue's PR by its branch
+name, and anyone can open one from a fork with a branch called `issue-12`.
+polako only ever pushes to origin, so it leaves a fork's PR out everywhere
+it looks one up: a shift won't wait on it, fix it, park #12 because it was
+closed, or close #12 because it merged. `tidy`, `stats` and `unpark` leave it
+out too. `status` still lists it, for you to review or close. The one place
+it counts is `plan`, and only when the PR itself says it closes the issue.
+`gh pr checkout` on one leaves a local `issue-12` holding its commits, so a
+shift parks #12 rather than build on them; rename that branch to clear it.
+This cuts both ways: origin has to be the repo itself. Run polako from a
+clone of your own fork and it won't recognise the PRs it opens upstream.
+
 **Claims are safe on a public repo.** With claims on
 ([teams.md](teams.md)), a shift assigns itself and adds the `polako` label
 before it works an issue. Both take Triage or above, so an outsider can't

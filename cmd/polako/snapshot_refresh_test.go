@@ -183,7 +183,7 @@ func snapIssues(t *testing.T, ctx context.Context, root, owner, name string) []s
 func snapPRs(t *testing.T, ctx context.Context, root, owner, name string) []snapPR {
 	t.Helper()
 	raw := snapGraphQL(t, ctx, root, owner, name, "pullRequests", ", orderBy: {field: CREATED_AT, direction: DESC}",
-		"number state headRefName createdAt mergedAt closedAt additions deletions changedFiles "+
+		"number state headRefName createdAt mergedAt closedAt additions deletions changedFiles isCrossRepository "+
 			"closingIssuesReferences(first: 25) { nodes { number } }")
 	var out []snapPR
 	for _, r := range raw {

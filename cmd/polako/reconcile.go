@@ -62,6 +62,7 @@ type reconPR struct {
 	Closes []struct {
 		Number int `json:"number"`
 	} `json:"closingIssuesReferences"`
+	CrossRepo bool `json:"isCrossRepository"` // from a fork
 }
 
 // stubHit is one line of code stubPattern matched. text is the line itself,
@@ -558,7 +559,8 @@ func reconIssueState(is reconIssue, openPRs []int) itemState {
 }
 
 // prsByIssue maps each issue to its open PRs and its merged ones. A PR
-// counts for an issue it closes or whose branch it's on; a closed issue's own
+// counts for an issue it closes or whose branch it's on, though a fork's
+// branch name counts for nothing (prForBranch); a closed issue's own
 // closing references count too, unless the PR listing says that PR was
 // closed unmerged.
 func prsByIssue(prs []reconPR, issues []reconIssue, prefix string) (open, merged map[int][]int) {
@@ -570,7 +572,7 @@ func prsByIssue(prs []reconPR, issues []reconIssue, prefix string) (open, merged
 		for _, c := range pr.Closes {
 			targets = append(targets, c.Number)
 		}
-		if n, ok := issueForBranch(pr.Head, prefix); ok {
+		if n, ok := issueForBranch(pr.Head, prefix); ok && !pr.CrossRepo {
 			targets = append(targets, n)
 		}
 		for _, n := range targets {

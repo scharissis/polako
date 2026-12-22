@@ -92,6 +92,9 @@ func stepBack(ctx context.Context, cfg config, issue int) string {
 	if _, err := git(ctx, cfg, "rev-parse", "--verify", "-q", "refs/heads/"+w.branch); err != nil {
 		return "no local branch to clean up"
 	}
+	if w.foreign {
+		return "left its branch alone: it came from someone else's PR"
+	}
 	var did []string
 	if w.commits > 0 && !w.pushed && behindOrigin(ctx, cfg, w.branch) {
 		// Someone moved origin's branch past ours — the new owner, or

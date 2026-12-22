@@ -8,10 +8,10 @@ a PR goes red, or it needs you. [Questions](#questions) come last.
 
 **All state lives in GitHub** — issues, comments, PRs, branches. Kill the
 process anywhere, rerun it later, and it re-derives where things stand. If a
-PR already exists for `issue-N`, it never re-runs Claude on that issue — it
-goes straight to waiting. An open PR goes before a new issue, even a
-lower-numbered one; `-skip N` passes over it, and a design request's PR
-keeps its place by number. Two things are written locally and never read
+PR already exists for `issue-N`, [a fork's aside](security.md#polako-work),
+it never re-runs Claude on that issue — it goes straight to waiting. An open
+PR goes before a new issue, even a lower-numbered one; `-skip N` passes over
+it, and a design request's PR keeps its place by number. Two things are written locally and never read
 back by the drain: a line of numbers per run ([Run data](run-data.md) names
 its three readers) and a per-shift log of all it narrated ([The shift log](reference.md#the-shift-log--log)).
 

@@ -422,7 +422,8 @@ func issueFinished(ctx context.Context, cfg config, issue int, branch string) (w
 	}
 
 	raw, err := retryRead(ctx, cfg, fmt.Sprintf("reading PRs on %s", branch), func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,headRefOid,baseRefName")
+		return gh(ctx, cfg, "pr", "list", "--head", branch, "--state", "all", "--limit", branchPRLimit,
+			"--json", "number,state,headRefOid,baseRefName,isCrossRepository")
 	})
 	if err != nil {
 		return "", "", nil, err
@@ -432,12 +433,13 @@ func issueFinished(ctx context.Context, cfg config, issue int, branch string) (w
 		State       string `json:"state"`
 		HeadRefOid  string `json:"headRefOid"`
 		BaseRefName string `json:"baseRefName"`
+		CrossRepo   bool   `json:"isCrossRepository"`
 	}
 	if err := json.Unmarshal(raw, &prs); err != nil {
 		return "", "", nil, fmt.Errorf("parsing PR list: %w", err)
 	}
 	for _, p := range prs {
-		if p.State != "MERGED" {
+		if p.State != "MERGED" || p.CrossRepo { // a fork's is never the issue's own (prForBranch)
 			continue
 		}
 		if why == "" {

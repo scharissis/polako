@@ -107,6 +107,10 @@ func printIssueInvocation(ctx context.Context, cfg config, issue int, out io.Wri
 			"rather than run claude: %s", issue, pr.Number, pr.State, branch, next, pr.URL)
 		return nil
 	}
+	if foreignBranch(ctx, cfg, branch) {
+		cfg.logf("Issue #%d would be parked for a human rather than run claude: %v", issue, foreignBranchPark(branch))
+		return nil
+	}
 	runCfg, prompt, _ := issueRun(cfg, issue)
 	// Route the implement dispatch through the same policy seam a real run
 	// uses, so -dry-run keeps its promise of printing the exact invocation: the

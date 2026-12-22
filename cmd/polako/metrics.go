@@ -122,14 +122,15 @@ const (
 	// the reason there, because the outcome has already said it; the category
 	// exists so the park itself is classified like every other one.
 	parkPRClosed = "pr_closed"
-	parkUnknown  = "unknown" // the park path could not say
+	parkBranch   = "foreign_branch" // the local issue-N came from someone else's PR
+	parkUnknown  = "unknown"        // the park path could not say
 )
 
 // parkReasonOrder is the order stats lists them in: roughly the order they
 // happen in an issue's life, from a run that never started to a PR nobody
 // merged. breakdown appends anything a newer version wrote, so the list never
 // has to be exhaustive.
-var parkReasonOrder = []string{parkNoSkill, parkAuth, parkBudget, parkRetries,
+var parkReasonOrder = []string{parkNoSkill, parkAuth, parkBranch, parkBudget, parkRetries,
 	parkNothing, parkPermission, parkConflicts, parkChecks, parkReview, parkComment, parkPRState, parkPRClosed, parkUnknown}
 
 // Where a run's numbers came from. Crash, stall and interrupt never emit a

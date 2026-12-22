@@ -178,15 +178,21 @@ func prQueries(byRepo map[string][]*issueStats, branchPrefix string) []prQuery {
 	return queries
 }
 
-// prFields is everything a query asks about a PR: state, timestamps and
-// size, so a title or body never enters this process. Reviews aren't here:
-// GitHub gives them only with their authors and bodies, so a resolved issue
-// carries no review count.
-const prFields = "number state mergedAt closedAt additions deletions changedFiles"
+// prFields is everything a query asks about a PR: state, timestamps, size and
+// whether it's a fork's, so a title or body never enters this process.
+// Reviews aren't here: GitHub gives them only with their authors and bodies,
+// so a resolved issue carries no review count.
+const prFields = "number state mergedAt closedAt additions deletions changedFiles isCrossRepository"
+
+// statsBranchPRs is how many PRs a branch lookup asks for. One would do but
+// for forks: their PRs match on the branch name too, GitHub can't filter them
+// out, and a newer one would hide polako's own. Behind ten or more newer fork
+// PRs it stays hidden, and the issue stays as its records left it.
+const statsBranchPRs = 10
 
 // text asks about each issue's two candidate PRs (see verdict) under
 // aliases: pN for recorded PR N, once however many issues recorded it, and
-// bN for the newest PR on issue N's branch. Branch names go as variables,
+// bN for the newest PRs on issue N's branch. Branch names go as variables,
 // so none needs quoting.
 func (q prQuery) text() string {
 	var vars, asks strings.Builder
@@ -198,8 +204,8 @@ func (q prQuery) text() string {
 			asked[pr] = true
 			fmt.Fprintf(&asks, " p%d: pullRequest(number: %d) { ...pr }", pr, pr)
 		}
-		fmt.Fprintf(&asks, " b%d: pullRequests(headRefName: $b%d, first: 1, "+
-			"orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...pr } }", n, n)
+		fmt.Fprintf(&asks, " b%d: pullRequests(headRefName: $b%d, first: %d, "+
+			"orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ...pr } }", n, n, statsBranchPRs)
 	}
 	return "query($owner: String!, $name: String!" + vars.String() + ") " +
 		"{ repository(owner: $owner, name: $name) {" + asks.String() + " } } " +
@@ -264,11 +270,15 @@ func (q prQuery) ask(ctx context.Context, cfg config) (ans *prAnswers, retry boo
 		var branch struct {
 			Nodes []prState `json:"nodes"`
 		}
-		if json.Unmarshal(alias[fmt.Sprintf("b%d", is.key.issue)], &branch) == nil && len(branch.Nodes) > 0 {
-			ans.byBranch[q.branches[i]] = branch.Nodes[0]
+		if json.Unmarshal(alias[fmt.Sprintf("b%d", is.key.issue)], &branch) == nil {
+			if own := slices.IndexFunc(branch.Nodes, func(st prState) bool { return !st.CrossRepo }); own >= 0 {
+				ans.byBranch[q.branches[i]] = branch.Nodes[own]
+			}
 		}
+		// A recorded number can be a fork's too: a shift from before #1101
+		// recorded whatever PR it found on the branch.
 		var pr *prState
-		if n := lastPR(is); n != 0 && json.Unmarshal(alias[fmt.Sprintf("p%d", n)], &pr) == nil && pr != nil {
+		if n := lastPR(is); n != 0 && json.Unmarshal(alias[fmt.Sprintf("p%d", n)], &pr) == nil && pr != nil && !pr.CrossRepo {
 			ans.byNumber[n] = *pr
 		}
 	}
@@ -276,8 +286,8 @@ func (q prQuery) ask(ctx context.Context, cfg config) (ans *prAnswers, retry boo
 }
 
 // prAnswers is what GitHub said about one query's PRs: each recorded PR by
-// number, and the newest PR on each issue's branch. A branch gives only its
-// newest because an issue worked twice reuses its branch name, and the
+// number, and the newest PR on each issue's branch, a fork's never among
+// them. A branch gives only its newest because an issue worked twice reuses its branch name, and the
 // newest PR on it is the attempt still in question.
 type prAnswers struct {
 	byNumber map[int]prState
@@ -324,6 +334,7 @@ type prState struct {
 	Additions    int    `json:"additions"`
 	Deletions    int    `json:"deletions"`
 	ChangedFiles int    `json:"changedFiles"`
+	CrossRepo    bool   `json:"isCrossRepository"`
 }
 
 // speaksSince reports whether this PR can be the issue's outcome: one GitHub
