@@ -364,7 +364,8 @@ in the PR body rather than doing it quietly.
 - **Only the binary re-runs a check, and only one GitHub never started.**
   The wait on an issue's PR may `POST .../actions/runs/{id}/rerun-failed-jobs`
   (`lostrerun.go`, issue #1083) when the only bad checks got no machine and no
-  steps: at most three times per workflow run, counted by GitHub's own
+  steps, and GitHub's note on the job doesn't say someone, or a rule, stopped
+  it: at most three times per workflow run, counted by GitHub's own
   `run_attempt`, so nothing is stored. Never on a Dependabot PR, and `gh run
   rerun` stays out of `defaultTools`, so a run can't clear its own red checks.
 - **The main checkout mirrors origin; it's never authored in.** A drain
