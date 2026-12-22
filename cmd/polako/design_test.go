@@ -60,7 +60,7 @@ func TestDesignRegistersOnlyPerIssueFlags(t *testing.T) {
 	}
 	for _, name := range []string{"dir", "claude", "branch-prefix", "add-tools", "permission-mode", "effort",
 		"poll", "retries", "retry-wait", "stall", "heartbeat", "max-cost", "notify", "remote", "run-tag",
-		"post-summary", "metrics", "log", "verbose", "ignore-skew", "dry-run"} {
+		"post-summary", "metrics", "stats-repo", "log", "verbose", "ignore-skew", "dry-run"} {
 		if fs.Lookup(name) == nil {
 			t.Errorf("-%s is not registered", name)
 		}

@@ -11,7 +11,7 @@ var (
 	intakeAdvancedGroup = flagGroup{"Advanced", nil,
 		[]string{"tools", "add-tools", "permission-mode", "claude", "skill", "stall"}}
 	intakeModelGroup  = flagGroup{"Models and cost", []string{"model"}, []string{"effort", "max-cost"}}
-	intakeOutputGroup = flagGroup{"Output", []string{"dry-run"}, []string{"notify", "metrics", "run-tag"}}
+	intakeOutputGroup = flagGroup{"Output", []string{"dry-run"}, []string{"notify", "metrics", "stats-repo", "run-tag"}}
 )
 
 var verbHelps = map[string]verbHelpSpec{
@@ -33,7 +33,7 @@ var verbHelps = map[string]verbHelpSpec{
 					"max-cost", "max-session-usage", "max-week-usage"}},
 			issueWaitGroup,
 			{"Output", []string{"dry-run"},
-				[]string{"notify", "verbose", "live", "log", "metrics", "run-tag", "post-summary", "remote",
+				[]string{"notify", "verbose", "live", "log", "metrics", "stats-repo", "run-tag", "post-summary", "remote",
 					"visual-evidence"}},
 			{"Advanced", []string{"add-tools"},
 				[]string{"tools", "permission-mode", "claude", "skill", "branch-prefix", "git-auth", "ignore-skew", "version"}},
@@ -57,7 +57,7 @@ var verbHelps = map[string]verbHelpSpec{
 			{"Models and cost", []string{"model"}, []string{"effort", "max-cost"}},
 			issueWaitGroup,
 			{"Output", []string{"dry-run"},
-				[]string{"notify", "verbose", "live", "log", "metrics", "run-tag", "post-summary", "remote"}},
+				[]string{"notify", "verbose", "live", "log", "metrics", "stats-repo", "run-tag", "post-summary", "remote"}},
 			{"Advanced", nil,
 				[]string{"tools", "add-tools", "permission-mode", "claude", "skill", "branch-prefix", "git-auth", "ignore-skew"}},
 		},
@@ -122,7 +122,7 @@ var verbHelps = map[string]verbHelpSpec{
 		},
 		env: "REPO=owner/name",
 		groups: []flagGroup{
-			{"Choosing records", []string{"repo", "since"}, []string{"window", "shift", "metrics"}},
+			{"Choosing records", []string{"repo", "since"}, []string{"window", "shift", "metrics", "stats-repo"}},
 			{"Output", []string{"by"}, []string{"runs", "json", "html"}},
 			{"Advanced", nil, []string{"branch-prefix"}},
 		},

@@ -253,6 +253,13 @@ type config struct {
 	shiftID     string
 	rec         *recorder
 	postSummary bool
+	// statsRepoSpec is -stats-repo as typed, and statsRepo the private repo it
+	// resolved to at startup, empty for none (statsrepo.go).
+	statsRepoSpec string
+	statsRepo     string
+	// statsRepoTimeout is a test seam: zero, every real config, means
+	// statsRepoLookupTimeout.
+	statsRepoTimeout time.Duration
 
 	// Where the per-shift log lives; empty means -log off. The file itself is
 	// opened by preflight, which learns the repository it is named after.
@@ -590,6 +597,7 @@ func registerIssueFlags(fs *flag.FlagSet, cfg *config, skill, tools string, loca
 		"keep a cost block in each PR's body: runs, dollars, tokens and run time, one line per shift")
 	fs.StringVar(&local.metrics, "metrics", "",
 		`directory for run-data records, or "off" (default ~/.polako/metrics)`)
+	fs.StringVar(&cfg.statsRepoSpec, "stats-repo", "", statsRepoHelp)
 	fs.StringVar(&local.log, "log", "",
 		`directory for the full per-shift log, or "off" (default ~/.polako/logs)`)
 	fs.BoolVar(&cfg.verbose, "verbose", false,

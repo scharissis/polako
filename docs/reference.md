@@ -45,6 +45,7 @@ These are `polako work`'s own; the other nine verbs take smaller sets —
 | `-dependabot` | `true` | An off switch. Once the queue empties, ask Dependabot to rebase each open Dependabot PR, once per head, wait on its checks, and name the green ones in the exit summary as ready to merge. A red one gets a `proposed` issue, a major bump one comment. In auto mode, a green minor or patch one gets GitHub auto-merge instead, and a single-dependency major an ignore. Runs only where `polako setup` turned the pass on; `true` does nothing elsewhere. `false` skips it for this shift. See [Dependabot](setup.md#dependabot-the-two-switches). |
 | `-run-tag` | *(none)* | Freeform label recorded with every run, so one batch can be compared against another. |
 | `-metrics` | `~/.polako/metrics` | Directory for run-data records, or `off` to write nothing. |
+| `-stats-repo` | `<your login>/polako-stats` | The private GitHub repo to share run data through, `owner/name`, or `off`. No such repo means off, and says nothing — see [The stats repo](run-data.md#the-stats-repo--stats-repo). |
 | `-log` | `~/.polako/logs` | Directory for the full per-shift log, or `off` to write none — see [The shift log](#the-shift-log--log). |
 | `-verbose` | `false` | Mirror the full `[claude]` event stream to the terminal as well as the shift log. The default terminal shows milestones only. |
 | `-live` | `true` | On a terminal, keep a footer under the shift that says what it's doing now and what it needs from you, with tab progress and history links where the terminal shows them — see [The live footer](getting-started.md#the-live-footer). Off by itself when stderr isn't a terminal, with `TERM=dumb`, and on Windows. |
@@ -230,8 +231,7 @@ previews a repo once, then forget.
 A value a flag can't parse stops the run and names the variable and flag it
 was setting — a preference that looks set and quietly does nothing is worse
 than none at all. And `POLAKO_NOTIFY_*` sits clear of this namespace: none
-of it is `POLAKO_<FLAG>`, so a notification can't reconfigure a `polako` run
-from inside your own hook.
+of it is `POLAKO_<FLAG>`, so your hook's own `polako` runs aren't reconfigured.
 
 ## Planning and design: `plan`, `health`, `design`
 

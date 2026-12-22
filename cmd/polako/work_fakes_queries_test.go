@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // answerMilestones stands in for `gh api repos/{owner}/{repo}/milestones`: a
@@ -182,6 +183,33 @@ func answerLinkSearch(st *ghState, args []string) (out string, changed bool, cod
 			n, state, assoc, is.Body, strings.Join(labels, ",")))
 	}
 	return fmt.Sprintf(`{"data":{"search":{"issueCount":%d,"nodes":[%s]}}}`, len(numbers), strings.Join(nodes, ",")), false, 0
+}
+
+// answerStatsRepoQuery answers resolveStatsRepo's query the way GitHub does:
+// a repo it can't find is null beside a NOT_FOUND, over which gh exits 1 with
+// the body still on stdout.
+func answerStatsRepoQuery(st *ghState, args []string) (out string, changed bool, code int) {
+	if st.StatsRepoHangs {
+		time.Sleep(5 * time.Second)
+	}
+	vars := map[string]string{}
+	for i, a := range args {
+		if a == "-f" && i+1 < len(args) {
+			k, v, _ := strings.Cut(args[i+1], "=")
+			vars[k] = v
+		}
+	}
+	owner, wrap := vars["owner"], `{"data":{"repository":%s}%s}`
+	if strings.Contains(vars["query"], "viewer") {
+		owner, wrap = viewerLogin(st), `{"data":{"viewer":{"login":"`+viewerLogin(st)+`","repository":%s}}%s}`
+	}
+	repo := owner + "/" + vars["name"]
+	visibility, ok := st.StatsRepos[repo]
+	if !ok {
+		fmt.Fprintf(os.Stderr, "gh: Could not resolve to a Repository with the name '%s'.\n", repo)
+		return fmt.Sprintf(wrap, "null", `,"errors":[{"type":"NOT_FOUND"}]`), false, 1
+	}
+	return fmt.Sprintf(wrap, fmt.Sprintf(`{"nameWithOwner":%q,"visibility":%q}`, repo, visibility), ""), false, 0
 }
 
 func answerPRQuery(st *ghState, args []string) (out string, changed bool, code int) {

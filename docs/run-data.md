@@ -55,6 +55,27 @@ Records are write-only, with exactly three readers — `stats`, the cost line
 and park reasons. Deleting the directory mid-shift changes nothing about what
 the supervisor does next. Writes are best-effort: a failure warns once.
 
+## The stats repo: `-stats-repo`
+
+Each machine keeps its own records. A private GitHub repo of yours is where
+they'll meet. For now polako only finds it: nothing is sent there or read
+from it yet.
+
+`work`, `design`, `plan`, `health` and `stats` look for
+`<your login>/polako-stats` at startup, in one call, 10s at most. polako
+never creates it.
+
+- **No such repo**, or one your token can't see: off, and nothing is printed.
+  A name you typed wrong looks the same.
+- **Public or internal:** not used, with one warning. Make it private, or
+  pass `-stats-repo off`.
+- **GitHub didn't answer**, or the value isn't `owner/name`: one warning,
+  and the run carries on without it.
+
+`-stats-repo owner/name` points at another repo, a team's say.
+`-stats-repo off` skips the lookup. `POLAKO_STATS_REPO` sets either for good.
+It's separate from `-metrics`.
+
 ## Capping what a shift spends
 
 `-max-issue-time` defaults to `45m`; the rest are off unless you set one.
@@ -171,6 +192,7 @@ Human latency
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-metrics` | `~/.polako/metrics` | Directory to read records from — the same path a shift writes to. |
+| `-stats-repo` | `<your login>/polako-stats` | The private repo to share run data through, or `off` — see [The stats repo](#the-stats-repo--stats-repo). Looked up, not read yet. |
 | `-repo` | *(every repository)* | Only count records for one repository, `owner/name`. |
 | `-since` | *(all of it)* | Only count records newer than this, e.g. `-since 168h`. |
 | `-window` | *(off)* | Report a calendar-aligned window instead of `-since`: `today`, `week`, `month` or `session` — see [Calendar windows](#calendar-windows--window) below. Errors if `-since` is also given. |

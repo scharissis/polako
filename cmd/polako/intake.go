@@ -3,7 +3,7 @@ package main
 // The flags and config `polako plan` and `polako health` share. Both verbs run
 // one skill unattended behind the `proposed` curation gate labelpass.go
 // enforces; they differ in what they plan from and whether a milestone gets
-// attached, not in the 16 knobs they expose or the lightweight config they
+// attached, not in the 17 knobs they expose or the lightweight config they
 // build from them. That common part lives here, the way the shared label pass
 // lives in labelpass.go.
 
@@ -37,6 +37,7 @@ type intakeOptions struct {
 	stall          time.Duration
 	maxCost        float64
 	metrics        string
+	statsRepo      string
 	tag            string
 	notifyCmd      string
 	dryRun         bool
@@ -66,7 +67,7 @@ type intakeVerb struct {
 // fewer, sharper issues beat coverage.
 const defaultMaxIssues = 10
 
-// registerIntakeFlags registers the 16 flags plan and health share on fs,
+// registerIntakeFlags registers the 17 flags plan and health share on fs,
 // binding them into opt. Each flag's name, default and help string is exactly
 // what the two verbs registered separately before — intakeVerb carries every
 // phrase that differed.
@@ -87,6 +88,7 @@ func registerIntakeFlags(fs *flag.FlagSet, opt *intakeOptions, v intakeVerb) {
 	fs.DurationVar(&opt.stall, "stall", 15*time.Minute, "kill a run with no output events for this long (0 disables)")
 	fs.Float64Var(&opt.maxCost, "max-cost", 0, "warn once the run has cost this many dollars (0 disables; advisory — a one-shot run has no next run to bound)")
 	fs.StringVar(&opt.metrics, "metrics", "", `directory for the run-data record, or "off" (default ~/.polako/metrics)`)
+	fs.StringVar(&opt.statsRepo, "stats-repo", "", statsRepoHelp)
 	fs.StringVar(&opt.tag, "run-tag", "", "label recorded with the run, for comparing one batch against another")
 	fs.StringVar(&opt.notifyCmd, "notify", "",
 		"command run when a "+v.name+" run finishes with proposals to curate (see docs/reference.md)")
@@ -121,6 +123,7 @@ func intakeConfig(opt *intakeOptions) (config, error) {
 		tag:            opt.tag,
 		notifyCmd:      opt.notifyCmd,
 		dryRun:         opt.dryRun,
+		statsRepoSpec:  opt.statsRepo,
 		queue:          new(queueMemo),
 		// The run leaves the same two traces a drain run does. The shift id
 		// stamps the record so `stats -shift` can single this batch out; the
@@ -210,6 +213,7 @@ func intakePreflight(ctx context.Context, cfg *config, opt *intakeOptions, verb 
 			declareProposedLabel(ctx, *cfg)
 		}
 	}
+	cfg.statsRepo, _ = resolveStatsRepo(ctx, *cfg, cfg.statsRepoSpec)
 	return hierarchical, nil
 }
 

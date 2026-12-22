@@ -79,7 +79,7 @@ polako plan -design docs/VISION.md            # the real thing
 | `-tools` / `-add-tools` | *(the plan allowlist)* | `--allowedTools` for the run. The default is a fraction of `work`'s: repo reads, `gh issue list` / `view` / `search`, `Write`, and `gh issue create` — nothing that commits, pushes, opens a PR, edits a thread, or reaches `gh api`. |
 | `-stall` | `15m` | Kill a run with no output events for this long — the same silence watchdog `polako work` uses. `0` disables it. |
 | `-max-cost` | `0` | Warn once the run has cost this many dollars. Advisory only: a plan run is one `claude` invocation with no next run to decline, so unlike `polako work` there is nothing for the cap to stop — it is reported, not enforced. |
-| `-dir`, `-claude`, `-permission-mode`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
+| `-dir`, `-claude`, `-permission-mode`, `-stats-repo`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"plan"` record the run writes, or `off`. Same meaning and default as `polako work`'s. |
 | `-run-tag` | *(none)* | Label recorded with the `plan` record, so one batch's plan run can be compared against another. `stats` skips plan records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs). |
 | `-notify` | *(none)* | Command run when the plan run finishes with proposals to curate — the [`proposed` event](reference.md#being-told-when-it-needs-you--notify). Checked at preflight like `polako work`'s. |
@@ -171,7 +171,7 @@ polako health -dir ~/code/some-repo            # the real thing
 | `-tools` / `-add-tools` | *(the health allowlist)* | `--allowedTools` for the run — see above. |
 | `-stall` | `15m` | Kill a run with no output events for this long. `0` disables it. |
 | `-max-cost` | `0` | Warn once the run has cost this many dollars. Advisory only, the same reasoning `plan`'s carries. |
-| `-dir`, `-claude`, `-permission-mode`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
+| `-dir`, `-claude`, `-permission-mode`, `-stats-repo`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"health"` record the run writes, or `off`. |
 | `-run-tag` | *(none)* | Label recorded with the `health` record, so one run can be compared against another. `stats` skips health records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs), `"plan"` swapped for `"health"`. |
 | `-notify` | *(none)* | Command run when the health run finishes with proposals to curate — the `proposed` event. Checked at preflight like `polako work`'s. |
@@ -215,7 +215,7 @@ polako design "a dating app for horses"   # files the issue, then works it; same
 | `-tools` / `-add-tools` | *(work's allowlist + two reads)* | `work`'s default plus `gh issue list` and `gh search issues`: a design cites the open backlog. |
 | `-max-issue-time` | `45m` | As `work`'s. Raise it for a design that measures a lot. |
 | `-dry-run` | `false` | Print the invocation `-issue` would get (or the PR it would wait on) and touch nothing. |
-| `-dir`, `-claude`, `-branch-prefix`, `-permission-mode`, `-poll`, `-retries`, `-retry-wait`, `-stall`, `-heartbeat`, `-max-cost`, `-notify`, `-remote`, `-run-tag`, `-post-summary`, `-metrics`, `-log`, `-verbose`, `-live`, `-ignore-skew`, `-git-auth` | | Same meaning and default as `polako work`'s [flags](reference.md#flags). |
+| `-dir`, `-claude`, `-branch-prefix`, `-permission-mode`, `-poll`, `-retries`, `-retry-wait`, `-stall`, `-heartbeat`, `-max-cost`, `-notify`, `-remote`, `-run-tag`, `-post-summary`, `-metrics`, `-stats-repo`, `-log`, `-verbose`, `-live`, `-ignore-skew`, `-git-auth` | | Same meaning and default as `polako work`'s [flags](reference.md#flags). |
 
 ## Curating what they propose
 

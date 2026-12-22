@@ -111,6 +111,11 @@ type ghState struct {
 	// naming one fails the way gh does on a 404, every time, and stats's
 	// GraphQL query answers null for the whole repository.
 	HiddenRepos []string `json:"hidden_repos"`
+	// StatsRepos are the repos resolveStatsRepo's query can find, owner/name to
+	// visibility; any other name answers NOT_FOUND. StatsRepoHangs is a gh
+	// that never answers it. The call's FailReads key is "api stats-repo".
+	StatsRepos     map[string]string `json:"stats_repos"`
+	StatsRepoHangs bool              `json:"stats_repo_hangs"`
 	// DropQueriesNaming is a network that loses every stats query asking
 	// about one of these PR numbers, with no body, every time: one query of
 	// several on a repo failing for good, which FailReads' countdown can't
@@ -645,8 +650,12 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			// {owner}/{repo} in the path so it needs no per-issue routing.
 			call = "api user"
 		} else if at(1) == "graphql" {
-			// stats's own PR query (prQuery.ask), the one GraphQL call.
 			call = "api graphql"
+			if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "nameWithOwner visibility") }) {
+				// Every verb's startup lookup, under its own name so a test's
+				// "api graphql" failures still land on the query it means.
+				call = "api stats-repo"
+			}
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "milestones") }) {
 			return answerMilestones(st, args)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "contents") }) {
@@ -965,6 +974,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 
 	case "api user":
 		return fmt.Sprintf("%s\n", viewerLogin(st)), false, 0
+
+	case "api stats-repo":
+		return answerStatsRepoQuery(st, args)
 
 	case "api graphql":
 		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "query=") && strings.Contains(a, "search(") }) {
