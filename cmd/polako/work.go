@@ -1,9 +1,10 @@
 package main
 
-// The drain loop: work the queue lowest-first, wait on each PR to merge, park
-// an issue that cannot be finished, put down one that asked a question, and
-// close a finished container on the way past. Everything durable is on GitHub;
-// issueState only saves re-deriving it within one process.
+// The drain loop: work the queue lowest-first after any open PR, wait on each
+// PR to merge, park an issue that cannot be finished, put down one that asked
+// a question, and close a finished container on the way past. Everything
+// durable is on GitHub; issueState only saves re-deriving it within one
+// process.
 
 import (
 	"context"
@@ -425,8 +426,12 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 			return 0, false, err
 		}
 	}
+	openPR, err := openPRIssues(ctx, s.cfg, q)
+	if err != nil {
+		return 0, false, err
+	}
 	ready, blocked := s.withDesigns(ctx, q)
-	if issue = pickNext(ready, q.mine, s.pickSkip(q.mine)); issue != 0 {
+	if issue = pickNext(ready, openPR, q.mineFirst(s.cfg), s.pickSkip(q.mine)); issue != 0 {
 		return issue, false, nil
 	}
 	if retiredNow {

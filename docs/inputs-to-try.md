@@ -12,6 +12,8 @@ line, and name the shape, not the bug.
 - A plan footer that names a brief, not a file, or a doc outside
   `docs/designs/` that is still on disk, or an old `plans/<x>.md` path. #885
 - A second `work` shift on the same queue in the same checkout. #917
+- A restart while a PR is open, after a lower-numbered issue became ready.
+  #1099
 - A closed issue that only mentions a doc's path, or a path inside a fenced
   code block. #943
 - An issue whose marker or footer belongs to another doc, sharing words with

@@ -709,6 +709,10 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			failKey = "issue view " + f
 		}
 	}
+	// "pr list" is every listing; "pr list --head" the branch lookup alone.
+	if call == "pr list" && flagVal("--head") != "" && st.FailReads["pr list --head"] > 0 {
+		failKey = "pr list --head"
+	}
 	if n := st.FailReads[failKey]; n > 0 {
 		st.FailReads[failKey] = n - 1
 		fmt.Fprintf(os.Stderr, "could not connect to api.github.com\n")
