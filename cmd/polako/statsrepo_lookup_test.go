@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,34 +10,6 @@ import (
 )
 
 const ownStatsRepo = fakeViewerLogin + "/" + statsRepoName
-
-// statsRepoCfg is a config on a fake gh holding st, with its narration and
-// its gh calls captured.
-func statsRepoCfg(t *testing.T, st *ghState) (cfg config, log *bytes.Buffer, calls func() []string) {
-	t.Helper()
-	cfg = ghStateCfg(t, st)
-	log = captureLog(t)
-	cfg.ui = testUI(t)
-	ghLog := filepath.Join(t.TempDir(), "gh.log")
-	setFakeEnv(&cfg, fakeGhLogEnv, ghLog)
-	return cfg, log, func() []string { return statsRepoCalls(t, ghLog) }
-}
-
-// statsRepoCalls is each stats-repo lookup a gh log holds.
-func statsRepoCalls(t *testing.T, ghLog string) []string {
-	t.Helper()
-	b, err := os.ReadFile(ghLog)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	var got []string
-	for line := range strings.Lines(string(b)) {
-		if strings.Contains(line, "nameWithOwner visibility") {
-			got = append(got, line)
-		}
-	}
-	return got
-}
 
 func TestStatsRepoResolves(t *testing.T) {
 	t.Parallel()
@@ -67,7 +38,7 @@ func TestStatsRepoResolves(t *testing.T) {
 		{name: "not owner/name", spec: "numbers", why: statsRepoLookupFailed,
 			warn: `-stats-repo "numbers" isn't owner/name or off, so this run has no stats repo — fix the flag or POLAKO_STATS_REPO`},
 		{name: "network down", st: ghState{FailReads: map[string]int{"api stats-repo": 1}}, why: statsRepoLookupFailed,
-			warn: "Couldn't look up the stats repo (gh got no usable answer from GitHub) — carrying on without it", calls: 1},
+			warn: "Couldn't look up the stats repo (GitHub gave no usable answer, check `gh auth status`) — carrying on without it", calls: 1},
 		{name: "token refused", why: statsRepoLookupFailed, calls: 1,
 			st:   ghState{FailWith: map[string]*fakeFailure{"api stats-repo": {Times: 1, Stderr: "gh: Bad credentials (HTTP 401)"}}},
 			warn: "(GitHub refused gh's token, check `gh auth status`)"},
@@ -112,6 +83,17 @@ func TestStatsRepoLookupTimesOut(t *testing.T) {
 		t.Errorf("resolveStatsRepo = %q, %q; want none, lookup failed", got, why)
 	}
 	checkOneWarning(t, log.String(), "(gh didn't answer in 1s) — carrying on without it; pass -stats-repo off")
+}
+
+// stats runs with no gh installed, so its warning has to name that.
+func TestStatsRepoWithNoGh(t *testing.T) {
+	t.Parallel()
+	log := captureLog(t)
+	cfg := config{dir: t.TempDir(), ghBin: "polako-no-such-gh", ui: testUI(t)}
+	if got, why := resolveStatsRepo(context.Background(), cfg, ""); got != "" || why != statsRepoLookupFailed {
+		t.Errorf("resolveStatsRepo = %q, %q; want none, lookup failed", got, why)
+	}
+	checkOneWarning(t, log.String(), "(gh isn't on PATH, install it to use one)")
 }
 
 // Ctrl+C during the lookup isn't gh failing.

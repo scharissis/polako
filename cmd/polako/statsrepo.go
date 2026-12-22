@@ -12,22 +12,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 )
 
-// statsRepoName is the repo looked for under the operator's own login when
-// -stats-repo names none.
+// statsRepoName is the repo looked for under the operator's own login.
 const statsRepoName = "polako-stats"
 
-// statsRepoOffSpec is the -stats-repo value that declines, with no call made.
 const statsRepoOffSpec = "off"
 
 const statsRepoHelp = `private GitHub repo to share run data through, owner/name, or "off" to skip the lookup ` +
 	`(default <your login>/` + statsRepoName + `, if it exists)`
 
-// statsRepoLookupTimeout bounds the one call, which every verb that records
-// or reports runs makes at startup.
+// statsRepoLookupTimeout bounds the one call a verb makes at startup.
 const statsRepoLookupTimeout = 10 * time.Second
 
 // statsRepoWhy is why there's no stats repo to use; empty when there is one.
@@ -144,10 +142,13 @@ func statsRepoFailure(err error, timeout time.Duration) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return fmt.Sprintf("gh didn't answer in %s", dur(timeout))
+	case errors.Is(err, exec.ErrNotFound):
+		// Only stats gets here: every verb that starts runs refuses first.
+		return "gh isn't on PATH, install it to use one"
 	case err != nil && ghRefused(err):
 		return "GitHub refused gh's token, check `gh auth status`"
 	case err != nil && ghServerError.MatchString(err.Error()):
 		return "GitHub had a server error"
 	}
-	return "gh got no usable answer from GitHub"
+	return "GitHub gave no usable answer, check `gh auth status`"
 }
