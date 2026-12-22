@@ -25,7 +25,6 @@ const statsRepoOffSpec = "off"
 const statsRepoHelp = `private GitHub repo to share run data through, owner/name, or "off" to skip the lookup ` +
 	`(default <your login>/` + statsRepoName + `, if it exists)`
 
-// statsRepoLookupTimeout bounds the one call a verb makes at startup.
 const statsRepoLookupTimeout = 10 * time.Second
 
 // statsRepoWhy is why there's no stats repo to use; empty when there is one.
