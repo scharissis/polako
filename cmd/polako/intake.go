@@ -200,6 +200,11 @@ func intakePreflight(ctx context.Context, cfg *config, opt *intakeOptions, verb 
 
 	// Ahead of the provider read, which recording() decides.
 	cfg.statsRepo, _ = resolveStatsRepo(ctx, *cfg, cfg.statsRepoSpec)
+	if cfg.statsRepo != "" && !opt.dryRun {
+		// work and design say this in their startup recap, which these verbs
+		// don't print.
+		cfg.logf("This run's data goes to %s too, numbers only (-stats-repo off)", cfg.statsRepo)
+	}
 	if !opt.dryRun {
 		// The record pins which CLI and which installed skill produced the
 		// run's numbers, the same two the drain's preflight reads. Best-effort:

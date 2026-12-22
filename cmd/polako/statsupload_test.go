@@ -289,6 +289,25 @@ func TestHealthUploadsItsRecord(t *testing.T) {
 	}
 }
 
+// plan and health print no startup recap, so preflight says it for them.
+func TestIntakePreflightNamesTheStatsRepo(t *testing.T) {
+	t.Parallel()
+	for _, dry := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dry run %v", dry), func(t *testing.T) {
+			t.Parallel()
+			log := captureLog(t)
+			cfg, _, _ := healthTestConfig(t, &ghState{StatsRepos: map[string]string{testStatsRepo: "PRIVATE"}})
+			cfg.statsRepoSpec = testStatsRepo
+			if _, err := healthPreflight(context.Background(), &cfg, &healthOptions{maxIssues: 10, dryRun: dry}); err != nil {
+				t.Fatal(err)
+			}
+			if said := strings.Contains(log.String(), "This run's data goes to acme/numbers too, numbers only (-stats-repo off)"); said == dry {
+				t.Errorf("named the stats repo = %v, want %v:\n%s", said, !dry, log)
+			}
+		})
+	}
+}
+
 // -metrics off alone doesn't thin out what the stats repo gets.
 func TestRecordingWithMetricsOff(t *testing.T) {
 	t.Parallel()
