@@ -1,10 +1,45 @@
 # Writing the docs
 
 How polako's docs read, and what checks them. This covers README.md and
-the pages under `docs/`. Design docs under `docs/designs/` record the past
-as written and are left alone.
+the pages under `docs/`. Merged design docs under `docs/designs/` record
+the past as written and are left alone.
 
-## Three rules
+It also holds the block of limits and rules for what a run writes: PR
+bodies, proposed issues and new design docs.
+
+## Limits and rules for what a run writes
+
+This is the one source. `CLAUDE.md` and four of the skills carry a copy,
+because a skill also runs in repos where this page isn't there to read. To
+change a rule, change it here and in every copy. `repo_test.go` fails until
+they match.
+
+<!-- polako:style:begin -->
+**Word limits.** Fenced blocks, tables and blocks between `<!-- polako:… -->`
+markers don't count.
+
+- PR body: 200 words. Its Summary comes first, at most 60.
+- Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:`
+  block of at most 40: what changes, the evidence, what could break.
+- Design doc: 1,300 words outside its tickets, and 200 a ticket.
+- A PR that has to argue for bending one of the repo's own rules keeps the
+  argument, even over 200 words.
+
+**Writing rules.**
+
+- Write whole sentences. Not "Not split." but "This PR doesn't split the
+  file."
+- Say what changes for the person first. Name code only where the reader
+  must find it. Not "`pickNext` skips held issues" but "A shift leaves a
+  teammate's issues alone."
+- Use words, not symbols. Not "566→586" but "grew from 566 to 586".
+- Explain any word the project coined, the first time you use it. A reader
+  who hasn't met "accretion check" can't guess it.
+- Don't use dashes as glue. Not "It fails — no token." but "It fails because
+  there is no token."
+<!-- polako:style:end -->
+
+## Three rules for the docs
 
 **Show, don't transcribe.** Output the docs show is printed by polako, not
 typed. Samples sit between `<!-- polako:gen NAME -->` markers and pictures
@@ -41,6 +76,7 @@ polako's own words are fine once a page has said what they mean.
 | `docsrefs_test.go` | Every command, flag, link and anchor the docs name exists, and every page is linked. |
 | `docsbudget_test.go` | No docs page grows past 500 lines. |
 | `prose_test.go` | The word list below. |
+| `repo_test.go` | Every copy of the limits and rules above says the same thing. |
 
 `prose_test.go` checks README.md and `docs/*.md`:
 

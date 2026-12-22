@@ -472,13 +472,38 @@ in the PR body rather than doing it quietly.
   "check that `-skill` names a skill this installation has" — not just what
   failed. This runs unattended; its output is often the only diagnostic.
 - Everything polako writes for a human — PR and issue bodies, thread
-  questions, CLI output, errors, these docs — is terse, plain, informal
-  English. Short sentences, plain words, active voice, no rhetorical
-  flourish. Budget: a PR body a reviewer reads in a minute, a proposed issue
-  that fits one screen. Each shipped skill must carry its own copy of this
-  rule, because it runs in other repos where this file is not loaded. For
-  the docs, `docs/writing.md` spells it out, and `prose_test.go` checks the
-  part a word list can see.
+  questions, CLI output, errors, these docs — is plain, informal English.
+  Short sentences, plain words, active voice, no rhetorical flourish. The
+  block below is `docs/writing.md`'s. Each skill that writes for a person
+  carries its own copy, because it runs in other repos where this file is
+  not loaded, and `repo_test.go` keeps the copies the same. For the docs,
+  that page says more, and `prose_test.go` checks the part a word list can
+  see.
+
+  <!-- polako:style:begin -->
+  **Word limits.** Fenced blocks, tables and blocks between
+  `<!-- polako:… -->` markers don't count.
+
+  - PR body: 200 words. Its Summary comes first, at most 60.
+  - Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:`
+    block of at most 40: what changes, the evidence, what could break.
+  - Design doc: 1,300 words outside its tickets, and 200 a ticket.
+  - A PR that has to argue for bending one of the repo's own rules keeps the
+    argument, even over 200 words.
+
+  **Writing rules.**
+
+  - Write whole sentences. Not "Not split." but "This PR doesn't split the
+    file."
+  - Say what changes for the person first. Name code only where the reader
+    must find it. Not "`pickNext` skips held issues" but "A shift leaves a
+    teammate's issues alone."
+  - Use words, not symbols. Not "566→586" but "grew from 566 to 586".
+  - Explain any word the project coined, the first time you use it. A reader
+    who hasn't met "accretion check" can't guess it.
+  - Don't use dashes as glue. Not "It fails — no token." but "It fails
+    because there is no token."
+  <!-- polako:style:end -->
 - Every flag is part of the interface, so every flag is documented under
   `docs/` — `work`'s and `status`'s in `docs/reference.md`, `stats`'s beside
   the report it describes in `docs/run-data.md`. A test enforces it. The

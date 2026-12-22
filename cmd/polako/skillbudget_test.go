@@ -17,12 +17,16 @@ import (
 // skillWordBudget holds each skill's count the day this test landed plus about
 // 3%, rounded up to the next hundred. Words are strings.Fields over the whole
 // file, frontmatter included — the same count `wc -w` gives.
+//
+// Issue #1111 raised four of them by 200 to 300 for the shared block of word
+// limits and writing rules: about 200 words each, since a skill has to carry
+// its own copy.
 var skillWordBudget = map[string]int{
-	"implement-issue": 12200, // +200 for the edge probe step (issue #1009)
-	"design-plan":     5100,
-	"review-health":   4800, // +200 for the history lens, Phase 1d (issue #1012), +200 for the dead-code lens, Phase 1e (issue #1045)
-	"plan-backlog":    3300,
-	"spec-check":      800, // +50 for reading docs/inputs-to-try.md (issue #1030), +150 for the messages check (issue #1032)
+	"implement-issue": 12400, // +200 for the edge probe step (issue #1009), +200 for #1111
+	"design-plan":     5400,  // +300 for #1111
+	"review-health":   5100,  // +200 for the history lens, Phase 1d (issue #1012), +200 for the dead-code lens, Phase 1e (issue #1045), +300 for #1111
+	"plan-backlog":    3600,  // +300 for #1111
+	"spec-check":      800,   // +50 for reading docs/inputs-to-try.md (issue #1030), +150 for the messages check (issue #1032)
 }
 
 func TestSkillsStayWithinWordBudget(t *testing.T) {

@@ -91,12 +91,35 @@ it takes. Never end a turn intending to resume.
 ## House style
 This skill runs in repos where polako's CLAUDE.md is not loaded, so its writing
 rule is copied here. Everything you write for a human to read — an issue body,
-an epic body — is terse, plain, informal English. Short sentences, plain words,
+an epic body — is plain, informal English. Short sentences, plain words,
 active voice, no rhetorical flourish. Write it the way you would a code-review
-comment, not a memo. A child issue fits one screen; an epic body may run
-longer, because it is the design record for its children, not a screen-bound
-proposal itself. Phase 5's per-section budgets are this rule made specific;
+comment, not a memo. Phase 5's per-section budgets are this rule made specific;
 where they are silent, this is still the rule.
+
+<!-- polako:style:begin -->
+**Word limits.** Fenced blocks, tables and blocks between `<!-- polako:… -->`
+markers don't count.
+
+- PR body: 200 words. Its Summary comes first, at most 60.
+- Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:`
+  block of at most 40: what changes, the evidence, what could break.
+- Design doc: 1,300 words outside its tickets, and 200 a ticket.
+- A PR that has to argue for bending one of the repo's own rules keeps the
+  argument, even over 200 words.
+
+**Writing rules.**
+
+- Write whole sentences. Not "Not split." but "This PR doesn't split the
+  file."
+- Say what changes for the person first. Name code only where the reader
+  must find it. Not "`pickNext` skips held issues" but "A shift leaves a
+  teammate's issues alone."
+- Use words, not symbols. Not "566→586" but "grew from 566 to 586".
+- Explain any word the project coined, the first time you use it. A reader
+  who hasn't met "accretion check" can't guess it.
+- Don't use dashes as glue. Not "It fails — no token." but "It fails because
+  there is no token."
+<!-- polako:style:end -->
 
 Titles follow one convention too. A child or flat issue: `<type>: <what
 changes>` — the repo's own commit types where it has them, `fix`, `feat`,
@@ -208,7 +231,7 @@ when a single fix spans files. A finding that needs code rather than wording —
 arithmetic the model is asked to do, a regex parsing model output — is an
 ordinary code issue. Its Pointers carry the `file:line`, the recipe's pattern
 name and its confidence. Its acceptance criteria quote the replacement text
-and say how to check the change: the repo's eval suite if it has one.
+in a fenced block and say how to check the change: the repo's eval suite if it has one.
 
 ## Phase 1c — Read the docs against the code
 
@@ -418,8 +441,11 @@ easily as set one, which is the same reason this run never touches a thread it
 did not just open. Delete `ISSUE_BODY.md` when you are done; it is a scratch
 file and never belongs in a commit.
 
-Every body, in this order — a child issue fits one screen; an epic body may
-run longer, because it is the design record for its children:
+Every body, in this order — at most 250 words, or 500 for an epic, because it
+is the design record for its children. A curator should be able to decide from
+the `Decide:` block alone, so the sections after it add detail, not a repeat:
+
+    Decide: <what changes for the person>. <The evidence>. <What could break.> — at most 40 words, whole sentences
 
     ## Summary — what this proposes and why, 2–4 sentences
     ## Why now — the measurement or accretion this serves, one to three sentences
@@ -446,8 +472,8 @@ failed, which is exactly the diligence probe this skill's `gh` surface forbids.
   `--blocked-by` was never reachable either — file everything flat and fold the
   epic's design into a plain tracking issue that lists its children by number.
   Its title starts `tracking(<type>):`, `<type>` naming the dominant intent of
-  its children the same way the epic form does, and its first line says it is
-  a design record to close rather than to queue, so a curator lifting the gate
+  its children the same way the epic form does, and its `Decide:` block starts
+  by saying it is a design record to close rather than to queue, so a curator lifting the gate
   does not hand an unattended run a design document to implement. Say which
   mode you ended up in, and say the cost: a tracking issue with no sub-issues
   is not a container, so nothing structural keeps an unattended run off it.

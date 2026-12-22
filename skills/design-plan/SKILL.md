@@ -134,13 +134,37 @@ refusal costs a turn:
 ## House style
 This skill runs in repos where polako's CLAUDE.md is not loaded, so its writing
 rule is copied here. Everything you write for a human to read — the plan
-document, the PR body, a question on the issue thread — is terse, plain,
+document, the PR body, a question on the issue thread — is plain,
 informal English. Short sentences, plain words, active voice, no rhetorical
-flourish. Write it the way you would a code-review comment, not a memo. Three
-budgets: a document a reviewer reads in ten minutes, a PR body a reviewer
-reads in a minute, a thread question that fits one screen. The template in
-Phase 4 and the question shape below are this rule made specific; where they
-are silent, this is still the rule.
+flourish. Write it the way you would a code-review comment, not a memo. The
+templates in Phases 4 and 6 and the question shape below are this rule made
+specific; where they are silent, this is still the rule. This skill's PR
+body has no Summary, so only the 200 applies to it.
+
+<!-- polako:style:begin -->
+**Word limits.** Fenced blocks, tables and blocks between `<!-- polako:… -->`
+markers don't count.
+
+- PR body: 200 words. Its Summary comes first, at most 60.
+- Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:`
+  block of at most 40: what changes, the evidence, what could break.
+- Design doc: 1,300 words outside its tickets, and 200 a ticket.
+- A PR that has to argue for bending one of the repo's own rules keeps the
+  argument, even over 200 words.
+
+**Writing rules.**
+
+- Write whole sentences. Not "Not split." but "This PR doesn't split the
+  file."
+- Say what changes for the person first. Name code only where the reader
+  must find it. Not "`pickNext` skips held issues" but "A shift leaves a
+  teammate's issues alone."
+- Use words, not symbols. Not "566→586" but "grew from 566 to 586".
+- Explain any word the project coined, the first time you use it. A reader
+  who hasn't met "accretion check" can't guess it.
+- Don't use dashes as glue. Not "It fails — no token." but "It fails because
+  there is no token."
+<!-- polako:style:end -->
 
 Describe, don't paste. A thread is public, and command output carries things
 nobody chose to publish — key names, usernames, absolute home paths,
@@ -508,7 +532,9 @@ HEAD resolves to right now>", then one line per check, "ok" or what failed.
    lists only files under `docs/designs/`, and only one of them. On a
    refresh, a move of `$refresh` into `docs/designs/done/` counts as that
    one file.
-6. The document is inside its ten-minute budget. Cut before you commit.
+6. The document is inside its limits: 1,300 words outside the tickets, 200
+   a ticket. Cut before you commit. On a refresh, a draft that was already
+   over must not grow, but needn't be cut to fit.
 
 Fix what failed, commit the fix, and rerun the checklist, which rewrites
 `Reviewed through` to the new HEAD. A resumed run whose `Reviewed through`
@@ -526,8 +552,8 @@ runs again. PLAN.md itself is never committed.
    not a heredoc), then `gh pr create --head issue-$issue --title "docs:
    design <topic>" --body-file <worktree>/.polako-scratch/PR_BODY.md`. Pass
    both flags always: `gh` reads the head branch and resolves a bare
-   filename from cwd, which this skill never moves. The body, a reviewer's
-   minute in total:
+   filename from cwd, which this skill never moves. The body, at most
+   200 words in total:
 
        ## Measured — the three to five findings that shaped the design, a line each
        ## Decided — the calls a reviewer would stop on, a line each, with the reason

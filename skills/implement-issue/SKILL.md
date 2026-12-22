@@ -91,12 +91,36 @@ reach for all five, and each refusal costs a turn:
 ## House style
 This skill runs in repos where polako's CLAUDE.md is not loaded, so its writing
 rule is copied here. Everything you write for a human to read — the PR body,
-a question on the issue thread — is terse, plain, informal English. Short
+a question on the issue thread — is plain, informal English. Short
 sentences, plain words, active voice, no rhetorical flourish. Write it the way
-you would a code-review comment, not a memo. Two budgets: a PR body a reviewer
-reads in a minute, a thread question that fits one screen. The per-section
+you would a code-review comment, not a memo. The per-section
 budgets in Phase 3 and the question shape below are this rule made specific;
 where they are silent, this is still the rule.
+
+<!-- polako:style:begin -->
+**Word limits.** Fenced blocks, tables and blocks between `<!-- polako:… -->`
+markers don't count.
+
+- PR body: 200 words. Its Summary comes first, at most 60.
+- Proposed issue: 250 words, or 500 for an epic. It opens with a `Decide:`
+  block of at most 40: what changes, the evidence, what could break.
+- Design doc: 1,300 words outside its tickets, and 200 a ticket.
+- A PR that has to argue for bending one of the repo's own rules keeps the
+  argument, even over 200 words.
+
+**Writing rules.**
+
+- Write whole sentences. Not "Not split." but "This PR doesn't split the
+  file."
+- Say what changes for the person first. Name code only where the reader
+  must find it. Not "`pickNext` skips held issues" but "A shift leaves a
+  teammate's issues alone."
+- Use words, not symbols. Not "566→586" but "grew from 566 to 586".
+- Explain any word the project coined, the first time you use it. A reader
+  who hasn't met "accretion check" can't guess it.
+- Don't use dashes as glue. Not "It fails — no token." but "It fails because
+  there is no token."
+<!-- polako:style:end -->
 
 Describe, don't paste. A thread is public, and command output carries things
 nobody chose to publish — key names, usernames, absolute home paths,
@@ -635,7 +659,7 @@ don't post again, and stop.
    your change touched. It is minutes per case and the whole run can pass
    `-stall`, so background it and poll — the same rule the one-turn section
    above gives for any long wait, not a blocking call. Put the per-case
-   verdicts and the spend in the PR body's `## Verification`. If there is no
+   verdicts and the spend in the PR body's `## Verification`, as a table. If there is no
    `evals/run.sh` (every repo but polako's own), this step does not apply. If
    it is there but the backgrounded run never starts or errors out — an
    operator narrowed `-tools` past `Bash(evals/run.sh:*)`, say — note in
@@ -1066,10 +1090,11 @@ don't post again, and stop.
      filename against it too, and Phase 1's other two cases leave cwd
      somewhere else entirely under this skill's no-`cd` rule.
      Reuse the implementation summary you would report anyway, structured as
-     below. Every section has a budget — the whole body is something a reviewer
-     reads in a minute, and a section over its budget is doing more than
+     below. "House style" caps the whole body at 200 words and says what
+     doesn't count. A section over its own budget is doing more than
      reporting the change:
-       ## Summary — what changed and why, 2–4 sentences. A bug fix adds
+       ## Summary — what changed and why, 2–4 sentences, at most 60 words,
+         starting with what changes for the person. A bug fix adds
          `Introduced in #N`, plus `, itself a fix` when #N was one, from
          step 1's red-first pass.
        ## Evidence — add only when the change alters something a human looks
