@@ -28,7 +28,8 @@ neither, and neither an issue or PR number. Design runs write their own
 
 **What is never written:** issue titles, bodies, PR titles, comment text,
 review text, diffs, or anything the model said — reviews are counted, never
-quoted. Records hold numbers, identifiers and labels you chose, which is
+quoted. One exception: `plan -brief` with no `-milestone` records the short
+milestone title the run picked. Records hold numbers, identifiers and labels you chose, which is
 what makes one of these files safe to hand to a teammate unread. They live
 at `~/.polako/metrics/<owner>--<repo>.jsonl` (directory `0700`, files
 `0600`), one append-only file per repository, never inside your checkout.

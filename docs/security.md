@@ -322,8 +322,10 @@ polako never creates it for you. From then on `work`, `design`, `plan` and
 
 - **What's in it:** [the records](run-data.md) and nothing else. Numbers,
   repo names, issue and PR numbers, session ids, your own `-run-tag`s, and
-  the doc and milestone a `plan` was given. Never the shift log, never issue,
-  comment or PR text.
+  a `plan`'s doc path and milestone. Never the shift log, never issue,
+  comment or PR text. One string can be the model's: `plan -brief` with no
+  `-milestone` lets the run pick a short title. Pass `-milestone` to pick it
+  yourself.
 - **Who can read it:** whoever can read the repo, so in an org's repo that's
   every member with access, and they see your costs. A public or internal
   repo is refused with a warning, and the run carries on without it. So is
