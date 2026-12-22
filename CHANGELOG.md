@@ -13,6 +13,39 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.56.0]
+
+### What's Changed
+* feat: scripts/quality prints the fix share, what each fix repaired, and the hotspots by @scharissis in https://github.com/scharissis/polako/pull/1043 (closes #1000)
+* feat: a fix starts from a failing test and names the PR it repairs by @scharissis in https://github.com/scharissis/polako/pull/1044 (closes #1001)
+* feat: the review gate checks the ask and hunts untested inputs by @scharissis in https://github.com/scharissis/polako/pull/1046 (closes #1002)
+* refactor: share the worktree sentence across remediation prompts by @scharissis in https://github.com/scharissis/polako/pull/1047 (closes #1003)
+* feat: the evidence step tries a named read-only verb on the real repo by @scharissis in https://github.com/scharissis/polako/pull/1048 (closes #1004)
+* test: pin the seven edges the boundary probe found by @scharissis in https://github.com/scharissis/polako/pull/1049 (closes #1005)
+* docs: rules for PRs from sessions outside polako by @scharissis in https://github.com/scharissis/polako/pull/1050 (closes #1006)
+* test: replay status, reconcile, retire and stats on a snapshot of this repo by @scharissis in https://github.com/scharissis/polako/pull/1051 (closes #1007)
+* feat: design docs and plan issues name the inputs to try by @scharissis in https://github.com/scharissis/polako/pull/1052 (closes #1008)
+* feat: an edge probe in the review gate by @scharissis in https://github.com/scharissis/polako/pull/1053 (closes #1009)
+* docs: design less-to-read and health-loop by @scharissis in https://github.com/scharissis/polako/pull/1054
+* docs: health-loop checks a ref's move back itself by @scharissis in https://github.com/scharissis/polako/pull/1057
+* test: split work_test.go by subject by @scharissis in https://github.com/scharissis/polako/pull/1058 (closes #1010)
+* test: fuzz the contract parsers by @scharissis in https://github.com/scharissis/polako/pull/1059 (closes #1011)
+* feat: health reads git history and files one issue per fix hotspot by @scharissis in https://github.com/scharissis/polako/pull/1061 (closes #1012)
+* test: a daily canary on the Claude CLI and gh by @scharissis in https://github.com/scharissis/polako/pull/1062 (closes #1013)
+* feat: review PRs that don't come from a polako run by @scharissis in https://github.com/scharissis/polako/pull/1063 (closes #1014)
+* feat: a fix adds its input to a list, and the gate reads it by @scharissis in https://github.com/scharissis/polako/pull/1065 (closes #1030)
+* docs: refresh the shared stats draft before planning it by @scharissis in https://github.com/scharissis/polako/pull/1064
+* feat: a Look closely line on risky PRs by @scharissis in https://github.com/scharissis/polako/pull/1066 (closes #1031)
+* feat: the spec check reads every new message a person sees by @scharissis in https://github.com/scharissis/polako/pull/1067 (closes #1032)
+* fix: name a required check that never started, instead of "checks passing" by @scharissis in https://github.com/scharissis/polako/pull/1077
+* feat: stats -by tables show which merged PRs needed a fix later by @scharissis in https://github.com/scharissis/polako/pull/1078 (closes #1033)
+* test: scripts and workflows read JSON or exit codes, not printed text by @scharissis in https://github.com/scharissis/polako/pull/1085 (closes #1034)
+* test: staticcheck and deadcode in check.sh and CI by @scharissis in https://github.com/scharissis/polako/pull/1086 (closes #1035)
+* feat: health finds dead code, including code only tests keep alive by @scharissis in https://github.com/scharissis/polako/pull/1087 (closes #1045)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.55.0...v0.56.0
+
 ## [0.55.0]
 
 ### What's Changed
