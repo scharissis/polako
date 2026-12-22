@@ -984,20 +984,20 @@ func TestIssueRanges(t *testing.T) {
 func TestCurationLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, repo, milestone, want string
+		name, repo, milestone, gate, want string
 	}{
-		{"plan, with its batch milestone", "scharissis/polako", "visual-evidence",
-			"review them at https://github.com/scharissis/polako/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22visual-evidence%22 — remove the proposed label to queue them"},
-		{"a title with a space survives the query", "o/r", "a dating app",
-			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22a+dating+app%22 — remove the proposed label to queue them"},
-		{"a title with a quote links the unnarrowed search", "o/r", `Batch "3"`,
-			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed — remove the proposed label to queue them"},
-		{"health, no milestone", "o/r", "",
-			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed — remove the proposed label to queue them"},
-		{"a slug that is not owner/name gets no invented link", "ghe.example.com/o/r", "m",
-			"review them with `gh issue list --label proposed` — remove the proposed label to queue them"},
+		{"plan, with its batch milestone", "scharissis/polako", "visual-evidence", "go",
+			"review them at https://github.com/scharissis/polako/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22visual-evidence%22 — remove the proposed label and add go to queue them"},
+		{"a title with a space survives the query", "o/r", "a dating app", "go",
+			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22a+dating+app%22 — remove the proposed label and add go to queue them"},
+		{"a title with a quote links the unnarrowed search", "o/r", `Batch "3"`, "go",
+			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed — remove the proposed label and add go to queue them"},
+		{"health, no milestone, no gate label known", "o/r", "", "",
+			"review them at https://github.com/o/r/issues?q=is%3Aopen+label%3Aproposed — remove the proposed label to queue them, and add your gate label if your shifts use one"},
+		{"a slug that is not owner/name gets no invented link", "ghe.example.com/o/r", "m", "go",
+			"review them with `gh issue list --label proposed` — remove the proposed label and add go to queue them"},
 	} {
-		if got := curationLine(c.repo, c.milestone); got != c.want {
+		if got := curationLine(c.repo, c.milestone, c.gate); got != c.want {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
 		}
 	}

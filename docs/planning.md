@@ -35,8 +35,14 @@ that proposed something ends on three lines — what, what it costs, where:
 ```
 plan: filed 7 issues — #399–#405, all labelled proposed, 1 epic, milestone "visual-evidence"
 plan: working the 6 that aren't epics would cost about $16 and 4h — a merged issue here runs $2.70 and 38m (median of your last 14)
-plan: review them at https://github.com/you/repo/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22visual-evidence%22 — remove the proposed label to queue them
+plan: review them at https://github.com/you/repo/issues?q=is%3Aopen+label%3Aproposed+milestone%3A%22visual-evidence%22 — remove the proposed label and add ready to queue them
 ```
+
+The last line names your gate label: `POLAKO_LABEL` if set, else the one
+label `setup` marked. With neither, or more than one marked, it says
+`remove the proposed label to queue them, and add your gate label if your
+shifts use one`. The `proposed` notification says the same. polako never
+adds the gate label itself.
 
 The estimate is your own history — a merged issue's median cost and run
 time — times the issues a drain would work; epics never are. Rounded coarse

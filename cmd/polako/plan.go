@@ -256,9 +256,10 @@ func planDesignField(opt planOptions) string {
 }
 
 // proposedNotifyReason is the one line of English the `proposed` hook receives:
-// how many proposals await curation, how many are epics, and the one move that
-// queues them. Numbers only, like every notification reason.
-func proposedNotifyReason(created, epics int) string {
+// how many proposals await curation, how many are epics, and what queues them
+// (queueHow, gate as curationLabel found it). Numbers and a label name only,
+// like every notification reason.
+func proposedNotifyReason(created, epics int, gate string) string {
 	verb := "await"
 	if created == 1 {
 		verb = "awaits"
@@ -267,7 +268,7 @@ func proposedNotifyReason(created, epics int) string {
 	if epics > 0 {
 		s += fmt.Sprintf(" (%s)", plural(epics, "epic"))
 	}
-	return fmt.Sprintf("%s %s curation — remove the %s label to queue them", s, verb, proposedLabel)
+	return fmt.Sprintf("%s %s curation — %s", s, verb, queueHow(gate))
 }
 
 // planConfig validates the design/brief pair, then hands off to intakeConfig

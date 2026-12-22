@@ -408,13 +408,41 @@ func proposalsURL(repo, milestone string) string {
 }
 
 // curationLine is the last thing a run that proposed something prints: where
-// the batch is and the one action that queues an issue. The run ends at the
-// curation gate, and a report that stops at a dollar figure leaves the operator
-// to remember what the gate is.
-func curationLine(repo, milestone string) string {
+// the batch is and what queues an issue. The run ends at the curation gate,
+// and a report that stops at a dollar figure leaves the operator to remember
+// what the gate is. gate is curationLabel's answer.
+func curationLine(repo, milestone, gate string) string {
 	where := "with `gh issue list --label " + proposedLabel + "`"
 	if u := proposalsURL(repo, milestone); u != "" {
 		where = "at " + u
 	}
-	return fmt.Sprintf("review them %s — remove the %s label to queue them", where, proposedLabel)
+	return fmt.Sprintf("review them %s — %s", where, queueHow(gate))
+}
+
+// queueHow is what queues a proposal in this repo: dropping proposedLabel,
+// plus adding gate when the repo has one — a gated shift skips an issue
+// without it. The one wording curationLine and proposedNotifyReason share, so
+// the two can't drift apart. With no gate known it stays general: -label can
+// name a label setup never marked, so polako can't say none is needed.
+func queueHow(gate string) string {
+	if gate == "" {
+		return fmt.Sprintf("remove the %s label to queue them, and add your gate label if your shifts use one", proposedLabel)
+	}
+	return fmt.Sprintf("remove the %s label and add %s to queue them", proposedLabel, gate)
+}
+
+// curationLabel finds the gate label the way status does: POLAKO_LABEL, else
+// the one label setup marked. plan and health take no -label, so the
+// environment is the only place an operator names one. None, several marked
+// or a lookup gh can't answer all give "": the line goes general rather than
+// guess, and a curation hint never fails a run that already filed.
+func curationLabel(ctx context.Context, cfg config) string {
+	if l := lookupEnv(cfg, envVarName("label")); l != "" {
+		return l
+	}
+	name, _, err := markedGateLabel(ctx, cfg)
+	if err != nil {
+		return ""
+	}
+	return name
 }
