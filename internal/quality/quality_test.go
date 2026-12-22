@@ -160,6 +160,33 @@ func TestReport(t *testing.T) {
 	}
 }
 
+// The tip is #9 on day 44. #1 and #2 were each fixed two days on; #3 never
+// was; #7 fixed #4 34 days on, past the window, so #4 is clean; #7 and #9
+// are younger than 30 days. #5 is a release, left out, and #99 never landed.
+func TestFates(t *testing.T) {
+	dir := history(t)
+	got, tip, err := Fates(dir, "HEAD", []int{1, 2, 3, 4, 5, 7, 9, 99}, 30*day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]Fate{1: FateFixed, 2: FateFixed, 3: FateClean, 4: FateClean, 7: FateRecent, 9: FateRecent}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("fates:\n got %v\nwant %v", got, want)
+	}
+	if head := strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD")); tip != head {
+		t.Errorf("tip = %q, want HEAD %q", tip, head)
+	}
+
+	// Asking only about #4 still traces #7, which merged after it.
+	got, _, err = Fates(dir, "HEAD", []int{4}, 35*day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[4] != FateFixed {
+		t.Errorf("#4 over 35 days = %q, want fixed", got[4])
+	}
+}
+
 func gitOut(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	out, err := git(dir, args...)
