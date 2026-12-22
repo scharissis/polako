@@ -912,9 +912,12 @@ func TestStatusMakesOnlyReadCalls(t *testing.T) {
 			isLabels := strings.HasSuffix(fields[1], "/labels?per_page=100") && slices.Contains(fields, "--paginate")
 			// statusClaims's switch lookup: the claims label, by name.
 			isClaims := strings.HasSuffix(fields[1], "/labels/"+claimsLabel)
-			if !isComments && !isMarketplace && !isViewer && !isLabels && !isClaims {
-				t.Errorf("status called `gh %s`, which is not the comments, marketplace, viewer-login, labels "+
-					"or claims-label read", line)
+			// requiredChecks' two, made because #3's PR is green.
+			isRequired := strings.HasSuffix(fields[1], "/rules/branches/main?per_page=100") || strings.HasSuffix(fields[1], "/branches/main")
+			writes := slices.Contains(fields, "-X") || slices.Contains(fields, "--method") || slices.Contains(fields, "-f")
+			if !isComments && !isMarketplace && !isViewer && !isLabels && !isClaims && !isRequired || isRequired && writes {
+				t.Errorf("status called `gh %s`, which is not the comments, marketplace, viewer-login, labels, "+
+					"claims-label or required-checks read", line)
 			}
 			continue
 		}

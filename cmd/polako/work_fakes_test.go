@@ -90,6 +90,12 @@ type ghState struct {
 	BranchProtected           bool `json:"branch_protected"`
 	NoAdminAccess             bool `json:"no_admin_access"`
 	BranchProtectionPlanGated bool `json:"branch_protection_plan_gated"`
+	// RulesetChecks and ClassicChecks are the checks a merge into any branch
+	// has to have, by where the repo asks for them: a ruleset
+	// (`api .../rules/branches/<base>`) or a classic protection rule, read off
+	// `api .../branches/<base>`.
+	RulesetChecks []string `json:"ruleset_checks"`
+	ClassicChecks []string `json:"classic_checks"`
 
 	// FailReads is a network that has not come back yet after the host woke:
 	// the next N calls of a kind ("issue list", "pr list") fail the way gh does
@@ -647,6 +653,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return answerContents(st, args)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/protection") }) {
 			return answerBranchProtection(st)
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/rules/branches/") }) {
+			// requiredChecks' two reads (requiredchecks.go).
+			call = "api rules"
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/branches/") }) {
+			call = "api branch"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/commits/") }) {
 			// The Dependabot pass's base read: repos/{owner}/{repo}/commits/<base>.
 			call = "api commit"
@@ -709,6 +720,12 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 	switch call {
 	case "release download":
 		return answerReleaseDownload(st, args)
+
+	case "api rules":
+		return rulesJSON(st.RulesetChecks), false, 0
+
+	case "api branch":
+		return branchJSON(st.ClassicChecks), false, 0
 
 	case "repo view":
 		// Four shapes: status resolves the name alone through --jq

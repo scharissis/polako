@@ -18,12 +18,15 @@ import (
 // checksFailing; the rest exist so the poll log says which kind of "not red"
 // it saw. checksNone is not checksPassing: right after a push nothing has
 // registered against the new commit yet, and calling that green is a lie.
+// checksMissing is every check that reported green and a required one that
+// hasn't (withRequired); classifyChecks alone can't see it.
 const (
 	checksNone    = "none"
 	checksPending = "pending"
 	checksPassing = "passing"
 	checksFailing = "failing"
 	checksHuman   = "needs a human"
+	checksMissing = "missing"
 )
 
 // checkFailures are the conclusions that mean the branch itself is broken and a
@@ -180,10 +183,14 @@ type prView struct {
 	// review. Together they say whether the branch only wants updating.
 	mergeState     string
 	reviewDecision string
+	base           string   // the base branch's name
 	head           string   // head commit: what a remediation run would have moved
 	checks         string   // one of the checks* verdicts
 	failing        []string // the checks that earned a checksFailing verdict
 	failedAt       time.Time
+	reported       []string // every check in the rollup, by name
+	missing        []string // required checks not in it, once readMissing has asked
+	checksMovedAt  time.Time
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -268,6 +275,8 @@ func (p prView) waitWords() string {
 		words = "no checks yet"
 	case checksHuman:
 		words = "a check is waiting on a person"
+	case checksMissing:
+		words = missingWords(p.missing)
 	}
 	switch p.mergeable {
 	case "MERGEABLE":
@@ -314,7 +323,7 @@ func (p prView) reviewVerdictNote() string {
 
 func prStatus(ctx context.Context, cfg config, prNumber int) (prView, error) {
 	out, err := gh(ctx, cfg, "pr", "view", strconv.Itoa(prNumber),
-		"--json", "state,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
+		"--json", "state,mergeable,mergeStateStatus,headRefOid,baseRefName,statusCheckRollup,reviewDecision,reviews,commits,author,comments")
 	if err != nil {
 		return prView{}, err
 	}
@@ -340,6 +349,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 		Mergeable      string      `json:"mergeable"`
 		MergeState     string      `json:"mergeStateStatus"`
 		HeadRefOid     string      `json:"headRefOid"`
+		BaseRef        string      `json:"baseRefName"`
 		Rollup         []checkNode `json:"statusCheckRollup"`
 		ReviewDecision string      `json:"reviewDecision"`
 		// Every review on the PR, oldest first, which is what latestVerdicts
@@ -371,7 +381,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 		return prView{}, fmt.Errorf("parsing PR status: %w", err)
 	}
 	pr := prView{state: v.State, mergeable: v.Mergeable, mergeState: v.MergeState,
-		reviewDecision: v.ReviewDecision, head: v.HeadRefOid}
+		reviewDecision: v.ReviewDecision, base: v.BaseRef, head: v.HeadRefOid, reported: checkNames(v.Rollup)}
 	pr.checks, pr.failing = classifyChecks(v.Rollup)
 	if pr.checks == checksFailing {
 		pr.failedAt = failedAt(v.Rollup)
@@ -410,6 +420,7 @@ func parsePRStatus(raw []byte) (prView, error) {
 			pr.branchAt = at
 		}
 	}
+	pr.checksMovedAt = checksMovedAt(pr.branchAt, v.Rollup)
 	pr.shotsAt = latestShots(v.Author.Login, v.HeadRefOid, v.Comments)
 	pr.author = v.Author.Login
 	pr.commands, pr.outsiderCommand, pr.lastReply = readCommands(v.Comments)

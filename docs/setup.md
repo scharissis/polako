@@ -419,7 +419,8 @@ failing checks, with a `<!-- polako:dependabot=PR@SHA -->` marker. While it
 is open, no second one is filed, whatever the head; closing it leaves that
 head alone, and a later red head gets a new one. A major bump, or one polako
 can't read as minor or patch, gets one comment saying it needs a person, and
-is never called ready. Neither copies the PR's title or body. In manual,
+is never called ready. Neither copies the PR's title or body. A PR missing a
+check its base requires isn't green, so in either mode it's left for you. In manual,
 polako never pushes to a Dependabot branch or uses update-branch, either of
 which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips

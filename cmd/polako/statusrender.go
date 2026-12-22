@@ -337,10 +337,18 @@ func checksCell(p statusPR) string {
 	if !p.detailed {
 		return unknownCell
 	}
-	if p.view.checks == checksFailing {
-		return fmt.Sprintf("%s (%s)", p.view.checks, strings.Join(p.view.failing, ", "))
+	return checksWords(p.view.checks, p.view.failing, p.view.missing)
+}
+
+// checksWords is a verdict with the checks that earned it, where any did.
+func checksWords(verdict string, failing, missing []string) string {
+	switch verdict {
+	case checksFailing:
+		return fmt.Sprintf("%s (%s)", verdict, strings.Join(failing, ", "))
+	case checksMissing:
+		return fmt.Sprintf("%s (%s)", verdict, strings.Join(missing, ", "))
 	}
-	return p.view.checks
+	return verdict
 }
 
 // reviewCell says where a PR's reviews stand, in every case — including the
@@ -543,7 +551,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	var mergeable, stuck, byHand []string
 	// A PR with look-closely reasons gets its own ask, so its reasons sit
 	// beside it rather than in a line about several PRs.
-	var looked []needsYouAsk
+	var looked, missing []needsYouAsk
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
@@ -556,6 +564,11 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			// (snap.unattended, below).
 		case p.view.checks == checksHuman:
 			stuck = append(stuck, "#"+strconv.Itoa(p.number))
+		case p.dropped:
+			missing = append(missing, needsYouAsk{say: missingAsk(p.number, p.view.missing)})
+		case len(p.view.missing) > 0, p.view.checks == unknownCell:
+			// Too soon to say the check won't come, or the rules wouldn't
+			// read: neither is ready to merge, and neither has an ask yet.
 		case p.view.checks != checksPending && len(p.look) > 0:
 			looked = append(looked, needsYouAsk{say: fmt.Sprintf("review and merge PR #%d — look closely: %s",
 				p.number, strings.Join(p.look, "; "))})
@@ -567,6 +580,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 		parts = append(parts, needsYouAsk{say: "review and merge PR " + strings.Join(mergeable, ", ")})
 	}
 	parts = append(parts, looked...)
+	parts = append(parts, missing...)
 	if len(stuck) > 0 {
 		parts = append(parts, needsYouAsk{say: "approve the checks waiting on you on PR " + strings.Join(stuck, ", ")})
 	}

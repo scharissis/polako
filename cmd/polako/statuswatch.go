@@ -23,7 +23,8 @@ const (
 
 	// watchEvery is -poll's default. One refresh is one whole readStatus:
 	// the listings, one call per issue awaiting an answer, one `gh pr view`
-	// per open issue PR (up to statusPRs), the park and plan-doc reads, and
+	// per open issue PR (up to statusPRs), two per base branch for its
+	// required checks, the park and plan-doc reads, and
 	// probeUsage's claude process. Even at the PR cap that is a few dozen
 	// calls, so once a minute stays well inside the 5000-an-hour limit
 	// beside a running shift.

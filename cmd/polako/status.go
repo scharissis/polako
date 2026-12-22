@@ -455,6 +455,9 @@ type statusPR struct {
 	// look is why this PR deserves more than a skim (lookclosely.go), worked
 	// out again from git and the PR's files, never read off its body.
 	look []string
+	// dropped is missing required checks that have had missingGrace to turn
+	// up, so waiting longer won't bring them.
+	dropped bool
 }
 
 func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot, error) {
@@ -513,6 +516,10 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	if err != nil {
 		return snap, err
 	}
+	for i := range snap.prs {
+		v := snap.prs[i].view
+		snap.prs[i].dropped = len(v.missing) > 0 && now.Sub(v.checksMovedAt) >= missingGrace
+	}
 	if err := markLookClosely(ctx, cfg, snap.prs); err != nil {
 		return snap, err
 	}
@@ -539,7 +546,11 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
 	}
-	if deps, err := listDependabotPRs(ctx, cfg); err == nil {
+	deps, err := listDependabotPRs(ctx, cfg)
+	if err == nil {
+		err = markDependabotMissing(ctx, cfg, deps)
+	}
+	if err == nil {
 		snap.dependabot = deps
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
@@ -621,6 +632,7 @@ func readStatusPRs(ctx context.Context, cfg config, q issueQueues) ([]statusPR, 
 		return nil, nil, err
 	}
 	var undetailed []int
+	required := map[string][]string{}
 	for i := range prs {
 		if i >= statusPRs {
 			undetailed = append(undetailed, prs[i].number)
@@ -640,6 +652,10 @@ func readStatusPRs(ctx context.Context, cfg config, q issueQueues) ([]statusPR, 
 			// Same tolerance as a thread that would not answer: the PR is
 			// listed, without the state nobody could read.
 			continue
+		}
+		if err := markMissing(ctx, cfg, prs[i].number, &view.checks,
+			func() error { return view.readMissing(ctx, cfg, required) }); err != nil {
+			return nil, nil, err
 		}
 		prs[i].view, prs[i].detailed = view, true
 	}

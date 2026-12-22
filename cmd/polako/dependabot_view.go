@@ -21,6 +21,8 @@ type dependabotView struct {
 	base      string // the base branch's name
 	checks    string
 	failing   []string
+	reported  []string // every check in the rollup, by name
+	missing   []string // required checks not in it, once readDependabotChecks has asked
 	// headAt is the newest commit's date; askedAt the newest trusted
 	// `@dependabot rebase` comment's.
 	headAt, askedAt time.Time
@@ -65,14 +67,15 @@ func (v dependabotView) askDue(baseAt time.Time) bool {
 	return !v.asked() || !v.askedAt.After(baseAt)
 }
 
-// settled reports checks that are done moving. No checks at all is settled
-// only once the head has held still across a poll: right after a rebase
-// nothing has registered against the new commit yet.
+// settled reports checks that are done moving. No checks at all, or a
+// required one missing, is settled only once the head has held still across a
+// poll: right after a rebase a check may not have registered against the new
+// commit yet.
 func (v dependabotView) settled(prevHead string) bool {
 	switch v.checks {
 	case checksPassing, checksFailing, checksHuman:
 		return true
-	case checksNone:
+	case checksNone, checksMissing:
 		return v.head == prevHead
 	}
 	return false
@@ -92,6 +95,21 @@ func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView,
 		return dependabotView{}, err
 	}
 	return parseDependabotView(raw)
+}
+
+// readDependabotChecks is readDependabotView with an open PR's checks held to
+// what its base requires, for the reads the pass judges green or not by.
+func readDependabotChecks(ctx context.Context, cfg config, n int) (dependabotView, error) {
+	v, err := readDependabotView(ctx, cfg, n)
+	if err != nil || v.state != "OPEN" {
+		return v, err
+	}
+	return retryRead(ctx, cfg, fmt.Sprintf("reading Dependabot PR #%d's required checks", n), func() (dependabotView, error) {
+		var err error
+		v := v
+		v.checks, v.missing, err = withRequired(ctx, cfg, v.base, v.checks, v.reported, nil)
+		return v, err
+	})
 }
 
 // parseDependabotView counts an ask or a note only from an OWNER, MEMBER or
@@ -120,6 +138,7 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef,
 		mergeState: p.MergeState, autoMerge: len(p.AutoMergeRequest) > 0 && string(p.AutoMergeRequest) != "null"}
 	v.checks, v.failing = classifyChecks(p.Rollup)
+	v.reported = checkNames(p.Rollup)
 	for i, name := range v.failing {
 		v.failing[i] = safeTitle(name)
 	}
