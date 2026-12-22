@@ -358,18 +358,22 @@ func TestRecordingWithMetricsOff(t *testing.T) {
 // Startup says where the numbers go, unless it's a dry run, which sends none.
 func TestPreflightNamesTheStatsRepo(t *testing.T) {
 	t.Parallel()
-	row := func(cfg config) string {
+	row := func(name string, cfg config) string {
 		for _, p := range preflightPairs(cfg) {
-			if p[0] == "Stats repo" {
+			if p[0] == name {
 				return p[1]
 			}
 		}
 		return ""
 	}
-	if got, want := row(config{statsRepo: testStatsRepo}), "acme/numbers — run data goes there too, numbers only (-stats-repo off)"; got != want {
+	on := config{statsRepo: testStatsRepo, rec: &recorder{dir: "/tmp/metrics"}}
+	if got, want := row("Stats repo", on), "acme/numbers — run data goes there too, numbers only (-stats-repo off)"; got != want {
 		t.Errorf("Stats repo row = %q, want %q", got, want)
 	}
-	if got := row(config{statsRepo: testStatsRepo, dryRun: true}) + row(config{}); got != "" {
+	if got, want := row("Run data", on), "numbers only, this machine's copy (-metrics off)"; !strings.HasSuffix(got, want) {
+		t.Errorf("Run data row = %q, want it to end %q", got, want)
+	}
+	if got := row("Stats repo", config{statsRepo: testStatsRepo, dryRun: true}) + row("Stats repo", config{}); got != "" {
 		t.Errorf("Stats repo row = %q on a dry run or with no repo, want none", got)
 	}
 }

@@ -292,8 +292,12 @@ func preflightPairs(cfg config) [][2]string {
 	if cfg.rec.enabled() {
 		// Say where the data goes, every time, unprompted: it is the whole of
 		// the answer to "what does this tool record".
+		where := "local"
+		if cfg.statsRepo != "" {
+			where = "this machine's copy"
+		}
 		pairs = append(pairs, [2]string{"Run data",
-			homeTilde(cfg.rec.dir) + " — numbers only, local (-metrics off)"})
+			homeTilde(cfg.rec.dir) + " — numbers only, " + where + " (-metrics off)"})
 	}
 	return pairs
 }
