@@ -21,7 +21,14 @@ type pullRequest struct {
 	Number int    `json:"number"`
 	State  string `json:"state"`
 	URL    string `json:"url"`
+	// CrossRepo is a PR from a fork, which prForBranch never returns.
+	CrossRepo bool `json:"isCrossRepository"`
 }
+
+// branchPRLimit is how many PRs a lookup by branch name reads. Past gh's
+// default of 30, since a fork's are dropped only after the read: a pile of
+// them mustn't push polako's own off the end.
+const branchPRLimit = "1000"
 
 // pickPR chooses the PR that decides a branch's fate: an open one if any,
 // else a merged one, else whatever GitHub listed first.
@@ -37,10 +44,14 @@ func pickPR(prs []pullRequest) *pullRequest {
 	return &prs[0]
 }
 
+// prForBranch is the PR polako has on a branch, nil for none. gh matches
+// --head by name alone, so it lists forks' PRs too, and on a public repo
+// anyone can open one from a branch called issue-N. polako pushes to origin,
+// so a fork's PR is never its own.
 func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, error) {
 	out, err := retryRead(ctx, cfg, "looking up the PR on branch "+branch, func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "list", "--head", branch, "--state", "all",
-			"--json", "number,state,url")
+		return gh(ctx, cfg, "pr", "list", "--head", branch, "--state", "all", "--limit", branchPRLimit,
+			"--json", "number,state,url,isCrossRepository")
 	})
 	if err != nil {
 		return nil, err
@@ -49,7 +60,7 @@ func prForBranch(ctx context.Context, cfg config, branch string) (*pullRequest, 
 	if err := json.Unmarshal(out, &prs); err != nil {
 		return nil, fmt.Errorf("parsing PR list: %w", err)
 	}
-	return pickPR(prs), nil
+	return pickPR(slices.DeleteFunc(prs, func(p pullRequest) bool { return p.CrossRepo })), nil
 }
 
 // supervisePR waits on an open PR until it leaves the OPEN state, dispatching a

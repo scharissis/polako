@@ -115,7 +115,7 @@ func TestCanaryNamesTheStatsQueryFieldThatMoved(t *testing.T) {
 	checkCanaryMoves(t, readCanaryFixture(t, "stats-query.json"), check, []canaryMove{
 		{`"mergedAt":`, `"merged_at":`, "stats query.data.repository.p1061.mergedAt: missing"},
 		{`"b1012":{"nodes":`, `"b1012":{"edges":`, "stats query.data.repository.b1012.nodes: missing"},
-		{`"changedFiles":16}]`, `"changedFiles":"16"}]`, "stats query.data.repository.b1012.nodes[0].changedFiles: was number, now string"},
+		{`"isCrossRepository":false}]`, `"isCrossRepository":"no"}]`, "stats query.data.repository.b1012.nodes[0].isCrossRepository: was bool, now string"},
 	})
 }
 

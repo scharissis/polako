@@ -574,10 +574,10 @@ func TestPRQueriesSplitAndDedupe(t *testing.T) {
 	if text := queries[3].text(); strings.Count(text, "pullRequest(number: 7)") != 1 || strings.Count(text, "pullRequests(headRefName:") != 2 {
 		t.Errorf("o/b's query should name PR 7 once and both branches: %q", text)
 	}
-	// The fake holds one PR per branch, so it can't tell the newest from
-	// the oldest: the query's own words have to.
-	if text := queries[3].text(); strings.Count(text, "first: 1, orderBy: {field: CREATED_AT, direction: DESC}") != 2 {
-		t.Errorf("each branch lookup should ask for its newest PR alone: %q", text)
+	// The fake lists newest first whatever it's asked, so the query's own
+	// words have to say so.
+	if text := queries[3].text(); strings.Count(text, "first: 10, orderBy: {field: CREATED_AT, direction: DESC}") != 2 {
+		t.Errorf("each branch lookup should ask for its newest PRs first: %q", text)
 	}
 }
 

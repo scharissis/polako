@@ -80,10 +80,10 @@ func branchJSON(checks []string) string {
 }
 
 // prAlias is one `pN: pullRequest(number: N)` in stats's PR query, and
-// branchAlias one `bN: pullRequests(headRefName: $bN, ...)`.
+// branchAlias one `bN: pullRequests(headRefName: $bN, first: M, ...)`.
 var (
 	prAlias     = regexp.MustCompile(`p(\d+): pullRequest\(number: (\d+)\)`)
-	branchAlias = regexp.MustCompile(`b(\d+): pullRequests\(headRefName: \$(b\d+),`)
+	branchAlias = regexp.MustCompile(`b(\d+): pullRequests\(headRefName: \$(b\d+), first: (\d+),`)
 	prFragment  = regexp.MustCompile(`fragment pr on PullRequest \{([^}]*)\}`)
 )
 
@@ -209,7 +209,8 @@ func answerPRQuery(st *ghState, args []string) (out string, changed bool, code i
 	}
 	node := func(pr *fakePR) string {
 		all := map[string]any{"number": pr.Number, "state": pr.State, "mergedAt": nil, "closedAt": nil,
-			"additions": pr.Additions, "deletions": pr.Deletions, "changedFiles": pr.ChangedFiles}
+			"additions": pr.Additions, "deletions": pr.Deletions, "changedFiles": pr.ChangedFiles,
+			"isCrossRepository": pr.CrossRepo}
 		if pr.MergedAt != "" {
 			all["mergedAt"] = pr.MergedAt
 		}
@@ -242,11 +243,14 @@ func answerPRQuery(st *ghState, args []string) (out string, changed bool, code i
 		aliases = append(aliases, fmt.Sprintf(`"p%s":%s`, m[1], node(pr)))
 	}
 	for _, m := range branchAlias.FindAllStringSubmatch(query, -1) {
-		nodes := ""
-		if pr, ok := st.PRs[vars[m[2]]]; ok {
-			nodes = node(pr)
+		first, _ := strconv.Atoi(m[3])
+		var nodes []string
+		for _, pr := range prsOnBranch(st, vars[m[2]]) {
+			if len(nodes) < first {
+				nodes = append(nodes, node(pr))
+			}
 		}
-		aliases = append(aliases, fmt.Sprintf(`"b%s":{"nodes":[%s]}`, m[1], nodes))
+		aliases = append(aliases, fmt.Sprintf(`"b%s":{"nodes":[%s]}`, m[1], strings.Join(nodes, ",")))
 	}
 	body := `{"data":{"repository":{` + strings.Join(aliases, ",") + `}}`
 	if len(errs) == 0 {
@@ -298,6 +302,29 @@ func answerMilestones(st *ghState, args []string) (out string, changed bool, cod
 		rows = append(rows, fmt.Sprintf(`{"number":%d,"title":%q,"state":"open"}`, i+1, m))
 	}
 	return "[" + strings.Join(rows, ",") + "]", false, 0
+}
+
+// headBranch is the branch a ghState.PRs key names. "mallory:issue-1" is a PR
+// from mallory's fork on a branch called issue-1, gh's own way to write it, so
+// a fixture can hold two PRs on one branch name.
+func headBranch(key string) string {
+	if _, branch, fork := strings.Cut(key, ":"); fork {
+		return branch
+	}
+	return key
+}
+
+// prsOnBranch is every PR whose head branch has that name, newest first, the
+// order GitHub lists them in.
+func prsOnBranch(st *ghState, branch string) []*fakePR {
+	var prs []*fakePR
+	for key, pr := range st.PRs {
+		if headBranch(key) == branch {
+			prs = append(prs, pr)
+		}
+	}
+	slices.SortFunc(prs, func(a, b *fakePR) int { return b.Number - a.Number })
+	return prs
 }
 
 // prListJSON renders one row of `gh pr list --json <fields>`, holding only

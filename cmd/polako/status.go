@@ -446,7 +446,8 @@ type statusPR struct {
 	branch string
 	issue  int // the issue its branch names, or 0 if the suffix is not a number
 	url    string
-	// author and crossRepo feed the claims-off hint (claimsOffNote).
+	// author feeds the claims-off hint (claimsOffNote). crossRepo is a PR from
+	// a fork: listed, but never the one a shift would wait on or fix.
 	author    string
 	crossRepo bool
 	view      prView

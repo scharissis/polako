@@ -322,7 +322,7 @@ func ghWants(fields []string) []shapeWant {
 // mergedAt and closedAt are null on a PR still open.
 var gqlPRKinds = map[string]string{
 	"number": "number", "state": "string", "mergedAt": "string?", "closedAt": "string?",
-	"additions": "number", "deletions": "number", "changedFiles": "number",
+	"additions": "number", "deletions": "number", "changedFiles": "number", "isCrossRepository": "bool",
 }
 
 // statsQueryWants is the shape of the answer to a prQuery asking about PR pr

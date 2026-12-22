@@ -198,6 +198,9 @@ func canaryStatsQuery(ctx context.Context, t *testing.T, root, repo string, prs 
 	t.Helper()
 	pr, n, head := 0, 0, ""
 	for _, p := range prs {
+		if fork, _ := p["isCrossRepository"].(bool); fork {
+			continue // stats leaves it out, so it can't be the PR it finds
+		}
 		head, _ = p["headRefName"].(string)
 		if rest, ok := strings.CutPrefix(head, "issue-"); ok {
 			if v, err := strconv.Atoi(rest); err == nil {

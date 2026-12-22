@@ -22,7 +22,7 @@ import (
 // The issue listing adds subIssuesField where gh has it (listReconIssues).
 const (
 	reconIssueFields = "number,title,body,state,stateReason,labels,milestone,author,closedByPullRequestsReferences"
-	reconPRFields    = "number,state,headRefName,closingIssuesReferences"
+	reconPRFields    = "number,state,headRefName,closingIssuesReferences,isCrossRepository"
 )
 
 // reconListLimit bounds each listing. One row past it is asked for, so a

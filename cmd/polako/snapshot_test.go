@@ -74,6 +74,7 @@ type snapPR struct {
 	Deletions    int          `json:"deletions"`
 	ChangedFiles int          `json:"changedFiles"`
 	Closes       []snapNumber `json:"closingIssuesReferences"`
+	CrossRepo    bool         `json:"isCrossRepository"`
 }
 
 type snapMilestone struct {
@@ -376,6 +377,9 @@ func TestSnapshotStatsPRs(t *testing.T) {
 	newest := map[string]prState{}
 	created := map[string]string{}
 	for _, pr := range s.prs {
+		if pr.CrossRepo {
+			continue
+		}
 		// RFC 3339 in UTC sorts as text.
 		if c, ok := created[pr.HeadRefName]; ok && c >= pr.CreatedAt {
 			continue

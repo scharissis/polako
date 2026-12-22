@@ -39,7 +39,7 @@ type ghState struct {
 	// tests that predate the gate keep describing the ungated private case.
 	Visibility string                `json:"visibility"`
 	Issues     map[string]*fakeIssue `json:"issues"`
-	PRs        map[string]*fakePR    `json:"prs"`    // keyed by head branch
+	PRs        map[string]*fakePR    `json:"prs"`    // keyed by head branch, or owner:branch (headBranch)
 	Labels     []string              `json:"labels"` // labels the repo has defined
 	// LabelDescriptions holds each label's own description, keyed by name —
 	// `label create --description` and `label edit --description` both
@@ -1313,11 +1313,19 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return "", false, 1
 		}
 		if head := flagVal("--head"); head != "" {
-			pr, ok := st.PRs[head]
-			if !ok {
-				return "[]", false, 0
+			// gh's own default is 30 rows, so a caller that wants every PR on
+			// the branch has to say so here too.
+			limit, err := strconv.Atoi(flagVal("--limit"))
+			if err != nil {
+				limit = 30
 			}
-			return "[" + prListJSON(head, pr, flagVal("--json"), viewerLogin(st)) + "]", false, 0
+			var rows []string
+			for _, pr := range prsOnBranch(st, head) {
+				if len(rows) < limit {
+					rows = append(rows, prListJSON(head, pr, flagVal("--json"), viewerLogin(st)))
+				}
+			}
+			return "[" + strings.Join(rows, ",") + "]", false, 0
 		}
 		var branches []string
 		for branch, pr := range st.PRs {
@@ -1340,7 +1348,7 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		slices.Sort(branches)
 		rows := make([]string, 0, len(branches))
 		for _, branch := range branches {
-			rows = append(rows, prListJSON(branch, st.PRs[branch], flagVal("--json"), viewerLogin(st)))
+			rows = append(rows, prListJSON(headBranch(branch), st.PRs[branch], flagVal("--json"), viewerLogin(st)))
 		}
 		return "[" + strings.Join(rows, ",") + "]", false, 0
 

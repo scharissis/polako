@@ -265,8 +265,10 @@ func nextLine(snap statusSnapshot) string {
 	return fmt.Sprintf("#%d", snap.next)
 }
 
+// findPR is the open PR a shift would wait on for an issue: never a fork's,
+// the same as prForBranch.
 func findPR(snap statusSnapshot, issue int) *statusPR {
-	if i := slices.IndexFunc(snap.prs, func(p statusPR) bool { return p.issue == issue }); i >= 0 {
+	if i := slices.IndexFunc(snap.prs, func(p statusPR) bool { return p.issue == issue && !p.crossRepo }); i >= 0 {
 		return &snap.prs[i]
 	}
 	return nil
@@ -542,13 +544,15 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	if len(reply) > 0 {
 		parts = append(parts, issuesAsk("reply on ", reply, ""))
 	}
-	var mergeable, stuck, byHand []string
+	var mergeable, stuck, byHand, forks []string
 	// A PR with look-closely reasons gets its own ask, so its reasons sit
 	// beside it rather than in a line about several PRs.
 	var looked, missing, lost []needsYouAsk
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
+		case p.view.remediable() && p.crossRepo:
+			forks = append(forks, "#"+strconv.Itoa(p.number))
 		case p.view.remediable() && takenByHand(snap.queues.taken, p.issue):
 			// Worked by hand, so no polako will fix it — it's whoever's on it.
 			byHand = append(byHand, "#"+strconv.Itoa(p.number))
@@ -590,6 +594,9 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	}
 	if len(byHand) > 0 {
 		parts = append(parts, needsYouAsk{say: "fix PR " + strings.Join(byHand, ", ") + " (worked by hand, so no polako will)"})
+	}
+	if len(forks) > 0 {
+		parts = append(parts, needsYouAsk{say: "review or close PR " + strings.Join(forks, ", ") + " (from a fork, so no shift will fix it)"})
 	}
 	for _, u := range snap.unattended {
 		parts = append(parts, unattendedClause(u, snap.next))
@@ -641,18 +648,23 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	// off — so a backlog of proposals is one of the things only a person moves.
 	parts = append(parts, curateClauses(snap)...)
 	parts = append(parts, designClauses(snap.queues.design)...)
-	// A finished container polako would close itself, so it is not yours — but
-	// one a human has held with needs-human or proposed it will not touch, and
-	// that one is now the operator's to close.
+	parts = append(parts, heldEpicClauses(snap.queues.containers)...)
+	return append(parts, planDocClauses(snap.plans)...)
+}
+
+// heldEpicClauses is the ask for finished containers a human holds. One
+// polako would close itself is not yours — but one held with needs-human or
+// proposed it will not touch, and that one is the operator's to close.
+func heldEpicClauses(containers []containerInfo) []needsYouAsk {
 	var heldEpics []int
-	for _, c := range snap.queues.containers {
+	for _, c := range containers {
 		if c.finished() && c.held {
 			heldEpics = append(heldEpics, c.number)
 		}
 	}
-	if len(heldEpics) > 0 {
-		parts = append(parts, issuesAsk("close ", heldEpics,
-			" (every sub-issue closed; held open by "+needsHumanLabel+" or "+proposedLabel+")"))
+	if len(heldEpics) == 0 {
+		return nil
 	}
-	return append(parts, planDocClauses(snap.plans)...)
+	return []needsYouAsk{issuesAsk("close ", heldEpics,
+		" (every sub-issue closed; held open by "+needsHumanLabel+" or "+proposedLabel+")")}
 }

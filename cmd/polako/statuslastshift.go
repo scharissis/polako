@@ -168,11 +168,11 @@ func readStatusRunData(metricsDir, repo string, now time.Time) statusRunData {
 // prices with, times the ready issues a drain would actually run the skill on
 // — "" with no history or none to run. A ready issue whose branch already has
 // an open PR is left out: restart safety means a drain waits on that PR rather
-// than paying for a fresh run.
+// than paying for a fresh run. A fork's PR isn't one it waits on.
 func (rd statusRunData) readySuffix(ready []int, prs []statusPR) string {
 	n := len(ready)
 	for _, pr := range prs {
-		if slices.Contains(ready, pr.issue) {
+		if !pr.crossRepo && slices.Contains(ready, pr.issue) {
 			n--
 		}
 	}

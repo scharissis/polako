@@ -117,10 +117,14 @@ func (p prView) brokenSince() (time.Time, string) {
 // proposed, design, container or held-back issue's PR, so telling the
 // operator it would fix one is false. A teammate's claimed issue counts too —
 // their `work` would fix it — and carries its holder; one worked by hand
-// doesn't, since no polako would.
+// doesn't, since no polako would. Nor does a fork's PR, which no shift takes
+// for its own (prForBranch).
 func unattendedPRs(prs []statusPR, q issueQueues, now time.Time) []unattendedPR {
 	var out []unattendedPR
 	for _, p := range prs {
+		if p.crossRepo {
+			continue
+		}
 		var holder string
 		var assignees []string
 		if i := slices.IndexFunc(q.taken, func(t takenInfo) bool { return t.number == p.issue }); i >= 0 {
