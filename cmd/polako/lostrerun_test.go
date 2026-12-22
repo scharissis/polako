@@ -314,6 +314,38 @@ func TestDrainReadsTheNotesBeforeARerun(t *testing.T) {
 	}
 }
 
+// The checks polako read can be an attempt behind the run. It gives them a
+// poll to catch up before asking, and only one: a job that stays behind is
+// asked for like any other.
+func TestDrainLetsTheChecksCatchUpWithANewerAttempt(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ job, run, posts int }{
+		"behind": {1, 2, 2}, "level": {2, 2, 2}, "behind at the limit": {3, 4, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st := lostState(map[string]*fakeRun{"123": {Attempt: tc.run}})
+			st.Jobs["70"] = strings.Replace(st.Jobs["70"], "{", fmt.Sprintf(`{"run_attempt":%d,`, tc.job), 1)
+			st.PRs["issue-1"].MergeOnRead = 9
+			cfg, _ := drainConfig(t, "ok", st)
+			calls := logGhCalls(t, &cfg)
+			pr := prView{checks: checksLost, lost: []lostCheck{{name: "mac", run: "123", job: "70"}}}
+			memo := rerunMemo{told: map[string]bool{}, ahead: map[string]int{}}
+			rerunLost(context.Background(), cfg, 12, &pr, memo)
+			first := ghCalls(t, calls, rerunCall)
+			if behind := tc.job < tc.run; behind != (first == 0) || behind != (len(pr.again) == 1 && first == 0) {
+				t.Errorf("first poll asked %d times with %d on their way", first, len(pr.again))
+			}
+			if err := drain(context.Background(), cfg); err != nil {
+				t.Fatal(err)
+			}
+			if n := ghCalls(t, calls, rerunCall); n != tc.posts {
+				t.Errorf("asked %d times in all, want %d", n, tc.posts)
+			}
+		})
+	}
+}
+
 // Reassigned while the shift waits: the re-run is the new owner's to ask for.
 func TestSupervisePRStepsBackBeforeARerun(t *testing.T) {
 	t.Parallel()

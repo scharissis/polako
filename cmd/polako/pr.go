@@ -82,8 +82,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 	var updatedHead string
 	var updateFails int
 	var held missingWait
-	// The workflow runs a person has been told to start again (rerunLost).
-	toldRerun := map[string]bool{}
+	reruns := rerunMemo{told: map[string]bool{}, ahead: map[string]int{}}
 	watch := prWatch(prNumber)
 	var early bool
 	var lastLine string
@@ -161,7 +160,7 @@ func supervisePR(ctx context.Context, cfg config, issue, prNumber int, st *issue
 		default:
 			quiet = true
 			held.see(cfg, prNumber, issueBranch(cfg.branchPrefix, issue), pr, time.Now())
-			rerunLost(ctx, cfg, prNumber, &pr, toldRerun)
+			rerunLost(ctx, cfg, prNumber, &pr, reruns)
 			words := pr.waitWords()
 			cfg.sink().liveUpdate(func(n *shiftNow) {
 				n.act = activity{kind: liveMerge, since: since, next: time.Now().Add(cfg.poll), checks: words}

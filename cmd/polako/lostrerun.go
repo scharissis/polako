@@ -19,11 +19,17 @@ import (
 // asked for counts too.
 const maxReruns = 3
 
+// rerunMemo is what one wait remembers by workflow run: which ones a person
+// has been told about, and the attempt last seen ahead of the PR's checks. A
+// restart loses it, and only says a line again.
+type rerunMemo struct {
+	told  map[string]bool
+	ahead map[string]int
+}
+
 // rerunLost asks for every run behind the checks GitHub never started, and
-// moves the checks now on their way from pr.lost to pr.again. said holds the
-// runs a person has been told about, so each is named once; it's memory only,
-// and a restart just says it again.
-func rerunLost(ctx context.Context, cfg config, prNumber int, pr *prView, said map[string]bool) {
+// moves the checks now on their way from pr.lost to pr.again.
+func rerunLost(ctx context.Context, cfg config, prNumber int, pr *prView, memo rerunMemo) {
 	if pr.checks != checksLost || slices.ContainsFunc(pr.rollup, stuckAnyway) {
 		return
 	}
@@ -35,7 +41,7 @@ func rerunLost(ctx context.Context, cfg config, prNumber int, pr *prView, said m
 	going := map[string]bool{}
 	for _, l := range pr.lost {
 		if _, asked := going[l.run]; !asked {
-			going[l.run] = rerunRun(ctx, cfg, prNumber, l.run, byRun[l.run], said)
+			going[l.run] = rerunRun(ctx, cfg, prNumber, l.run, byRun[l.run], memo)
 		}
 		if going[l.run] {
 			pr.again = append(pr.again, l)
@@ -55,11 +61,21 @@ func stuckAnyway(n checkNode) bool {
 // rerunRun asks for one workflow run and reports whether it's on its way. A
 // failure that isn't an answer (a blip, a spent rate limit) is left to the
 // next poll: the attempt number says whether a lost reply had landed.
-func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []lostCheck, said map[string]bool) bool {
+func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []lostCheck, memo rerunMemo) bool {
 	names := fewNames(lostNames(lost))
 	attempt, going, err := readActionsRun(ctx, cfg, run)
+	if err == nil && !going && memo.ahead[run] != attempt {
+		// A newer attempt can have finished, green or really red, since the
+		// checks were read. The next poll shows it. Once per attempt: one that
+		// stays behind isn't lag, and mustn't hold this up for good.
+		var behind bool
+		if behind, err = anyBehind(ctx, cfg, lost, attempt); behind {
+			memo.ahead[run] = attempt
+			return true
+		}
+	}
 	var stopped bool
-	if err == nil && !going && attempt <= maxReruns && !said[run] {
+	if err == nil && !going && attempt <= maxReruns && !memo.told[run] {
 		stopped, err = anyStopped(ctx, cfg, lost)
 	}
 	if err == nil {
@@ -67,17 +83,17 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 		case going:
 			return true
 		case attempt > maxReruns:
-			if !said[run] {
-				said[run] = true
+			if !memo.told[run] {
+				memo.told[run] = true
 				cfg.narrate(sevWarning, "GitHub never started %s on PR #%d, and that run is on attempt %d — not asking again. "+
 					"`gh run view %s --web` shows why; once that's sorted, %s: `%s`",
 					names, prNumber, attempt, run, lostAgain(lost), lostCommands(lost)[0])
 			}
 			return false
-		case said[run]:
+		case memo.told[run]:
 			return false
 		case stopped:
-			said[run] = true
+			memo.told[run] = true
 			cfg.narrate(sevWarning, "%s on PR #%d was cancelled or refused before it started, so polako won't re-run it. "+
 				"`gh run view %s --web` shows why; if it should run, %s: `%s`",
 				names, prNumber, run, lostAgain(lost), lostCommands(lost)[0])
@@ -102,12 +118,32 @@ func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []
 	case ctx.Err() != nil:
 	case !updateRefused(err) || isRateLimitError(err):
 		cfg.narrate(sevWarning, "Transient: re-running %s on PR #%d failed (%v) — will retry", names, prNumber, err)
-	case !said[run]:
-		said[run] = true
+	case !memo.told[run]:
+		memo.told[run] = true
 		cfg.narrate(sevWarning, "GitHub won't let polako re-run %s on PR #%d (%v) — %s",
 			names, prNumber, err, refusedAdvice(err, lost))
 	}
 	return false
+}
+
+// anyBehind reports a lost job from an attempt before the run's latest one.
+func anyBehind(ctx context.Context, cfg config, lost []lostCheck, attempt int) (bool, error) {
+	for _, l := range lost {
+		out, err := gh(ctx, cfg, "api", "repos/{owner}/{repo}/actions/jobs/"+l.job)
+		if err != nil {
+			return false, err
+		}
+		var job struct {
+			Attempt int `json:"run_attempt"`
+		}
+		if err := json.Unmarshal(out, &job); err != nil {
+			return false, fmt.Errorf("parsing Actions job %s: %w", l.job, err)
+		}
+		if job.Attempt > 0 && job.Attempt < attempt {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // stoppedWords are what GitHub writes on a job that never started because
