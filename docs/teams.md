@@ -152,7 +152,9 @@ needs-human is off, or reassign it".
 
 Claims share the queue, nothing else:
 
-- **`stats`** reads this machine's run data only. For a team view, copy
+- **`stats`** reads this machine's run data, and
+  [a stats repo](run-data.md#the-stats-repo--stats-repo)'s if you have one.
+  For a team view without one, copy
   everyone's `~/.polako/metrics` files into one folder, renamed so they
   don't overwrite each other (`stats` reads every `.jsonl` there), and run
   `polako stats -metrics <folder>`. A file copied in twice, or an old

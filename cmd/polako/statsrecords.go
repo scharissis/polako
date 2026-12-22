@@ -22,6 +22,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,7 +37,7 @@ import (
 // AddDate adds calendar units and lets the clock fall wherever that lands,
 // where a fixed 24h/730h add would carry a DST hour's error into every
 // bound computed from it.
-func resolveWindowBounds(ctx context.Context, cfg config, opt statsOptions, dir string, now time.Time) (windowBounds, *usageSnapshot, error) {
+func resolveWindowBounds(ctx context.Context, cfg config, opt statsOptions, sources []recordSource, now time.Time) (windowBounds, *usageSnapshot, error) {
 	loc := now.Location()
 	switch opt.window {
 	case windowToday:
@@ -48,7 +49,7 @@ func resolveWindowBounds(ctx context.Context, cfg config, opt statsOptions, dir 
 	case windowWeek:
 		return resolveWeekWindow(ctx, cfg, now, loc)
 	case windowSession:
-		from, ok := sessionAnchor(dir, opt, now)
+		from, ok := sessionAnchor(sources, opt, now)
 		if !ok {
 			// No run in the lookback to anchor to: a plain 5h ending now,
 			// still labelled approximate below rather than presented as a
@@ -110,15 +111,12 @@ func mondayStart(now time.Time, loc *time.Location) time.Time {
 // sessionAnchor finds the earliest run in the last 5h, the approximation
 // -window session anchors to. It reuses loadRecords rather than duplicating
 // its record-reading and -repo filtering, bounded to the same 5h lookback
-// the resulting window can never exceed — so this never reads more of the
-// directory than the final report will.
-func sessionAnchor(dir string, opt statsOptions, now time.Time) (time.Time, bool) {
+// the resulting window can never exceed — so this never counts more than the
+// final report will.
+func sessionAnchor(sources []recordSource, opt statsOptions, now time.Time) (time.Time, bool) {
 	probe := opt
 	probe.since, probe.window = sessionWindow, ""
-	ds, err := loadRecords(dir, probe, now)
-	if err != nil {
-		return time.Time{}, false
-	}
+	ds := loadRecords(sources, probe, now)
 	var earliest time.Time
 	for _, r := range ds.runs {
 		t := recTime(r.TS)
@@ -161,13 +159,44 @@ func statsDir(spec string) (string, error) {
 	return dir, nil
 }
 
-func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
-	ds := dataset{dir: dir}
+// recordSource is one file of records, wherever it is kept. open can be called
+// more than once: -window session reads every source twice.
+type recordSource struct {
+	name string // what an unreadable one is called in the report
+	open func() (io.ReadCloser, error)
+}
+
+// localSources is every record file in a local directory. None is not an
+// error: that is a machine nothing has run on yet.
+func localSources(dir string) ([]recordSource, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
 	if err != nil {
-		return ds, err
+		return nil, err
 	}
 	sort.Strings(paths) // deterministic output whatever order the filesystem lists
+	sources := make([]recordSource, 0, len(paths))
+	for _, path := range paths {
+		sources = append(sources, recordSource{name: filepath.Base(path),
+			open: func() (io.ReadCloser, error) { return os.Open(path) }})
+	}
+	return sources, nil
+}
+
+// loadLocalRecords is loadRecords over one local directory and nothing else.
+func loadLocalRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
+	sources, err := localSources(dir)
+	if err != nil {
+		return dataset{dir: dir}, err
+	}
+	ds := loadRecords(sources, opt, now)
+	ds.dir = dir
+	return ds, nil
+}
+
+// loadRecords reads every source in order. The order matters only to the
+// dedupe: a line two sources hold is kept from the first.
+func loadRecords(sources []recordSource, opt statsOptions, now time.Time) dataset {
+	var ds dataset
 	var cutoff time.Time
 	if opt.since > 0 {
 		cutoff = now.Add(-opt.since)
@@ -177,20 +206,20 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 	// before either was filtered out.
 	var terminal []issueRecord
 	// A line an earlier file already held is the same record read twice: a
-	// file copied into a team folder twice, or an old copy that is a prefix
-	// of a newer one. Issue records would dedupe anyway; run records would
+	// local record the stats repo has too, a file copied into a team folder
+	// twice, or an old copy that is a prefix of a newer one. Issue records would dedupe anyway; run records would
 	// count twice. Only across files, never within one: copies are whole
 	// files, and two real runs can write identical bytes — ts keeps whole
 	// seconds, older records have no shift id, and an instant start failure
 	// has no session, cost or turns. A hash keeps the set small.
 	seen := map[[sha256.Size]byte]int{} // line hash → index of the first file holding it
-	for fileIdx, path := range paths {
-		f, err := os.Open(path)
+	for fileIdx, src := range sources {
+		f, err := src.open()
 		if err != nil {
 			// One file nobody can read is not a reason to report nothing.
 			// A -metrics directory shared with a team is full of files
 			// written 0600 by other people; the readable ones still count.
-			ds.unread = append(ds.unread, filepath.Base(path))
+			ds.unread = append(ds.unread, src.name)
 			continue
 		}
 		ds.files++
@@ -257,7 +286,7 @@ func loadRecords(dir string, opt statsOptions, now time.Time) (dataset, error) {
 	sort.SliceStable(ds.runs, func(i, j int) bool {
 		return recTime(ds.runs[i].TS).Before(recTime(ds.runs[j].TS))
 	})
-	return ds, nil
+	return ds
 }
 
 // dedupeIssues keeps one terminal record per issue, latest wins: the

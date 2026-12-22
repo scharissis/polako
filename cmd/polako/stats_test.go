@@ -704,7 +704,7 @@ func TestStatsOrdersRunsByTimestampNotAttempt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "r--r.jsonl"), []byte(body), 0o600); err != nil {
 		t.Fatalf("writing fixture: %v", err)
 	}
-	ds, err := loadRecords(dir, statsOptions{}, fixtureNow)
+	ds, err := loadLocalRecords(dir, statsOptions{}, fixtureNow)
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -761,7 +761,7 @@ func TestLoadRecordsSkipsWhatItCannotUse(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "r--r.jsonl"), []byte(body), 0o600); err != nil {
 		t.Fatalf("writing fixture: %v", err)
 	}
-	ds, err := loadRecords(dir, statsOptions{}, fixtureNow)
+	ds, err := loadLocalRecords(dir, statsOptions{}, fixtureNow)
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}

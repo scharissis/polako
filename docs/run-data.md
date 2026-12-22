@@ -64,7 +64,8 @@ Each machine keeps its own records. A private GitHub repo of yours is where
 they meet. With one in place, a shift uploads its records there after each
 issue ends and at exit, as one file,
 `<owner>--<repo>/<YYYY-MM>/<shift>.jsonl`. They're the same lines the local
-file gets. `stats` doesn't read them back yet.
+file gets. [`stats`](#reading-it-back-polako-stats) reads them back beside
+the local files; nothing else does.
 
 An upload that fails warns once and the shift carries on. The next one sends
 everything again, so nothing is lost unless the last one fails. A dry run
@@ -203,7 +204,7 @@ Human latency
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-metrics` | `~/.polako/metrics` | Directory to read records from — the same path a shift writes to. |
-| `-stats-repo` | `<your login>/polako-stats` | The private repo to share run data through, or `off` — see [The stats repo](#the-stats-repo--stats-repo). Looked up, not read yet. |
+| `-stats-repo` | `<your login>/polako-stats` | The private repo to share run data through, or `off` — see [The stats repo](#the-stats-repo--stats-repo). `stats` reads it beside `-metrics`. |
 | `-repo` | *(every repository)* | Only count records for one repository, `owner/name`. |
 | `-since` | *(all of it)* | Only count records newer than this, e.g. `-since 168h`. |
 | `-window` | *(off)* | Report a calendar-aligned window instead of `-since`: `today`, `week`, `month` or `session` — see [Calendar windows](#calendar-windows--window) below. Errors if `-since` is also given. |
@@ -218,6 +219,22 @@ A window can keep an issue's terminal record while clipping the runs that
 produced it — those issues still count toward the merge rate but can't be
 priced, and the report says when that differs. Unreadable files (`0600`
 records in a shared directory) are named rather than failing the report.
+
+**On the stats repo:** with [one](#the-stats-repo--stats-repo) in place,
+`stats` downloads it once, 30s at most, and counts its files beside the ones
+in `-metrics`, so the report covers every machine that uploads there. `Read`
+says how many files came from it:
+
+<!-- polako:gen stats-read -->
+```
+  Read    3 files (2 from you/polako-stats), 11 records (11 duplicate lines skipped)
+```
+<!-- /polako:gen -->
+
+The duplicates are this machine's own uploads, counted once. `-json` has the
+repo as `source.stats_repo`. A download that fails prints one warning and the
+report covers local records only. `-stats-repo off` reads `-metrics` alone.
+
 **Blocked on answers** is the gap between the run that posted questions and
 the re-run that folded the reply in; **PR open to merge** ends when somebody
 pressed the button — elapsed time, not a property of the automation.
@@ -325,7 +342,9 @@ weekly reset when the same usage probe
 [`-max-week-usage`](#capping-what-a-shift-spends) reads can answer, or the
 most recent Monday 00:00 local when it can't. `session` approximates the
 plan's five-hour block, anchored to the earliest run seen in the last 5h,
-always labelled an approximation.
+always labelled an approximation. A stats repo's runs count, so your other
+machines anchor it too. In a team's repo so do your teammates' runs, on
+their own plans: pass `-stats-repo off` for your own block.
 
 The header names the resolved bounds and how far through the window falls:
 
@@ -379,7 +398,9 @@ polako stats -by shift       # what did each shift do?
 
 `last` is whichever shift wrote the newest record *in scope*, so it composes
 with other filters — `stats -shift last -repo owner/name` is the last shift
-to touch that repository. The report names the id it resolved to:
+to touch that repository. With a stats repo it can be another machine's
+shift: use the id from the startup line, or `-stats-repo off`, for this
+machine's. The report names the id it resolved to:
 
 ```
   filtered  for scharissis/polako from shift 7f3a91c4

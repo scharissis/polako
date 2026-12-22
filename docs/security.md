@@ -333,8 +333,9 @@ polako never creates it for you. From then on `work`, `design`, `plan` and
   the repo you're working on, since each upload is a commit to the default
   branch. polako checks once, at startup: make the repo public later and
   what's already there goes public with it.
-- **What reads it back:** nothing yet, and only `stats` ever may. The spending
-  caps count in memory, so nothing in that repo can change what a shift does.
+- **What reads it back:** `stats`, to print its report, and nothing else. It
+  downloads the repo into memory and writes nothing to it. The spending caps
+  count in memory, so nothing in that repo can change what a shift does.
 - **How to decline:** don't create it, pass `-stats-repo off`, or set
   `POLAKO_STATS_REPO=off` for good. `-metrics off` alone doesn't: it stops
   the local file, not the upload.

@@ -63,7 +63,9 @@ polako stats -json | jq .
 ```
 
 Field for field, this is the text report: `source` is the
-`Read`/`Window`/`Repos` lines, `issues`/`runs`/`cost`/`latency` the four
+`Read`/`Window`/`Repos` lines (plus `stats_repo`, `{ "name", "files" }`, when
+[the stats repo](run-data.md#the-stats-repo--stats-repo) was read: its share
+of `files`), `issues`/`runs`/`cost`/`latency` the four
 summary sections (`runs.ran_on` the `Ran on` line), `epochs` the `Models`
 line — always there, `[]` when the line isn't printed, each entry adding
 `first_claude_version` when the records have one. `-by` and `run_log` are

@@ -80,8 +80,8 @@ in the PR body rather than doing it quietly.
   marked `## Cost` block in the operator's own PR's body (`prcost.go`). And
   records may also go to the stats repo (`statsupload.go`), once the operator
   has created one. The upload sends an in-memory copy, never the local file
-  read back. `stats` is the only thing allowed to read that repo's records,
-  as a second source for the same rendering, and it doesn't yet; no other
+  read back. `stats` is the only thing that reads that repo's records
+  (`statsremote.go`), as a second source for the same rendering; no other
   reader. `stats` does name each record's repository to
   GitHub, on by default (issue #621), and with it each in-flight or parked
   issue's PR number and `issue-N` branch name, in one GraphQL query per 25

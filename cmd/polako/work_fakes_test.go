@@ -131,6 +131,11 @@ type ghState struct {
 	StatsFiles    map[string]string `json:"stats_files"`
 	StatsPuts     []statsPut        `json:"stats_puts"`
 	StatsPutHangs bool              `json:"stats_put_hangs"`
+	// StatsTarball is the stats repo's tarball. Nil is a repo with no commit,
+	// which has none. StatsTarballHangs is a gh that never answers. FailReads
+	// keys: "api stats-tarball", "api stats-empty".
+	StatsTarball      []byte `json:"stats_tarball"`
+	StatsTarballHangs bool   `json:"stats_tarball_hangs"`
 	// DropQueriesNaming is a network that loses every stats query asking
 	// about one of these PR numbers, with no body, every time: one query of
 	// several on a repo failing for good, which FailReads' countdown can't
@@ -675,6 +680,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 				// "api graphql" failures still land on the query it means.
 				call = "api stats-repo"
 			}
+			if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "{ isEmpty }") }) {
+				call = "api stats-empty"
+			}
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/tarball") }) {
+			call = "api stats-tarball"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "milestones") }) {
 			return answerMilestones(st, args)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "contents") }) {
@@ -1034,6 +1044,12 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 
 	case "api stats-sha":
 		return answerStatsSHA(st, args)
+
+	case "api stats-tarball":
+		return answerStatsTarball(st)
+
+	case "api stats-empty":
+		return fmt.Sprintf("%v\n", st.StatsTarball == nil), false, 0
 
 	case "api graphql":
 		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "query=") && strings.Contains(a, "search(") }) {
