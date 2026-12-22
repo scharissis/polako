@@ -8,7 +8,8 @@ package main
 // text match in the scripts, workflows and eval harness unless a list below
 // names it with a reason.
 //
-// It sees pattern matches only — grep, Select-String, -match, -like, =~ — not
+// It sees pattern matches only — grep, Select-String, -match, -like, =~,
+// sed -n — not
 // an equality test on a command's output, and not Go or Python: grade.py
 // already reads claude's JSON, and its regexes parse case files and judge a
 // run's prose, which is a grader's job.
@@ -22,9 +23,12 @@ import (
 	"testing"
 )
 
-// The comment exception is a whole-line one: a trailing `# ...` after code
-// still counts as code.
-var textMatcher = regexp.MustCompile(`(?i)\b[ef]?grep\b|\bSelect-String\b|\s-[ci]?(?:not)?(?:match|like)\b|=~`)
+// `sed -n` prints only what its address or substitution matched, so it is a
+// match too. awk and `case` patterns stay out of sight: awk's addresses span
+// lines a line scan can't tie back to it, and nearly every `case` here reads
+// a flag or a path. The comment exception is a whole-line one: a trailing
+// `# ...` after code still counts as code.
+var textMatcher = regexp.MustCompile(`(?i)\b[ef]?grep\b|\bSelect-String\b|\s-[ci]?(?:not)?(?:match|like)\b|=~|\bsed\s+(?:-\w+\s+)*-n\b`)
 
 type textMatch struct {
 	file, has, why string
@@ -42,6 +46,7 @@ var printedTextMatches = []textMatch{
 	{"scripts/smoke.sh", `grep -qF "$repo"`, "naming the repo is the dry run's only sign it reached it; `work` has no -json"},
 	{"scripts/smoke.ps1", `[regex]::Escape($repo)`, "as smoke.sh"},
 	{"scripts/smoke.sh", `<<<"$inventory"`, "`claude plugin details` has no structured form; the check reads only its inventory section"},
+	{"scripts/smoke.sh", "Component inventory", "cuts `claude plugin details` down to that section, for the same reason"},
 	{"scripts/smoke.ps1", "Component inventory", "as smoke.sh"},
 	{"scripts/smoke.ps1", `$inventory -match`, "as smoke.sh"},
 	{"scripts/smoke.sh", `"slash_commands"`, "claude's stream-json init line, matched as text: smoke needs no jq"},
@@ -51,11 +56,13 @@ var printedTextMatches = []textMatch{
 	{"scripts/release.sh", "unknown command", "an old claude's refusal has no structured form; the match only picks the hint, and both paths stop with no tag pushed"},
 	{"scripts/release.ps1", "unknown command", "as release.sh"},
 	{".github/workflows/ci.yml", `grep '^Fuzz'`, "`go test -list` prints one name per line and has no structured form; the grep drops go's trailing ok line"},
+	{".github/workflows/evals.yml", "s/^results: //p", "run.sh's one way to name its results directory, which a run the job timeout cut off leaves too; TestEvalsReadsRunShResultsLine holds both sides"},
+	{".github/workflows/evals.yml", "s/^results: //p", "the same line, reread when the run step never set its output"},
 }
 
 // Always len(printedTextMatches). Raising it is a change a reviewer should
 // see argued for, not slipped in.
-const printedTextCeiling = 16
+const printedTextCeiling = 19
 
 // notPrintedText are matches on something other than a command's prose: a
 // file in the repo, `--jq` output, a git --format field, a branch name, a
@@ -64,6 +71,13 @@ var notPrintedText = []textMatch{
 	{"scripts/release.sh", "CHANGELOG.md", "the repo's own changelog"},
 	{"scripts/release.ps1", "CHANGELOG.md", "the repo's own changelog"},
 	{".github/workflows/cut-release.yml", "CHANGELOG.md", "the repo's own changelog"},
+	{".github/workflows/release.yml", "CHANGELOG.md", "the repo's own changelog"},
+	{"scripts/smoke.sh", "CHANGELOG.md", "the repo's own changelog"},
+	{"scripts/release.sh", `"version"`, "the repo's own plugin.json"},
+	{"scripts/release.sh", `"ref"`, "the repo's own marketplace.json"},
+	{"scripts/smoke.sh", `"version"`, "the repo's own plugin.json"},
+	{"scripts/smoke.sh", `"ref"`, "the repo's own marketplace.json"},
+	{"scripts/smoke.sh", `"name"`, "the repo's own marketplace.json"},
 	{"scripts/smoke.ps1", "$line -match", "lines of the repo's own changelog: the section's heading"},
 	{"scripts/smoke.ps1", "$line -match", "lines of the repo's own changelog: the next heading"},
 	{"scripts/smoke.sh", `grep -v '^[[:space:]]*$'`, "picks the line to quote back; decides nothing"},
@@ -193,6 +207,19 @@ func TestScriptsReadStructuredOutput(t *testing.T) {
 	}
 }
 
+// evals.yml finds run.sh's results directory by the line run.sh prints. A
+// reworded line would leave the verdicts step saying the evals didn't finish
+// on a run that did, so the two sides are held together here.
+func TestEvalsReadsRunShResultsLine(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readRepoFile(t, "evals", "run.sh"), `echo "results: $results"`) {
+		t.Error(`evals/run.sh no longer prints "results: <dir>" — evals.yml reads its results directory off that line; change both`)
+	}
+	if !strings.Contains(readRepoFile(t, ".github", "workflows", "evals.yml"), "s/^results: //p") {
+		t.Error(`evals.yml no longer reads run.sh's "results: " line — update this test and printedtext_test.go's list with it`)
+	}
+}
+
 // Seeded hits, so a matcher that stops matching fails here rather than
 // passing quietly on the real scripts.
 func TestTextMatchProblemsCatchesEachShape(t *testing.T) {
@@ -205,6 +232,7 @@ func TestTextMatchProblemsCatchesEachShape(t *testing.T) {
 		`if ($out -like '*ready*') {`,
 		`$x = $out | Select-String 'ready'`,
 		`if [[ "$out" =~ ready ]]; then`,
+		`dir=$(sed -n 's/^results: //p' run.log)`,
 	} {
 		got := textMatchProblems(map[string]string{"x.sh": line})
 		if len(got) != 1 || !strings.Contains(got[0], "read -json, --jq or the exit code") {
