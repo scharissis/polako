@@ -167,6 +167,27 @@ func TestStatsWindowSessionReadsTheStatsRepoTwice(t *testing.T) {
 	}
 }
 
+// A teammate's shift handed #12 over and uploaded that. This machine finished
+// it but stopped before the merge, so only GitHub knows. The hand-over must
+// not stand in for the ending. With nobody's run after it, it still does.
+func TestStatsLooksPastATeammatesHandOver(t *testing.T) {
+	t.Parallel()
+	theirs := `{"v":1,"kind":"run","ts":"2026-08-20T09:00:00Z","ended":"2026-08-20T09:30:00Z","repo":"r/r","issue":12,"reason":"implement","status":"ok","outcome":"nothing","cost_usd":1}` + "\n" +
+		`{"v":1,"kind":"issue","ts":"2026-08-20T10:00:00Z","repo":"r/r","issue":12,"outcome":"handed_off"}` + "\n"
+	mine := `{"v":1,"kind":"run","ts":"2026-08-20T11:00:00Z","ended":"2026-08-20T11:30:00Z","repo":"r/r","issue":12,"pr":34,"reason":"implement","status":"ok","outcome":"opened_pr","cost_usd":2}` + "\n"
+	merged := map[string]*fakePR{"issue-12": {Number: 34, State: "MERGED", MergedAt: "2026-08-20T15:00:00Z", ClosedAt: "2026-08-20T15:00:00Z"}}
+	repo := tarball(t, map[string]string{"r--r/2026-08/aaaa1111.jsonl": theirs})
+
+	out, _, _ := remoteStats(t, &ghState{StatsTarball: repo, PRs: merged}, fixtureNow, "-metrics", localRecords(t, mine), "-json")
+	if got := decodeStats(t, out).Issues; !reflect.DeepEqual(got.Terminal, map[string]int{issueMerged: 1}) || got.FromGitHub != 1 {
+		t.Errorf("issues = %+v, want #12 merged, from GitHub", got)
+	}
+	out, _, _ = remoteStats(t, &ghState{StatsTarball: repo, PRs: merged}, fixtureNow, "-metrics", t.TempDir(), "-json")
+	if got := decodeStats(t, out).Issues; !reflect.DeepEqual(got.Terminal, map[string]int{issueHandedOff: 1}) {
+		t.Errorf("issues = %+v, want #12 handed off", got)
+	}
+}
+
 // A repo with no commit has no tarball to give. That's no files, not a
 // failure.
 func TestStatsReadsAnEmptyStatsRepo(t *testing.T) {

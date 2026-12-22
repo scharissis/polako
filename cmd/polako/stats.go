@@ -478,7 +478,15 @@ func rollUpIssues(ds dataset) []*issueStats {
 		is.wallMS += r.WallMS
 	}
 	for i := range ds.issues {
-		get(issueKey{ds.issues[i].Repo, ds.issues[i].Issue}).terminal = &ds.issues[i]
+		is := get(issueKey{ds.issues[i].Repo, ds.issues[i].Issue})
+		// A hand-over ends one shift's part, not the issue. Once someone has
+		// worked it since, it's theirs, and in flight until their own record
+		// or GitHub says how it ended.
+		if n := len(is.runs); ds.issues[i].Outcome == issueHandedOff && n > 0 &&
+			recTime(is.runs[n-1].TS).After(recTime(ds.issues[i].TS)) {
+			continue
+		}
+		is.terminal = &ds.issues[i]
 	}
 	out := make([]*issueStats, 0, len(index))
 	for _, is := range index {
