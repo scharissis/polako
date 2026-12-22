@@ -23,6 +23,8 @@ type dependabotView struct {
 	failing   []string
 	reported  []string // every check in the rollup, by name
 	missing   []string // required checks not in it, once readDependabotChecks has asked
+	rollup    []checkNode
+	lost      []lostCheck // the checks that earned a checksLost verdict
 	// headAt is the newest commit's date; askedAt the newest trusted
 	// `@dependabot rebase` comment's.
 	headAt, askedAt time.Time
@@ -73,7 +75,7 @@ func (v dependabotView) askDue(baseAt time.Time) bool {
 // commit yet.
 func (v dependabotView) settled(prevHead string) bool {
 	switch v.checks {
-	case checksPassing, checksFailing, checksHuman:
+	case checksPassing, checksFailing, checksHuman, checksLost:
 		return true
 	case checksNone, checksMissing:
 		return v.head == prevHead
@@ -94,7 +96,18 @@ func readDependabotView(ctx context.Context, cfg config, n int) (dependabotView,
 	if err != nil {
 		return dependabotView{}, err
 	}
-	return parseDependabotView(raw)
+	v, err := parseDependabotView(raw)
+	if err != nil || v.state != "OPEN" {
+		return v, err
+	}
+	marked, err := markLost(ctx, cfg, v.rollup)
+	if err != nil {
+		return dependabotView{}, err
+	}
+	if marked {
+		v.checks, v.failing, v.lost = dependabotChecks(v.rollup)
+	}
+	return v, nil
 }
 
 // readDependabotChecks is readDependabotView with an open PR's checks held to
@@ -137,11 +150,8 @@ func parseDependabotView(raw []byte) (dependabotView, error) {
 	}
 	v := dependabotView{state: p.State, mergeable: p.Mergeable, head: p.HeadRefOid, base: p.BaseRef,
 		mergeState: p.MergeState, autoMerge: len(p.AutoMergeRequest) > 0 && string(p.AutoMergeRequest) != "null"}
-	v.checks, v.failing = classifyChecks(p.Rollup)
-	v.reported = checkNames(p.Rollup)
-	for i, name := range v.failing {
-		v.failing[i] = safeTitle(name)
-	}
+	v.checks, v.failing, v.lost = dependabotChecks(p.Rollup)
+	v.reported, v.rollup = checkNames(p.Rollup), p.Rollup
 	for _, a := range p.Assignees {
 		v.assignees = append(v.assignees, a.Login)
 	}

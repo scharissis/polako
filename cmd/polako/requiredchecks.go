@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -70,8 +69,7 @@ func readRules(ctx context.Context, cfg config, path string, into any) error {
 	if err != nil {
 		// GitHub answers a spent rate limit with a 403 too, and that one says
 		// nothing about the rules.
-		limited := strings.Contains(strings.ToLower(err.Error()), "rate limit")
-		if isNotFoundError(err) || isForbiddenError(err) && !limited {
+		if isNotFoundError(err) || isForbiddenError(err) && !isRateLimitError(err) {
 			return nil
 		}
 		return fmt.Errorf("reading which checks are required: %w", err)
@@ -163,19 +161,23 @@ func checksMovedAt(branchAt time.Time, nodes []checkNode) time.Time {
 	return branchAt
 }
 
-// missingListed is how many missing checks a line names before it counts.
-const missingListed = 3
+// checksListed is how many checks a line names before it counts.
+const checksListed = 3
+
+// fewNames lists check names, counting the ones past checksListed.
+func fewNames(names []string) string {
+	if len(names) > checksListed {
+		names = append(slices.Clone(names[:checksListed]), fmt.Sprintf("%d more", len(names)-checksListed))
+	}
+	return andList(names)
+}
 
 // missingWords says which required checks GitHub is waiting on.
 func missingWords(missing []string) string {
 	if len(missing) == 1 {
 		return "required check " + missing[0] + " hasn't reported"
 	}
-	names := missing
-	if len(names) > missingListed {
-		names = append(slices.Clone(names[:missingListed]), fmt.Sprintf("%d more", len(missing)-missingListed))
-	}
-	return "required checks " + andList(names) + " haven't reported"
+	return "required checks " + fewNames(missing) + " haven't reported"
 }
 
 // missingAsk is status's needs-you line for a PR held by missing checks. More

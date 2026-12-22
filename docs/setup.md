@@ -420,7 +420,9 @@ is open, no second one is filed, whatever the head; closing it leaves that
 head alone, and a later red head gets a new one. A major bump, or one polako
 can't read as minor or patch, gets one comment saying it needs a person, and
 is never called ready. Neither copies the PR's title or body. A PR missing a
-check its base requires isn't green, so in either mode it's left for you. In manual,
+check its base requires isn't green, so in either mode it's left for you. So
+is one whose job [never started](behaviour.md#keeping-an-open-pr-green): it
+gets no fix run and no issue, and the shift prints the rerun command. In manual,
 polako never pushes to a Dependabot branch or uses update-branch, either of
 which would stop Dependabot managing the PR. One
 shift per checkout runs the pass at a time. `work -dependabot=false` skips

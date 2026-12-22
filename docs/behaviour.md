@@ -278,9 +278,8 @@ Your turn
 
 One caveat: the wait's baseline lives in memory, so a restarted shift can't
 tell whether a reply arrived while it was down. It spends one run per
-flagged issue finding out — the skill re-reads the thread and stops again
-without re-asking if the answer isn't there yet — and holds a baseline from
-then on.
+flagged issue finding out: the skill re-reads the thread and stops again
+without re-asking if the answer isn't there yet.
 
 ## Keeping an open PR green
 
@@ -301,44 +300,45 @@ or `WAITING`) reports as `needs a human` instead, so a real failure beside it
 is still seen. A required check that hasn't reported isn't green either: the
 wait names it, and 10 still minutes later suggests a new commit.
 
+**A check that never started isn't a broken branch.** When GitHub finds no
+machine for a job it ends it `CANCELLED`, or `FAILURE` under a billing limit.
+polako reads the job: no machine and no steps gets no fix run, on its own PRs
+or Dependabot's. The wait and `status` name it and give the command,
+`gh run rerun <run> --failed`; if that ends the same way, the job's page says
+why: a billing limit, or a mistake in the workflow. A real failure beside it
+still gets a run, told about that alone. A job that ran goes by its check.
+
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
 that reads what they wrote, line comments too, makes the changes, gets the
 suite green and pushes: a re-review is yours, and the run may not dismiss,
 resolve or merge it. Anyone else's request shows in `status`, not acted on.
 
-Whether a review's answered is read off GitHub, not remembered, so a
-restarted shift reaches the same conclusion: a review counts as outstanding
-until the branch carries a commit newer than it, or the PR's author has
+Whether a review's answered is read off GitHub, not remembered: it counts as
+outstanding until the branch carries a newer commit, or the PR's author has
 since posted shots of the current head. A rebase gives every commit a fresh
-date, so it reads as an answer — deliberate, since the review then points
-at a diff that no longer exists — and a conflicting PR with an open review
-comes back to you for a fresh look. The same treadmill rule applies: a run
-that finishes without moving the branch or posting shots parks rather than
-re-reading the same comments every poll. It needs no branch-protection
-review rule either: it reads the reviews, not GitHub's `reviewDecision`.
+date, so it reads as an answer — deliberate, since the review then points at a
+diff that's gone — and the PR comes back to you for a fresh look. A run that
+finishes without moving the branch or posting shots parks. No branch-protection
+review rule is needed: it reads the reviews, not GitHub's `reviewDecision`.
 
 **So is a `/polako` comment** — GitHub won't let you request changes on a
 PR your own token opened. A top-level comment whose first word is `/polako`,
 from the same three, gets one run for every such comment waiting, oldest
 first: it pushes a change or answers in a comment, and `status` says
-`comment waiting` until then. polako's own comments never start with it; one
-that lands mid-run is skipped for the shift. A finished run puts a 👀 on each
-comment, and a 👀 from the PR's author or the shift's account marks it
-handled for every later shift — answering one by hand, add it yourself. A
-run that pushes nothing and says nothing failed: `-retries` of those park
+`comment waiting` until then. One that lands mid-run is skipped for the shift.
+A finished run puts a 👀 on each comment, and a 👀 from the PR's author or the
+shift's account marks it handled for every later shift — answering one by
+hand, add it yourself. A run that does neither failed: `-retries` of those park
 as `comment_remediation`. Line comments and "Comment" reviews don't count.
 
 **`-poll` is the full-check interval, with a free check in between.** Every
-15s a wait on a PR or a reply asks GitHub whether it changed, sending back
-the last ETag; unchanged is a 304, which costs no rate limit. A change runs
-the full check at once, so a merge or a reply shows in seconds; a bot's
-comment wakes it but the wait goes on. Red checks don't reliably change the
-PR, so they still wait for `-poll`. The log line says both: `next full check
-in 5m, a free one every 15s`. Every full check goes in the shift log; the
-terminal hears it when the PR's state changed, or every 30 minutes if not,
-and not at all under the [live footer](getting-started.md#the-live-footer),
-which counts the wait down instead.
+15s a wait on a PR or a reply asks GitHub whether it changed; unchanged is a
+304, which costs no rate limit. A change runs the full check at once, so a
+merge or a reply shows in seconds. Red checks don't reliably change the PR, so
+they still wait for `-poll`. Every full check goes in the shift log; the
+terminal hears it when the PR's state changed, or every 30 minutes if not, and
+not at all under the [live footer](getting-started.md#the-live-footer).
 
 ## Which model and effort a run gets
 

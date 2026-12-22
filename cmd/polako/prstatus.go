@@ -19,7 +19,8 @@ import (
 // it saw. checksNone is not checksPassing: right after a push nothing has
 // registered against the new commit yet, and calling that green is a lie.
 // checksMissing is every check that reported green and a required one that
-// hasn't (withRequired); classifyChecks alone can't see it.
+// hasn't (withRequired); classifyChecks alone can't see it. checksLost is a
+// check GitHub ended without starting it, once markLost has asked.
 const (
 	checksNone    = "none"
 	checksPending = "pending"
@@ -27,6 +28,7 @@ const (
 	checksFailing = "failing"
 	checksHuman   = "needs a human"
 	checksMissing = "missing"
+	checksLost    = "never started"
 )
 
 // checkFailures are the conclusions that mean the branch itself is broken and a
@@ -63,6 +65,14 @@ type checkNode struct {
 	// creation time, which for a status posted once is the same moment.
 	CompletedAt string `json:"completedAt"`
 	StartedAt   string `json:"startedAt"`
+	// Where a CheckRun's own page is: for GitHub Actions, its job
+	// (actionsJobURL).
+	DetailsURL   string `json:"detailsUrl"`
+	WorkflowName string `json:"workflowName"`
+	// neverStarted and replaced are markLost's answers about that job, not
+	// GitHub's. A replaced one never started either, but a newer run of the
+	// same check stands in for it, so it counts for nothing.
+	neverStarted, replaced bool
 }
 
 // classifyChecks reduces a rollup to one verdict and the names that earned it.
@@ -71,13 +81,18 @@ type checkNode struct {
 // person does not, because nothing it is waiting for will ever arrive on its
 // own — counting one as pending would hide a genuine failure beside it for as
 // long as nobody approves, which is the silent forever-wait a red build used
-// to be.
+// to be. A check waiting on an approval outranks one that never started, since
+// GitHub won't rerun a run that hasn't finished; one that ended owing an
+// approval doesn't hold a rerun up, so it ranks below.
 func classifyChecks(nodes []checkNode) (verdict string, failing []string) {
-	pending, stuck := false, false
+	pending, waiting, stuck, lost := false, false, false, false
 	for _, n := range nodes {
 		switch {
+		case n.replaced:
+		case n.neverStarted:
+			lost = true
 		case n.Status == checkWaiting:
-			stuck = true
+			waiting = true
 		case n.Status != "" && n.Status != "COMPLETED", n.State == "PENDING", n.State == "EXPECTED":
 			pending = true
 		case slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)):
@@ -91,6 +106,10 @@ func classifyChecks(nodes []checkNode) (verdict string, failing []string) {
 		return checksPending, nil
 	case len(failing) > 0:
 		return checksFailing, failing
+	case waiting:
+		return checksHuman, nil
+	case lost:
+		return checksLost, nil
 	case stuck:
 		return checksHuman, nil
 	case len(nodes) == 0:
@@ -191,6 +210,8 @@ type prView struct {
 	reported       []string // every check in the rollup, by name
 	missing        []string // required checks not in it, once readMissing has asked
 	checksMovedAt  time.Time
+	rollup         []checkNode // what checks, failing, failedAt and lost are judged from
+	lost           []lostCheck // the checks that earned a checksLost verdict
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -277,6 +298,8 @@ func (p prView) waitWords() string {
 		words = "a check is waiting on a person"
 	case checksMissing:
 		words = missingWords(p.missing)
+	case checksLost:
+		words = lostWords(p.lost)
 	}
 	switch p.mergeable {
 	case "MERGEABLE":
@@ -334,7 +357,28 @@ func prStatus(ctx context.Context, cfg config, prNumber int) (prView, error) {
 	if err := dropHandled(ctx, cfg, &pr); err != nil {
 		return prView{}, err
 	}
+	if pr.state == "OPEN" {
+		marked, err := markLost(ctx, cfg, pr.rollup)
+		if err != nil {
+			return prView{}, err
+		}
+		if marked {
+			pr.judgeChecks()
+		}
+	}
 	return pr, nil
+}
+
+// judgeChecks works the verdict and what earned it out from the rollup.
+func (p *prView) judgeChecks() {
+	p.checks, p.failing = classifyChecks(p.rollup)
+	p.failedAt, p.lost = time.Time{}, nil
+	switch p.checks {
+	case checksFailing:
+		p.failedAt = failedAt(p.rollup)
+	case checksLost:
+		p.lost = lostChecks(p.rollup)
+	}
 }
 
 // parsePRStatus reduces one `pr view` payload to the handful of facts the
@@ -381,11 +425,8 @@ func parsePRStatus(raw []byte) (prView, error) {
 		return prView{}, fmt.Errorf("parsing PR status: %w", err)
 	}
 	pr := prView{state: v.State, mergeable: v.Mergeable, mergeState: v.MergeState,
-		reviewDecision: v.ReviewDecision, base: v.BaseRef, head: v.HeadRefOid, reported: checkNames(v.Rollup)}
-	pr.checks, pr.failing = classifyChecks(v.Rollup)
-	if pr.checks == checksFailing {
-		pr.failedAt = failedAt(v.Rollup)
-	}
+		reviewDecision: v.ReviewDecision, base: v.BaseRef, head: v.HeadRefOid, reported: checkNames(v.Rollup), rollup: v.Rollup}
+	pr.judgeChecks()
 
 	// The reviews are the authority, not reviewDecision: GitHub leaves that
 	// field empty on a repository whose branch protection does not require a

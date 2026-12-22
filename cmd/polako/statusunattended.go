@@ -61,7 +61,7 @@ var brokenWords = map[string]string{
 func failedAt(nodes []checkNode) time.Time {
 	var at time.Time
 	for _, n := range nodes {
-		if n.Status != "" && n.Status != "COMPLETED" {
+		if n.neverStarted || n.replaced || n.Status != "" && n.Status != "COMPLETED" {
 			continue
 		}
 		if !slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)) {

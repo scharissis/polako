@@ -236,6 +236,10 @@ type config struct {
 	// it costs only the repetition. Nothing durable — a fact about this gh and
 	// this shift, not orchestration state.
 	queue *queueMemo
+	// lostJobs is each finished Actions job already read, by id, and whether
+	// it never started (jobNeverStarted), so a wait on a PR doesn't read it
+	// again every poll. Nil just reads afresh. Like queue, never state.
+	lostJobs map[string]bool
 	// notifyCmd is run whenever the drain reaches a state a person has to move
 	// past. Empty, the default, means no hook at all. See notify.go.
 	notifyCmd string
@@ -626,6 +630,7 @@ func pinConfig(cfg *config, local localFlags) error {
 	cfg.logDir = resolveLogDir(logSpec)
 	cfg.shiftID = newShiftID()
 	cfg.queue = new(queueMemo)
+	cfg.lostJobs = map[string]bool{}
 	cfg.ghBin = "gh"
 	cfg.ghRetryWait = ghRetryDelay
 	cfg.peek = defaultPeekInterval

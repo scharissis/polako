@@ -30,3 +30,5 @@ line, and name the shape, not the bug.
 - A usage-limit message in words the code hadn't seen. #948
 - A newer CLI whose resumed session reports the session's running total, not
   the process's own. #960
+- A check that ended `CANCELLED` or `FAILURE` with no machine and no steps,
+  alone or beside a real failure. #1082

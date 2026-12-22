@@ -167,6 +167,7 @@ func TestMissingWords(t *testing.T) {
 	for want, missing := range map[string][]string{
 		"required check a hasn't reported":                    {"a"},
 		"required checks a and b haven't reported":            {"a", "b"},
+		"required checks a, b and c haven't reported":         {"a", "b", "c"},
 		"required checks a, b, c and 2 more haven't reported": {"a", "b", "c", "d", "e"},
 	} {
 		if got := missingWords(missing); got != want {

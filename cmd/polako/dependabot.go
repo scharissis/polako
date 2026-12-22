@@ -33,6 +33,10 @@ type dependabotPR struct {
 	base     string
 	reported []string
 	missing  []string
+	// What markLost asks about, and the checks that earned a checksLost
+	// verdict.
+	rollup []checkNode
+	lost   []lostCheck
 	// bump is read off the raw title and body; the body itself isn't kept.
 	bump bump
 }
@@ -72,31 +76,49 @@ func parseDependabotPRs(raw []byte) ([]dependabotPR, error) {
 		if p.IsCrossRepository {
 			continue
 		}
-		checks, failing := classifyChecks(p.Rollup)
-		// A status context is named by whatever app posted it, so it gets
-		// the title's scrub too.
-		for i, name := range failing {
-			failing[i] = safeTitle(name)
-		}
-		out = append(out, dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
-			head: p.HeadRefOid, url: p.URL, checks: checks, failing: failing,
-			base: p.BaseRef, reported: checkNames(p.Rollup), bump: bumpKind(p.Title, p.Body)})
+		pr := dependabotPR{number: p.Number, title: safeTitle(p.Title), branch: p.HeadRefName,
+			head: p.HeadRefOid, url: p.URL, rollup: p.Rollup,
+			base: p.BaseRef, reported: checkNames(p.Rollup), bump: bumpKind(p.Title, p.Body)}
+		pr.checks, pr.failing, pr.lost = dependabotChecks(p.Rollup)
+		out = append(out, pr)
 	}
 	slices.SortFunc(out, func(a, b dependabotPR) int { return a.number - b.number })
 	return out, nil
 }
 
-// checksCell is the Checks column, worded like the issue-branch table's.
-func (p dependabotPR) checksCell() string {
-	return checksWords(p.checks, p.failing, p.missing)
+// dependabotChecks is a rollup's verdict and the checks that earned it. A
+// status context is named by whatever app posted it, so a name gets the
+// title's scrub too.
+func dependabotChecks(rollup []checkNode) (verdict string, failing []string, lost []lostCheck) {
+	verdict, failing = classifyChecks(rollup)
+	for i, name := range failing {
+		failing[i] = safeTitle(name)
+	}
+	if verdict == checksLost {
+		lost = lostChecks(rollup)
+	}
+	return verdict, failing, lost
 }
 
-// markDependabotMissing holds each listed PR's verdict to what its base
-// requires. Only status asks: the Dependabot pass reads each PR again.
-func markDependabotMissing(ctx context.Context, cfg config, prs []dependabotPR) error {
+// checksCell is the Checks column, worded like the issue-branch table's.
+func (p dependabotPR) checksCell() string {
+	return checksWords(p.checks, p.failing, p.missing, p.lost)
+}
+
+// markDependabotChecks holds each listed PR's verdict to what its jobs say
+// and what its base requires. Only status asks: the Dependabot pass reads
+// each PR again.
+func markDependabotChecks(ctx context.Context, cfg config, prs []dependabotPR) error {
 	memo := map[string][]string{}
 	for i := range prs {
 		p := &prs[i]
+		marked, err := markLost(ctx, cfg, p.rollup)
+		if err != nil {
+			return err
+		}
+		if marked {
+			p.checks, p.failing, p.lost = dependabotChecks(p.rollup)
+		}
 		if err := markMissing(ctx, cfg, p.number, &p.checks, func() (err error) {
 			p.checks, p.missing, err = withRequired(ctx, cfg, p.base, p.checks, p.reported, memo)
 			return err

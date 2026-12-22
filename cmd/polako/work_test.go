@@ -51,7 +51,8 @@ func drainConfig(t *testing.T, mode string, st *ghState) (config, string) {
 		// parseFlags gives every shift one of these, and the drain lists the
 		// backlog once per issue: without it a test would watch the gate say the
 		// same two things on every pass round the loop.
-		queue: new(queueMemo),
+		queue:    new(queueMemo),
+		lostJobs: map[string]bool{},
 	}, path
 }
 

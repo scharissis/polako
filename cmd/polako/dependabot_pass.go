@@ -242,6 +242,9 @@ func (s *shift) reportDependabot(ctx context.Context, w *dependabotWatch) error 
 		// Never auto-merged: gh merges at once for a token allowed past the
 		// rule, required check or not.
 		cfg.narrate(sevWarning, "Dependabot PR #%d: %s — left for a human", n, missingWords(v.missing))
+	case v.checks == checksLost:
+		// Nothing's wrong with the bump, so no fix run, issue or ignore.
+		cfg.narrate(sevWarning, "Dependabot PR #%d: %s", n, lostWords(v.lost))
 	default:
 		cfg.narrate(sevWarning, "Dependabot PR #%d: checks %s — left for a human", n, v.checks)
 	}
