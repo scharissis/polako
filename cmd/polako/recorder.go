@@ -15,8 +15,9 @@ import (
 // nil *recorder, are both valid and write nothing — so a config built without
 // one (every test that does not care) is safe to hand to any caller.
 type recorder struct {
-	dir    string // empty disables every write
+	dir    string // empty disables every local write
 	warned bool   // one warning per process: unattended logs are a cost too
+	upload statsUpload
 }
 
 // newRecorder resolves the -metrics flag: a directory, or "off". The default
@@ -24,7 +25,10 @@ type recorder struct {
 // checkout — the skill commits things there, and cost data must not become
 // committable by accident.
 func newRecorder(spec string) *recorder {
-	return &recorder{dir: resolveDataDir(spec, "metrics", "metrics", "to record run data in")}
+	return &recorder{
+		dir:    resolveDataDir(spec, "metrics", "metrics", "to record run data in"),
+		upload: statsUpload{started: time.Now()},
+	}
 }
 
 // resolveDataDir resolves one "directory or off" flag — -metrics, -log — in
@@ -81,7 +85,7 @@ func (r *recorder) metricsDir() string {
 // operator who wants no local files at all.
 func (r *recorder) recordRun(cfg config, rc runContext, rep runReport) runRecord {
 	rec := newRunRecord(cfg, rc, rep)
-	r.append(cfg.sink(), cfg.repo, rec)
+	r.append(cfg, rec)
 	return rec
 }
 
@@ -89,12 +93,12 @@ func (r *recorder) recordRun(cfg config, rc runContext, rep runReport) runRecord
 // numbers about the run and what the label pass did around it. Best-effort
 // like the rest — a nil or -metrics-off recorder writes nothing.
 func (r *recorder) recordPlan(cfg config, rep runReport, pf planFacts) {
-	r.append(cfg.sink(), cfg.repo, newPlanRecord(cfg, rep, pf))
+	r.append(cfg, newPlanRecord(cfg, rep, pf))
 }
 
 // recordHealth writes the one record a `polako health` run leaves. recordPlan's twin.
 func (r *recorder) recordHealth(cfg config, rep runReport, hf healthFacts) {
-	r.append(cfg.sink(), cfg.repo, newHealthRecord(cfg, rep, hf))
+	r.append(cfg, newHealthRecord(cfg, rep, hf))
 }
 
 // recordIssue writes the terminal record. why is the park reason, and this is
@@ -134,20 +138,28 @@ func (r *recorder) recordIssue(cfg config, issue, pr int, outcome, why string, f
 	if usage.hasTerminal {
 		rec.WeekUsageAtTerminal = usage.atTerminal
 	}
-	r.append(cfg.sink(), cfg.repo, rec)
+	r.append(cfg, rec)
 }
 
-// append writes one record as one line. Every failure path warns at most once
-// and returns: losing a metric must never fail a run, and a directory that
-// vanished mid-drain is recreated on the next write rather than complained
-// about on every one.
-func (r *recorder) append(u *ui, repo string, rec any) {
-	if !r.enabled() {
+// append writes one record as one line, and keeps it for flush when there is
+// a stats repo. Every failure path warns at most once and returns: losing a
+// metric must never fail a run, and a directory that vanished mid-drain is
+// recreated on the next write rather than complained about on every one.
+func (r *recorder) append(cfg config, rec any) {
+	if !cfg.recording() {
 		return
 	}
+	u := cfg.sink()
 	line, err := json.Marshal(rec)
 	if err != nil {
 		r.warn(u, err)
+		return
+	}
+	line = append(line, '\n')
+	if cfg.statsRepo != "" {
+		r.upload.lines.Write(line)
+	}
+	if !r.enabled() {
 		return
 	}
 	// 0o700/0o600: on a shared machine this is which private repositories the
@@ -160,13 +172,13 @@ func (r *recorder) append(u *ui, repo string, rec any) {
 	// O_APPEND, no locking: one short line per write lands atomically at these
 	// sizes on both platforms, so concurrent supervisors interleave whole
 	// lines rather than tearing one.
-	f, err := os.OpenFile(filepath.Join(r.dir, recordFile(repo)),
+	f, err := os.OpenFile(filepath.Join(r.dir, recordFile(cfg.repo)),
 		os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		r.warn(u, err)
 		return
 	}
-	if _, err := f.Write(append(line, '\n')); err != nil {
+	if _, err := f.Write(line); err != nil {
 		f.Close()
 		r.warn(u, err)
 		return

@@ -201,10 +201,11 @@ type issueLoop struct {
 // and the next drain resumes it.
 func (r *issueLoop) terminal(prNumber int, outcome, why string) {
 	usage := issueUsageSamples{atPickup: r.st.weekUsageAtPickup, hasPickup: r.st.hasWeekUsageAtPickup}
-	if r.cfg.rec.enabled() {
+	if r.cfg.recording() {
 		usage.atTerminal, usage.hasTerminal = sampleWeekUsage(r.ctx, r.cfg)
 	}
 	r.cfg.rec.recordIssue(r.cfg, r.issue, prNumber, outcome, why, lookupPRFacts(r.ctx, r.cfg, prNumber), usage, r.policy.size)
+	r.cfg.rec.flush(r.ctx, r.cfg)
 }
 
 // parked is terminal for the hand-backs, and the reason it files them under is
@@ -289,10 +290,11 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 	// failed probe overwrites an earlier leg's reading with "not sampled"
 	// rather than leaving it in place — st outlives a single call for an
 	// issue put down for an answer, and a stale pickup from before the wait
-	// is worse than none. Skipped when nothing would read it: -metrics off
-	// (or no recorder at all) makes recordIssue's own write a no-op, so
-	// sampling for it would be a probe call spent on a value nobody keeps.
-	if cfg.rec.enabled() {
+	// is worse than none. Skipped when nothing would read it: with -metrics
+	// off (or no recorder at all) and no stats repo, recordIssue's own write
+	// is a no-op, so sampling for it would be a probe call spent on a value
+	// nobody keeps.
+	if cfg.recording() {
 		st.weekUsageAtPickup, st.hasWeekUsageAtPickup = sampleWeekUsage(ctx, cfg)
 	}
 

@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,6 +38,70 @@ func answerStatsRepoQuery(st *ghState, args []string) (out string, changed bool,
 		return fmt.Sprintf(wrap, "null", `,"errors":[{"type":"NOT_FOUND"}]`), false, 1
 	}
 	return fmt.Sprintf(wrap, fmt.Sprintf(`{"nameWithOwner":%q,"visibility":%q}`, repo, visibility), ""), false, 0
+}
+
+// statsPut is one upload the fake GitHub took.
+type statsPut struct {
+	Path    string `json:"path"`
+	SHA     string `json:"sha"` // as sent: empty on a create
+	Content string `json:"content"`
+}
+
+// statsContentsPath is the stats repo file a contents call names, as
+// repos/<repo>/contents/<file>.jsonl; empty for any other contents call.
+func statsContentsPath(args []string) string {
+	for _, a := range args {
+		if strings.Contains(a, "/contents/") && strings.HasSuffix(a, ".jsonl") {
+			return a
+		}
+	}
+	return ""
+}
+
+// answerStatsPut is the contents API's PUT: 422 for a file that exists with no
+// sha sent, 409 for a sha that isn't the file's, else the new blob's sha. The
+// body has to come in on stdin.
+func answerStatsPut(st *ghState, args []string) (out string, changed bool, code int) {
+	if st.StatsPutHangs {
+		time.Sleep(5 * time.Second)
+	}
+	fail := func(msg string) (string, bool, int) {
+		fmt.Fprintln(os.Stderr, "gh: "+msg)
+		return "", false, 1
+	}
+	if !strings.Contains(strings.Join(args, " "), "--input - --jq .content.sha") {
+		return fail("fake gh: a stats PUT takes --input - --jq .content.sha")
+	}
+	var body struct {
+		Message, SHA string
+		Content      []byte
+	}
+	if err := json.NewDecoder(os.Stdin).Decode(&body); err != nil || body.Message == "" {
+		return fail(fmt.Sprintf("Invalid request (%v) (HTTP 400)", err))
+	}
+	path := statsContentsPath(args)
+	switch have := st.StatsFiles[path]; {
+	case have != "" && body.SHA == "":
+		return fail(`Invalid request. "sha" wasn't supplied. (HTTP 422)`)
+	case have != body.SHA:
+		return fail(path + " does not match " + body.SHA + " (HTTP 409)")
+	}
+	st.StatsPuts = append(st.StatsPuts, statsPut{path, body.SHA, string(body.Content)})
+	if st.StatsFiles == nil {
+		st.StatsFiles = map[string]string{}
+	}
+	st.StatsFiles[path] = fmt.Sprintf("blob%d", len(st.StatsPuts))
+	return st.StatsFiles[path] + "\n", true, 0
+}
+
+// answerStatsSHA is the read after a 409.
+func answerStatsSHA(st *ghState, args []string) (out string, changed bool, code int) {
+	sha := st.StatsFiles[statsContentsPath(args)]
+	if sha == "" {
+		fmt.Fprintln(os.Stderr, "gh: Not Found (HTTP 404)")
+		return "", false, 1
+	}
+	return sha + "\n", false, 0
 }
 
 // statsRepoCfg is a config on a fake gh holding st, with its narration and

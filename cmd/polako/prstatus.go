@@ -432,12 +432,12 @@ func parsePRStatus(raw []byte) (prView, error) {
 // numbers no event stream can know, and the two timestamps are authoritative
 // where a record's own are inferred.
 //
-// It exists for the issue record alone, so a drain with -metrics off makes no
-// call at all, and a lookup that fails records the outcome without it — losing
+// It exists for the issue record alone, so a drain that keeps none (-metrics
+// off, no stats repo) makes no call at all, and a lookup that fails records the outcome without it — losing
 // the record over an enrichment would drop exactly the terminal rows the
 // dataset is for.
 func lookupPRFacts(ctx context.Context, cfg config, prNumber int) prFacts {
-	if prNumber == 0 || !cfg.rec.enabled() || ctx.Err() != nil {
+	if prNumber == 0 || !cfg.recording() || ctx.Err() != nil {
 		return prFacts{}
 	}
 	out, err := gh(ctx, cfg, "pr", "view", strconv.Itoa(prNumber),

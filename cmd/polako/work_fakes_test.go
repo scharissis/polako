@@ -116,6 +116,12 @@ type ghState struct {
 	// that never answers it. The call's FailReads key is "api stats-repo".
 	StatsRepos     map[string]string `json:"stats_repos"`
 	StatsRepoHangs bool              `json:"stats_repo_hangs"`
+	// StatsFiles is each stats repo file's blob sha, by its contents path, and
+	// StatsPuts every upload GitHub took, in order. StatsPutHangs is a gh that
+	// never answers one. FailReads keys: "api stats-put", "api stats-sha".
+	StatsFiles    map[string]string `json:"stats_files"`
+	StatsPuts     []statsPut        `json:"stats_puts"`
+	StatsPutHangs bool              `json:"stats_put_hangs"`
 	// DropQueriesNaming is a network that loses every stats query asking
 	// about one of these PR numbers, with no body, every time: one query of
 	// several on a repo failing for good, which FailReads' countdown can't
@@ -659,7 +665,13 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "milestones") }) {
 			return answerMilestones(st, args)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "contents") }) {
-			return answerContents(st, args)
+			if statsContentsPath(args) == "" {
+				return answerContents(st, args)
+			}
+			call = "api stats-sha"
+			if slices.Contains(args, "PUT") {
+				call = "api stats-put"
+			}
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/protection") }) {
 			return answerBranchProtection(st)
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/rules/branches/") }) {
@@ -977,6 +989,12 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 
 	case "api stats-repo":
 		return answerStatsRepoQuery(st, args)
+
+	case "api stats-put":
+		return answerStatsPut(st, args)
+
+	case "api stats-sha":
+		return answerStatsSHA(st, args)
 
 	case "api graphql":
 		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "query=") && strings.Contains(a, "search(") }) {
