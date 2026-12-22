@@ -60,7 +60,7 @@ func run(args []string, stdout, stderr io.Writer, now time.Time) int {
 	fs.SetOutput(stderr)
 	repo := fs.String("repo", ".", "the git checkout to read")
 	ref := fs.String("ref", "origin/main", "the branch releases are cut from")
-	prsFile := fs.String("prs", "", "the repo's recent PRs as `gh pr list --json number,headRefName,headRefOid,state,closedAt,url` output; turns on the action")
+	prsFile := fs.String("prs", "", "the repo's recent PRs as `gh pr list --json number,headRefName,headRefOid,state,closedAt,url,isCrossRepository` output; turns on the action")
 	outFile := fs.String("out", "", "append action=, pr= and overdue= lines to this `file` (GITHUB_OUTPUT)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -229,6 +229,10 @@ type pr struct {
 	State       string    `json:"state"`
 	ClosedAt    time.Time `json:"closedAt"`
 	URL         string    `json:"url"`
+	// A fork's PR is never a release PR, whatever its branch is called:
+	// anyone can open one on a public repo, and counting it would hold the
+	// pipeline.
+	IsCrossRepository bool `json:"isCrossRepository"`
 }
 
 // The morning job's actions.
@@ -268,7 +272,7 @@ func decide(repo, ref string, f facts, prs []pr, now time.Time) (verdict, error)
 	var open []pr
 	var lastClose time.Time
 	for _, p := range prs {
-		if !releaseBranch.MatchString(p.HeadRefName) {
+		if p.IsCrossRepository || !releaseBranch.MatchString(p.HeadRefName) {
 			continue
 		}
 		switch p.State {

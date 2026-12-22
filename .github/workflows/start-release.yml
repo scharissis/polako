@@ -150,9 +150,11 @@ jobs:
           # Any open release PR, not only $next's: auto can move from a patch
           # to a minor as features land, and a second PR would sit beside the
           # first. The one exception is the PR this run was asked to replace.
-          # Listed into a variable first, so a failed gh fails the step
-          # instead of reading as no PRs.
-          list=$(gh pr list --state open --limit 100 --json number,headRefName,url)
+          # A fork's PR never counts, whatever its branch is called: anyone
+          # can open one. Listed into a variable first, so a failed gh fails
+          # the step instead of reading as no PRs.
+          list=$(gh pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)]')
           release='^release-[0-9]+\.[0-9]+\.[0-9]+$'
           blocking=$(jq -r --arg re "$release" --arg keep "$INPUT_REPLACE" '.[]
             | select((.headRefName | test($re)) and ((.number | tostring) != $keep)) | .url' <<<"$list")

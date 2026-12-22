@@ -59,7 +59,7 @@ jobs:
       # instead of reading as no PRs.
       - name: list the PRs
         run: |
-          fields=number,headRefName,headRefOid,state,closedAt,url
+          fields=number,headRefName,headRefOid,state,closedAt,url,isCrossRepository
           gh pr list --state open --limit 100 --json "$fields" > "$RUNNER_TEMP/open.json"
           gh pr list --state closed --limit 100 --json "$fields" > "$RUNNER_TEMP/closed.json"
           jq -s add "$RUNNER_TEMP/open.json" "$RUNNER_TEMP/closed.json" > "$RUNNER_TEMP/prs.json"

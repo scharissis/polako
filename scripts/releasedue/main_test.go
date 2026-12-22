@@ -211,6 +211,16 @@ func TestTwoOpenPRsAreLeft(t *testing.T) {
 	}).want(t, 1, actLeave, "", "2 release PRs are open", "#6 release-0.1.1", "#8 release-0.2.0")
 }
 
+// Anyone can open a PR from a fork's release-9.9.9; it must not hold the
+// pipeline, nor fail it for a head this checkout never fetched.
+func TestForkPRNamedLikeAReleaseIsIgnored(t *testing.T) {
+	s := released(t)
+	s.commit(40, "", "cmd/polako/a.go", "Merge pull request #5 from o/issue-5")
+	fork := pr{Number: 6, HeadRefName: "release-9.9.9", HeadRefOid: "0123456789012345678901234567890123456789",
+		State: "OPEN", IsCrossRepository: true}
+	check(t, s, []pr{fork}).want(t, 1, actStart, "")
+}
+
 func TestPRClosedUnmergedWaitsForAnotherChange(t *testing.T) {
 	s := released(t)
 	s.commit(40, "", "cmd/polako/a.go", "Merge pull request #5 from o/issue-5")
