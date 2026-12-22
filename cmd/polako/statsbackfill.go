@@ -34,6 +34,9 @@ type backfillFile struct {
 
 // backfillStats uploads the records dir has and the stats repo lacks, and
 // returns how many it sent. repo is the download the report was built from.
+//
+// Its warnings name a typed -metrics, not -stats-repo off: someone who can
+// only read a team's repo would lose the team's report to that.
 func backfillStats(ctx context.Context, cfg config, dir string, repo *statsRepoRead) int {
 	local, err := localSources(dir)
 	if err != nil {
@@ -46,8 +49,8 @@ func backfillStats(ctx context.Context, cfg config, dir string, repo *statsRepoR
 	if ownRepo {
 		// resolveStatsRepo's rule for a shift, which stats can't apply there:
 		// it works on no repo, and only the records say which ones polako did.
-		cfg.narrate(sevWarning, "Stats repo %s is a repo polako has worked on, so stats won't commit run data to it — name another private repo, or pass -stats-repo off",
-			repo.name)
+		cfg.narrate(sevWarning, "Stats repo %s is a repo polako has worked on, so stats won't commit run data to it — name another private repo, or pass -metrics %s to only read it",
+			repo.name, dir)
 		return 0
 	}
 	timeout := cmp.Or(cfg.statsRepoTimeout, statsBackfillTimeout)
@@ -72,8 +75,8 @@ func backfillStats(ctx context.Context, cfg config, dir string, repo *statsRepoR
 			// PUT whose reply was lost, or a stats running beside this one.
 		default:
 			if ctx.Err() == nil {
-				cfg.narrate(sevWarning, "Older run data not uploaded to %s (%s) — the next stats tries again; -stats-repo off silences this",
-					repo.name, statsUploadFailure(err, timeout))
+				cfg.narrate(sevWarning, "Older run data not uploaded to %s (%s) — the next stats tries again; to only read that repo, pass -metrics %s",
+					repo.name, statsUploadFailure(err, timeout), dir)
 			}
 			return sent
 		}

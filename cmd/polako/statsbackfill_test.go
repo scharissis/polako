@@ -206,7 +206,7 @@ func TestStatsBackfillFailures(t *testing.T) {
 		{"already there", ghState{StatsFiles: map[string]string{backfillPath("b--b", small): "blob"}}, 2, 1, ""},
 		{"the branch moved", fail(1, "gh: is at a but expected b (HTTP 409)"), 3, 2, ""},
 		{"a branch rule", fail(2, "gh: is at a but expected b (HTTP 409)"), 0, 0,
-			"Older run data not uploaded to acme/numbers (GitHub refused the write twice, check the repo has no branch rule that blocks a push) — the next stats tries again; -stats-repo off silences this"},
+			"Older run data not uploaded to acme/numbers (GitHub refused the write twice, check the repo has no branch rule that blocks a push) — the next stats tries again; to only read that repo, pass -metrics "},
 		{"read-only token", fail(1, "gh: Not Found (HTTP 404)"), 0, 0, "(GitHub won't let this account write there"},
 		// What landed first still counts, and nothing is tried after.
 		{"a failure partway", ghState{FailWith: map[string]*fakeFailure{"api stats-put": {After: 1, Times: 1, Stderr: "gh: HTTP 502"}}}, 1, 1,

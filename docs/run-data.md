@@ -246,7 +246,8 @@ nothing and says nothing.
 - It takes a minute at most, smallest file first. A failure warns once and
   stops; the next `stats` tries the rest.
 - `-stats-repo off` sends nothing. Neither does a `-metrics` you type, since
-  that folder may hold other people's records. `POLAKO_METRICS` still sends.
+  that folder may hold other people's records; typing your own is how to read
+  a repo you can't write to. `POLAKO_METRICS` still sends.
 - It won't send to a repo your records say polako has worked on.
 
 **Blocked on answers** is the gap between the run that posted questions and
