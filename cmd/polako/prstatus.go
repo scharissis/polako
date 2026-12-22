@@ -212,6 +212,7 @@ type prView struct {
 	checksMovedAt  time.Time
 	rollup         []checkNode // what checks, failing, failedAt and lost are judged from
 	lost           []lostCheck // the checks that earned a checksLost verdict
+	again          []lostCheck // the ones of those rerunLost got going again
 
 	// The review half. changesRequested is the verdict; reviewedAt is when the
 	// newest review carrying it was submitted, branchAt when the newest commit
@@ -299,7 +300,7 @@ func (p prView) waitWords() string {
 	case checksMissing:
 		words = missingWords(p.missing)
 	case checksLost:
-		words = lostWords(p.lost)
+		words = lostWaitWords(p.lost, p.again)
 	}
 	switch p.mergeable {
 	case "MERGEABLE":

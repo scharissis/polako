@@ -1,0 +1,135 @@
+package main
+
+// Asking GitHub to run a check again when it never started one. Only the
+// binary asks: `gh run rerun` stays out of defaultTools, so a run can't clear
+// its own red checks. And only when nothing else on the PR is bad, since a
+// re-run takes every job of the workflow run that didn't pass.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// maxReruns is how many times one workflow run gets asked for. A run belongs
+// to one commit and GitHub numbers its attempts, the first being 1, so a
+// restarted shift reads where the last one got to. A re-run someone else
+// asked for counts too.
+const maxReruns = 3
+
+// rerunLost asks for every run behind the checks GitHub never started, and
+// moves the checks now on their way from pr.lost to pr.again. said holds the
+// runs a person has been told about, so each is named once; it's memory only,
+// and a restart just says it again.
+func rerunLost(ctx context.Context, cfg config, prNumber int, pr *prView, said map[string]bool) {
+	if pr.checks != checksLost || slices.ContainsFunc(pr.rollup, stuckAnyway) {
+		return
+	}
+	byRun := map[string][]lostCheck{}
+	for _, l := range pr.lost {
+		byRun[l.run] = append(byRun[l.run], l)
+	}
+	var left []lostCheck
+	going := map[string]bool{}
+	for _, l := range pr.lost {
+		if _, asked := going[l.run]; !asked {
+			going[l.run] = rerunRun(ctx, cfg, prNumber, l.run, byRun[l.run], said)
+		}
+		if going[l.run] {
+			pr.again = append(pr.again, l)
+		} else {
+			left = append(left, l)
+		}
+	}
+	pr.lost = left
+}
+
+// stuckAnyway is a check that did start and still waits on a person: an
+// approval, or a job someone cancelled, which isn't polako's to undo.
+func stuckAnyway(n checkNode) bool {
+	return !n.neverStarted && !n.replaced && slices.Contains(checkStuck, n.Conclusion)
+}
+
+// rerunRun asks for one workflow run and reports whether it's on its way. A
+// failure that isn't an answer (a blip, a spent rate limit) is left to the
+// next poll: the attempt number says whether a lost reply had landed.
+func rerunRun(ctx context.Context, cfg config, prNumber int, run string, lost []lostCheck, said map[string]bool) bool {
+	names := fewNames(lostNames(lost))
+	attempt, going, err := readActionsRun(ctx, cfg, run)
+	if err == nil {
+		switch {
+		case going:
+			return true
+		case attempt > maxReruns:
+			if !said[run] {
+				said[run] = true
+				cfg.narrate(sevWarning, "GitHub never started %s on PR #%d in %d tries — not asking again. "+
+					"The job's page says why; once that's sorted, %s: `%s`",
+					names, prNumber, attempt, lostAgain(lost), lostCommands(lost)[0])
+			}
+			return false
+		case said[run]:
+			return false
+		}
+		cfg.logf("GitHub never started %s on PR #%d — asking it to %s (%d of %d)",
+			names, prNumber, lostAgain(lost), attempt, maxReruns)
+		if _, err = gh(ctx, cfg, "api", "-X", "POST", "repos/{owner}/{repo}/actions/runs/"+run+"/rerun-failed-jobs"); err == nil {
+			return true
+		}
+		// GitHub turns down a run that's already going with a 403, the code it
+		// has for a token that may not ask. Its words tell them apart, and so
+		// does the run itself if they ever change.
+		if strings.Contains(strings.ToLower(err.Error()), "already running") {
+			return true
+		}
+		if now, going, rerr := readActionsRun(ctx, cfg, run); rerr == nil && (going || now > attempt) {
+			return true
+		}
+	}
+	switch {
+	case ctx.Err() != nil:
+	case !updateRefused(err) || isRateLimitError(err):
+		cfg.narrate(sevWarning, "Transient: re-running %s on PR #%d failed (%v) — will retry", names, prNumber, err)
+	case !said[run]:
+		said[run] = true
+		cfg.narrate(sevWarning, "GitHub won't let polako re-run %s on PR #%d (%v) — %s from an account that can: `%s`",
+			names, prNumber, err, lostAgain(lost), lostCommands(lost)[0])
+	}
+	return false
+}
+
+// readActionsRun is a workflow run's attempt number, and whether it's queued
+// or running rather than finished.
+func readActionsRun(ctx context.Context, cfg config, run string) (attempt int, going bool, err error) {
+	out, err := gh(ctx, cfg, "api", "repos/{owner}/{repo}/actions/runs/"+run)
+	if err != nil {
+		return 0, false, err
+	}
+	var v struct {
+		Status  string `json:"status"`
+		Attempt int    `json:"run_attempt"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		return 0, false, fmt.Errorf("parsing Actions run %s: %w", run, err)
+	}
+	// Without a count there's no limit to hold to, so it can't be asked for.
+	if v.Status == "" || v.Attempt < 1 {
+		return 0, false, fmt.Errorf("GitHub's answer about Actions run %s has no status or attempt number", run)
+	}
+	return v.Attempt, v.Status != "completed", nil
+}
+
+// lostWaitWords is the wait line's half: what's running again, then what a
+// person still has to start.
+func lostWaitWords(lost, again []lostCheck) string {
+	var parts []string
+	if len(again) > 0 {
+		parts = append(parts, "GitHub never started "+fewNames(lostNames(again))+" — a re-run is on its way")
+	}
+	if len(lost) > 0 {
+		parts = append(parts, lostWords(lost))
+	}
+	return strings.Join(parts, "; ")
+}

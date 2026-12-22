@@ -45,6 +45,16 @@ pin so the prefix can't match PR 420, and so comment text never passes through
 shell quoting. Prefix caveat again: `--edit-last` or `--delete-last` appended
 still match, which reaches your account's own comments on that one PR.
 
+**Re-running a check is the binary's call, never a run's.** While it waits
+on an issue's PR, polako may send `POST .../actions/runs/<id>/rerun-failed-jobs`
+for a check GitHub [never started](behaviour.md#keeping-an-open-pr-green): only
+when no other check is bad, at most three times per workflow run. The run id
+comes from GitHub's own check link, never from issue or PR text. `gh run rerun`
+stays out of the allowlist, so a run can't re-roll its own red checks. The
+token needs write access to Actions; without it polako says so and waits.
+A job someone cancels before it gets a machine looks the same to GitHub's
+API, so polako starts that again too.
+
 What the allowlist can't close: `Bash(git:*)` includes `git push`, which
 opening a PR requires; build commands run whatever the checked-out repo's
 scripts contain; `Bash(python:*)`, `Bash(npx:*)`, `Bash(uv:*)`, `Bash(go:*)`

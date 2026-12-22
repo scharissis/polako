@@ -4,8 +4,8 @@ package main
 // 15 minutes ends CANCELLED, and one a billing limit stops ends FAILURE, so
 // the rollup alone reads them as an approval someone owes, or as a broken
 // branch worth a fix run. Only the job says which: it has no runner and no
-// steps. Running it again is the one thing that helps, and that's a person's
-// call.
+// steps. Running it again is the one thing that helps: the wait on an issue's
+// PR asks for that (lostrerun.go), and everywhere else it's a person's call.
 
 import (
 	"context"

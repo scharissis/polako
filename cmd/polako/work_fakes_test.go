@@ -99,6 +99,9 @@ type ghState struct {
 	// Jobs is each Actions job `api .../actions/jobs/<id>` answers for, as raw
 	// JSON by id; any other id is a 404. Its FailReads key is "api job".
 	Jobs map[string]string `json:"jobs"`
+	// Runs is each Actions workflow run by id; any other id is a 404. FailReads
+	// and FailWith keys: "api run" for the read, "api rerun" for the write.
+	Runs map[string]*fakeRun `json:"runs"`
 
 	// FailReads is a network that has not come back yet after the host woke:
 	// the next N calls of a kind ("issue list", "pr list") fail the way gh does
@@ -683,6 +686,11 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			call = "api rules"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/actions/jobs/") }) {
 			call = "api job"
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/actions/runs/") }) {
+			call = "api run"
+			if slices.Contains(args, "POST") {
+				call = "api rerun"
+			}
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/branches/") }) {
 			call = "api branch"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/commits/") }) {
@@ -766,6 +774,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			return "", false, 1
 		}
 		return job, false, 0
+
+	case "api run", "api rerun":
+		return answerActionsRun(st, args)
 
 	case "repo view":
 		// Four shapes: status resolves the name alone through --jq
