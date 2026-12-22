@@ -104,6 +104,19 @@ func answerStatsSHA(st *ghState, args []string) (out string, changed bool, code 
 	return sha + "\n", false, 0
 }
 
+// answerStatsTarball is stats' download. What GitHub answers for a repo with
+// no commit isn't known; any failure will do, since readStatsRepo asks isEmpty.
+func answerStatsTarball(st *ghState) (out string, changed bool, code int) {
+	if st.StatsTarballHangs {
+		time.Sleep(5 * time.Second)
+	}
+	if st.StatsTarball == nil {
+		fmt.Fprintln(os.Stderr, "gh: HTTP 404")
+		return "", false, 1
+	}
+	return string(st.StatsTarball), false, 0
+}
+
 // statsRepoCfg is a config on a fake gh holding st, with its narration and
 // its gh calls captured.
 func statsRepoCfg(t *testing.T, st *ghState) (cfg config, log *bytes.Buffer, calls func() []string) {

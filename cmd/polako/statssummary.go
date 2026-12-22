@@ -39,7 +39,8 @@ func buildStatsSummary(ds dataset, issues []*issueStats, opt statsOptions, now t
 }
 
 type sourceSummary struct {
-	files       int
+	files       int            // the stats repo's included
+	statsRepo   *statsRepoRead // nil when none was read
 	records     int
 	skipped     int
 	duplicates  int
@@ -68,6 +69,7 @@ type sourceSummary struct {
 func buildSourceSummary(ds dataset, opt statsOptions, from, to time.Time, now time.Time, bounds windowBounds) sourceSummary {
 	s := sourceSummary{
 		files:       ds.files,
+		statsRepo:   ds.statsRepo,
 		records:     len(ds.runs) + len(ds.issues),
 		skipped:     ds.skipped,
 		duplicates:  ds.duplicates,

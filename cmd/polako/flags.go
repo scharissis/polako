@@ -262,8 +262,8 @@ type config struct {
 	// resolved to at startup, empty for none (statsrepo.go).
 	statsRepoSpec string
 	statsRepo     string
-	// statsRepoTimeout is a test seam over the lookup and each upload: zero,
-	// every real config, means statsRepoLookupTimeout.
+	// statsRepoTimeout is a test seam over the lookup, each upload and stats'
+	// download: zero, every real config, means each one's own timeout.
 	statsRepoTimeout time.Duration
 
 	// Where the per-shift log lives; empty means -log off. The file itself is

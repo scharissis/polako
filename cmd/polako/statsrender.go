@@ -24,7 +24,11 @@ import (
 
 func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary statsSummary, opt statsOptions) {
 	if len(ds.runs) == 0 && len(ds.issues) == 0 {
-		fmt.Fprintf(w, "No run data in %s%s\n", ds.dir, scopeSuffix(opt, ds))
+		where := ds.dir
+		if ds.statsRepo != nil {
+			where += " or " + ds.statsRepo.name
+		}
+		fmt.Fprintf(w, "No run data in %s%s\n", where, scopeSuffix(opt, ds))
 		if len(ds.unread) > 0 {
 			fmt.Fprintf(w, "%s there could not be opened: %s\n",
 				plural(len(ds.unread), "file"), strings.Join(ds.unread, ", "))
@@ -83,7 +87,11 @@ func scopeSuffix(opt statsOptions, ds dataset) string {
 }
 
 func sourcePairs(s sourceSummary) [][2]string {
-	files := fmt.Sprintf("%s, %s", plural(s.files, "file"), plural(s.records, "record"))
+	files := plural(s.files, "file")
+	if s.statsRepo != nil {
+		files += fmt.Sprintf(" (%d from %s)", s.statsRepo.files, s.statsRepo.name)
+	}
+	files += ", " + plural(s.records, "record")
 	var skips []string
 	if s.skipped > 0 {
 		skips = append(skips, plural(s.skipped, "unreadable line")+" skipped")

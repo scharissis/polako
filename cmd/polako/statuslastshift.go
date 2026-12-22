@@ -73,7 +73,7 @@ func readLastShift(metricsDir, repo string, now time.Time) *lastShift {
 	if metricsDir == "" {
 		return nil
 	}
-	ds, err := loadRecords(metricsDir, statsOptions{repo: repo, shift: shiftLast}, now)
+	ds, err := loadLocalRecords(metricsDir, statsOptions{repo: repo, shift: shiftLast}, now)
 	if err != nil || ds.shift == noneGroup || (len(ds.runs) == 0 && len(ds.issues) == 0) {
 		return nil
 	}
@@ -127,7 +127,7 @@ func readParkReasons(metricsDir, repo string, now time.Time) map[int]string {
 	if metricsDir == "" {
 		return nil
 	}
-	ds, err := loadRecords(metricsDir, statsOptions{repo: repo}, now)
+	ds, err := loadLocalRecords(metricsDir, statsOptions{repo: repo}, now)
 	if err != nil {
 		return nil
 	}

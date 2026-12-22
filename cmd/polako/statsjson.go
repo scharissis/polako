@@ -81,14 +81,22 @@ type statsDocScope struct {
 }
 
 type statsDocSource struct {
-	Files      int      `json:"files"`
-	Records    int      `json:"records"`
-	Skipped    int      `json:"skipped"`
-	Duplicates int      `json:"duplicates"`
-	Unread     []string `json:"unread"`
-	WindowFrom string   `json:"window_from,omitempty"`
-	WindowTo   string   `json:"window_to,omitempty"`
-	Repos      []string `json:"repos"`
+	Files int `json:"files"`
+	// StatsRepo is how many of Files came from the stats repo, absent when
+	// none was read: there isn't one, or it couldn't be downloaded.
+	StatsRepo  *statsDocRepo `json:"stats_repo,omitempty"`
+	Records    int           `json:"records"`
+	Skipped    int           `json:"skipped"`
+	Duplicates int           `json:"duplicates"`
+	Unread     []string      `json:"unread"`
+	WindowFrom string        `json:"window_from,omitempty"`
+	WindowTo   string        `json:"window_to,omitempty"`
+	Repos      []string      `json:"repos"`
+}
+
+type statsDocRepo struct {
+	Name  string `json:"name"`
+	Files int    `json:"files"`
 }
 
 // statsDocMeanMedian is mean and median together, because one pathological
@@ -367,6 +375,9 @@ func statsDocSourceFrom(s sourceSummary) statsDocSource {
 		Duplicates: s.duplicates,
 		Unread:     nonNilSlice(s.unread),
 		Repos:      nonNilSlice(s.repos),
+	}
+	if s.statsRepo != nil {
+		doc.StatsRepo = &statsDocRepo{Name: s.statsRepo.name, Files: s.statsRepo.files}
 	}
 	if !s.windowFrom.IsZero() {
 		doc.WindowFrom = stamp(s.windowFrom)

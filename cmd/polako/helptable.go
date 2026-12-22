@@ -112,7 +112,7 @@ var verbHelps = map[string]verbHelpSpec{
 		},
 	},
 	"stats": {
-		summary: "Report what past runs cost and how they went, from this machine's run data.",
+		summary: "Report what past runs cost and how they went, from the run data.",
 		usage:   "polako stats [flags]",
 		examples: []helpExample{
 			{"polako stats", "Every recorded run, summed."},

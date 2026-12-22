@@ -317,7 +317,7 @@ func mergedMedian(metricsDir, repo string, now time.Time) (issueMedian, bool) {
 	if metricsDir == "" {
 		return issueMedian{}, false // -metrics off, or no home directory: nothing to read, no file opened to find out
 	}
-	ds, err := loadRecords(metricsDir, statsOptions{repo: repo}, now)
+	ds, err := loadLocalRecords(metricsDir, statsOptions{repo: repo}, now)
 	if err != nil {
 		return issueMedian{}, false
 	}

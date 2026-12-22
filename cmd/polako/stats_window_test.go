@@ -54,7 +54,7 @@ func TestResolveWindowBoundsTodaySurvivesSpringForwardDST(t *testing.T) {
 	// absolute time. AddDate lands on that 23h, where a fixed 24h add would
 	// have put periodEnd an hour past the next midnight.
 	now := time.Date(2026, 3, 8, 12, 0, 0, 0, ny)
-	bounds, probe, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowToday}, "", now)
+	bounds, probe, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowToday}, nil, now)
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestResolveWindowBoundsTodaySurvivesSpringForwardDST(t *testing.T) {
 func TestResolveWindowBoundsMonthSurvivesAYearBoundary(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
-	bounds, _, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowMonth}, "", now)
+	bounds, _, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowMonth}, nil, now)
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestResolveWindowBoundsMonthSurvivesA31DayMonth(t *testing.T) {
 	// Jan has 31 days; a fixed 30-day add would leave periodEnd a day short
 	// of Feb 1. now is Jan 31 itself, the sharpest edge of the month.
 	now := time.Date(2026, 1, 31, 23, 0, 0, 0, time.UTC)
-	bounds, _, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowMonth}, "", now)
+	bounds, _, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowMonth}, nil, now)
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestResolveWeekWindowFallsBackToMondayWhenTheProbeCannotAnswer(t *testing.T
 		env: fakeEnv(fakeClaudeEnv, "stream")}
 	now := time.Date(2026, 8, 26, 15, 0, 0, 0, time.UTC) // a Wednesday
 
-	bounds, probe, err := resolveWindowBounds(context.Background(), cfg, statsOptions{window: windowWeek}, "", now)
+	bounds, probe, err := resolveWindowBounds(context.Background(), cfg, statsOptions{window: windowWeek}, nil, now)
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestResolveWeekWindowUsesTheProbeWhenItAnswers(t *testing.T) {
 	cfg := config{claudeBin: fakeCLI(t), usageTimeout: 5 * time.Second,
 		env: fakeEnv(fakeClaudeEnv, "stream", fakeUsageEnv, "sub")}
 
-	bounds, probe, err := resolveWindowBounds(context.Background(), cfg, statsOptions{window: windowWeek}, "", time.Now())
+	bounds, probe, err := resolveWindowBounds(context.Background(), cfg, statsOptions{window: windowWeek}, nil, time.Now())
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}
@@ -258,6 +258,15 @@ func sessionFixtureDir(t *testing.T, lines ...string) string {
 	return dir
 }
 
+func sourcesIn(t *testing.T, dir string) []recordSource {
+	t.Helper()
+	sources, err := localSources(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sources
+}
+
 func TestSessionAnchorFindsTheEarliestRunInTheLast5h(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 8, 25, 12, 0, 0, 0, time.UTC)
@@ -268,7 +277,7 @@ func TestSessionAnchorFindsTheEarliestRunInTheLast5h(t *testing.T) {
 		`{"v":1,"kind":"run","ts":"2026-08-25T08:30:00Z","repo":"r/r","issue":2,"cost_usd":1}`,
 		`{"v":1,"kind":"run","ts":"2026-08-25T10:00:00Z","repo":"r/r","issue":3,"cost_usd":1}`,
 	)
-	from, ok := sessionAnchor(dir, statsOptions{}, now)
+	from, ok := sessionAnchor(sourcesIn(t, dir), statsOptions{}, now)
 	if !ok {
 		t.Fatal("sessionAnchor = false, want true — a run sits inside the last 5h")
 	}
@@ -284,7 +293,7 @@ func TestSessionAnchorFalseWithNoRecentRun(t *testing.T) {
 	dir := sessionFixtureDir(t,
 		`{"v":1,"kind":"run","ts":"2026-08-25T06:00:00Z","repo":"r/r","issue":1,"cost_usd":1}`,
 	)
-	if _, ok := sessionAnchor(dir, statsOptions{}, now); ok {
+	if _, ok := sessionAnchor(sourcesIn(t, dir), statsOptions{}, now); ok {
 		t.Error("sessionAnchor = true, want false — nothing in the last 5h")
 	}
 }
@@ -292,8 +301,7 @@ func TestSessionAnchorFalseWithNoRecentRun(t *testing.T) {
 func TestResolveWindowBoundsSessionFallsBackToAPlain5hWhenNothingRecent(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 8, 25, 12, 0, 0, 0, time.UTC)
-	dir := t.TempDir() // empty: no runs at all
-	bounds, probe, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowSession}, dir, now)
+	bounds, probe, err := resolveWindowBounds(context.Background(), config{}, statsOptions{window: windowSession}, nil, now)
 	if err != nil {
 		t.Fatalf("resolveWindowBounds: %v", err)
 	}

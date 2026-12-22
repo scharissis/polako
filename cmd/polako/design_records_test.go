@@ -67,9 +67,9 @@ func TestLoadRecordsDropsDesignKinds(t *testing.T) {
 	dir := t.TempDir()
 	writeDesignAndWorkRecords(t, dir, 1)
 
-	ds, err := loadRecords(dir, statsOptions{}, fixtureNow)
+	ds, err := loadLocalRecords(dir, statsOptions{}, fixtureNow)
 	if err != nil {
-		t.Fatalf("loadRecords: %v", err)
+		t.Fatalf("loadLocalRecords: %v", err)
 	}
 	if len(ds.runs) != 1 || ds.runs[0].Issue != 1 {
 		t.Errorf("runs = %+v, want only issue #1's work run", ds.runs)

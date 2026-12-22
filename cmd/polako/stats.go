@@ -9,7 +9,8 @@ package main
 // `stats` is one of the run data's three readers, beside proposalPricingLine
 // and status's readLastShift — all human-facing rendering. The drain loop
 // never opens these files, so telemetry stays telemetry rather than becoming
-// state the supervisor depends on.
+// state the supervisor depends on. It alone also reads the stats repo, every
+// machine's records on GitHub, as more files of the same (statsremote.go).
 //
 // Everything summable — cost per issue, runs per issue, question rounds, the
 // human-latency spans — is derived here, at read time, from run records. That
@@ -197,9 +198,9 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 		return err
 	}
 	// context.Background() rather than a param this function would have to
-	// grow: the three things here that reach outside the process,
-	// resolveStatsRepo, probeUsage and resolveFromGitHub, are best-effort and bounded by their own
-	// timeouts, so nothing downstream needs external cancellation the way a
+	// grow: the four things here that reach outside the process,
+	// resolveStatsRepo, readStatsRepo, probeUsage and resolveFromGitHub, are
+	// best-effort and bounded by their own timeouts, so nothing downstream needs external cancellation the way a
 	// long-running drain does. With no handler, Ctrl+C ends stats on the
 	// spot, so endReport's "interrupted" line never prints for it.
 	ctx := context.Background()
@@ -236,16 +237,24 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 
 // statsReport is runStats's testable core: resolve -window (probing the
 // plan's own usage when it might answer either the week anchor or the
-// plan-cost cross-check below), load the records it resolved to, and build
+// plan-cost cross-check below), load the records it resolved to, the stats
+// repo's beside the local ones, and build
 // the one summary every renderer — text, -json, -html — formats from. Split
 // out so a test can hand it a cfg whose claudeBin points at a fake CLI, the
 // same seam readStatus already gives status's own tests.
 func statsReport(ctx context.Context, cfg config, opt statsOptions, dir string, now time.Time) (dataset, []*issueStats, statsSummary, error) {
+	sources, err := localSources(dir)
+	if err != nil {
+		return dataset{}, nil, statsSummary{}, err
+	}
+	// After the local files, so the duplicates counted are the repo's copies.
+	remote, remoteRead := readStatsRepo(ctx, cfg)
+	sources = append(sources, remote...)
+
 	var bounds windowBounds
 	var probe *usageSnapshot
 	if opt.window != "" {
-		var err error
-		bounds, probe, err = resolveWindowBounds(ctx, cfg, opt, dir, now)
+		bounds, probe, err = resolveWindowBounds(ctx, cfg, opt, sources, now)
 		if err != nil {
 			return dataset{}, nil, statsSummary{}, err
 		}
@@ -258,9 +267,10 @@ func statsReport(ctx context.Context, cfg config, opt statsOptions, dir string, 
 		opt.since = now.Sub(bounds.from)
 	}
 
-	ds, err := loadRecords(dir, opt, now)
-	if err != nil {
-		return dataset{}, nil, statsSummary{}, err
+	ds := loadRecords(sources, opt, now)
+	ds.dir = dir
+	if remoteRead {
+		ds.statsRepo = &statsRepoRead{name: cfg.statsRepo, files: len(remote)}
 	}
 	issues := rollUpIssues(ds)
 	// -shift reports that shift's verdict, not the issue's fate: another
@@ -326,6 +336,9 @@ type dataset struct {
 	skipped    int      // lines that were not usable JSON — a torn tail, or junk
 	duplicates int      // lines an earlier file already held, byte for byte
 	unread     []string // files that could not be opened at all
+	// statsRepo is the stats repo's share of files, nil when none was read.
+	// Set by statsReport, as fixed is.
+	statsRepo *statsRepoRead
 	// drain is what -drain resolved to: an id, noneGroup for the records
 	// written before ids existed, or empty when the flag was not given. The
 	// report names this rather than what was typed, so a "last" run says which
@@ -334,6 +347,13 @@ type dataset struct {
 	// fixed is what the -by tables' "Fixed later" column read from git. Set
 	// by statsReport, not the reader: it is the checkout's, not the records'.
 	fixed fixedLater
+}
+
+// statsRepoRead is a stats repo that was read, and how many record files it
+// held: 0 for one with no uploads yet.
+type statsRepoRead struct {
+	name  string
+	files int
 }
 
 // enriched reports whether GitHub's answer about the PR reached this record.
