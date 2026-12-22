@@ -81,17 +81,18 @@ type checkNode struct {
 // person does not, because nothing it is waiting for will ever arrive on its
 // own — counting one as pending would hide a genuine failure beside it for as
 // long as nobody approves, which is the silent forever-wait a red build used
-// to be. A check that never started outranks one stuck on a person: it has to
-// run again before anything can merge, and the approval is still there after.
+// to be. A check waiting on an approval outranks one that never started, since
+// GitHub won't rerun a run that hasn't finished; one that ended owing an
+// approval doesn't hold a rerun up, so it ranks below.
 func classifyChecks(nodes []checkNode) (verdict string, failing []string) {
-	pending, stuck, lost := false, false, false
+	pending, waiting, stuck, lost := false, false, false, false
 	for _, n := range nodes {
 		switch {
 		case n.replaced:
 		case n.neverStarted:
 			lost = true
 		case n.Status == checkWaiting:
-			stuck = true
+			waiting = true
 		case n.Status != "" && n.Status != "COMPLETED", n.State == "PENDING", n.State == "EXPECTED":
 			pending = true
 		case slices.Contains(checkFailures, cmp.Or(n.Conclusion, n.State)):
@@ -105,6 +106,8 @@ func classifyChecks(nodes []checkNode) (verdict string, failing []string) {
 		return checksPending, nil
 	case len(failing) > 0:
 		return checksFailing, failing
+	case waiting:
+		return checksHuman, nil
 	case lost:
 		return checksLost, nil
 	case stuck:

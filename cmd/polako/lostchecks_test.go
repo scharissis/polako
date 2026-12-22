@@ -178,8 +178,9 @@ func TestJobNeverStarted(t *testing.T) {
 	}
 }
 
-// Pending still outranks a lost job and costs no read; a lost job outranks
-// an approval, which is still there once it has run again.
+// Pending still outranks a lost job and costs no read. So does a job waiting
+// on an approval: GitHub won't rerun a run that hasn't finished, so the
+// approval comes first. A finished check owed one doesn't hold the rerun up.
 func TestLostJobsBesideOtherVerdicts(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -188,7 +189,8 @@ func TestLostJobsBesideOtherVerdicts(t *testing.T) {
 		reads  int
 	}{
 		{checkNode{Name: "slow", Status: "IN_PROGRESS"}, checksPending, 0},
-		{checkNode{Name: "deploy", Status: checkWaiting}, checksLost, 1},
+		{checkNode{Name: "deploy", Status: checkWaiting}, checksHuman, 1},
+		{checkNode{Name: "deploy", Status: "COMPLETED", Conclusion: "ACTION_REQUIRED"}, checksLost, 1},
 		{checkNode{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"}, checksFailing, 1},
 		{checkNode{Name: "lint", Status: "COMPLETED", Conclusion: "SUCCESS"}, checksLost, 1},
 	} {
