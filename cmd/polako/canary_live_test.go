@@ -10,7 +10,7 @@ package main
 // claude flags, the source's own --json fields, prQuery for the stats query,
 // observe for the fold — so it checks what polako sends, not a copy of it.
 //
-// Not covered: the gh api REST reads (issue comments, labels, milestones),
+// Not covered: the gh api REST reads (issue comments, labels, milestones, merge settings),
 // retire.go's and plandoclinks.go's GraphQL, and claude's plugin list and
 // auth status. #1013 asked for the --json calls and stats' query.
 

@@ -13,6 +13,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -39,6 +40,34 @@ func autoMergeNoteHead(body string) (string, bool) {
 	return m[1], true
 }
 
+// mergeSettings is what a repo allows, from its settings page.
+type mergeSettings struct {
+	// Auto is a pointer because GitHub leaves these keys out for a token
+	// that can't write here: unread isn't the same as off.
+	Auto   *bool `json:"allow_auto_merge"`
+	Squash bool  `json:"allow_squash_merge"`
+	Merge  bool  `json:"allow_merge_commit"`
+	Rebase bool  `json:"allow_rebase_merge"`
+}
+
+// readMergeSettings reads them over REST: `gh repo view --json` has the
+// three merge methods but no field for auto-merge. Auto is never nil when
+// err is nil.
+func readMergeSettings(ctx context.Context, cfg config) (mergeSettings, error) {
+	var r mergeSettings
+	out, err := gh(ctx, cfg, "api", "repos/{owner}/{repo}")
+	if err != nil {
+		return r, err
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		return r, fmt.Errorf("parsing the repo's merge settings: %w", err)
+	}
+	if r.Auto == nil {
+		return r, errors.New("GitHub shows merge settings only to accounts with write access — check gh's account and token have it")
+	}
+	return r, nil
+}
+
 // dependabotAutoOn is the merge flag this pass's auto mode uses, or "" for
 // manual: the switch says auto, the repo allows auto-merge, and some merge
 // method. Squash first, since a bump is one change; then whatever the repo
@@ -48,20 +77,11 @@ func dependabotAutoOn(ctx context.Context, cfg config, mode dependabotMode) stri
 	if mode != dependabotAuto {
 		return ""
 	}
-	out, err := gh(ctx, cfg, "repo", "view", "--json", "autoMergeAllowed,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed")
-	var r struct {
-		Auto   bool `json:"autoMergeAllowed"`
-		Squash bool `json:"squashMergeAllowed"`
-		Merge  bool `json:"mergeCommitAllowed"`
-		Rebase bool `json:"rebaseMergeAllowed"`
-	}
-	if err == nil {
-		err = json.Unmarshal(out, &r)
-	}
+	r, err := readMergeSettings(ctx, cfg)
 	switch {
 	case err != nil:
 		cfg.narrate(sevWarning, "Dependabot pass: couldn't read whether this repo allows auto-merge (%v) — running as manual this shift", err)
-	case !r.Auto:
+	case !*r.Auto:
 		cfg.narrate(sevWarning, "Dependabot pass: auto mode is on, but this repo doesn't allow auto-merge — running as manual. "+
 			"Turn on \"Allow auto-merge\" in the repo's settings to use it")
 	case r.Squash:

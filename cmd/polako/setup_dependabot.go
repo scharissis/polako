@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -47,12 +46,12 @@ func dependabotRow(ctx context.Context, cfg config, s dependabotSwitch) setupRow
 		}
 	case dependabotAuto:
 		row.detail = "auto — GitHub merges green minor and patch bumps"
-		allowed, err := readAutoMergeAllowed(ctx, cfg)
+		r, err := readMergeSettings(ctx, cfg)
 		switch {
 		case err != nil:
 			row.detail += fmt.Sprintf(" — couldn't read whether %s allows auto-merge (%v)", cfg.repo, err)
 			row.warn = true
-		case !allowed:
+		case !*r.Auto:
 			row.detail = fmt.Sprintf("auto, but %s doesn't allow auto-merge — "+
 				"turn on \"Allow auto-merge\" in its settings, or bumps wait for a human", cfg.repo)
 			row.warn = true
@@ -70,20 +69,6 @@ func switchNote(name string, m switchMark) string {
 		return "the " + name + " label is the gate label; rename it to use this switch"
 	}
 	return ""
-}
-
-func readAutoMergeAllowed(ctx context.Context, cfg config) (bool, error) {
-	out, err := gh(ctx, cfg, "repo", "view", "--json", "autoMergeAllowed")
-	if err != nil {
-		return false, err
-	}
-	var v struct {
-		AutoMergeAllowed bool `json:"autoMergeAllowed"`
-	}
-	if err := json.Unmarshal(out, &v); err != nil {
-		return false, fmt.Errorf("parsing autoMergeAllowed: %w", err)
-	}
-	return v.AutoMergeAllowed, nil
 }
 
 // applyDependabot is -apply's two questions. The first defaults to yes, so
@@ -159,8 +144,8 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 // doesn't allow auto-merge, and the pass then runs as manual. The row says
 // it too, but the row was printed before the question.
 func warnAutoMergeOff(ctx context.Context, prompt *setupPrompt, cfg config) {
-	allowed, err := readAutoMergeAllowed(ctx, cfg)
-	if err != nil || allowed {
+	r, err := readMergeSettings(ctx, cfg)
+	if err != nil || *r.Auto {
 		return
 	}
 	where := "in its settings"

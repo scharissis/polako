@@ -85,8 +85,8 @@ func TestSetupDependabotRow(t *testing.T) {
 			if r.status != setupOK || !strings.Contains(r.detail, c.want) || r.warn != c.wantWarn || !r.optional {
 				t.Errorf("row = %+v, want ok, optional, %q, warn %v", r, c.want, c.wantWarn)
 			}
-			if got := ghCalls(t, logPath, "repo view --json autoMergeAllowed") > 0; got != c.wantRepoRead {
-				t.Errorf("read autoMergeAllowed = %v, want %v", got, c.wantRepoRead)
+			if got := ghCalls(t, logPath, "api repos/{owner}/{repo}") > ghCalls(t, logPath, "api repos/{owner}/{repo}/"); got != c.wantRepoRead {
+				t.Errorf("read the merge settings = %v, want %v", got, c.wantRepoRead)
 			}
 		})
 	}

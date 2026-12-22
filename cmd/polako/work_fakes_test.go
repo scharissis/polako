@@ -179,9 +179,12 @@ type ghState struct {
 	// and claimsGate read it. Empty answers ADMIN, the operator on their own
 	// repository. "NONE" stands for GitHub reporting nothing.
 	ViewerPermission string `json:"viewer_permission"`
-	// AutoMergeAllowed is `repo view`'s autoMergeAllowed — setup's
-	// dependabot row reads it in auto mode.
+	// AutoMergeAllowed is `gh api repos/{owner}/{repo}`'s allow_auto_merge —
+	// setup's dependabot row and the pass read it in auto mode.
 	AutoMergeAllowed bool `json:"auto_merge_allowed"`
+	// NoMergeSettings leaves every allow_ key out of that answer, as GitHub
+	// does for a token without write access.
+	NoMergeSettings bool `json:"no_merge_settings"`
 	// NoSquash is a repo with squash merging turned off; merge commits and
 	// rebase merges are always on here. The Dependabot pass's auto mode
 	// picks its merge method from these.
@@ -717,8 +720,8 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			// claimHolder's read: repos/{owner}/{repo}/issues/N/events.
 			call = "api events"
 		} else if slices.ContainsFunc(args, apiIsBareRepoPath) {
-			// unpark's own default-branch read (unparkDefaultBranch):
-			// repos/{owner}/{repo}, nothing past it.
+			// unpark's default-branch read (unparkDefaultBranch) and
+			// readMergeSettings: repos/{owner}/{repo}, nothing past it.
 			call = "api repo"
 		} else {
 			call = "api comments"
@@ -831,12 +834,6 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		}
 		if strings.Contains(fields, "deleteBranchOnMerge") {
 			parts = append(parts, fmt.Sprintf(`"deleteBranchOnMerge":%v`, st.DeleteBranchOnMerge))
-		}
-		if strings.Contains(fields, "autoMergeAllowed") {
-			parts = append(parts, fmt.Sprintf(`"autoMergeAllowed":%v`, st.AutoMergeAllowed))
-		}
-		if strings.Contains(fields, "squashMergeAllowed") {
-			parts = append(parts, fmt.Sprintf(`"squashMergeAllowed":%v,"mergeCommitAllowed":true,"rebaseMergeAllowed":true`, !st.NoSquash))
 		}
 		if strings.Contains(fields, "viewerPermission") {
 			perm := st.ViewerPermission
@@ -1048,8 +1045,15 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		return answerPRQuery(st, args)
 
 	case "api repo":
-		// unparkDefaultBranch's own call: repos/{owner}/{repo} --jq
-		// .default_branch.
+		if flagVal("--jq") == "" {
+			// readMergeSettings wants the whole answer.
+			if st.NoMergeSettings {
+				return `{"name":"repo"}`, false, 0
+			}
+			return fmt.Sprintf(`{"allow_auto_merge":%v,"allow_squash_merge":%v,"allow_merge_commit":true,"allow_rebase_merge":true}`,
+				st.AutoMergeAllowed, !st.NoSquash), false, 0
+		}
+		// unparkDefaultBranch's own call: --jq .default_branch.
 		def := st.DefaultBranch
 		if def == "" {
 			def = "main"

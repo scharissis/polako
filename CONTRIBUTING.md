@@ -100,9 +100,10 @@ checks the shapes polako reads. A red run names the field that moved.
 
 The `gh` half asks for exactly the `--json` fields polako's source does: the
 test reads them off the source, so a field you add is checked too. It needs a
-kind in `ghFieldShapes` (`cmd/polako/canary_shape_test.go`); the hermetic
-tests fail until it has one. A field you start reading from the stream needs
-a line in `streamShapes`, or one in `streamUnchecked` saying why not.
+kind in `ghFieldShapes` (`cmd/polako/canary_shape_test.go`), and it has to be
+in `testdata/canary/gh-fields.txt`, the fields `gh` really has; the hermetic
+tests fail until both hold. A field you start reading from the stream needs a
+line in `streamShapes`, or one in `streamUnchecked` saying why not.
 
 It takes the secret `evals.yml` takes, `CLAUDE_CODE_OAUTH_TOKEN` or
 `ANTHROPIC_API_KEY`. Without one it says so and checks `gh` alone. Run it by
@@ -113,10 +114,10 @@ go test ./cmd/polako -run '^TestCanary$' -count=1 -v -canary
 ```
 
 Not covered yet: polako's `gh api` REST reads (issue comments, labels,
-milestones), the GraphQL in `retire.go` and `plandoclinks.go`, and
-`claude plugin list --json` and `claude auth status --json`. A run logs
-each `gh` path its data never reached, say a StatusContext on a repo with
-none, rather than passing it in silence.
+milestones, merge settings), the GraphQL in `retire.go` and
+`plandoclinks.go`, and `claude plugin list --json` and `claude auth status
+--json`. A run logs each `gh` path its data never reached, say a
+StatusContext on a repo with none, rather than passing it in silence.
 
 `-canary-skip-claude` drops the claude run. `-canary-save <dir>` also writes
 each raw output there, to see what moved or refresh `testdata/canary/`.
