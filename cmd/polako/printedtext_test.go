@@ -52,7 +52,8 @@ var printedTextMatches = []textMatch{
 	{".github/workflows/ci.yml", `grep '^Fuzz'`, "`go test -list` prints one name per line and has no structured form; the grep drops go's trailing ok line"},
 }
 
-// Raising this is a change a reviewer should see argued for, not slipped in.
+// Always len(printedTextMatches). Raising it is a change a reviewer should
+// see argued for, not slipped in.
 const printedTextCeiling = 16
 
 // notPrintedText are matches on something other than a command's prose: a
@@ -160,8 +161,13 @@ func scriptFiles(t *testing.T) map[string]string {
 
 func TestScriptsReadStructuredOutput(t *testing.T) {
 	t.Parallel()
-	if len(printedTextMatches) > printedTextCeiling {
-		t.Errorf("%d printed-text matches allowlisted, ceiling %d — move the new one onto -json, --jq or an exit code", len(printedTextMatches), printedTextCeiling)
+	// Equal, not at most: a removal has to lower the ceiling in the same PR,
+	// or a later PR could refill the slot with nobody seeing the number move.
+	switch n := len(printedTextMatches); {
+	case n > printedTextCeiling:
+		t.Errorf("%d printed-text matches allowlisted, ceiling %d — move the new one onto -json, --jq or an exit code", n, printedTextCeiling)
+	case n < printedTextCeiling:
+		t.Errorf("%d printed-text matches allowlisted, ceiling %d — lower printedTextCeiling to %d", n, printedTextCeiling, n)
 	}
 	for _, p := range textMatchProblems(scriptFiles(t), printedTextMatches, notPrintedText) {
 		t.Error(p)
