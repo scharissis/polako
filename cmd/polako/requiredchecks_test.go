@@ -75,7 +75,7 @@ func TestMissingWaitSpeaksOncePerHead(t *testing.T) {
 	m.see(cfg, 9, "issue-1", pr)
 	m.see(cfg, 9, "issue-1", pr)
 	want := "GitHub won't merge PR #9 yet: required check CodeQL hasn't reported, and no check is running. " +
-		"Push a commit to issue-1, which should start it"
+		"Try pushing a commit to issue-1; if that doesn't start it, look at how the check is set up"
 	if got := strings.Count(buf.String(), want); got != 1 {
 		t.Errorf("said it %d times, want once\ngot:\n%s", got, buf.String())
 	}
@@ -179,7 +179,7 @@ func TestStatusNamesMissingRequiredChecks(t *testing.T) {
 		t.Errorf("Dependabot rows = %+v, want one missing CodeQL", snap.dependabot)
 	}
 	out := needsYou(snap)
-	if want := "Get CodeQL to run on PR #9: it's required and hasn't reported; a new commit should start it"; !strings.Contains(out, want) {
+	if want := "Get CodeQL to run on PR #9: it's required and hasn't reported; a new commit may start it"; !strings.Contains(out, want) {
 		t.Errorf("needs you is missing %q\ngot:\n%s", want, out)
 	}
 	if strings.Contains(out, "eview and merge PR #9") {

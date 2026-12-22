@@ -182,10 +182,10 @@ func missingWords(missing []string) string {
 // than one is counted, since the PR table names them.
 func missingAsk(prNumber int, missing []string) string {
 	if len(missing) == 1 {
-		return fmt.Sprintf("get %s to run on PR #%d: it's required and hasn't reported; a new commit should start it",
+		return fmt.Sprintf("get %s to run on PR #%d: it's required and hasn't reported; a new commit may start it",
 			cleanTitle(missing[0]), prNumber)
 	}
-	return fmt.Sprintf("get PR #%d's %d missing required checks to run; a new commit should start them",
+	return fmt.Sprintf("get PR #%d's %d missing required checks to run; a new commit may start them",
 		prNumber, len(missing))
 }
 
@@ -212,5 +212,5 @@ func (m *missingWait) see(cfg config, prNumber int, branch string, pr prView) {
 	}
 	m.said = true
 	cfg.narrate(sevWarning, "GitHub won't merge PR #%d yet: %s, and no check is running. "+
-		"Push a commit to %s, which should start it", prNumber, missingWords(pr.missing), branch)
+		"Try pushing a commit to %s; if that doesn't start it, look at how the check is set up", prNumber, missingWords(pr.missing), branch)
 }

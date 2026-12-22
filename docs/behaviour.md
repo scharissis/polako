@@ -299,7 +299,7 @@ could fix count as failures — `NEUTRAL` and `SKIPPED` are green, and a check
 stopped on a person (`CANCELLED`, or a deployment gate at `ACTION_REQUIRED`
 or `WAITING`) reports as `needs a human` instead, so a real failure beside it
 is still seen. A required check that hasn't reported isn't green either: the
-wait names it, and a `-poll` later says to push a commit to start it.
+wait names it, and a `-poll` later suggests a new commit, which may start it.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
