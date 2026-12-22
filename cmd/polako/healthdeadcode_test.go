@@ -219,15 +219,16 @@ func TestHealthDeadcodeSortsWhatItFinds(t *testing.T) {
 	if h.skip != "" {
 		t.Fatalf("skipped: %s", h.skip)
 	}
-	// Left out: windowsCalls (windows reaches it) and lib's Exported (API).
-	wantDead := []string{"internal/x/x.go Exported", "lib/lib.go helper", "main.go unused", "win_windows.go deadOnWindows"}
+	// Left out: windowsCalls (windows reaches it), and all of lib, a public
+	// package: Exported may be API, and helper may be what Exported calls.
+	wantDead := []string{"internal/x/x.go Exported", "main.go unused", "win_windows.go deadOnWindows"}
 	if got := found(h.dead); !slices.Equal(got, wantDead) {
 		t.Errorf("nothing reaches:\n got %v\nwant %v", got, wantDead)
 	}
 	if got, want := found(h.testOnly), []string{"main.go testOnly"}; !slices.Equal(got, want) {
 		t.Errorf("only tests reach:\n got %v\nwant %v", got, want)
 	}
-	if got, want := h.line(), "Dead code: 4 functions nothing reaches, 1 function only tests reach (deadcode "+
+	if got, want := h.line(), "Dead code: 3 functions nothing reaches, 1 function only tests reach (deadcode "+
 		deadcode.Version()+", linux, darwin and windows)"; got != want {
 		t.Errorf("line:\n got %q\nwant %q", got, want)
 	}
@@ -241,7 +242,7 @@ func TestHealthDeadcodeSortsWhatItFinds(t *testing.T) {
 			t.Errorf("file lacks %q:\n%s", want, file)
 		}
 	}
-	for _, unwanted := range []string{"windowsCalls", "lib/lib.go\n\n- `Exported`", repo} {
+	for _, unwanted := range []string{"windowsCalls", "lib/lib.go", repo} {
 		if strings.Contains(file, unwanted) {
 			t.Errorf("file holds %q:\n%s", unwanted, file)
 		}
@@ -278,14 +279,14 @@ func TestHealthDeadcodeWithNoMainPackage(t *testing.T) {
 	repo := deadcodeRepo(t)
 	cfg, fixtures := deadcodeConfig(t, repo)
 	for _, goos := range []string{"linux", "darwin", "windows"} {
-		answer(t, fixtures, repo, goos, true, dcLibHelper, dcLibExported)
+		answer(t, fixtures, repo, goos, true, dcLibHelper, dcLibExported, dcInternal)
 		fail(t, fixtures, goos, false, "deadcode: no main packages")
 	}
 	h := readHealthDeadcode(context.Background(), cfg)
 	if h.skip != "" || !h.noMain {
 		t.Fatalf("skip %q, noMain %v; want the -test half only", h.skip, h.noMain)
 	}
-	if got, want := found(h.dead), []string{"lib/lib.go helper"}; !slices.Equal(got, want) || h.testOnly != nil {
+	if got, want := found(h.dead), []string{"internal/x/x.go Exported"}; !slices.Equal(got, want) || h.testOnly != nil {
 		t.Errorf("dead %v, test-only %v; want %v and none", got, found(h.testOnly), want)
 	}
 	if want := "Dead code: 1 function nothing reaches; there's no main package, so code only tests reach can't be told apart"; h.line() != want {
@@ -361,15 +362,6 @@ func TestHealthDeadcodeFileCapsTheList(t *testing.T) {
 	}
 }
 
-func TestExportedName(t *testing.T) {
-	t.Parallel()
-	for name, want := range map[string]bool{"F": true, "f": false, "T.M": true, "T.m": false, "t.M": true, "(*T).m": false} {
-		if got := exportedName(name); got != want {
-			t.Errorf("exportedName(%q) = %v, want %v", name, got, want)
-		}
-	}
-}
-
 // End to end: the run is handed the file fifth, behind a `""` for the
 // history this checkout has none of, and the file is gone after.
 func TestHealthRunHandsTheRunItsDeadCode(t *testing.T) {
@@ -388,7 +380,7 @@ func TestHealthRunHandsTheRunItsDeadCode(t *testing.T) {
 	}
 	said := buf.String()
 	for _, want := range []string{
-		"Dead code: 4 functions nothing reaches, 1 function only tests reach",
+		"Dead code: 3 functions nothing reaches, 1 function only tests reach",
 		"handed: ## Nothing reaches these",
 		"handed: - `testOnly` at line",
 	} {
@@ -396,7 +388,7 @@ func TestHealthRunHandsTheRunItsDeadCode(t *testing.T) {
 			t.Errorf("narration lacks %q:\n%s", want, said)
 		}
 	}
-	if strings.Index(said, "Dead code: 4") > strings.Index(said, "Running ") {
+	if strings.Index(said, "Dead code: 3") > strings.Index(said, "Running ") {
 		t.Errorf("the dead-code line should come before the run starts:\n%s", said)
 	}
 	if _, err := os.Stat(filepath.Join(cfg.dir, healthDeadcodePath)); !os.IsNotExist(err) {

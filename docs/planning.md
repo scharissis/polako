@@ -134,8 +134,8 @@ version `scripts/check.sh` pins, outside the repo's `go.mod`, and runs it for
 linux, darwin and windows, with tests as roots and without. It prints one
 line of counts and hands the run two lists: functions nothing reaches, and
 functions only tests reach. A function counts only if no platform reaches
-it, and an exported one outside a main or `internal/` package is left out,
-since other modules may call it. The run checks each one, then files one
+it, and only main and `internal/` packages count, since other modules may
+call any other package. The run checks each one, then files one
 issue per file: delete the code and the tests that only pin it, or move a
 real test helper into a `_test.go` file. With no `go.mod` in `-dir`, a tool
 that won't install (offline, or Go older than 1.26 with

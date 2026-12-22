@@ -24,8 +24,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/scharissis/polako/internal/deadcode"
 )
@@ -157,30 +155,23 @@ func runDeadcode(ctx context.Context, cfg config, root, bin string, t deadcode.T
 	return fs, nil
 }
 
-// deadcodeCounts keeps the findings the run may file. An exported function
-// outside a main or internal package may be API another module calls, so
-// it's out. So is a path outside the checkout, or one that could forge
-// structure in the file the run reads.
+// deadcodeCounts keeps the findings the run may file: those in a main or
+// internal package. Anywhere else an exported function may be API another
+// module calls, and so may the unexported code it calls, which deadcode
+// reports unreached too. A path outside the checkout is out, and so is one
+// that could forge structure in the file the run reads.
 func deadcodeCounts(fs []deadcode.Finding) []deadcode.Finding {
 	var out []deadcode.Finding
 	for _, f := range fs {
 		if filepath.IsAbs(filepath.FromSlash(f.File)) || strings.HasPrefix(f.File, "../") || !historyPathIsPlain(f.File) {
 			continue
 		}
-		if f.PkgName != "main" && !slices.Contains(strings.Split(f.Pkg, "/"), "internal") && exportedName(f.Name) {
+		if f.PkgName != "main" && !slices.Contains(strings.Split(f.Pkg, "/"), "internal") {
 			continue
 		}
 		out = append(out, f)
 	}
 	return out
-}
-
-// exportedName says whether deadcode's name for a function, "F" or "T.M",
-// is exported: by its last part, so a method counts by its own name.
-func exportedName(name string) bool {
-	last := name[strings.LastIndex(name, ".")+1:]
-	r, _ := utf8.DecodeRuneInString(last)
-	return unicode.IsUpper(r)
 }
 
 // firstLineOf is a tool's first line of output, or err when it printed none.
@@ -237,8 +228,8 @@ func targetNames() string {
 func (h healthDeadcode) file() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Dead code\n\nFound by deadcode %s, run for %s. A function is listed only if no\n"+
-		"platform's build reaches it. Exported functions outside main and internal\n"+
-		"packages are left out, since other modules may call them.\n", deadcode.Version(), targetNames())
+		"platform's build reaches it. Only main and internal packages are listed,\n"+
+		"since other modules may call any other package.\n", deadcode.Version(), targetNames())
 	b.WriteString("\n## Nothing reaches these\n")
 	writeDeadcodeSection(&b, h.dead)
 	b.WriteString("\n## Only tests reach these\n\n")
