@@ -76,6 +76,8 @@ never creates it.
   A name you typed wrong looks the same.
 - **Public or internal:** not used, with one warning. Make it private, or
   pass `-stats-repo off`.
+- **The repo you're working on:** not used either, since each upload is a
+  commit to the default branch.
 - **GitHub didn't answer**, or the value isn't `owner/name`: one warning,
   and the run carries on without it.
 

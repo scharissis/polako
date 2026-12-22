@@ -96,6 +96,18 @@ func TestStatsRepoWithNoGh(t *testing.T) {
 	checkOneWarning(t, log.String(), "(gh isn't on PATH, install it to use one)")
 }
 
+// An upload commits to the default branch, which on the repo being worked on
+// is a person's to move.
+func TestStatsRepoRefusesTheRepoBeingWorkedOn(t *testing.T) {
+	t.Parallel()
+	cfg, log, _ := statsRepoCfg(t, &ghState{StatsRepos: map[string]string{"acme/app": "PRIVATE"}})
+	cfg.repo = "Acme/App"
+	if got, why := resolveStatsRepo(context.Background(), cfg, "acme/app"); got != "" || why != statsRepoIsWorkRepo {
+		t.Errorf("resolveStatsRepo = %q, %q; want none, %q", got, why, statsRepoIsWorkRepo)
+	}
+	checkOneWarning(t, log.String(), "acme/app is the repo being worked on, so polako won't commit run data to it — name another private repo")
+}
+
 // Ctrl+C during the lookup isn't gh failing.
 func TestStatsRepoInterruptedSaysNothing(t *testing.T) {
 	t.Parallel()

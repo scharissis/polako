@@ -35,6 +35,7 @@ const (
 	statsRepoMissing      statsRepoWhy = "missing"
 	statsRepoNotPrivate   statsRepoWhy = "not private"
 	statsRepoLookupFailed statsRepoWhy = "lookup failed"
+	statsRepoIsWorkRepo   statsRepoWhy = "the repo being worked on"
 )
 
 const (
@@ -47,7 +48,8 @@ const (
 // "off". It warns at most once per call, and each verb calls it once.
 //
 // A public or internal repo is refused rather than used: the numbers would
-// reach people the operator never added.
+// reach people the operator never added. So is the repo being worked on: an
+// upload is a commit to the default branch, where only a person's merge goes.
 func resolveStatsRepo(ctx context.Context, cfg config, spec string) (string, statsRepoWhy) {
 	spec = strings.TrimSpace(spec)
 	// No gh is stats' own test seam: ask nothing (resolveFromGitHub).
@@ -68,7 +70,13 @@ func resolveStatsRepo(ctx context.Context, cfg config, spec string) (string, sta
 	// tells that from a failed lookup is the body it still prints.
 	out, err := captureAll(askCtx, cfg.dir, cfg.env, nil, cfg.ghBin, statsRepoArgs(named)...)
 	found, why := readStatsRepoAnswer(out)
+	if why == "" && strings.EqualFold(found.NameWithOwner, cfg.repo) {
+		why = statsRepoIsWorkRepo
+	}
 	switch {
+	case why == statsRepoIsWorkRepo:
+		cfg.narrate(sevWarning, "Stats repo %s is the repo being worked on, so polako won't commit run data to it — name another private repo, or pass -stats-repo off",
+			found.NameWithOwner)
 	case why == statsRepoLookupFailed && ctx.Err() != nil:
 		// Ctrl+C, which the caller reports as itself.
 	case why == statsRepoLookupFailed:
