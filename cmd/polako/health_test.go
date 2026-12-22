@@ -131,7 +131,7 @@ func TestHealthDryRunWritesNothingAndPrintsTheInvocation(t *testing.T) {
 	}
 
 	var out strings.Builder
-	if err := healthDryRun(cfg, opt, hierarchical, &out); err != nil {
+	if err := healthDryRun(context.Background(), cfg, opt, hierarchical, &out); err != nil {
 		t.Fatalf("healthDryRun: %v", err)
 	}
 
@@ -196,8 +196,12 @@ func TestIntakePromptsKeepTheCapThirdWhenFocusIsEmpty(t *testing.T) {
 	t.Parallel()
 	cfg, _, _ := healthTestConfig(t, &ghState{})
 	cfg.skill = defaultHealthSkill
-	if got, want := healthPrompt(cfg, healthOptions{maxIssues: 10}, ""), "/"+defaultHealthSkill+` "" "" 10`; got != want {
+	if got, want := healthPrompt(cfg, healthOptions{maxIssues: 10}, "", ""), "/"+defaultHealthSkill+` "" "" 10`; got != want {
 		t.Errorf("healthPrompt with no focus = %q, want %q", got, want)
+	}
+	// No history but dead code: `""` holds $history, so the file lands fifth.
+	if got, want := healthPrompt(cfg, healthOptions{maxIssues: 10}, "", healthDeadcodePath), "/"+defaultHealthSkill+` "" "" 10 "" `+healthDeadcodePath; got != want {
+		t.Errorf("healthPrompt with dead code only = %q, want %q", got, want)
 	}
 	cfg.skill = "polako:plan-backlog"
 	opt := planOptions{intakeOptions: intakeOptions{maxIssues: 4}, design: "docs/VISION.md"}

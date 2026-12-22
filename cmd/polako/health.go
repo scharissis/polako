@@ -99,7 +99,7 @@ func runHealth(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	if opt.dryRun {
-		return healthDryRun(cfg, opt, hierarchical, out)
+		return healthDryRun(ctx, cfg, opt, hierarchical, out)
 	}
 	return healthRun(ctx, cfg, opt, out)
 }
@@ -114,11 +114,15 @@ func healthRun(ctx context.Context, cfg config, opt healthOptions, _ io.Writer) 
 	cfg.logf("%s", hist.line())
 	history, cleanup := writeHealthHistory(cfg, hist)
 	defer cleanup()
+	dc := readHealthDeadcode(ctx, cfg)
+	cfg.logf("%s", dc.line())
+	dead, cleanupDead := writeHealthDeadcode(cfg, dc)
+	defer cleanupDead()
 	return intakeRun(ctx, cfg, opt, intakeRunSpec{
 		verb:           "health",
 		milestone:      "",
 		announceTarget: "against " + cfg.dir,
-		prompt:         healthPrompt(cfg, opt, history),
+		prompt:         healthPrompt(cfg, opt, history, dead),
 		record: func(cfg config, rep runReport, pf proposalFacts, _ string) {
 			cfg.rec.recordHealth(cfg, rep, healthFacts{proposalFacts: pf})
 		},
@@ -143,7 +147,7 @@ func healthPreflight(ctx context.Context, cfg *config, opt *healthOptions) (hier
 // prints the exact claude invocation to out. It declares no label and
 // records nothing: pointing it at an unfamiliar repository leaves that
 // repository exactly as it found it.
-func healthDryRun(cfg config, opt healthOptions, hierarchical bool, out io.Writer) error {
+func healthDryRun(ctx context.Context, cfg config, opt healthOptions, hierarchical bool, out io.Writer) error {
 	cfg.logf("Auditing %s", cfg.dir)
 	if opt.focus != "" {
 		cfg.logf("Focus: %s", opt.focus)
@@ -154,40 +158,57 @@ func healthDryRun(cfg config, opt healthOptions, hierarchical bool, out io.Write
 	} else {
 		cfg.logf("Issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
 	}
-	// The history is read, since it changes the invocation, but its file
-	// isn't written: a dry run leaves the checkout as it found it.
+	// The history and dead code are read, since they change the invocation,
+	// but their files aren't written: a dry run leaves the checkout as it
+	// found it. The tool deadcode needs is installed outside it.
 	hist := readHealthHistory(cfg.dir)
 	cfg.logf("%s", hist.line())
 	history := ""
 	if hist.ok() {
 		history = healthHistoryPath
 	}
-	cfg.logf("Dry run — no proposed label, no run data, no history file; the invocation follows on stdout")
+	dc := readHealthDeadcode(ctx, cfg)
+	cfg.logf("%s", dc.line())
+	dead := ""
+	if dc.hand() {
+		dead = healthDeadcodePath
+	}
+	cfg.logf("Dry run — no proposed label, no run data, no history or dead-code file; the invocation follows on stdout")
 
-	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt, history)))
+	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt, history, dead)))
 	return err
 }
 
 // healthArgs is the headless health invocation, built through buildArgs so a
 // dry run prints the exact argv healthRun's real dispatch makes.
-func healthArgs(cfg config, opt healthOptions, history string) []string {
-	return buildArgs(cfg, healthPrompt(cfg, opt, history), "")
+func healthArgs(cfg config, opt healthOptions, history, dead string) []string {
+	return buildArgs(cfg, healthPrompt(cfg, opt, history, dead), "")
 }
 
 // healthPrompt is the -p string the skill is invoked with: the slash command
-// and review-health's declared arguments, repo, focus, cap and, when git
-// could tell, the history file (healthhistory.go) fourth. The repo
+// and review-health's declared arguments, repo, focus, cap, then, when there
+// is one, the history file (healthhistory.go) fourth and the dead-code file
+// (healthdeadcode.go) fifth. The repo
 // argument is always left empty — execClaude already runs the process with
 // cwd set to cfg.dir (see dispatchClaude), and review-health's own SKILL.md
 // says an empty $repo means "the repository the session is already in", so
 // passing it explicitly would only repeat what -dir already established. An
 // explicit "" placeholder holds that argument's position open, so $focus and
-// $cap still bind to the second and third. The cap is there for the same
+// $cap still bind to the second and third, and an empty history holds the
+// fourth when there's dead code to hand fifth. The cap is there for the same
 // reason planPrompt passes it.
-func healthPrompt(cfg config, opt healthOptions, history string) string {
+func healthPrompt(cfg config, opt healthOptions, history, dead string) string {
 	p := "/" + cfg.skill + ` ""` + intakeTailArgs(opt)
-	if history != "" {
+	if history == "" && dead == "" {
+		return p
+	}
+	if history == "" {
+		p += ` ""`
+	} else {
 		p += " " + planSlashArg(history)
+	}
+	if dead != "" {
+		p += " " + planSlashArg(dead)
 	}
 	return p
 }
