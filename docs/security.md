@@ -137,6 +137,8 @@ out too. `status` still lists it, for you to review or close. The one place
 it counts is `plan`, and only when the PR itself says it closes the issue.
 `gh pr checkout` on one leaves a local `issue-12` holding its commits, so a
 shift parks #12 rather than build on them; rename that branch to clear it.
+This cuts both ways: origin has to be the repo itself. Run polako from a
+clone of your own fork and it won't recognise the PRs it opens upstream.
 
 **Claims are safe on a public repo.** With claims on
 ([teams.md](teams.md)), a shift assigns itself and adds the `polako` label
