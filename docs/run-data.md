@@ -398,7 +398,9 @@ polako stats -by shift       # what did each shift do?
 
 `last` is whichever shift wrote the newest record *in scope*, so it composes
 with other filters — `stats -shift last -repo owner/name` is the last shift
-to touch that repository. The report names the id it resolved to:
+to touch that repository. With a stats repo it can be another machine's
+shift: use the id from the startup line, or `-stats-repo off`, for this
+machine's. The report names the id it resolved to:
 
 ```
   filtered  for scharissis/polako from shift 7f3a91c4

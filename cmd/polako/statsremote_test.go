@@ -167,6 +167,24 @@ func TestStatsWindowSessionReadsTheStatsRepoTwice(t *testing.T) {
 	}
 }
 
+// -shift last is the newest shift anywhere, another machine's included, and
+// -stats-repo off brings it back to this one's.
+func TestStatsShiftLastCountsTheStatsRepo(t *testing.T) {
+	t.Parallel()
+	run := func(day, shift string) string {
+		return `{"v":1,"kind":"run","ts":"2026-08-` + day + `T09:00:00Z","repo":"r/r","issue":1,"shift":"` + shift + `","cost_usd":1}` + "\n"
+	}
+	dir := localRecords(t, run("20", "aaaa1111"))
+	st := &ghState{StatsTarball: tarball(t, map[string]string{"r--r/2026-08/bbbb2222.jsonl": run("21", "bbbb2222")})}
+	out, _, _ := remoteStats(t, st, fixtureNow, "-metrics", dir, "-shift", "last", "-json")
+	if got := decodeStats(t, out); got.Scope.Shift != "bbbb2222" || got.Runs.Total != 1 {
+		t.Errorf("shift %q, %d runs; want bbbb2222's one", got.Scope.Shift, got.Runs.Total)
+	}
+	if got := decodeStats(t, stats(t, "-metrics", dir, "-shift", "last", "-json")); got.Scope.Shift != "aaaa1111" {
+		t.Errorf("without the repo: shift %q, want aaaa1111", got.Scope.Shift)
+	}
+}
+
 // A teammate's shift handed #12 over and uploaded that. This machine finished
 // it but stopped before the merge, so only GitHub knows. The hand-over must
 // not stand in for the ending. With nobody's run after it, it still does.
