@@ -45,10 +45,10 @@ func openIssues(ctx context.Context, cfg config) (issueQueues, error) {
 }
 
 // strict is q as -strict-order works it: a flagged issue keeps its place in
-// ready, and everything behind it waits. Mine-first goes too, since a held
-// issue behind a flagged one would otherwise jump it.
+// ready, and everything behind it waits. mineFirst drops the rest of what
+// could jump it.
 func (q issueQueues) strict() issueQueues {
-	q.ready, q.blocked, q.mine = slices.Concat(q.ready, q.blocked), nil, nil
+	q.ready, q.blocked = slices.Concat(q.ready, q.blocked), nil
 	return q
 }
 

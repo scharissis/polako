@@ -199,6 +199,15 @@ func holderFromEvents(out []byte, issue int, current []string) (string, error) {
 	return holder, nil
 }
 
+// mineFirst is the claims pickNext puts ahead of the queue: none under
+// -strict-order, where one behind a flagged issue would jump it.
+func (q issueQueues) mineFirst(cfg config) []int {
+	if cfg.strictOrder {
+		return nil
+	}
+	return q.mine
+}
+
 // pickNext is the drain's pick, the lowest issue in the first of these that
 // has one: the issues this account holds, one with an open PR (openPR,
 // openpr.go) before the rest of the queue, then everyone's, the same way.

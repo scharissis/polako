@@ -512,7 +512,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	if cfg.strictOrder {
 		q = q.strict()
 	}
-	if snap.next = pickNext(q.ready, waitingOnPR(cfg, q, snap.prs), q.mine, nil); snap.next == 0 {
+	if snap.next = pickNext(q.ready, waitingOnPR(cfg, q, snap.prs), q.mineFirst(cfg), nil); snap.next == 0 {
 		snap.next = pickLowest(q.blocked, nil)
 	}
 	for i := range snap.prs {

@@ -67,7 +67,7 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	issue := pickNext(ready, openPR, q.mine, cfg.skip)
+	issue := pickNext(ready, openPR, q.mineFirst(cfg), cfg.skip)
 	if issue == 0 {
 		issue = pickLowest(blocked, cfg.skip)
 	}

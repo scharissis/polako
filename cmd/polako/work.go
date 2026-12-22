@@ -431,7 +431,7 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 		return 0, false, err
 	}
 	ready, blocked := s.withDesigns(ctx, q)
-	if issue = pickNext(ready, openPR, q.mine, s.pickSkip(q.mine)); issue != 0 {
+	if issue = pickNext(ready, openPR, q.mineFirst(s.cfg), s.pickSkip(q.mine)); issue != 0 {
 		return issue, false, nil
 	}
 	if retiredNow {

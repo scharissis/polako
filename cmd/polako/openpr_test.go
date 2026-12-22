@@ -97,6 +97,9 @@ func TestAnOpenPRGoesFirst(t *testing.T) {
 		"a teammate's, handed to you": {
 			issues: map[string]*fakeIssue{"2": mine(), "3": mine()},
 			prs:    map[string]*fakePR{"issue-3": by("alice", 9)}, claims: true, want: 3},
+		"a teammate's, handed to you, under -strict-order": {
+			issues: map[string]*fakeIssue{"2": {Open: true}, "3": mine()},
+			prs:    map[string]*fakePR{"issue-3": by("alice", 9)}, strict: true, claims: true, want: 3},
 		"not a teammate's claim": {
 			issues: map[string]*fakeIssue{"2": {Open: true, Labels: []string{claimsLabel}, Assignees: []string{"alice"}}},
 			prs:    map[string]*fakePR{"issue-2": open(9)}, claims: true, want: 1},
