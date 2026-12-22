@@ -523,8 +523,10 @@ const fakeGhLogEnv = "POLAKO_FAKE_GH_LOG"
 // fakeFailure fails the next Times calls of a kind with Stderr, verbatim,
 // and exit 1. Apply makes the call first and then fails it: a write that
 // landed whose reply was lost, the way a 502 from a proxy in front of
-// GitHub leaves it.
+// GitHub leaves it. After lets that many calls through first; only a call that
+// changes the state counts, since nothing else is persisted.
 type fakeFailure struct {
+	After  int    `json:"after"`
 	Times  int    `json:"times"`
 	Stderr string `json:"stderr"`
 	Apply  bool   `json:"apply"`
@@ -762,7 +764,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		fmt.Fprintf(os.Stderr, "could not connect to api.github.com\n")
 		return "", true, 1
 	}
-	if f := st.FailWith[failKey]; f != nil && f.Times > 0 {
+	if f := st.FailWith[failKey]; f != nil && f.After > 0 {
+		f.After--
+	} else if f != nil && f.Times > 0 {
 		f.Times--
 		if f.Apply {
 			// Out of the map for the real answer, or it would fail again.

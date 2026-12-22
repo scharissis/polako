@@ -19,7 +19,8 @@ that can only Read, Grep and Glob to check the issue's ask, the inputs no
 test tries, and whether each new message says what to do next. Five skills, ten verbs. The binary's other six
 verbs start no runs: `status` reads GitHub (plus one line of local run data),
 `stats` reads the run data (and asks GitHub how in-flight and parked issues'
-PRs ended, and the checkout's git which merged PRs needed a fix later), `tidy` reclaims finished worktrees and branches, `unpark` lists
+PRs ended, and the checkout's git which merged PRs needed a fix later, and
+sends the stats repo the records it lacks), `tidy` reclaims finished worktrees and branches, `unpark` lists
 parked issues and clears the ones the operator approves, `update` moves both
 halves to the published release,
 and `setup` reports whether a repository is ready.
@@ -79,10 +80,11 @@ in the PR body rather than doing it quietly.
   there are two. `-post-summary`, default off, keeps those same numbers in a
   marked `## Cost` block in the operator's own PR's body (`prcost.go`). And
   records may also go to the stats repo (`statsupload.go`), once the operator
-  has created one. The upload sends an in-memory copy, never the local file
-  read back. `stats` is the only thing that reads that repo's records
+  has created one. A shift's upload sends an in-memory copy, never the local
+  file read back. `stats` is the only thing that reads that repo's records
   (`statsremote.go`), as a second source for the same rendering; no other
-  reader. `stats` does name each record's repository to
+  reader. It also sends that repo the local records it lacks
+  (`statsbackfill.go`). `stats` does name each record's repository to
   GitHub, on by default (issue #621), and with it each in-flight or parked
   issue's PR number and `issue-N` branch name, in one GraphQL query per 25
   issues, to learn how those PRs ended and how big they were. Those are
@@ -167,7 +169,15 @@ in the PR body rather than doing it quietly.
   worked on, since each upload is a commit to the default branch. Nothing
   decides anything from it: the caps still read the shift's in-memory tally,
   and a shift reads back only its own file's sha, to retry a refused write.
-  A failed upload warns once and the shift carries on.
+  A failed upload warns once and the shift carries on. Running `stats`
+  uploads this machine's older records there too (`statsbackfill.go`, issue
+  #1073): every local line the repo lacks, for every repo, same records and
+  same destination, so not a fifth. It works out what's missing from its own
+  download, so nothing is stored, and a failed download sends nothing.
+  `-stats-repo off` turns it off, and so does a typed `-metrics`, whose
+  folder may hold other people's records. A record doesn't say its shift ran
+  with `-stats-repo off`, so a later plain `stats` sends it. `stats` works on no repo, so it
+  refuses a stats repo its local records name as one polako worked on.
   A new destination beyond these four, or widening `-post-summary` further,
   is a change to argue for out loud, not slip in.
 - **`update` runs only between shifts, and its write surface is the two

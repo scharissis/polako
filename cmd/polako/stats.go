@@ -10,7 +10,8 @@ package main
 // and status's readLastShift — all human-facing rendering. The drain loop
 // never opens these files, so telemetry stays telemetry rather than becoming
 // state the supervisor depends on. It alone also reads the stats repo, every
-// machine's records on GitHub, as more files of the same (statsremote.go).
+// machine's records on GitHub, as more files of the same (statsremote.go), and
+// sends it the local records it lacks (statsbackfill.go).
 //
 // Everything summable — cost per issue, runs per issue, question rounds, the
 // human-latency spans — is derived here, at read time, from run records. That
@@ -198,10 +199,11 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 		return err
 	}
 	// context.Background() rather than a param this function would have to
-	// grow: the four things here that reach outside the process,
-	// resolveStatsRepo, readStatsRepo, probeUsage and resolveFromGitHub, are
-	// best-effort and bounded by their own timeouts, so nothing downstream needs external cancellation the way a
-	// long-running drain does. With no handler, Ctrl+C ends stats on the
+	// grow: the five things here that reach outside the process,
+	// resolveStatsRepo, readStatsRepo, probeUsage, resolveFromGitHub and
+	// backfillStats, are best-effort and bounded by their own timeouts, so
+	// nothing downstream needs external cancellation the way a long-running
+	// drain does. With no handler, Ctrl+C ends stats on the
 	// spot, so endReport's "interrupted" line never prints for it.
 	ctx := context.Background()
 	cfg.statsRepo, _ = resolveStatsRepo(ctx, cfg, cfg.statsRepoSpec)
@@ -222,16 +224,23 @@ func runStatsWith(cfg config, args []string, out, errOut io.Writer, now time.Tim
 	} else {
 		render(out, rpt, ds, issues, summary, opt)
 	}
-	if opt.html == "" {
-		return nil
-	}
 	// A second view of the report just printed, never a replacement for it: an
 	// operator who asked for a file still wants to see what went into it, and a
 	// command that printed nothing would look like one that did nothing.
-	if err := writeHTMLReport(opt.html, ds, issues, summary, opt, now); err != nil {
-		return err
+	if opt.html != "" {
+		if err := writeHTMLReport(opt.html, ds, issues, summary, opt, now); err != nil {
+			return err
+		}
+		fmt.Fprintf(confirm, "\nWrote the HTML report to %s\n", opt.html)
 	}
-	fmt.Fprintf(confirm, "\nWrote the HTML report to %s\n", opt.html)
+	// Last, so a slow upload never holds the report back. A typed -metrics can
+	// be a folder of other people's records, which aren't this operator's to
+	// send; POLAKO_METRICS is where this machine's own shifts write.
+	if ds.statsRepo != nil && !flagWasSet(fs, "metrics") {
+		if sent := backfillStats(ctx, cfg, dir, ds.statsRepo); sent > 0 {
+			fmt.Fprintf(confirm, "\nSent %s to %s\n", plural(sent, "record"), ds.statsRepo.name)
+		}
+	}
 	return nil
 }
 
@@ -270,7 +279,7 @@ func statsReport(ctx context.Context, cfg config, opt statsOptions, dir string, 
 	ds := loadRecords(sources, opt, now)
 	ds.dir = dir
 	if remoteRead {
-		ds.statsRepo = &statsRepoRead{name: cfg.statsRepo, files: len(remote)}
+		ds.statsRepo = &statsRepoRead{name: cfg.statsRepo, files: len(remote), sources: remote}
 	}
 	issues := rollUpIssues(ds)
 	// -shift reports that shift's verdict, not the issue's fate: another
@@ -352,8 +361,9 @@ type dataset struct {
 // statsRepoRead is a stats repo that was read, and how many record files it
 // held: 0 for one with no uploads yet.
 type statsRepoRead struct {
-	name  string
-	files int
+	name    string
+	files   int
+	sources []recordSource // for backfillStats, to tell what the repo lacks
 }
 
 // enriched reports whether GitHub's answer about the PR reached this record.
