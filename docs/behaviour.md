@@ -304,9 +304,9 @@ wait names it, and 10 still minutes later suggests a new commit.
 machine for a job it ends it `CANCELLED`, or `FAILURE` under a billing limit.
 polako reads the job: no machine and no steps gets no fix run, on its own PRs
 or Dependabot's. The wait and `status` name it and give the command,
-`gh run rerun <run> --failed`; if that ends the same way, check the account's
-Actions billing. A real failure beside it still gets a run, told about that one
-alone. A job cancelled part-way, or one that won't read, goes by its check.
+`gh run rerun <run> --failed`; if that ends the same way, the job's page says
+why: a billing limit, or a mistake in the workflow. A real failure beside it
+still gets a run, told about that alone. A job that ran goes by its check.
 
 **Requesting changes on the PR is an instruction, not a dead end** — from
 the repo's owner, an org member or a collaborator. The next poll sends a run
