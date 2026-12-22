@@ -365,9 +365,10 @@ func statusPluginVersion(ctx context.Context, cfg config) (version, id, scope st
 type statusSnapshot struct {
 	queues issueQueues
 	gate   gateSplit // what a gated report sees beyond the queues (statusgate.go)
-	// next is the issue a drain starting now would pick up, or 0 for none: the
-	// lowest ready one, else the lowest one waiting on an answer — which a
-	// drain runs to find out whether the reply is already on the thread.
+	// next is the issue a drain starting now would pick up, or 0 for none: one
+	// whose PR is already open, else the lowest ready one, else the lowest one
+	// waiting on an answer — which a drain runs to find out whether the reply is
+	// already on the thread.
 	next int
 	// quiet is how long each blocked issue's thread has been silent, keyed by
 	// issue. Absent for a thread whose age could not be read.
@@ -472,18 +473,6 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	}
 	snap.queues, snap.gate = queues, gate
 	snap.idle = idleSpans(queues, now)
-	// The drain's own rule, in dryRun's words: the lowest ready issue, and with
-	// none, the lowest issue waiting on an answer. -strict-order is the one
-	// thing that changes it — openIssues folds the two queues into one there, so
-	// a flagged issue keeps its place and everything behind it waits.
-	snap.strictOrder = cfg.strictOrder
-	if cfg.strictOrder {
-		// No mine-first here, as openIssues drops it: the flagged issue holds
-		// its place.
-		snap.next = pickLowest(append(slices.Clone(snap.queues.ready), snap.queues.blocked...), nil)
-	} else if snap.next = pickNext(snap.queues.ready, snap.queues.mine, nil); snap.next == 0 {
-		snap.next = pickLowest(snap.queues.blocked, nil)
-	}
 
 	for _, issue := range snap.queues.blocked {
 		comments, err := issueComments(ctx, cfg, issue)
@@ -514,6 +503,17 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	snap.prs, snap.undetailed, err = readStatusPRs(ctx, cfg, snap.queues)
 	if err != nil {
 		return snap, err
+	}
+	// The drain's own rule, in dryRun's words: an open PR, then the lowest
+	// ready issue, and with none, the lowest issue waiting on an answer.
+	// -strict-order folds the last two into one, as openIssues does.
+	snap.strictOrder = cfg.strictOrder
+	q := queues
+	if cfg.strictOrder {
+		q = q.strict()
+	}
+	if snap.next = pickNext(q.ready, waitingOnPR(cfg, q, snap.prs), q.mine, nil); snap.next == 0 {
+		snap.next = pickLowest(q.blocked, nil)
 	}
 	for i := range snap.prs {
 		snap.prs[i].dropped = snap.prs[i].view.dropped(now)
@@ -618,14 +618,7 @@ func quietFor(comments []issueComment, now time.Time) (time.Duration, bool) {
 // A PR whose issue is closed is left out: it is finished business, and a
 // snapshot of where the backlog stands is not the place for it.
 func readStatusPRs(ctx context.Context, cfg config, q issueQueues) ([]statusPR, []int, error) {
-	raw, err := retryRead(ctx, cfg, "listing open PRs", func() ([]byte, error) {
-		return gh(ctx, cfg, "pr", "list", "--state", "open", "--limit", "200",
-			"--json", "number,headRefName,url,author,isCrossRepository")
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	prs, err := branchPRs(raw, cfg.branchPrefix, q)
+	prs, err := listBranchPRs(ctx, cfg, q)
 	if err != nil {
 		return nil, nil, err
 	}

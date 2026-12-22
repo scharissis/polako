@@ -206,9 +206,9 @@ func containerNote(c containerInfo) string {
 // nextLine says what a drain starting now would do first. The cases are the
 // drain's own, in the drain's own order: nothing to do at all, else restart
 // safety — an existing PR means the skill is never re-run, whichever queue the
-// issue came out of — else work the lowest ready issue, or, with none, run the
-// lowest issue waiting on an answer to find out whether the reply is already on
-// the thread.
+// issue came out of, and an open one goes first (pickNext) — else work the
+// lowest ready issue, or, with none, run the lowest issue waiting on an answer
+// to find out whether the reply is already on the thread.
 //
 // Restart safety comes before the awaiting-answer wording because processIssue
 // puts it first: a flagged issue whose branch already carries a PR is

@@ -58,12 +58,16 @@ func dryRun(ctx context.Context, cfg config, out io.Writer) error {
 	if len(q.taken) > 0 {
 		cfg.logf("Skipping, claimed by someone else: %s", takenRefs(q.taken))
 	}
-	// The drain takes the lowest ready issue — the lowest one this account
-	// holds first, with claims on. With none, it runs the lowest issue
+	// The drain waits on an open PR first, then takes the lowest ready issue —
+	// with claims on, its own first (pickNext). With none, it runs the lowest issue
 	// waiting on an answer, to find out whether the reply is already on the
 	// thread — which is what awaitAnswer does on a drain that flagged none of
 	// them itself.
-	issue := pickNext(ready, q.mine, cfg.skip)
+	openPR, err := openPRIssues(ctx, cfg, q)
+	if err != nil {
+		return err
+	}
+	issue := pickNext(ready, openPR, q.mine, cfg.skip)
 	if issue == 0 {
 		issue = pickLowest(blocked, cfg.skip)
 	}

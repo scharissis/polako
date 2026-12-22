@@ -204,7 +204,10 @@ in the PR body rather than doing it quietly.
   keeps no state of its own — every run re-derives from GitHub and the
   tree.
 - **Restart safety.** If a PR already exists for an issue's branch, never
-  re-run the skill for that issue — go straight to waiting on the PR.
+  re-run the skill for that issue — go straight to waiting on the PR. And an
+  open PR is picked before a new issue, whatever their numbers (`openpr.go`):
+  a lower-numbered issue can become ready while a shift waits on that PR. A
+  design request's PR keeps its place by number, since it changes one doc.
 - **The `needs-human` label is orchestration state.** It's the only durable trace of a
   parked issue; the queue excludes it. A park whose label write fails is
   reported, not swallowed — otherwise the next drain just works that issue

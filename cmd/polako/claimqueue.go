@@ -199,15 +199,20 @@ func holderFromEvents(out []byte, issue int, current []string) (string, error) {
 	return holder, nil
 }
 
-// pickNext is the drain's pick: the lowest issue in queue this account holds,
-// else the lowest in queue. With claims off mine is empty, and this is
-// pickLowest.
-func pickNext(queue, mine []int, skip map[int]bool) int {
-	held := slices.DeleteFunc(slices.Clone(queue), func(n int) bool { return !slices.Contains(mine, n) })
-	if n := pickLowest(held, skip); n != 0 {
-		return n
+// pickNext is the drain's pick, the lowest issue in the first of these that
+// has one: the issues this account holds, one with an open PR (openPR,
+// openpr.go) before the rest of the queue, then everyone's, the same way.
+// With claims off mine is empty.
+func pickNext(queue, openPR, mine []int, skip map[int]bool) int {
+	held := func(ns []int) []int {
+		return slices.DeleteFunc(slices.Clone(ns), func(n int) bool { return !slices.Contains(mine, n) })
 	}
-	return pickLowest(queue, skip)
+	for _, from := range [][]int{held(openPR), held(queue), openPR, queue} {
+		if n := pickLowest(from, skip); n != 0 {
+			return n
+		}
+	}
+	return 0
 }
 
 // takenByHand reports whether issue is taken and worked by hand.
