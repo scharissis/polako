@@ -139,6 +139,8 @@ func statsUploadFailure(err error, timeout time.Duration) string {
 	switch {
 	case statusIs(err, 404), statusIs(err, 403) && ghRefused(err):
 		return "GitHub won't let this account write there, check it can push to the repo"
+	case statusIs(err, 403), statusIs(err, 429):
+		return "GitHub's rate limit is used up, wait for it to reset"
 	case statusIs(err, 409):
 		return "GitHub refused the write twice, check the repo has no branch rule that blocks a push"
 	}
