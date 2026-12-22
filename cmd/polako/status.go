@@ -452,6 +452,9 @@ type statusPR struct {
 	// looked up. Rendering it as though everything were unknown would be a
 	// claim about GitHub that nobody made.
 	detailed bool
+	// look is why this PR deserves more than a skim (lookclosely.go), worked
+	// out again from git and the PR's files, never read off its body.
+	look []string
 }
 
 func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot, error) {
@@ -508,6 +511,9 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 
 	snap.prs, snap.undetailed, err = readStatusPRs(ctx, cfg, snap.queues)
 	if err != nil {
+		return snap, err
+	}
+	if err := markLookClosely(ctx, cfg, snap.prs); err != nil {
 		return snap, err
 	}
 	snap.unattended = unattendedPRs(snap.prs, snap.queues, now)

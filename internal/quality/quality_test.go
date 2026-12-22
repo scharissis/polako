@@ -184,6 +184,73 @@ func TestSince(t *testing.T) {
 	}
 }
 
+// rateHistory is squash merges only: four features on b.go, then a feature
+// and two fixes on a.go, and one old fix on c.go 200 days before the rest.
+func rateHistory(t *testing.T) string {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	s := &scratch{t: t, dir: t.TempDir()}
+	s.git(0, "init", "-q", "-b", "main")
+	s.write("a.go", "a")
+	s.write("b.go", "b")
+	s.write("c.go", "c")
+	s.commit(0, "init")
+	s.write("c.go", "c1")
+	s.commit(1, "fix: old (#1)")
+	s.write("c.go", "c2")
+	s.commit(2, "fix: older still (#2)")
+	for i, n := range []int{3, 4, 5, 6} {
+		s.write("b.go", "b"+strconv.Itoa(i))
+		s.commit(200+i, "feat: b "+strconv.Itoa(n)+" (#"+strconv.Itoa(n)+")")
+	}
+	s.write("a.go", "a1")
+	s.commit(210, "feat: a (#7)")
+	s.write("a.go", "a2")
+	s.commit(211, "fix: a (#8)")
+	s.write("a.go", "a3")
+	s.commit(212, "fix(x): a again (#9)")
+	return s.dir
+}
+
+func TestRates(t *testing.T) {
+	dir := rateHistory(t)
+	r, err := ReadRates(dir, "HEAD", 90*day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// c.go's fixes are 200 days old, so the window holds #3–#9 only.
+	if r.PRs != 7 || r.Fixes != 2 {
+		t.Errorf("window: %d PRs, %d fixes; want 7 and 2", r.PRs, r.Fixes)
+	}
+	// a.go: 2 of 3 against 2 of 7 repo-wide, so twice the rate and more.
+	if fr, hot := r.Hot("a.go"); !hot || fr != (FileRate{File: "a.go", PRs: 3, Fixes: 2}) {
+		t.Errorf("Hot(a.go) = %+v, %v; want 2 of 3, hot", fr, hot)
+	}
+	for _, f := range []string{"b.go", "c.go", "missing.go"} {
+		if _, hot := r.Hot(f); hot {
+			t.Errorf("Hot(%s) = true, want false", f)
+		}
+	}
+	// Kind reaches past the window.
+	for n, want := range map[int]string{1: "fix", 7: "feat", 9: "fix", 99: ""} {
+		if got := r.Kind(n); got != want {
+			t.Errorf("Kind(%d) = %q, want %q", n, got, want)
+		}
+	}
+
+	// Over the whole history c.go has two fixes of two PRs, against 4 of 9.
+	all, err := ReadRates(dir, "HEAD", 1000*day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, hot := all.Hot("c.go"); !hot {
+		t.Error("over 1000 days c.go should be hot")
+	}
+	if _, hot := all.Hot("a.go"); hot {
+		t.Error("over 1000 days a.go's 2 of 3 is under twice 4 of 9")
+	}
+}
+
 // A path with a space, and a removed line that prints as "--- note", both
 // once looked like a file header to the diff parser.
 func TestOldHunksAwkwardDiff(t *testing.T) {
@@ -233,7 +300,7 @@ func TestShallowRefuses(t *testing.T) {
 // lines in front of a signed merge's record — is skipped, not dereferenced.
 func TestReadPRsSkipsAnUnparsedLineCommit(t *testing.T) {
 	commits := map[string]*commit{"a": {sha: "a", subject: "init"}}
-	prs, _, err := readPRs(t.TempDir(), commits, []string{"a", "b"})
+	prs, _, err := readPRs(t.TempDir(), commits, []string{"a", "b"}, time.Time{})
 	if err != nil || len(prs) != 0 {
 		t.Errorf("readPRs = %v, %v; want no PRs and no error", prs, err)
 	}

@@ -101,6 +101,34 @@ This shift only: `stats -by issue` adds shifts up, and
 [`-post-summary`](run-data.md#putting-it-on-the-pr--post-summary) keeps the
 same numbers in the PR's body.
 
+### Look closely
+
+A merge is usually a skim, and some PRs are much likelier to need a fix
+later. So a PR that is one of those says so at the top of its body, in one
+line between `<!-- polako:look-closely -->` markers:
+
+```
+**Look closely:** `cmd/polako/reconcile.go` is a fix hotspot: 4 of 7 PRs in 90 days were fixes, against 27% repo-wide; changes `skills/implement-issue/SKILL.md`.
+```
+
+It names each of these that holds:
+
+- a file the diff touches had fix PRs at twice the repo's rate or more over
+  the last 90 days, and at least two of them. Code, `SKILL.md`, scripts and
+  workflows count, read from git at `-dir`'s `HEAD`.
+- it changes a `SKILL.md`.
+- it repairs a PR that was itself a fix: the body says `Introduced in #N`,
+  and #N's title in git starts `fix`.
+- the review gate's spec check reported something the run marked `not
+  fixed` in PLAN.md's `## Review`.
+
+The binary writes it after the run that opens the PR and after each fix run
+that pushes, in the same edit as the `## Ran on` block. No line when none
+holds, and one whose reasons have gone is taken out. Facts only, no score;
+never on a Dependabot PR. A shallow clone has no history to read, so it gets
+no hotspots and no repaired fix. `polako status` shows the first two beside
+the PR in `needs you`.
+
 It also shows a fix run on your PR, a question waiting on your reply, and a
 pause for a usage limit, and the tab title follows along, so a background
 tab still says when it's your turn. On Windows Terminal (a WSL shell, since

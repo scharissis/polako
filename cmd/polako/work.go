@@ -131,6 +131,10 @@ type issueState struct {
 	// ranOnSent is the PR and lines writeRanOn last put on GitHub, so a
 	// remediation that adds nothing new costs no read and no edit.
 	ranOnSent string
+	// look is the facts behind the PR's look-closely block (lookclosely.go),
+	// nil until noteLookClosely has read them: writeRanOn then leaves any
+	// block on the PR alone.
+	look *lookFacts
 }
 
 // resumeHint points the operator at the local handles for an issue a shift

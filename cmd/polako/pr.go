@@ -457,6 +457,7 @@ func runRemediation(ctx context.Context, cfg config, issue, prNumber int, reason
 	noteRanOn(st, rec, rep)
 	noteIssueRunning(cfg, issue, *tally)
 	if err == nil {
+		noteLookClosely(ctx, cfg, issue, prNumber, st)
 		writeRanOn(ctx, cfg, issue, prNumber, st)
 	}
 	return err
