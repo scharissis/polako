@@ -208,6 +208,38 @@ func TestLostJobsBesideOtherVerdicts(t *testing.T) {
 	}
 }
 
+// A queued job a newer run of the same workflow replaced never started
+// either, but the newer one is what counts: nobody has to run it again.
+func TestAReplacedLostJobCountsForNothing(t *testing.T) {
+	t.Parallel()
+	check := func(workflow, conclusion, job string) checkNode {
+		return checkNode{Name: "mac", WorkflowName: workflow, Status: "COMPLETED", Conclusion: conclusion,
+			DetailsURL: "https://github.com/o/r/actions/runs/1/job/" + job}
+	}
+	for name, tc := range map[string]struct {
+		nodes []checkNode
+		want  string
+		runs  int
+	}{
+		"newer one green":        {[]checkNode{check("CI", "CANCELLED", "99"), check("CI", "SUCCESS", "100")}, checksPassing, 0},
+		"newer one lost too":     {[]checkNode{check("CI", "CANCELLED", "99"), check("CI", "CANCELLED", "101")}, checksLost, 1},
+		"the green one is older": {[]checkNode{check("CI", "SUCCESS", "98"), check("CI", "CANCELLED", "99")}, checksLost, 1},
+		"another workflow's":     {[]checkNode{check("CI", "CANCELLED", "99"), check("Nightly", "SUCCESS", "100")}, checksLost, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, _ := drainConfig(t, "ok", &ghState{Jobs: map[string]string{
+				"99": lostJob(99, "cancelled"), "101": lostJob(101, "cancelled")}})
+			if _, err := markLost(context.Background(), cfg, tc.nodes); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := classifyChecks(tc.nodes); got != tc.want || len(lostChecks(tc.nodes)) != tc.runs {
+				t.Errorf("verdict %q with %d lost, want %q with %d", got, len(lostChecks(tc.nodes)), tc.want, tc.runs)
+			}
+		})
+	}
+}
+
 // A billing limit stops every job of a run at once: one command covers them,
 // and past three names the line counts.
 func TestLostWords(t *testing.T) {

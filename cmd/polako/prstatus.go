@@ -67,9 +67,12 @@ type checkNode struct {
 	StartedAt   string `json:"startedAt"`
 	// Where a CheckRun's own page is: for GitHub Actions, its job
 	// (actionsJobURL).
-	DetailsURL string `json:"detailsUrl"`
-	// neverStarted is markLost's answer about that job, not GitHub's.
-	neverStarted bool
+	DetailsURL   string `json:"detailsUrl"`
+	WorkflowName string `json:"workflowName"`
+	// neverStarted and replaced are markLost's answers about that job, not
+	// GitHub's. A replaced one never started either, but a newer run of the
+	// same check stands in for it, so it counts for nothing.
+	neverStarted, replaced bool
 }
 
 // classifyChecks reduces a rollup to one verdict and the names that earned it.
@@ -84,6 +87,7 @@ func classifyChecks(nodes []checkNode) (verdict string, failing []string) {
 	pending, stuck, lost := false, false, false
 	for _, n := range nodes {
 		switch {
+		case n.replaced:
 		case n.neverStarted:
 			lost = true
 		case n.Status == checkWaiting:

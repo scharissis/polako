@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -29,8 +30,8 @@ type lostCheck struct {
 	run  string
 }
 
-// markLost sets neverStarted on each check whose job GitHub never started,
-// and reports whether it set any. It asks only when the answer can change
+// markLost sets neverStarted, or replaced, on each check whose job GitHub
+// never started, and reports whether it set any. It asks only when the answer can change
 // what polako does: a pending or green rollup reads the same either way. A
 // job that won't read is left as the rollup has it. The one error is a
 // cancelled context.
@@ -53,10 +54,27 @@ func markLost(ctx context.Context, cfg config, nodes []checkNode) (bool, error) 
 			continue
 		}
 		if lost {
-			nodes[i].neverStarted, marked = true, true
+			nodes[i].replaced = replacedBy(nodes, n, m[2])
+			nodes[i].neverStarted, marked = !nodes[i].replaced, true
 		}
 	}
 	return marked, nil
+}
+
+// replacedBy reports a newer job for the same check: a workflow's concurrency
+// group cancels a queued run when the next one arrives, and both can sit in
+// the rollup. Job ids only go up, and a job no machine took has no other date
+// worth trusting.
+func replacedBy(nodes []checkNode, n checkNode, job string) bool {
+	id, _ := strconv.ParseInt(job, 10, 64)
+	return slices.ContainsFunc(nodes, func(o checkNode) bool {
+		m := actionsJobURL.FindStringSubmatch(o.DetailsURL)
+		if m == nil || o.Name != n.Name || o.WorkflowName != n.WorkflowName {
+			return false
+		}
+		other, _ := strconv.ParseInt(m[2], 10, 64)
+		return other > id
+	})
 }
 
 // jobNeverStarted reads one finished job, once a process: it can't change,
