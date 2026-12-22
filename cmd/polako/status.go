@@ -455,8 +455,7 @@ type statusPR struct {
 	// look is why this PR deserves more than a skim (lookclosely.go), worked
 	// out again from git and the PR's files, never read off its body.
 	look []string
-	// dropped is missing required checks that have had missingGrace to turn
-	// up, so waiting longer won't bring them.
+	// dropped is prView.dropped when the snapshot was taken.
 	dropped bool
 }
 
@@ -517,8 +516,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 		return snap, err
 	}
 	for i := range snap.prs {
-		v := snap.prs[i].view
-		snap.prs[i].dropped = len(v.missing) > 0 && now.Sub(v.checksMovedAt) >= missingGrace
+		snap.prs[i].dropped = snap.prs[i].view.dropped(now)
 	}
 	if err := markLookClosely(ctx, cfg, snap.prs); err != nil {
 		return snap, err

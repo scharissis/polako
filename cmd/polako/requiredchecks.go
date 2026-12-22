@@ -144,8 +144,8 @@ func markMissing(ctx context.Context, cfg config, prNumber int, checks *string, 
 	return nil
 }
 
-// missingGrace is how long status gives a required check to turn up, once
-// nothing else on the PR has moved, before it asks for a person. Checks
+// missingGrace is how long a required check gets to turn up, once nothing
+// else on the PR has moved, before a person is asked to look. Checks
 // normally register within seconds of a push, so this only has to outlast a
 // slow queue.
 const missingGrace = 10 * time.Minute
@@ -189,28 +189,24 @@ func missingAsk(prNumber int, missing []string) string {
 		prNumber, len(missing))
 }
 
-// missingWait tells a check that's slow to start from one GitHub dropped:
-// the same head, still missing it a whole -poll later with every other check
-// done. Nothing polako waits for will start it, so it says so, once per head.
-type missingWait struct {
-	head  string
-	since time.Time
-	said  bool
+// dropped reports missing checks that look dropped rather than slow: nothing
+// on the PR has moved for missingGrace, so waiting longer won't bring them.
+func (p prView) dropped(now time.Time) bool {
+	return len(p.missing) > 0 && now.Sub(p.checksMovedAt) >= missingGrace
 }
 
-func (m *missingWait) see(cfg config, prNumber int, branch string, pr prView) {
-	if len(pr.missing) == 0 {
-		*m = missingWait{}
+// missingWait is the wait's half of that: nothing polako waits for will start
+// a dropped check, so it says so, once per head.
+type missingWait struct {
+	saidOf string
+	said   bool
+}
+
+func (m *missingWait) see(cfg config, prNumber int, branch string, pr prView, now time.Time) {
+	if !pr.dropped(now) || m.said && m.saidOf == pr.head {
 		return
 	}
-	if m.head != pr.head || m.since.IsZero() {
-		*m = missingWait{head: pr.head, since: time.Now()}
-		return
-	}
-	if m.said || time.Since(m.since) < cfg.poll {
-		return
-	}
-	m.said = true
+	m.said, m.saidOf = true, pr.head
 	cfg.narrate(sevWarning, "GitHub won't merge PR #%d yet: %s, and no check is running. "+
 		"Try pushing a commit to %s; if that doesn't start it, look at how the check is set up", prNumber, missingWords(pr.missing), branch)
 }

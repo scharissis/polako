@@ -57,36 +57,58 @@ func TestDrainNamesARequiredCheckThatNeverStarted(t *testing.T) {
 	}
 }
 
-// A check that's only slow to start needs nobody; one still absent a whole
-// -poll later, with nothing running, does. The wait says so once per head,
+// A check that's only slow to start needs nobody; one still absent after
+// missingGrace with nothing moving does. The wait says so once per head,
 // with what to do about it.
 func TestMissingWaitSpeaksOncePerHead(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
-	cfg := config{poll: time.Hour, ui: testUI(t)}
+	cfg := config{ui: testUI(t)}
 	var m missingWait
-	pr := prView{head: "a", checks: checksMissing, missing: []string{"CodeQL"}}
-	m.see(cfg, 9, "issue-1", pr)
-	m.see(cfg, 9, "issue-1", pr)
+	moved := time.Date(2026, 12, 22, 6, 28, 0, 0, time.UTC)
+	pr := prView{head: "a", checks: checksMissing, missing: []string{"CodeQL"}, checksMovedAt: moved}
+	m.see(cfg, 9, "issue-1", pr, moved.Add(missingGrace-time.Second))
 	if buf.String() != "" {
-		t.Fatalf("spoke before a whole poll passed: %s", buf.String())
+		t.Fatalf("spoke before the grace passed: %s", buf.String())
 	}
-	m.since = m.since.Add(-2 * time.Hour)
-	m.see(cfg, 9, "issue-1", pr)
-	m.see(cfg, 9, "issue-1", pr)
+	late := moved.Add(missingGrace)
+	m.see(cfg, 9, "issue-1", pr, late)
+	m.see(cfg, 9, "issue-1", pr, late)
 	want := "GitHub won't merge PR #9 yet: required check CodeQL hasn't reported, and no check is running. " +
 		"Try pushing a commit to issue-1; if that doesn't start it, look at how the check is set up"
 	if got := strings.Count(buf.String(), want); got != 1 {
 		t.Errorf("said it %d times, want once\ngot:\n%s", got, buf.String())
 	}
 	pr.head = "b"
-	m.see(cfg, 9, "issue-1", pr)
-	if m.said || m.head != "b" {
-		t.Errorf("a new head should start the wait over, got %+v", m)
+	m.see(cfg, 9, "issue-1", pr, late)
+	if got := strings.Count(buf.String(), want); got != 2 {
+		t.Errorf("a new head still missing it should be said again; said %d times, want 2", got)
 	}
-	m.see(cfg, 9, "issue-1", prView{head: "b", checks: checksPassing})
-	if m.head != "" {
-		t.Errorf("a check that turned up should end the wait, got %+v", m)
+}
+
+// Rules that keep failing to read cost the wait its verdict and nothing
+// else: a branch that's behind still gets its update, and the merge is seen.
+func TestDrainCarriesOnWhenTheRulesWontRead(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, path := drainConfig(t, "ok", &ghState{
+		FailReads: map[string]int{"api rules": 1000},
+		Issues:    map[string]*fakeIssue{"1": {Open: true}},
+		PRs: map[string]*fakePR{"issue-1": {Number: 9, State: "OPEN", Mergeable: "MERGEABLE", MergeState: "BEHIND",
+			Head: "abc123", Checks: []string{"SUCCESS"}, MergeOnRead: 5}},
+	})
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	if got := finalGhState(t, path).PRs["issue-1"].MergeState; got != "CLEAN" {
+		t.Errorf("merge state = %q: the branch update never happened", got)
+	}
+	out := buf.String()
+	if want := "PR #9 still open: checks not read, no conflicts"; !strings.Contains(out, want) {
+		t.Errorf("log is missing %q\ngot:\n%s", want, out)
+	}
+	if strings.Contains(out, "checks passing") || strings.Contains(out, "Transient: checking PR #9") {
+		t.Errorf("called unread checks passing, or failed the whole poll\ngot:\n%s", out)
 	}
 }
 
