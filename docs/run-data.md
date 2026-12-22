@@ -342,7 +342,9 @@ weekly reset when the same usage probe
 [`-max-week-usage`](#capping-what-a-shift-spends) reads can answer, or the
 most recent Monday 00:00 local when it can't. `session` approximates the
 plan's five-hour block, anchored to the earliest run seen in the last 5h,
-always labelled an approximation.
+always labelled an approximation. A stats repo's runs count, so your other
+machines anchor it too. In a team's repo so do your teammates' runs, on
+their own plans: pass `-stats-repo off` for your own block.
 
 The header names the resolved bounds and how far through the window falls:
 
