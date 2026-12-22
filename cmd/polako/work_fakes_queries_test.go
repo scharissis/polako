@@ -346,13 +346,17 @@ func rollupJSON(checks []string) string {
 		if !named {
 			name, c = fmt.Sprintf("check-%d", i+1), name
 		}
+		c, link, _ := strings.Cut(c, "@")
+		if run, job, ok := strings.Cut(link, "/"); ok {
+			link = fmt.Sprintf("https://github.com/example/repo/actions/runs/%s/job/%s", run, job)
+		}
 		status, conclusion := "COMPLETED", c
 		if c == "PENDING" {
 			status, conclusion = "IN_PROGRESS", ""
 		}
 		nodes = append(nodes, fmt.Sprintf(
-			`{"__typename":"CheckRun","name":%q,"status":%q,"conclusion":%q}`,
-			name, status, conclusion))
+			`{"__typename":"CheckRun","name":%q,"status":%q,"conclusion":%q,"detailsUrl":%q}`,
+			name, status, conclusion, link))
 	}
 	return "[" + strings.Join(nodes, ",") + "]"
 }

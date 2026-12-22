@@ -211,6 +211,12 @@ func isForbiddenError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "HTTP 403")
 }
 
+// isRateLimitError reports a spent rate limit, which GitHub can answer with a
+// 403 too: that one says nothing about what the token can reach.
+func isRateLimitError(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "rate limit")
+}
+
 // isPlanGatedError reports whether a 403 is GitHub refusing a feature the
 // repository's plan lacks ("Upgrade to GitHub Pro or make this repository
 // public to enable this feature."), not the token lacking a permission.

@@ -327,7 +327,8 @@ func statusConfig(ctx context.Context, opt statusOptions) (config, error) {
 		strictOrder:  opt.strictOrder,
 		// The same memo a shift carries, so a snapshot that ever grows a second
 		// listing pays for an old gh once rather than once per call.
-		queue: new(queueMemo),
+		queue:    new(queueMemo),
+		lostJobs: map[string]bool{},
 	}
 	// status's own queuePairs already prints a `proposed` row, so
 	// sayProposals's "ignoring N proposed issue(s)" would be both redundant
@@ -546,7 +547,7 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	}
 	deps, err := listDependabotPRs(ctx, cfg)
 	if err == nil {
-		err = markDependabotMissing(ctx, cfg, deps)
+		err = markDependabotChecks(ctx, cfg, deps)
 	}
 	if err == nil {
 		snap.dependabot = deps

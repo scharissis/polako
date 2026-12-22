@@ -337,16 +337,18 @@ func checksCell(p statusPR) string {
 	if !p.detailed {
 		return unknownCell
 	}
-	return checksWords(p.view.checks, p.view.failing, p.view.missing)
+	return checksWords(p.view.checks, p.view.failing, p.view.missing, p.view.lost)
 }
 
 // checksWords is a verdict with the checks that earned it, where any did.
-func checksWords(verdict string, failing, missing []string) string {
+func checksWords(verdict string, failing, missing []string, lost []lostCheck) string {
 	switch verdict {
 	case checksFailing:
 		return fmt.Sprintf("%s (%s)", verdict, strings.Join(failing, ", "))
 	case checksMissing:
 		return fmt.Sprintf("%s (%s)", verdict, strings.Join(missing, ", "))
+	case checksLost:
+		return fmt.Sprintf("%s (%s)", verdict, strings.Join(lostNames(lost), ", "))
 	}
 	return verdict
 }
@@ -543,7 +545,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	var mergeable, stuck, byHand []string
 	// A PR with look-closely reasons gets its own ask, so its reasons sit
 	// beside it rather than in a line about several PRs.
-	var looked, missing []needsYouAsk
+	var looked, missing, lost []needsYouAsk
 	for _, p := range snap.prs {
 		switch {
 		case !p.detailed:
@@ -556,6 +558,8 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 			// (snap.unattended, below).
 		case p.view.checks == checksHuman:
 			stuck = append(stuck, "#"+strconv.Itoa(p.number))
+		case p.view.checks == checksLost:
+			lost = append(lost, lostAsk(p.number, p.view.lost))
 		case p.dropped:
 			missing = append(missing, needsYouAsk{say: missingAsk(p.number, p.view.missing)})
 		case len(p.view.missing) > 0, p.view.checks == unknownCell:
@@ -573,6 +577,7 @@ func needsYouParts(snap statusSnapshot) []needsYouAsk {
 	}
 	parts = append(parts, looked...)
 	parts = append(parts, missing...)
+	parts = append(parts, lost...)
 	if len(stuck) > 0 {
 		parts = append(parts, needsYouAsk{say: "approve the checks waiting on you on PR " + strings.Join(stuck, ", ")})
 	}

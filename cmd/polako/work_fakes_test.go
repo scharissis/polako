@@ -96,6 +96,9 @@ type ghState struct {
 	// `api .../branches/<base>`.
 	RulesetChecks []string `json:"ruleset_checks"`
 	ClassicChecks []string `json:"classic_checks"`
+	// Jobs is each Actions job `api .../actions/jobs/<id>` answers for, as raw
+	// JSON by id; any other id is a 404. Its FailReads key is "api job".
+	Jobs map[string]string `json:"jobs"`
 
 	// FailReads is a network that has not come back yet after the host woke:
 	// the next N calls of a kind ("issue list", "pr list") fail the way gh does
@@ -355,8 +358,9 @@ type fakePR struct {
 
 	// Head is the commit `pr view` reports, and Checks the conclusions of its
 	// rollup — "PENDING" for one that has not finished yet. A check is named
-	// check-N by its place, or "name:CONCLUSION" names it. A remediation run
-	// that pushes moves Head and turns Checks green; see the "fixci" fake CLI.
+	// check-N by its place, or "name:CONCLUSION" names it. A trailing
+	// "@RUN/JOB" makes it an Actions check, linked to that run and job. A
+	// remediation run that pushes moves Head and turns Checks green; see the "fixci" fake CLI.
 	Head   string   `json:"head"`
 	Checks []string `json:"checks"`
 	// Base is the branch the PR targets; see prListJSON for its default.
@@ -677,6 +681,8 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/rules/branches/") }) {
 			// requiredChecks' two reads (requiredchecks.go).
 			call = "api rules"
+		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/actions/jobs/") }) {
+			call = "api job"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/branches/") }) {
 			call = "api branch"
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "/commits/") }) {
@@ -751,6 +757,15 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 
 	case "api branch":
 		return branchJSON(st.ClassicChecks), false, 0
+
+	case "api job":
+		_, id, _ := strings.Cut(at(1), "/actions/jobs/")
+		job, ok := st.Jobs[id]
+		if !ok {
+			fmt.Fprintln(os.Stderr, "gh: Not Found (HTTP 404)")
+			return "", false, 1
+		}
+		return job, false, 0
 
 	case "repo view":
 		// Four shapes: status resolves the name alone through --jq

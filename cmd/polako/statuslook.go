@@ -35,7 +35,7 @@ func markLookClosely(ctx context.Context, cfg config, prs []statusPR) error {
 	for i := range prs {
 		// Only a PR needsYouParts would ask you to merge shows reasons, so
 		// only those cost a read.
-		if v := prs[i].view; !prs[i].detailed || v.remediable() || v.checks == checksPending || v.checks == checksHuman || len(v.missing) > 0 || v.checks == unknownCell {
+		if v := prs[i].view; !prs[i].detailed || v.remediable() || v.checks == checksPending || v.checks == checksHuman || v.checks == checksLost || len(v.missing) > 0 || v.checks == unknownCell {
 			continue
 		}
 		files, err := prFilePaths(ctx, cfg, prs[i].number)
