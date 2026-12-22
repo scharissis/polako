@@ -29,8 +29,9 @@ const fixedWindow = 30 * 24 * time.Hour
 type fixedLater struct {
 	read bool
 	skip string
-	// repo is the checkout's owner/name, tip the commit it was read at.
-	repo, tip string
+	// repo is the checkout's owner/name, ref the branch traced ("origin/main")
+	// and tip the commit it was read at.
+	repo, ref, tip string
 	// recent counts merged PRs younger than the window; missing, ones git
 	// doesn't show on the line (a checkout behind origin, or a rebase merge);
 	// elsewhere, merged PRs for another repo than the checkout's.
@@ -76,7 +77,16 @@ func readFixedLater(ctx context.Context, cfg config, issues []*issueStats) fixed
 		fl.skip = fmt.Sprintf("no merged PR in scope is for %s, the repo this folder clones", repo)
 		return fl
 	}
-	fates, tip, err := quality.Fates(cfg.dir, "HEAD", prs, fixedWindow)
+	// Origin's default branch, not HEAD: from a feature branch or an issue-N
+	// worktree, HEAD's line lacks every fix merged since the cut, while the
+	// PRs before it still look old enough, so they would read clean.
+	ref, _, err := originHead(ctx, cfg)
+	if err != nil {
+		fl.skip = "origin/HEAD isn't set, so there's no default branch to trace; `git remote set-head origin -a` sets it"
+		return fl
+	}
+	fl.ref = ref
+	fates, tip, err := quality.Fates(cfg.dir, ref, prs, fixedWindow)
 	var shallow *quality.ShallowError
 	switch {
 	case errors.As(err, &shallow):
@@ -154,8 +164,8 @@ func (fl fixedLater) note() string {
 	if fl.skip != "" {
 		return "Fixed later: skipped — " + fl.skip + "."
 	}
-	s := fmt.Sprintf("Fixed later: of merged PRs 30 days old or more, how many a fix PR repaired within 30 days, traced in %s at %s.",
-		fl.repo, shortSHA(fl.tip))
+	s := fmt.Sprintf("Fixed later: of merged PRs 30 days old or more, how many a fix PR repaired within 30 days, traced in %s's %s at %s.",
+		fl.repo, fl.ref, shortSHA(fl.tip))
 	var also []string
 	if fl.recent > 0 {
 		also = append(also, fmt.Sprintf("%s too recent to tell", plural(fl.recent, "PR")))

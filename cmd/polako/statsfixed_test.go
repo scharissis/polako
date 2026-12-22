@@ -51,6 +51,10 @@ func fixedRepo(t *testing.T) string {
 	pr(3, 2, "fix: two", func() { write("a.go", "a1", "two") })
 	pr(5, 3, "feat: three", func() { write("b.go", "b1", "three") })
 	pr(45, 4, "feat: four", func() { write("c.go", "c1", "four") })
+	// What a clone has after a fetch: origin's default branch, and
+	// origin/HEAD pointing at it.
+	git(45, "update-ref", "refs/remotes/origin/main", "main")
+	git(45, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	return dir
 }
 
@@ -105,7 +109,7 @@ func TestStatsFixedLaterColumn(t *testing.T) {
 			t.Errorf("-by tag lacks %q:\n%s", want, out)
 		}
 	}
-	if !strings.Contains(out, "traced in o/r at ") {
+	if !strings.Contains(out, "traced in o/r's origin/main at ") {
 		t.Errorf("-by tag doesn't say which checkout it traced:\n%s", out)
 	}
 
@@ -132,6 +136,30 @@ func TestStatsFixedLaterColumn(t *testing.T) {
 	}
 	if len(doc.By.FixedLaterRef) != 40 || doc.By.FixedLaterSkipped != "" {
 		t.Errorf("by.fixed_later_ref = %q, skipped = %q; want the tip sha and no skip", doc.By.FixedLaterRef, doc.By.FixedLaterSkipped)
+	}
+}
+
+// Run from a branch cut before #2 landed, with work of its own 60 days on,
+// HEAD's line lacks the fix: #1 would read clean. Tracing origin's default
+// branch still finds it.
+func TestStatsFixedLaterTracesTheDefaultBranch(t *testing.T) {
+	t.Parallel()
+	checkout := fixedRepo(t)
+	dir := writeRecords(t, fixedRecords)
+	day0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	fixedGit(t, day0, "-C", checkout, "checkout", "-q", "-b", "work", "main~3")
+	if err := os.WriteFile(filepath.Join(checkout, "d.go"), []byte("d\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fixedGit(t, day0.AddDate(0, 0, 60), "-C", checkout, "add", "-A")
+	fixedGit(t, day0.AddDate(0, 0, 60), "-C", checkout, "commit", "-q", "-m", "wip")
+
+	out := statsIn(t, checkout, "-metrics", dir, "-by", "issue")
+	if !hasLine(out, "o/r#1 merged 1 0 $1.00 0 0s fixed") {
+		t.Errorf("from a branch cut before the fix, #1 should still read fixed:\n%s", out)
+	}
+	if !strings.Contains(out, "traced in o/r's origin/main at ") {
+		t.Errorf("the note should name the ref it traced:\n%s", out)
 	}
 }
 

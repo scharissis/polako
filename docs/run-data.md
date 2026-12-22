@@ -221,11 +221,12 @@ By tag
   Tag         Issues  Merged  Runs    Cost  $/merged  Tokens  Fixed later
   baseline        14      12    20  $46.20     $3.85   52.1M     3/10 30%
   terse-plan       9       8    11  $19.80     $2.48   28.4M      1/6 17%
-  Fixed later: of merged PRs 30 days old or more, how many a fix PR repaired within 30 days, traced in scharissis/polako at 7d3e2a1. 4 PRs too recent to tell.
+  Fixed later: of merged PRs 30 days old or more, how many a fix PR repaired within 30 days, traced in scharissis/polako's origin/main at 7d3e2a1. 4 PRs too recent to tell.
 ```
 
-Run it from a full clone of the repo the runs worked, on an up-to-date
-default branch: the note names the repo and commit it traced, and counts
+Run it from a full clone of the repo the runs worked, fetched lately: it
+traces origin's default branch, whatever is checked out. The note names
+the repo, branch and commit it traced, and counts
 PRs too recent, missing from the checkout's history (pull, or it was
 rebase-merged) and on other repos. A shallow clone, or a folder that isn't
 a clone, skips the column and says why. It costs a `git blame` per fix
