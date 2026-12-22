@@ -242,7 +242,9 @@ After the report, `stats` uploads the local records the repo lacks, as
 nothing and says nothing.
 
 - It sends every repo's records, whatever `-repo` or `-since` say, and kinds
-  `Read` doesn't count, like `plan`'s.
+  `Read` doesn't count, like `plan`'s. That includes a shift run with
+  `-stats-repo off`; [security.md](security.md#the-stats-repo) says how to
+  keep one out.
 - It takes a minute at most, smallest file first. A failure warns once and
   stops; the next `stats` tries the rest.
 - `-stats-repo off` sends nothing. Neither does a `-metrics` you type, since

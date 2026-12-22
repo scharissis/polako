@@ -345,6 +345,10 @@ check you're happy for the team to see all of them.
   does typing `-metrics <dir>`: that folder may hold other people's records.
   `-metrics off` alone doesn't stop a shift: it turns off the local file, not
   the upload.
+- **To keep one repo's runs out:** run its shifts with `-stats-repo off` and
+  `-metrics off`, so no record is written. `-stats-repo off` alone leaves
+  them in the local file, and the next plain `stats` sends that. A
+  `-metrics <dir>` of their own works too.
 
 ### The published-version read, and why it isn't in that table either
 

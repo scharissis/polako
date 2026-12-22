@@ -175,7 +175,8 @@ in the PR body rather than doing it quietly.
   same destination, so not a fifth. It works out what's missing from its own
   download, so nothing is stored, and a failed download sends nothing.
   `-stats-repo off` turns it off, and so does a typed `-metrics`, whose
-  folder may hold other people's records. `stats` works on no repo, so it
+  folder may hold other people's records. A record doesn't say its shift ran
+  with `-stats-repo off`, so a later plain `stats` sends it. `stats` works on no repo, so it
   refuses a stats repo its local records name as one polako worked on.
   A new destination beyond these four, or widening `-post-summary` further,
   is a change to argue for out loud, not slip in.
