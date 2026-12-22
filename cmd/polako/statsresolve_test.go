@@ -237,7 +237,7 @@ func TestStatsResolvedPRsCountTowardTheChangeLine(t *testing.T) {
 	// With GitHub: the merged #1 and the closed #2 join it. The open #3 and
 	// the unreachable #9 don't — either would have moved every median.
 	out.Reset()
-	if err := runStatsWith(cfg, []string{"-metrics", dir}, &out, io.Discard, fixtureNow, report{}); err != nil {
+	if err := runStatsWith(cfg, []string{"-stats-repo", "off", "-metrics", dir}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats: %v", err)
 	}
 	if want := "Change per issue +100 -10 across 3 files, 2 reviews (medians over 3 issues with PR data, reviews over 1)"; !hasLine(out.String(), want) {
@@ -245,7 +245,7 @@ func TestStatsResolvedPRsCountTowardTheChangeLine(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := runStatsWith(cfg, []string{"-metrics", dir, "-json"}, &out, io.Discard, fixtureNow, report{}); err != nil {
+	if err := runStatsWith(cfg, []string{"-stats-repo", "off", "-metrics", dir, "-json"}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats -json: %v", err)
 	}
 	var doc struct {
@@ -420,7 +420,7 @@ func TestStatsPartlyAnsweredRepoCountsWhatsLeftOut(t *testing.T) {
 	ghLog := filepath.Join(t.TempDir(), "gh.log")
 	setFakeEnv(&cfg, fakeGhLogEnv, ghLog)
 	var out bytes.Buffer
-	if err := runStatsWith(cfg, []string{"-metrics", dir, "-json"}, &out, io.Discard, fixtureNow, report{}); err != nil {
+	if err := runStatsWith(cfg, []string{"-stats-repo", "off", "-metrics", dir, "-json"}, &out, io.Discard, fixtureNow, report{}); err != nil {
 		t.Fatalf("stats -json: %v", err)
 	}
 	var doc struct {

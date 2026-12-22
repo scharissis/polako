@@ -219,6 +219,8 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if line := updateNoticeLine(ctx, polakoVersion(), *cfg); line != "" {
 		cfg.narrate(sevWarning, "%s", upperFirst(line))
 	}
+	// Last, so a shift a gate refuses never pays for it.
+	cfg.statsRepo, _ = resolveStatsRepo(ctx, *cfg, cfg.statsRepoSpec)
 	return nil
 }
 
