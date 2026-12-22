@@ -246,6 +246,7 @@ var parkNextStepTable = map[string]string{
 	parkRetries:   "check claude runs at all on this machine, then unpark to retry",
 	parkPRClosed:  "to start over, file a fresh issue and close this one; or reopen the PR, then unpark",
 	parkPRState:   "check the PR on GitHub, then unpark once it's open or merged",
+	parkBranch:    "rename the local branch the comment names, then unpark",
 	parkNoSkill:   "read the thread — these end a shift, they rarely park",
 	parkAuth:      "read the thread — these end a shift, they rarely park",
 	parkUnknown:   "read the thread — these end a shift, they rarely park",

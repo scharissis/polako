@@ -135,6 +135,8 @@ it looks one up: a shift won't wait on it, fix it, park #12 because it was
 closed, or close #12 because it merged. `tidy`, `stats` and `unpark` leave it
 out too. `status` still lists it, for you to review or close. The one place
 it counts is `plan`, and only when the PR itself says it closes the issue.
+`gh pr checkout` on one leaves a local `issue-12` holding its commits, so a
+shift parks #12 rather than build on them; rename that branch to clear it.
 
 **Claims are safe on a public repo.** With claims on
 ([teams.md](teams.md)), a shift assigns itself and adds the `polako` label

@@ -89,6 +89,61 @@ func TestAForksPRIsNotTheIssues(t *testing.T) {
 	}
 }
 
+// `gh pr checkout` on a fork's PR leaves a local issue-1 holding the fork's
+// commits. A run would build on them, so the shift parks #1 instead, and
+// never pushes them to origin.
+func TestTheShiftWontBuildOnACheckedOutForkPR(t *testing.T) {
+	t.Parallel()
+	for name, conf := range map[string][2]string{
+		"tracking the PR's ref": {"origin", "refs/pull/66/head"},
+		"tracking the fork":     {"https://github.com/mallory/repo.git", "refs/heads/issue-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			captureLog(t)
+			_, checkout := upstream(t)
+			squashShaped(t, checkout, "issue-1", "mallory's change")
+			gitAt(t, checkout, "config", "branch.issue-1.remote", conf[0])
+			gitAt(t, checkout, "config", "branch.issue-1.merge", conf[1])
+			cfg, path := drainConfig(t, "implementmerged", &ghState{Issues: map[string]*fakeIssue{"1": {Open: true}},
+				PRs: map[string]*fakePR{"mallory:issue-1": forkPR("OPEN")}})
+			cfg.dir = checkout
+			drainOrGiveUp(t, cfg)
+			st := finalGhState(t, path)
+			if !st.Issues["1"].Open || !slices.Contains(st.Issues["1"].Labels, needsHumanLabel) {
+				t.Errorf("#1 = %+v, want it parked", st.Issues["1"])
+			}
+			if _, ran := st.PRs["issue-1"]; ran {
+				t.Error("a run opened a PR on top of the fork's commits")
+			}
+			if did := stepBack(context.Background(), cfg, 1); !strings.Contains(did, "someone else's PR") {
+				t.Errorf("stepBack = %q, want the branch left alone", did)
+			}
+			if got := gitAt(t, checkout, "ls-remote", "--heads", "origin", "issue-1"); got != "" {
+				t.Errorf("origin has issue-1 (%s), want the fork's commits kept off it", got)
+			}
+		})
+	}
+}
+
+// A branch polako made tracks origin or nothing, so it isn't a stranger's.
+func TestPolakosOwnBranchIsNotForeign(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	cfg := config{dir: checkout}
+	squashShaped(t, checkout, "issue-1", "ours")
+	if foreignBranch(context.Background(), cfg, "issue-1") {
+		t.Error("a branch tracking nothing reads as foreign")
+	}
+	for _, remote := range []string{"origin", "."} {
+		gitAt(t, checkout, "config", "branch.issue-1.remote", remote)
+		gitAt(t, checkout, "config", "branch.issue-1.merge", "refs/heads/main")
+		if foreignBranch(context.Background(), cfg, "issue-1") {
+			t.Errorf("a branch tracking %s reads as foreign", remote)
+		}
+	}
+}
+
 // Both on one branch name: the shift waits on polako's own, whichever is
 // newer and however many forks used the name, and so say -dry-run and status.
 func TestTheShiftWaitsOnItsOwnPRBesideAForks(t *testing.T) {

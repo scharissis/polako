@@ -313,6 +313,9 @@ func processIssue(ctx context.Context, cfg config, issue int, st *issueState) er
 			if st.fetchAuthFailed {
 				return fetchAuthHeld(cfg)
 			}
+			if foreignBranch(ctx, cfg, r.branch) {
+				return r.parked(0, foreignBranchPark(r.branch))
+			}
 			if st.claimed && !waited {
 				waited = true
 				if err := handOverWait(ctx, cfg, issue, r.branch); err != nil {

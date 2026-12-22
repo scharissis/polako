@@ -523,6 +523,7 @@ var parkNeedsYouClause = map[string]string{
 	parkComment:    "gave up answering a /polako comment",
 	parkPRState:    "left its PR in a state polako doesn't know",
 	parkPRClosed:   "had its PR closed without merging",
+	parkBranch:     "has a local branch from someone else's PR in the way",
 	parkUnknown:    "parked for a reason polako couldn't name",
 }
 
