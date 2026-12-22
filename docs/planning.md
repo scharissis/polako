@@ -139,8 +139,9 @@ call any other package. The run checks each one, then files one
 issue per file: delete the code and the tests that only pin it, or move a
 real test helper into a `_test.go` file. With no `go.mod` in `-dir`, a tool
 that won't install (offline, or Go older than 1.26 with
-`GOTOOLCHAIN=local`) or a run that fails, the line says why and the run
-goes on without it. A repo with no main package gets the first list only.
+`GOTOOLCHAIN=local`) or no platform that builds, the line says why and the
+run goes on without it. A platform that doesn't build is left out and
+named. A repo with no main package gets the first list only.
 
 It differs from `plan` only in what it plans from and what it attaches: no
 `-design` / `-brief` / `-milestone`, no milestone; `-focus` is the only

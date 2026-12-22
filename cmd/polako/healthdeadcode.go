@@ -39,10 +39,12 @@ const deadcodeListed = 100
 
 // healthDeadcode is what deadcode found. skip is set, and nothing is handed
 // to the run, when it couldn't run. noMain says the repo has no main
-// package, so test-only code can't be told apart.
+// package, so test-only code can't be told apart. failed are the targets
+// whose runs failed and were left out.
 type healthDeadcode struct {
 	dead, testOnly []deadcode.Finding
 	noMain         bool
+	failed         []deadcode.Target
 	skip           string
 }
 
@@ -69,31 +71,46 @@ func readHealthDeadcode(ctx context.Context, cfg config) healthDeadcode {
 		return healthDeadcode{skip: err.Error()}
 	}
 
+	// A target that fails is left out rather than ending the lens: plenty
+	// of repos don't build for one of the three. What only its files call
+	// may then be listed, which the file says, and the run checks each
+	// finding with Grep anyway.
 	withTests := map[deadcode.Target][]deadcode.Finding{}
 	plain := map[deadcode.Target][]deadcode.Finding{}
+	var failed []deadcode.Target
+	var firstErr error
+	fail := func(t deadcode.Target, err error) {
+		failed = append(failed, t)
+		firstErr = cmp.Or(firstErr, err)
+	}
 	for _, t := range deadcode.Targets {
 		fs, err := runDeadcode(ctx, cfg, root, bin, t, true)
-		if errors.Is(err, errNoMain) {
-			return healthDeadcode{skip: "no main package and no tests, so nothing counts as reached"}
-		}
 		if err != nil {
-			return healthDeadcode{skip: err.Error()}
+			fail(t, err)
+			continue
 		}
 		withTests[t] = fs
 		fs, err = runDeadcode(ctx, cfg, root, bin, t, false)
-		// No main package for this GOOS: nothing outside tests reaches
-		// anything here, which leaving the target out says.
-		if errors.Is(err, errNoMain) {
-			continue
+		switch {
+		case err == nil:
+			plain[t] = fs
+		case errors.Is(err, errNoMain):
+			// No main package for this GOOS: nothing outside tests reaches
+			// anything here, which leaving the target out says.
+		default:
+			delete(withTests, t)
+			fail(t, err)
 		}
-		if err != nil {
-			return healthDeadcode{skip: err.Error()}
+	}
+	if len(withTests) == 0 {
+		if errors.Is(firstErr, errNoMain) {
+			return healthDeadcode{skip: "no main package and no tests, so nothing counts as reached"}
 		}
-		plain[t] = fs
+		return healthDeadcode{skip: firstErr.Error()}
 	}
 
 	builds := deadcode.Builds(root)
-	h := healthDeadcode{dead: deadcodeCounts(deadcode.Unreached(withTests, builds))}
+	h := healthDeadcode{dead: deadcodeCounts(deadcode.Unreached(withTests, builds)), failed: failed}
 	if len(plain) == 0 {
 		h.noMain = true
 		return h
@@ -197,12 +214,29 @@ func (h healthDeadcode) line() string {
 	if h.skip != "" {
 		return "Dead code: skipped — " + h.skip
 	}
+	var line string
 	if h.noMain {
-		return fmt.Sprintf("Dead code: %s nothing reaches; there's no main package, so code only tests reach can't be told apart",
+		line = fmt.Sprintf("Dead code: %s nothing reaches; there's no main package, so code only tests reach can't be told apart",
 			functions(len(h.dead)))
+	} else {
+		line = fmt.Sprintf("Dead code: %s nothing reaches, %s only tests reach (deadcode %s, %s)",
+			functions(len(h.dead)), functions(len(h.testOnly)), deadcode.Version(), h.ran())
 	}
-	return fmt.Sprintf("Dead code: %s nothing reaches, %s only tests reach (deadcode %s, %s)",
-		functions(len(h.dead)), functions(len(h.testOnly)), deadcode.Version(), targetNames())
+	if len(h.failed) > 0 {
+		line += fmt.Sprintf("; %s didn't build, so its runs were left out", goosNames(h.failed))
+	}
+	return line
+}
+
+// ran names the targets whose runs counted.
+func (h healthDeadcode) ran() string {
+	var ts []deadcode.Target
+	for _, t := range deadcode.Targets {
+		if !slices.Contains(h.failed, t) {
+			ts = append(ts, t)
+		}
+	}
+	return goosNames(ts)
 }
 
 func functions(n int) string {
@@ -212,10 +246,10 @@ func functions(n int) string {
 	return fmt.Sprintf("%d functions", n)
 }
 
-// targetNames is "linux, darwin and windows".
-func targetNames() string {
+// goosNames is "linux, darwin and windows".
+func goosNames(ts []deadcode.Target) string {
 	var gs []string
-	for _, t := range deadcode.Targets {
+	for _, t := range ts {
 		gs = append(gs, t.GOOS)
 	}
 	if len(gs) < 2 {
@@ -228,8 +262,11 @@ func targetNames() string {
 func (h healthDeadcode) file() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Dead code\n\nFound by deadcode %s, run for %s. A function is listed only if no\n"+
-		"platform's build reaches it. Only main and internal packages are listed,\n"+
-		"since other modules may call any other package.\n", deadcode.Version(), targetNames())
+		"one of those builds reaches it. Only main and internal packages are listed,\n"+
+		"since other modules may call any other package.\n", deadcode.Version(), h.ran())
+	if len(h.failed) > 0 {
+		fmt.Fprintf(&b, "\n%s didn't build, so a function only its files call may be listed.\n", goosNames(h.failed))
+	}
 	b.WriteString("\n## Nothing reaches these\n")
 	writeDeadcodeSection(&b, h.dead)
 	b.WriteString("\n## Only tests reach these\n\n")

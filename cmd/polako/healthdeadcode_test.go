@@ -305,7 +305,9 @@ func TestHealthDeadcodeSkipReasons(t *testing.T) {
 
 	broken := deadcodeRepo(t)
 	brokenCfg, brokenFix := deadcodeConfig(t, broken)
-	fail(t, brokenFix, "linux", true, "deadcode: main.go:1:1: expected 'package', found 'EOF'")
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		fail(t, brokenFix, goos, true, "deadcode: main.go:1:1: expected 'package', found 'EOF'")
+	}
 
 	offline := deadcodeRepo(t)
 	offlineCfg, offlineFix := deadcodeConfig(t, offline)
@@ -336,6 +338,32 @@ func TestHealthDeadcodeSkipReasons(t *testing.T) {
 		if p, _ := writeHealthDeadcode(tc.cfg, h); p != "" {
 			t.Errorf("%s: handed the run %q with nothing to read", name, p)
 		}
+	}
+}
+
+// A repo that doesn't build for one GOOS still gets the others' findings,
+// and the line and file name the one left out.
+func TestHealthDeadcodeLeavesOutAGOOSThatFails(t *testing.T) {
+	t.Parallel()
+	repo := deadcodeRepo(t)
+	cfg, fixtures := deadcodeConfig(t, repo)
+	answerTheUsualRepo(t, fixtures, repo)
+	fail(t, fixtures, "windows", false, "deadcode: packages contain errors")
+
+	h := readHealthDeadcode(context.Background(), cfg)
+	if h.skip != "" {
+		t.Fatalf("skipped: %s", h.skip)
+	}
+	// With windows out, nothing sees win_windows.go: its caller's callee
+	// shows up, and its own dead function doesn't.
+	if got, want := found(h.dead), []string{"internal/x/x.go Exported", "main.go unused", "main.go windowsCalls"}; !slices.Equal(got, want) {
+		t.Errorf("nothing reaches:\n got %v\nwant %v", got, want)
+	}
+	if want := "only tests reach (deadcode " + deadcode.Version() + ", linux and darwin); windows didn't build, so its runs were left out"; !strings.HasSuffix(h.line(), want) {
+		t.Errorf("line %q, want it to end %q", h.line(), want)
+	}
+	if !strings.Contains(h.file(), "windows didn't build, so a function only its files call may be listed") {
+		t.Errorf("file doesn't name the GOOS left out:\n%s", h.file())
 	}
 }
 
