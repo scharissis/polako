@@ -167,6 +167,16 @@ the same way the script does. Today's offenders sit in an allowlist whose
 entries only ever come off: as debt is paid an entry is removed, nothing new
 goes on, and a fresh violation is split rather than listed.
 
+## Scripts read JSON or exit codes
+
+A script under `scripts/`, `.github/workflows/` or `evals/` decides on a
+command's `-json`, its `--jq` output or its exit code, never on the text it
+prints: printed text changes for good reasons, and the script breaks quietly.
+`cmd/polako/printedtext_test.go` fails on a new `grep`, `-match` or
+`Select-String` there. A match on a file or on `--jq` output goes in its
+`notPrintedText` list. A match on printed text with no structured form goes
+in `printedTextMatches`, with why. That list only shrinks.
+
 ## Writing the docs
 
 [docs/writing.md](docs/writing.md) has the house style for README.md and

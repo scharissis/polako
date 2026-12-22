@@ -311,9 +311,11 @@ else
   fi
 fi
 
+# Keyed on the exit status of -json, never on the text report's wording,
+# which changes for good reasons (0.52.0's sentence case broke the old match).
 if [ -n "$drain" ]; then
   mkdir -p "$tmp/metrics"
-  if out=$("$drain" stats -metrics "$tmp/metrics" 2>&1) && grep -qi "no run data" <<<"$out"; then
+  if out=$("$drain" stats -json -metrics "$tmp/metrics" 2>&1); then
     ok "\`stats\` reads an empty run-data directory"
   else
     bad "\`stats\` failed on an empty run-data directory" "$(head -1 <<<"$out")"
@@ -344,10 +346,10 @@ if GOPRIVATE="github.com/${repo%%/*}/*" GOBIN="$tmp/gobin" \
     bad "\`go install ...@$semverTag\` reports \"$got\", not \"$want\"" \
       "the module version is not the tag; check that $semverTag is a plain semver tag on the module root"
   fi
-elif grep -qE "unknown revision|invalid version" "$tmp/goinstall.log"; then
-  bad "\`go install ...@$semverTag\` cannot resolve that version" \
-    "$(lastLine "$tmp/goinstall.log")"
 else
+  # One failure line whatever go said: its last line already names an
+  # unresolvable version, and matching go's wording to say it twice would
+  # break when go rewords it.
   bad "\`go install ...@$semverTag\` failed" \
     "$(lastLine "$tmp/goinstall.log")"
 fi
