@@ -193,7 +193,7 @@ jobs:
           # only half made. Measured from what installs resolve to now, not
           # the previous tag: a release tagged but never published moved
           # nobody. Test files are left out, the same line
-          # TestShippingFixesDoNotSitUnreleased draws. The checkout is
+          # scripts/releasedue draws. The checkout is
           # shallow, and naming the PRs needs the history between the two
           # tags, so it is unshallowed here. Best effort: a failed lookup
           # leaves the body asking the question instead of failing the

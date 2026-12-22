@@ -1977,8 +1977,10 @@ func TestQuestionPathHasAShape(t *testing.T) {
 // the tag it pushes; release.yml opens the publish PR on the branch smoke.yml
 // runs for, and dispatches ci.yml and smoke.yml onto it when the PR is
 // bot-authored; start-release.yml dispatches ci.yml on the release PR it
-// opens. Every dispatch exists because GitHub suppresses workflow runs for
-// events a workflow's own token caused, and every one resolves its target by
+// opens; release-due.yml calls start-release.yml each morning a release is
+// owed, with what scripts/releasedue decided. Every dispatch exists because
+// GitHub suppresses workflow runs for events a workflow's own token caused,
+// and every one resolves its target by
 // filename at run time — so a renamed or restructured workflow does not fail
 // anything, it just quietly never runs, and the merge that should have cut a
 // release does nothing at all.
@@ -1999,8 +2001,17 @@ func TestReleaseWorkflowsStayCoupled(t *testing.T) {
 		// README; ci.yml is dispatched onto the PR branch it opens. The
 		// headings are the PR body's sections, in the order
 		// docs/releasing.md promises.
-		"start-release.yml": {"ci.yml", "chore(release):", `"Breaking changes|Features|Fixes|Docs|Refactors|Other"`},
-		"ci.yml":            {"workflow_dispatch"},
+		// workflow_call and replace are what release-due.yml calls it with;
+		// the committer email is what both sides tell the workflow's own
+		// commit from a person's by.
+		"start-release.yml": {"ci.yml", "chore(release):", `"Breaking changes|Features|Fixes|Docs|Refactors|Other"`,
+			"workflow_call", "replace:", "41898282+github-actions[bot]@users.noreply.github.com"},
+		"ci.yml": {"workflow_dispatch"},
+		// The schedule is the morning run; the action names are releasedue's
+		// output, and the -out flag is how they reach the release job.
+		"release-due.yml": {"schedule", "workflow_dispatch", "./scripts/releasedue", "-prs", "-out",
+			"uses: ./.github/workflows/start-release.yml", "secrets: inherit",
+			"action == 'start'", "action == 'rebuild'", "outputs.pr"},
 	}
 	for file, wants := range couplings {
 		content := readRepoFile(t, ".github", "workflows", file)
@@ -2008,6 +2019,14 @@ func TestReleaseWorkflowsStayCoupled(t *testing.T) {
 			if !strings.Contains(content, want) {
 				t.Errorf(".github/workflows/%s no longer mentions %q — the release pipeline is held together by that name and breaks silently without it", file, want)
 			}
+		}
+	}
+	// The other side of release-due.yml's names.
+	checker := readRepoFile(t, "scripts", "releasedue", "main.go")
+	for _, want := range []string{`"start"`, `"rebuild"`, "action=%s", "pr=%s",
+		"41898282+github-actions[bot]@users.noreply.github.com", `"chore(release): "`} {
+		if !strings.Contains(checker, want) {
+			t.Errorf("scripts/releasedue/main.go no longer mentions %q — release-due.yml and start-release.yml rely on it", want)
 		}
 	}
 }
@@ -2197,4 +2216,3 @@ func TestIssueTemplatesApplyNoOrchestrationLabel(t *testing.T) {
 		}
 	}
 }
-

@@ -1,0 +1,97 @@
+name: Release due
+
+# Each morning, and by hand: is a release overdue, and have the open release
+# PR's notes fallen behind main? scripts/releasedue answers both, and this
+# runs start-release.yml when it should:
+#
+# - overdue, no release PR open: open one with the auto bump;
+# - the open release PR holds only the workflow's commit and something
+#   merged since: rebuild it, so its notes name what it ships;
+# - a person pushed to it: leave it, and list what its notes miss in this
+#   run's summary;
+# - the last release PR was closed unmerged: that means "not yet", so wait
+#   for another shipped change.
+#
+# Nothing is released until a person merges the PR. If this can't tell or
+# can't open the PR, this run goes red. CI doesn't.
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release-due
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.due.outputs.action }}
+      pr: ${{ steps.due.outputs.pr }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Full history and tags: the check compares main against the newest
+      # release tag, and refuses a shallow clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The check reads each open release PR's commits from git, to tell the
+      # workflow's own commit from a person's.
+      - name: fetch the release branches
+        run: git fetch -q origin '+refs/heads/release-*:refs/remotes/origin/release-*'
+
+      # Open PRs, and recent closed ones, since a release PR closed unmerged
+      # means "not yet". Into files first, so a failed gh fails the step
+      # instead of reading as no PRs.
+      - name: list the PRs
+        run: |
+          fields=number,headRefName,headRefOid,state,closedAt,url
+          gh pr list --state open --limit 100 --json "$fields" > "$RUNNER_TEMP/open.json"
+          gh pr list --state closed --limit 100 --json "$fields" > "$RUNNER_TEMP/closed.json"
+          jq -s add "$RUNNER_TEMP/open.json" "$RUNNER_TEMP/closed.json" > "$RUNNER_TEMP/prs.json"
+
+      - name: is a release due
+        id: due
+        run: |
+          # Built, not go run: go run turns exit 2 (can't tell) into 1
+          # (overdue), and only 2 is a failure here.
+          go build -o "$RUNNER_TEMP/releasedue" ./scripts/releasedue
+          code=0
+          "$RUNNER_TEMP/releasedue" -prs "$RUNNER_TEMP/prs.json" -out "$GITHUB_OUTPUT" \
+            > "$RUNNER_TEMP/report.md" || code=$?
+          cat "$RUNNER_TEMP/report.md"
+          {
+            echo "### Release due"
+            echo
+            cat "$RUNNER_TEMP/report.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -le 1 ]
+
+  release:
+    needs: check
+    if: needs.check.outputs.action == 'start' || needs.check.outputs.action == 'rebuild'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: ./.github/workflows/start-release.yml
+    with:
+      bump: auto
+      replace: ${{ needs.check.outputs.action == 'rebuild' && needs.check.outputs.pr || '' }}
+    # RELEASE_TOKEN, so the PR is the operator's and a rebuild's push starts
+    # its checks; see docs/releasing.md.
+    secrets: inherit
