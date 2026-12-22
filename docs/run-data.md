@@ -65,12 +65,11 @@ they meet. With one in place, a shift uploads its records there after each
 issue ends and at exit, as one file,
 `<owner>--<repo>/<YYYY-MM>/<shift>.jsonl`. They're the same lines the local
 file gets. [`stats`](#reading-it-back-polako-stats) reads them back beside
-the local files; nothing else does. It also uploads the older records this
-machine has and the repo lacks.
+the local files, and uploads any the repo lacks; nothing else reads them.
 
 An upload that fails warns once and the shift carries on. The next one sends
-everything again. If the last one fails, the next `stats` on this machine
-sends what's missing from the local file. A dry run uploads nothing.
+everything again, and the next `stats` whatever is still missing. A dry run
+uploads nothing.
 
 `work`, `design`, `plan`, `health` and `stats` look for
 `<your login>/polako-stats` at startup, in one call, 10s at most. polako
@@ -237,19 +236,17 @@ repo as `source.stats_repo`. A download that fails prints one warning and the
 report covers local records only. `-stats-repo off` reads `-metrics` alone.
 
 After the report, `stats` uploads the local records the repo lacks, as
-`<owner>--<repo>/backfill/<hash>.jsonl`, and the last line (on stderr under
-`-json`) says how many: `Sent 212 records to you/polako-stats`. A rerun sends
-nothing and says nothing.
+`<owner>--<repo>/backfill/<hash>.jsonl`. The last line, on stderr under
+`-json`, counts them: `Sent 212 records to you/polako-stats`. A rerun is silent.
 
-- It sends every repo's records, whatever `-repo` or `-since` say, and kinds
-  `Read` doesn't count, like `plan`'s. That includes a shift run with
-  `-stats-repo off`; [security.md](security.md#the-stats-repo) says how to
-  keep one out.
+- It sends every repo's records, whatever `-repo` or `-since` say, kinds `Read`
+  doesn't count and `-stats-repo off` shifts included. To keep a repo out, see
+  [security.md](security.md#the-stats-repo).
 - It takes a minute at most, smallest file first. A failure warns once and
   stops; the next `stats` tries the rest.
-- `-stats-repo off` sends nothing. Neither does a `-metrics` you type, since
-  that folder may hold other people's records; typing your own is how to read
-  a repo you can't write to. `POLAKO_METRICS` still sends.
+- `-stats-repo off` sends nothing. Nor does a `-metrics` you type: it may hold
+  other people's records. Type your own to read a repo you can't write to.
+  `POLAKO_METRICS` still sends.
 - It won't send to a repo your records say polako has worked on.
 
 **Blocked on answers** is the gap between the run that posted questions and
