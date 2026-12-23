@@ -101,6 +101,29 @@ func TestPrintedCeilingPassesItselfAtAnySize(t *testing.T) {
 	}
 }
 
+// A rename leaves the old entry behind, and the message has to say to move it:
+// splitting a page's old sentences isn't the fix.
+func TestRenamedFileSaysToRenameItsEntry(t *testing.T) {
+	t.Parallel()
+	root := scratchText(t)
+	for from, to := range map[string]string{"docs/parks.md": "docs/parking.md", "skills/spec-check": "skills/ask-check"} {
+		if err := os.Rename(filepath.Join(root, filepath.FromSlash(from)), filepath.Join(root, filepath.FromSlash(to))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sentences := strings.Join(longSentenceProblems(t, root), "\n")
+	words := strings.Join(skillWordProblems(t, root), "\n")
+	for _, tc := range []struct{ got, want string }{
+		{sentences, `prose_test.go lists "docs/parks.md", which isn't there any more. If the file was renamed, rename the entry.`},
+		{sentences, `prose_test.go lists "skills/spec-check/SKILL.md"`},
+		{words, `skillbudget_test.go lists "spec-check", which has no skills/spec-check/SKILL.md. If the skill was renamed, rename the entry.`},
+	} {
+		if !strings.Contains(tc.got, tc.want) {
+			t.Errorf("got %q, want it to say %q", tc.got, tc.want)
+		}
+	}
+}
+
 func TestOneMoreLongSentenceFails(t *testing.T) {
 	t.Parallel()
 	long := "\n\n" + strings.Repeat("word ", 36) + "end.\n"

@@ -116,7 +116,8 @@ func longSentenceProblems(t *testing.T, root string) []string {
 	}
 	for file := range longSentenceBudget {
 		if !seen[file] {
-			problems = append(problems, fmt.Sprintf("longSentenceBudget lists %q, which isn't a file this test reads. Remove the stale entry.", file))
+			problems = append(problems, fmt.Sprintf("longSentenceBudget in cmd/polako/prose_test.go lists %q, which isn't there any more. "+
+				"If the file was renamed, rename the entry. If it's gone, remove it.", file))
 		}
 	}
 	return problems

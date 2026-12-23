@@ -49,7 +49,6 @@ func skillFiles(t *testing.T, root string) []string {
 	return files
 }
 
-// skillWordProblems checks every skill under root against its ceiling.
 func skillWordProblems(t *testing.T, root string) []string {
 	t.Helper()
 	var problems []string
@@ -71,7 +70,8 @@ func skillWordProblems(t *testing.T, root string) []string {
 	}
 	for name := range skillWordBudget {
 		if !seen[name] {
-			problems = append(problems, fmt.Sprintf("skillWordBudget lists %q, which has no skills/%s/SKILL.md. Remove the stale entry.", name, name))
+			problems = append(problems, fmt.Sprintf("skillWordBudget in cmd/polako/skillbudget_test.go lists %q, which has no skills/%s/SKILL.md. "+
+				"If the skill was renamed, rename the entry. If it's gone, remove it.", name, name))
 		}
 	}
 	return problems
