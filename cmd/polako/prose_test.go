@@ -20,8 +20,6 @@ import (
 	"github.com/scharissis/polako/internal/prose"
 )
 
-const proseOptOut = "<!-- prose:ok -->"
-
 // The README is the one page a newcomer reads first, so it keeps to the words
 // they already know.
 var readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|orchestration|invariants?|halves|write\s+surfaces?)\b`)
@@ -55,39 +53,6 @@ var longSentenceBudget = map[string]int{
 	"docs/stats-json.md":              1,
 }
 
-// proseLines is text's lines, with the opted-out ones left empty.
-func proseLines(text string) []prose.Line {
-	lines := prose.Parse(text)
-	for i, l := range lines {
-		if strings.Contains(l.Prose, proseOptOut) {
-			lines[i].Prose = ""
-		}
-	}
-	return lines
-}
-
-// longSentences reads each table cell by itself. A row's cells rarely end in
-// a full stop, so read as one line they'd add up to a sentence nobody wrote.
-func longSentences(lines []prose.Line) []prose.Sentence {
-	var cells []prose.Line
-	for _, l := range lines {
-		if !strings.HasPrefix(strings.TrimSpace(l.Prose), "|") {
-			cells = append(cells, l)
-			continue
-		}
-		for _, cell := range strings.Split(strings.ReplaceAll(l.Prose, `\|`, " "), "|") {
-			cells = append(cells, prose.Line{N: l.N, Prose: cell}, prose.Line{N: l.N})
-		}
-	}
-	var long []prose.Sentence
-	for _, s := range prose.Sentences(cells) {
-		if s.Words > prose.MaxSentenceWords {
-			long = append(long, s)
-		}
-	}
-	return long
-}
-
 // longSentenceProblems holds CLAUDE.md, each skill and each docs page under
 // root to its count.
 func longSentenceProblems(t *testing.T, root string) []string {
@@ -102,7 +67,7 @@ func longSentenceProblems(t *testing.T, root string) []string {
 	seen := map[string]bool{}
 	for _, file := range files {
 		seen[file] = true
-		long, most := longSentences(proseLines(readUnder(t, root, file))), longSentenceBudget[file]
+		long, most := prose.LongSentences(prose.ParsePage(readUnder(t, root, file))), longSentenceBudget[file]
 		if len(long) <= most {
 			continue
 		}
@@ -132,15 +97,15 @@ func TestLongSentencesDoNotRise(t *testing.T) {
 
 // proseProblems checks one page. Every problem names the file, the line and
 // the fix. The word list and the sentence rule are internal/prose's, which a
-// run's PR body is held to too; the opt-out, the `!` rule and the README's
-// jargon are the docs' own.
+// run's PR body is held to too; the `!` rule and the README's jargon are the
+// docs' own.
 func proseProblems(name, text string, readme bool) []string {
 	var problems []string
 	report := func(n int, format string, args ...any) {
 		problems = append(problems, fmt.Sprintf("%s:%d: %s", name, n, fmt.Sprintf(format, args...)))
 	}
 
-	lines := proseLines(text)
+	lines := prose.ParsePage(text)
 	for _, l := range lines {
 		s := prose.Text(l.Prose)
 		for _, p := range prose.WordProblems(s) {
@@ -158,7 +123,7 @@ func proseProblems(name, text string, readme bool) []string {
 	if !readme {
 		return problems
 	}
-	for _, s := range longSentences(lines) {
+	for _, s := range prose.LongSentences(lines) {
 		report(s.Line, "a %d-word sentence — split it; README sentences stay at %d words or fewer", s.Words, prose.MaxSentenceWords)
 	}
 	return problems
@@ -214,7 +179,7 @@ func TestProseProblemsSkipsCodeAndOptOuts(t *testing.T) {
 	}{
 		{"code span", "Run `just build!` on `Github`.", true},
 		{"fenced block", "```\necho simply amazing!\ndrain the github queue\n```", true},
-		{"opt-out line", "It just works! " + proseOptOut, true},
+		{"opt-out line", "It just works! " + prose.OptOut, true},
 		{"html comment and image", "<!-- polako:gen x -->\n![a picture](docs/a.png)", false},
 		{"URL", "See https://github.com/x/y and github.com/x.", false},
 		{"link target", "[the repo](https://github.com/x/y) on GitHub.", false},
