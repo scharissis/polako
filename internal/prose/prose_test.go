@@ -27,10 +27,11 @@ func TestCheckFindsEachKindOfHit(t *testing.T) {
 		{"a span over a line end", "This runs `go test -run X -- a\n-> b` and it simply passes for `me` too.", 10, []string{`1: "simply" is filler`}},
 		{"a span ending its paragraph's second line", "This one runs `go\ntest`\nand then some more words here.", 10, nil},
 		{"a span opening its line", words(20) + "\n`go\ntest` " + words(20) + ".", 41, []string{"1: a 41-word sentence"}},
-		{"a span closing at its second line's start", "This runs `go\n` for all of us today.", 8, nil},
+		{"a span closing at its second line's start", "This runs `go ->\n` for all of us today.", 8, nil},
+		{"a rule on its own", "Two words.\n\n---\n", 2, nil},
 		{"a rule on the first line", "---\nTwo words.", 2, nil},
 		{"a table on the last line", "Two words.\n\n| A |\n| --- |\n| x |", 2, nil},
-		{"a stray backtick","This ` is stray here.\n\nAnd `so` is this one.", 9, nil},
+		{"a stray backtick", "This ` is stray here.\n\nAnd `so` is this one.", 9, nil},
 		{"a stray backtick before a list", "This ` is stray here.\n- And ` so is this one.", 9, nil},
 		{"a backtick inside a longer span", "You can write ``a`b`` in here.", 6, nil},
 		{"arrow", "It grew from 566→586 today.", 5, []string{"1: an arrow"}},
@@ -133,5 +134,17 @@ func TestCheckReadsCRLFTheSame(t *testing.T) {
 	}
 	if len(lf.Hits) != 5 {
 		t.Errorf("got %d hits, want 5: %+v", len(lf.Hits), lf.Hits)
+	}
+}
+
+func TestExcerptCutsOnlyPastEightWords(t *testing.T) {
+	t.Parallel()
+	for s, want := range map[string]string{
+		"a b c d e f g h":   `"a b c d e f g h"`,
+		"a b c d e f g h i": `"a b c d e f g h …"`,
+	} {
+		if got := excerpt(s); got != want {
+			t.Errorf("excerpt(%q) = %s, want %s", s, got, want)
+		}
 	}
 }
