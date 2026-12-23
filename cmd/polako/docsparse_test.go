@@ -1,7 +1,8 @@
 package main
 
-// The parsing half of docsrefs_test.go: how a markdown page or an SVG splits
-// into code, prose, links and headings, and the anchors GitHub gives them.
+// The parsing half of docsrefs_test.go: how an SVG splits into commands, which
+// links a line holds, and the anchors GitHub gives headings. A markdown page is
+// split by internal/prose.
 
 import (
 	"fmt"
@@ -9,80 +10,25 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/scharissis/polako/internal/prose"
 )
 
-// docLine is one line of a doc, split into the text a command can hide in
-// (fenced blocks, code spans, an SVG's prompted lines) and the prose links
-// and headings live in, with code spans blanked out.
-type docLine struct {
-	n       int
-	code    []string
-	prose   string
-	heading string // raw heading text, outside fences only
-}
-
 var (
-	fenceOpen   = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
-	headingLine = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$`)
-	setextLine  = regexp.MustCompile(`^ {0,3}(?:=+|-+)\s*$`)
-	codeSpan    = regexp.MustCompile("(`+)(.+?)(`+)")
 	underscores = regexp.MustCompile(`(^|[^\pL\pN])_+|_+([^\pL\pN]|$)`)
 	svgText     = regexp.MustCompile(`(?s)<text\b[^>]*>(.*?)</text>`)
 	xmlTag      = regexp.MustCompile(`<[^>]*>`)
 )
 
-func parseMarkdown(text string) []docLine {
-	var lines []docLine
-	fence := ""
-	raws := strings.Split(text, "\n")
-	for i, raw := range raws {
-		l := docLine{n: i + 1}
-		if fence != "" {
-			if strings.HasPrefix(strings.TrimSpace(raw), fence) {
-				fence = ""
-			} else {
-				l.code = []string{raw}
-			}
-			lines = append(lines, l)
-			continue
-		}
-		if m := fenceOpen.FindStringSubmatch(raw); m != nil {
-			fence = m[1]
-			lines = append(lines, l)
-			continue
-		}
-		l.prose = codeSpan.ReplaceAllStringFunc(raw, func(s string) string {
-			m := codeSpan.FindStringSubmatch(s)
-			if m[1] != m[3] {
-				return s
-			}
-			l.code = append(l.code, m[2])
-			return strings.Repeat(" ", len(s))
-		})
-		if m := headingLine.FindStringSubmatch(raw); m != nil {
-			l.heading = m[1]
-		}
-		// A setext underline makes the paragraph line above it a heading.
-		// Fenced lines keep an empty prose, so they never qualify.
-		if i > 0 && setextLine.MatchString(raw) {
-			if p := &lines[i-1]; p.heading == "" && p.prose != "" && strings.TrimSpace(raws[i-1]) != "" {
-				p.heading = strings.TrimSpace(raws[i-1])
-			}
-		}
-		lines = append(lines, l)
-	}
-	return lines
-}
-
 // parseSVG keeps only `$ `-prompted text: an SVG's other lines are prose
 // ("polako works unattended"), not commands.
-func parseSVG(text string) []docLine {
-	var lines []docLine
+func parseSVG(text string) []prose.Line {
+	var lines []prose.Line
 	for _, idx := range svgText.FindAllStringSubmatchIndex(text, -1) {
 		inner := html.UnescapeString(xmlTag.ReplaceAllString(text[idx[2]:idx[3]], ""))
 		inner = strings.TrimSpace(inner)
 		if rest, ok := strings.CutPrefix(inner, "$ "); ok {
-			lines = append(lines, docLine{n: 1 + strings.Count(text[:idx[0]], "\n"), code: []string{rest}})
+			lines = append(lines, prose.Line{N: 1 + strings.Count(text[:idx[0]], "\n"), Code: []string{rest}})
 		}
 	}
 	return lines
@@ -195,12 +141,12 @@ func lineLinks(prose string) []string {
 
 // anchorsOf is every #fragment a page answers to: its headings' slugs, with
 // GitHub's -1, -2 suffixes on repeats, plus explicit id= and name= anchors.
-func anchorsOf(lines []docLine) map[string]bool {
+func anchorsOf(lines []prose.Line) map[string]bool {
 	anchors := map[string]bool{}
 	seen := map[string]int{}
 	for _, l := range lines {
-		if l.heading != "" {
-			slug := githubSlug(l.heading)
+		if l.Heading != "" {
+			slug := githubSlug(l.Heading)
 			if n := seen[slug]; n > 0 {
 				anchors[fmt.Sprintf("%s-%d", slug, n)] = true
 			} else {
@@ -208,7 +154,7 @@ func anchorsOf(lines []docLine) map[string]bool {
 			}
 			seen[slug]++
 		}
-		for _, m := range htmlAnchor.FindAllStringSubmatch(l.prose, -1) {
+		for _, m := range htmlAnchor.FindAllStringSubmatch(l.Prose, -1) {
 			anchors[strings.ToLower(m[1])] = true
 		}
 	}

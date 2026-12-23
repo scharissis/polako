@@ -21,6 +21,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/scharissis/polako/internal/prose"
 )
 
 // docRefFiles lists, slash-separated and relative to root, the files the
@@ -55,7 +57,7 @@ func docRefFiles(root string) ([]string, error) {
 type docRefCheck struct {
 	root     string
 	verbs    map[string]map[string]bool
-	parsed   map[string][]docLine
+	parsed   map[string][]prose.Line
 	links    map[string][]string // md page → md pages it links
 	problems []string
 	commands int
@@ -71,16 +73,16 @@ func checkDocRefs(root string, verbs map[string]map[string]bool) (*docRefCheck, 
 	if err != nil {
 		return nil, err
 	}
-	c := &docRefCheck{root: root, verbs: verbs, parsed: map[string][]docLine{}, links: map[string][]string{}}
+	c := &docRefCheck{root: root, verbs: verbs, parsed: map[string][]prose.Line{}, links: map[string][]string{}}
 	for _, file := range files {
 		for _, l := range c.read(file) {
-			for _, code := range l.code {
+			for _, code := range l.Code {
 				for _, cmd := range docCommands(code) {
-					c.checkCommand(file, l.n, cmd)
+					c.checkCommand(file, l.N, cmd)
 				}
 			}
-			for _, link := range lineLinks(l.prose) {
-				c.checkLink(file, l.n, link)
+			for _, link := range lineLinks(l.Prose) {
+				c.checkLink(file, l.N, link)
 			}
 		}
 	}
@@ -92,7 +94,7 @@ func (c *docRefCheck) report(file string, line int, format string, args ...any) 
 	c.problems = append(c.problems, fmt.Sprintf("%s:%d: %s", file, line, fmt.Sprintf(format, args...)))
 }
 
-func (c *docRefCheck) read(rel string) []docLine {
+func (c *docRefCheck) read(rel string) []prose.Line {
 	if lines, ok := c.parsed[rel]; ok {
 		return lines
 	}
@@ -103,7 +105,7 @@ func (c *docRefCheck) read(rel string) []docLine {
 	if path.Ext(rel) == ".svg" {
 		c.parsed[rel] = parseSVG(string(b))
 	} else {
-		c.parsed[rel] = parseMarkdown(string(b))
+		c.parsed[rel] = prose.Parse(string(b))
 	}
 	return c.parsed[rel]
 }
