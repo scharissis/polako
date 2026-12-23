@@ -19,6 +19,7 @@ func healthSwitchOn(t *testing.T, cfg config) bool {
 
 func TestSetupHealthRow(t *testing.T) {
 	t.Parallel()
+	const unmarked = "off — a polako-health label exists, not marked as the switch; `polako setup -apply` marks it"
 	for name, c := range map[string]struct {
 		descs    map[string]string
 		want     string
@@ -26,8 +27,8 @@ func TestSetupHealthRow(t *testing.T) {
 	}{
 		"no label":        {nil, "off", false},
 		"marked":          {map[string]string{healthLabel: healthLabelDescription}, "on — no shift reads this switch yet", false},
-		"no marker":       {map[string]string{healthLabel: ""}, "off — a polako-health label exists, not marked as the switch", true},
-		"made by hand":    {map[string]string{healthLabel: "run health"}, "off — a polako-health label exists, not marked as the switch", true},
+		"no marker":       {map[string]string{healthLabel: ""}, unmarked, true},
+		"made by hand":    {map[string]string{healthLabel: "run health"}, unmarked, true},
 		"the gate label":  {map[string]string{healthLabel: gateLabelDescription}, "off — the polako-health label is the gate label; rename it to use this switch", true},
 		"another's label": {map[string]string{dependabotLabel: dependabotLabelDescription}, "off", false},
 	} {

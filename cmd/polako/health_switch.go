@@ -45,7 +45,7 @@ func setupHealthRow(ctx context.Context, cfg config, repoGap string) setupRow {
 	row.status, row.detail = setupOK, "off"
 	if mark == switchMarked {
 		row.detail = healthOnDetail
-	} else if note := switchNote(healthLabel, mark); note != "" {
+	} else if note := healthOffNote(mark); note != "" {
 		row.detail += " — " + note
 		row.warn = true
 	}
@@ -81,13 +81,21 @@ func applyHealth(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 
 // healthSwitchLine is status's row: the switch, and the label it lives in.
 func healthSwitchLine(mark switchMark) string {
-	switch mark {
-	case switchMarked:
+	if mark == switchMarked {
 		return "on — it's the " + healthLabel + " label on GitHub; no shift reads it yet"
-	case switchUnmarked:
-		return "off — " + switchNote(healthLabel, mark) + "; `polako setup -apply` marks it"
-	case switchGateNamed:
-		return "off — " + switchNote(healthLabel, mark)
+	}
+	if note := healthOffNote(mark); note != "" {
+		return "off — " + note
 	}
 	return "off — it's a " + healthLabel + " label on GitHub, which `polako setup -apply` can add"
+}
+
+// healthOffNote is why a polako-health label that exists isn't the switch,
+// and the command that fixes it, or "".
+func healthOffNote(mark switchMark) string {
+	note := switchNote(healthLabel, mark)
+	if mark == switchUnmarked {
+		note += "; `polako setup -apply` marks it"
+	}
+	return note
 }
