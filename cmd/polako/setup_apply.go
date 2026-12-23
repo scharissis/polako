@@ -77,7 +77,7 @@ func policyLabelDefs() []labelDef {
 
 // claimsNameTakenDetail is checkLabelDef's row for a gate label named like
 // the claims switch; applySetup reads it back to leave that label alone.
-// switchNameTakenDetail is the same for the Dependabot switches.
+// switchNameTakenDetail is the same for the Dependabot and health switches.
 const claimsNameTakenDetail = "`" + claimsLabel + "` is the claims switch's name — pick another gate label"
 
 func switchNameTakenDetail(name string) string {
@@ -91,7 +91,7 @@ func nameTakenDetail(name string) string {
 	switch strings.ToLower(name) {
 	case claimsLabel:
 		return claimsNameTakenDetail
-	case dependabotLabel, automergeLabel:
+	case dependabotLabel, automergeLabel, healthLabel:
 		return switchNameTakenDetail(strings.ToLower(name))
 	}
 	return ""
@@ -189,8 +189,8 @@ const setupChangesHeading = "Changes"
 
 // setupDefaultHint explains the one convention every question relies on.
 // The capital differs on purpose: a question whose yes turns on something a
-// solo repo shouldn't get by accident (claims, auto-merge, the scaffold)
-// defaults to no, so -yes never says yes to it.
+// solo repo shouldn't get by accident (claims, auto-merge, health, the
+// scaffold) defaults to no, so -yes never says yes to it.
 const setupDefaultHint = "Enter takes the default: the capital letter in [Y/n]."
 
 // begin prints the section heading once, and, when questions are coming,

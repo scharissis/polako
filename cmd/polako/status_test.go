@@ -133,6 +133,8 @@ Open PRs on issue branches
   PR   Branch   Issue  Mergeable  Checks   Review  URL
   #40  issue-3  #3     mergeable  passing  clear   https://example.invalid/pr/40
 
+Health switch  Off — it's a polako-health label on GitHub, which ` + "`polako setup -apply`" + ` can add
+
 Needs you
   - Reply on #7
   - Review and merge PR #40
@@ -910,14 +912,14 @@ func TestStatusMakesOnlyReadCalls(t *testing.T) {
 			// markedGateLabel's own call, made because this cfg has no
 			// -label: the one new read this feature adds to status.
 			isLabels := strings.HasSuffix(fields[1], "/labels?per_page=100") && slices.Contains(fields, "--paginate")
-			// statusClaims's switch lookup: the claims label, by name.
-			isClaims := strings.HasSuffix(fields[1], "/labels/"+claimsLabel)
+			// The two switch lookups, by name: statusClaims's and the health row's.
+			isSwitch := strings.HasSuffix(fields[1], "/labels/"+claimsLabel) || strings.HasSuffix(fields[1], "/labels/"+healthLabel)
 			// requiredChecks' two, made because #3's PR is green.
 			isRequired := strings.HasSuffix(fields[1], "/rules/branches/main?per_page=100") || strings.HasSuffix(fields[1], "/branches/main")
 			writes := slices.Contains(fields, "-X") || slices.Contains(fields, "--method") || slices.Contains(fields, "-f")
-			if !isComments && !isMarketplace && !isViewer && !isLabels && !isClaims && !isRequired || isRequired && writes {
+			if !isComments && !isMarketplace && !isViewer && !isLabels && !isSwitch && !isRequired || isRequired && writes {
 				t.Errorf("status called `gh %s`, which is not the comments, marketplace, viewer-login, labels, "+
-					"claims-label or required-checks read", line)
+					"switch-label or required-checks read", line)
 			}
 			continue
 		}
@@ -1687,7 +1689,7 @@ func TestStatusReportsThePlanLineWhenTheProbeAnswers(t *testing.T) {
 
 	var out strings.Builder
 	renderStatus(&out, report{}, cfg, snap)
-	if row := "\nUsage  Session 42%, week 52% (resets Sep 2, 6pm) — polako was 29% of the last 24h\n"; !strings.Contains(out.String(), row) {
+	if row := "\nUsage          Session 42%, week 52% (resets Sep 2, 6pm) — polako was 29% of the last 24h\n"; !strings.Contains(out.String(), row) {
 		t.Errorf("text report missing %q:\n%s", row, out.String())
 	}
 

@@ -52,6 +52,7 @@ Optional
     Missing docs/VISION.md, docs/designs/README.md — `polako setup -apply` can scaffold them
   - Claims  Off
   - Dependabot  Off
+  - Health  Off
   - Stats repo
     Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
 
@@ -86,6 +87,7 @@ setup
   Delete branches on merge  ok
   Claims                    ok       Off
   Dependabot                ok       Off
+  Health                    ok       Off
   Stats repo                missing  Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
   needs-human               missing  gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  ok
@@ -243,6 +245,8 @@ that doesn't exist is told to check the path.
   [Dependabot](#dependabot-the-two-switches) below. `off`, `manual` or
   `auto`; never required. In `auto` it also reads `autoMergeAllowed`, and
   says so when the repo doesn't allow auto-merge.
+- Whether shifts may run `polako health` here on their own — see
+  [Health](#health-a-switch-for-later) below. `off` or `on`; never required.
 - Whether polako finds a private [stats
   repo](run-data.md#the-stats-repo--stats-repo) to share run data through:
   `<your login>/polako-stats`, or the one `-stats-repo` names. Never
@@ -299,6 +303,7 @@ Changes
   → Let GitHub auto-merge green minor and patch bumps? [y/N] y
     ✓ Turned auto-merge on (the "polako-automerge" label)
     ! example/my-project doesn't allow auto-merge yet, so bumps still wait for you. Turn on "Allow auto-merge" at https://github.com/example/my-project/settings
+  → Once a polako release can, may shifts run health here on their own? [y/N]
   → Propose the missing .gitignore lines in a PR? [Y/n]
   → Add the CLAUDE.md polako block to that PR? [Y/n]
   → Add a starter docs/VISION.md and docs/designs/README.md to that PR? [y/N]
@@ -313,8 +318,8 @@ Changes
 <!-- /polako:gen -->
 
 Each question shows its default in capitals, and Enter takes it: `[Y/n]`
-is yes, `[y/N]` is no. Claims, auto-merge and the docs scaffold default
-to no, so `-yes` never turns them on. Each result sits under its question,
+is yes, `[y/N]` is no. Claims, auto-merge, health and the docs scaffold
+default to no, so `-yes` never turns them on. Each result sits under its question,
 marked the way the report marks its rows. Ctrl+C at a question stops there
 and keeps what's already done.
 
@@ -340,8 +345,8 @@ call.
 
 ### Where your answers go
 
-Not to a file. Each switch — claims, the Dependabot pass, auto-merge — is
-a label on the GitHub repo, with setup's marker in its description, so
+Not to a file. Each switch — claims, the Dependabot pass, auto-merge,
+health — is a label on the GitHub repo, with setup's marker in its description, so
 everyone who runs polako there gets the same answer. Once a switch comes
 up, the section ends by linking the repo's labels page. Deleting a label
 turns its switch off. To turn one on, rerun `polako setup -apply`: a
@@ -471,3 +476,24 @@ In `auto`, the row also checks the repo allows auto-merge
 settings; setup never changes it. A yes to the auto-merge question on such
 a repo says so right under the answer. Until then the pass runs as manual,
 and says so once a shift. To switch either off, `gh label delete` it.
+
+## Health: a switch for later
+
+[`polako health`](planning.md#auditing-repository-health-unattended-polako-health)
+runs only when you type it. A later release will let a shift start a health
+run by itself, and that needs the repo's own yes. This switch is that yes. No
+shift reads it yet, so turning it on changes nothing today.
+
+The switch is a `polako-health` label with setup's marker in its description.
+After the Dependabot questions, `-apply` asks:
+
+```
+Once a polako release can, may shifts run health here on their own? [y/N]
+```
+
+It defaults to no, so `-apply -yes` never turns it on. Yes creates the label,
+or marks one you made by hand. Without the marker the switch reads `off`, and
+the row says why. If `polako-health` is already your gate label, setup leaves
+its marker alone and asks you to pick another name. `polako status` prints the
+switch too, on its `Health switch` row. To turn it off, `gh label delete
+polako-health`.

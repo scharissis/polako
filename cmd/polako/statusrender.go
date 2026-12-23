@@ -28,17 +28,17 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 	printStatusPRs(w, rpt, text, snap)
 	printDependabotPRs(w, rpt, text, snap.dependabot)
 	printPlanDocs(w, rpt, snap.plans)
-	printLocalRows(w, rpt, snap)
+	printFootRows(w, rpt, snap)
 	if block := formatNeedsYouText(needsYouParts(snap), text); block != "" {
 		fmt.Fprintf(w, "\n%s\n", block)
 	}
 }
 
-// printLocalRows is what this machine adds to GitHub's picture: the last
-// shift it ran here and the plan's usage. Set apart and aligned, so neither
-// reads as a note under the design docs table. Not through rpt.cell: "0
+// printFootRows is what isn't backlog: the last shift this machine ran here,
+// the plan's usage and the repo's health switch. Set apart and aligned, so
+// none reads as a note under the design docs table. Not through rpt.cell: "0
 // parked" is a count, not a park to look at.
-func printLocalRows(w io.Writer, rpt report, snap statusSnapshot) {
+func printFootRows(w io.Writer, rpt report, snap statusSnapshot) {
 	var rows [][2]string
 	if ls := snap.runData.lastShift; ls != nil {
 		rows = append(rows, [2]string{"Last shift here", lastShiftLine(rpt, ls)})
@@ -47,6 +47,9 @@ func printLocalRows(w io.Writer, rpt report, snap statusSnapshot) {
 		if s := usageSummary(*snap.usage); s != "" {
 			rows = append(rows, [2]string{"Usage", sentence(s)})
 		}
+	}
+	if snap.healthSwitch != "" {
+		rows = append(rows, [2]string{"Health switch", sentence(snap.healthSwitch)})
 	}
 	if len(rows) == 0 {
 		return

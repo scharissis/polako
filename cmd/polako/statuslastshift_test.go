@@ -261,13 +261,15 @@ func TestStatusRunDataChangesOnlyItsOwnDetails(t *testing.T) {
 	wantText := strings.NewReplacer(
 		"#3, #4\n", "#3, #4 — about $7.50 at your median\n",
 		"— #9\n", "— #9 (budget)\n",
+		// The row below lines up with the last-shift one.
+		"\nHealth switch  ", "\nHealth switch    ",
 	).Replace(without)
 	for _, s := range []string{"#3, #4 — about $7.50 at your median", "— #9 (budget)\n"} {
 		if !strings.Contains(wantText, s) {
 			t.Fatalf("report with run data should carry %q\ngot:\n%s", s, with)
 		}
 	}
-	if got := strings.Join(slices.Delete(slices.Clone(withLines), i-1, i+1), "\n"); got != wantText {
+	if got := strings.Join(slices.Delete(slices.Clone(withLines), i, i+1), "\n"); got != wantText {
 		t.Errorf("reports differ by more than the run-data details\nwith:\n%s\nwant (plus the last-shift line):\n%s", with, wantText)
 	}
 

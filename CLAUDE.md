@@ -219,7 +219,10 @@ in the PR body rather than doing it quietly.
   question, so `-yes` turns it on, and `polako-automerge` behind a
   default-no one asked only once the first is on, so `-yes` never turns
   auto-merge on; it reads the repo's "Allow auto-merge" setting and never
-  changes it — and proposes repo files
+  changes it — creates or marks the `polako-health` switch behind a
+  default-no question, so `-yes` never turns it on (`health_switch.go` — the
+  repo's yes to a health run nobody typed; no shift reads it yet) — and
+  proposes repo files
   (issues #416 and #417) through one commit on a
   `polako-setup` branch, built in a worktree
   at `.worktrees/polako-setup`, pushed, behind one PR a human merges — the

@@ -166,7 +166,8 @@ func setSwitch(ctx context.Context, prompt *setupPrompt, cfg config, name, color
 		return true
 	}
 	if ctx.Err() == nil {
-		prompt.fail(fmt.Sprintf("Could not %s — needs write access to %s", what, cfg.repo))
+		prompt.fail(fmt.Sprintf("Could not %s — needs write access to %s. "+
+			"Get it, then rerun `polako setup -apply`", what, cfg.repo))
 	}
 	return false
 }
