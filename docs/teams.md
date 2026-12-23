@@ -187,6 +187,8 @@ person's records for every repo they've run polako on, the team's or not.
 keep a repo out.
 
 If you'd rather pass files around, `polako stats -metrics <folder>` reads
-every `.jsonl` file in a folder. It uploads nothing from that folder.
+every `.jsonl` file in a folder. Rename each person's files first: two people
+on the same repo have the same file name, and one would overwrite the other.
+A file copied in twice counts once. Nothing in that folder is uploaded.
 
 More on the flag: [run-data.md](run-data.md#the-stats-repo--stats-repo).
