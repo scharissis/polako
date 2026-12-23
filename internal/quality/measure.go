@@ -14,6 +14,9 @@ package quality
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -61,11 +64,13 @@ func Measure(repo, ref string, since time.Time, topN int) (Report, error) {
 	return r, nil
 }
 
-// open reads ref's history in repo, refusing a shallow clone, and returns the
-// checkout's top level with it.
+// open reads ref's history in repo, refusing one that's cut off, and returns
+// the checkout's top level with it.
 func open(repo, ref string) (string, map[string]*commit, []string, error) {
-	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(out) == "true" {
-		return "", nil, nil, &ShallowError{Repo: repo}
+	given := repo
+	edges, err := shallowCommits(repo)
+	if err != nil {
+		return "", nil, nil, &ShallowError{Repo: given}
 	}
 	// Diffs name paths from the top and blame resolves them from where it
 	// runs, so a repo given as a directory inside the checkout runs from the top.
@@ -74,10 +79,50 @@ func open(repo, ref string) (string, map[string]*commit, []string, error) {
 	}
 	commits, line, err := readHistory(repo, ref)
 	if err != nil {
+		// The ref may only be missing because it's past the clone's edge, so
+		// HEAD's history says whether fetching the rest could help.
+		if len(edges) > 0 {
+			if head, _, headErr := readHistory(repo, "HEAD"); headErr == nil && cutOff(head, edges) {
+				return "", nil, nil, &ShallowError{Repo: given}
+			}
+		}
 		return "", nil, nil, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
+	}
+	if cutOff(commits, edges) {
+		return "", nil, nil, &ShallowError{Repo: given}
 	}
 	if len(line) == 0 {
 		return "", nil, nil, fmt.Errorf("%s has no commits", ref)
 	}
 	return repo, commits, line, nil
+}
+
+// shallowCommits lists the commits git holds without their parents, none in a
+// full clone. Git calls the whole repo shallow when it holds even one, and
+// `git fetch --depth 1` of another repo leaves one that no branch here uses, so
+// that answer alone can't refuse a checkout. An error means git says shallow
+// and the list can't be read.
+func shallowCommits(repo string) ([]string, error) {
+	if out, err := git(repo, "rev-parse", "--is-shallow-repository"); err != nil || strings.TrimSpace(out) != "true" {
+		return nil, nil // not a checkout is readHistory's to report
+	}
+	// --git-path, since a linked worktree's list is in the main checkout's .git.
+	out, err := git(repo, "rev-parse", "--git-path", "shallow")
+	if err != nil {
+		return nil, err
+	}
+	path := strings.TrimRight(out, "\r\n")
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(repo, path)
+	}
+	list, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(string(list)), nil
+}
+
+// cutOff says one of edges is in the history commits holds.
+func cutOff(commits map[string]*commit, edges []string) bool {
+	return slices.ContainsFunc(edges, func(sha string) bool { return commits[sha] != nil })
 }
