@@ -148,12 +148,17 @@ in the PR body rather than doing it quietly.
   outlives a restart with GitHub as the store; lines are read back only to
   add up the block's own total, never into a record, a cap or the log,
   since anyone who can edit the body can change them. Never on a
-  Dependabot PR, whose runs share one tally. The look-closely line
+  Dependabot PR, whose runs share one tally. The look-closely box
   (`lookclosely.go`, issue #1031) is more new content in the same edit:
-  one line between `<!-- polako:look-closely -->` markers at the top of
+  a warning box between `<!-- polako:look-closely -->` markers at the top of
   the body, naming fix-hotspot files, a changed SKILL.md, a repair of a fix
   and a dismissed spec-check finding — paths, PR numbers and fix counts
-  from git, fixed wording otherwise, no score. It reads the run's PLAN.md
+  from git, and fixed wording, no score. Widened on purpose (issue #1098):
+  it also quotes the findings the run marked `not fixed` in PLAN.md. Those
+  are a model's words about an issue anyone can write. So `inertText`
+  (`lookquote.go`) makes them plain text that can't close the box, ping
+  anyone or close an issue. The quote never reaches a record or the shift
+  log. It reads the run's PLAN.md
   and the body's `Introduced in #N`, checked against git, and writes
   nothing else; `status` works out the first two again from git and the
   PR's files. The fourth is the stats repo (`statsrepo.go`,

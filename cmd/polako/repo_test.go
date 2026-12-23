@@ -311,7 +311,12 @@ func TestReviewGateRunsTheReadOnlySpecCheck(t *testing.T) {
 		"--output=<worktree>/.polako-scratch/spec/diff.patch",
 		"Invoke `/polako:spec-check <worktree>`",
 		"Triage every `Ask:` line reading `missing` and every `Inputs:` line",
-		"the PR's `## Verification` lists those",
+		// The look-closely box quotes "not fixed" lines and skips "shown" ones
+		// (lookquote.go, issue #1098), so both spellings are a contract.
+		"One already shown another way is \"shown — <the command or test, and its result>\"",
+		"One you disagree with, can't test, or the thread ruled out is \"not fixed — <why>\"",
+		"Write each on one line, in full sentences that stand alone",
+		"The PR's `## Verification` lists the `shown` and `not fixed` lines in the same words, saying the spec check raised them.",
 	} {
 		if !strings.Contains(gate, want) {
 			t.Errorf("implement-issue's review gate no longer says %q", want)
@@ -400,7 +405,7 @@ func TestSpecCheckReadsEveryNewMessage(t *testing.T) {
 		t.Error("agents/spec-check.md no longer names the messages question")
 	}
 	gate := flat(readRepoFile(t, "skills", skillDir, "SKILL.md"))
-	if !strings.Contains(gate, "plus the code change if that test fails. `Messages:` lines the same, fixed by rewording the message;") {
+	if !strings.Contains(gate, "plus the code change if that test fails. `Messages:` lines the same, fixed by rewording the message.") {
 		t.Error("implement-issue's review gate no longer triages the spec check's Messages lines")
 	}
 }

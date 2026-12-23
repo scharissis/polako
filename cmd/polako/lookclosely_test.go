@@ -56,9 +56,26 @@ func lookRepo(t *testing.T) string {
 	return dir
 }
 
-const lookAll = lookBegin + "\n**Look closely:** `a.go` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, " +
-	"against 29% repo-wide; changes `skills/s/SKILL.md`; repairs #6, itself a fix; " +
-	"the spec check dismissed a finding.\n" + lookEnd
+// Spelled out rather than built from the code's constants: the box is what a
+// reviewer sees, and GitHub only draws it for this exact first line.
+const lookAll = `<!-- polako:look-closely -->
+> [!WARNING]
+> **Look closely before you merge**
+> - The spec check raised this, and the run chose not to fix it:
+>   - tests pin it — missing — not fixed — the capture shows it
+> - ` + "`a.go`" + ` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, against 29% repo-wide
+> - Changes ` + "`skills/s/SKILL.md`" + `
+> - Repairs #6, itself a fix
+<!-- /polako:look-closely -->`
+
+// lookBox is the box holding these bullets, each without its "> - ".
+func lookBox(bullets ...string) string {
+	s := lookBegin + "\n> [!WARNING]\n> **Look closely before you merge**\n"
+	for _, b := range bullets {
+		s += "> - " + b + "\n"
+	}
+	return s + lookEnd
+}
 
 const dismissedPlan = "# Plan\n\n## Review\nReviewed through: abc\n- off-by-one — fixed\n" +
 	"Spec check: done\n- Ask: tests pin it — missing — not fixed — the capture shows it\n" +
@@ -86,7 +103,7 @@ func lookCase(t *testing.T, files []string, body, plan string) string {
 	return finalGhState(t, path).PRs["issue-1"].Body
 }
 
-// Every reason holds, and each one is named, in one line at the top.
+// Every reason holds, and each one is named, in one box at the top.
 func TestLookCloselyNamesEveryReason(t *testing.T) {
 	t.Parallel()
 	got := lookCase(t, []string{"a.go", "b.go", "skills/s/SKILL.md"},
@@ -105,29 +122,32 @@ func TestLookCloselyEachReasonAlone(t *testing.T) {
 		want       string
 	}{
 		"hotspot": {files: []string{"a.go"}, body: "x\n",
-			want: "`a.go` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, against 29% repo-wide."},
+			want: "`a.go` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, against 29% repo-wide"},
 		"skill": {files: []string{"skills/s/SKILL.md"}, body: "x\n",
-			want: "changes `skills/s/SKILL.md`."},
+			want: "Changes `skills/s/SKILL.md`"},
 		"fix of a fix": {files: []string{"b.go"}, body: "Introduced in #7, itself a fix.\n",
-			want: "repairs #7, itself a fix."},
+			want: "Repairs #7, itself a fix"},
 		"spec check": {files: []string{"b.go"}, body: "x\n", plan: dismissedPlan,
-			want: "the spec check dismissed a finding."},
+			want: "The spec check raised this, and the run chose not to fix it:\n" +
+				">   - tests pin it — missing — not fixed — the capture shows it"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got := lookCase(t, tc.files, tc.body, tc.plan)
-			if want := lookBegin + "\n**Look closely:** " + tc.want + "\n" + lookEnd + "\n\n"; !strings.HasPrefix(got, want) {
-				t.Errorf("body =\n%s\nwant it to start\n%s", got, want)
+			if want := lookBox(tc.want) + "\n\n" + tc.body; got != want {
+				t.Errorf("body =\n%s\nwant\n%s", got, want)
 			}
 		})
 	}
 }
 
-// No reason, no line: a quiet file, a repair of a feature, no PLAN.md.
+// No reason, no box: a quiet file, a repair of a feature, a spec check whose
+// findings were fixed or shown another way.
 func TestLookCloselyWritesNothingWhenNoneHolds(t *testing.T) {
 	t.Parallel()
 	body := "Summary. Introduced in #5.\n\nCloses #1\n"
-	if got := lookCase(t, []string{"b.go"}, body, "# Plan\n\n## Review\nSpec check: done\n- Ask: x — fixed\n"); got != body {
+	plan := "# Plan\n\n## Review\nSpec check: done\n- Ask: x — fixed\n- Ask: check.sh passes. shown — ./scripts/check.sh, which exits 0\n"
+	if got := lookCase(t, []string{"b.go"}, body, plan); got != body {
 		t.Errorf("body = %q, want it untouched", got)
 	}
 }
@@ -136,7 +156,7 @@ func TestLookCloselyWritesNothingWhenNoneHolds(t *testing.T) {
 // taken out, and one that changed is rebuilt where it stands.
 func TestSpliceLookRebuildsAndRemoves(t *testing.T) {
 	t.Parallel()
-	old := lookBegin + "\n**Look closely:** changes `x/SKILL.md`.\n" + lookEnd
+	old := lookBox("Changes `x/SKILL.md`")
 	for _, tc := range []struct{ body, want string }{
 		{old + "\n\nSummary.\n", "Summary.\n"},
 		{"Summary.\n\n" + old + "\n\nCloses #1\n", "Summary.\n\nCloses #1\n"},
@@ -148,7 +168,7 @@ func TestSpliceLookRebuildsAndRemoves(t *testing.T) {
 	}
 	f := lookFacts{skills: []string{"y/SKILL.md"}}
 	got := spliceLook("Summary.\n\n"+old+"\n\nCloses #1\n", f)
-	want := "Summary.\n\n" + lookBegin + "\n**Look closely:** changes `y/SKILL.md`.\n" + lookEnd + "\n\nCloses #1\n"
+	want := "Summary.\n\n" + lookBox("Changes `y/SKILL.md`") + "\n\nCloses #1\n"
 	if got != want {
 		t.Errorf("rebuilt = %q, want %q", got, want)
 	}
@@ -159,12 +179,40 @@ func TestSpliceLookRebuildsAndRemoves(t *testing.T) {
 
 // A source that won't read isn't proof its reason went away. A restarted
 // shift with no history and no worktree keeps what the block says for those,
-// while the file list it can read still updates the SKILL.md reason.
+// while the file list it can read still updates the SKILL.md reason. The box
+// gives back its own lines, and the one-line block from before it gets the box.
 func TestLookCloselyKeepsReasonsWhoseSourceWontRead(t *testing.T) {
 	t.Parallel()
 	hot := "`a.go` is a fix hotspot: 2 of 3 PRs in 90 days were fixes, against 29% repo-wide"
-	body := lookBegin + "\n**Look closely:** " + hot + "; changes `skills/s/SKILL.md`; repairs #6, itself a fix; " +
-		specReason + ".\n" + lookEnd + "\n\nSummary. Introduced in #6.\n"
+	// The second finding holds the hotspot's words, and must not count as one.
+	spec := "The spec check raised these, and the run chose not to fix them:\n" +
+		">   - one \\`x\\` — not fixed — why\n>   - b is a fix hotspot: no — not fixed — why"
+	skill, repair := "Changes `skills/s/SKILL.md`", "Repairs #6, itself a fix"
+	for name, tc := range map[string]struct{ block, spec string }{
+		"box":      {lookBox(spec, hot, skill, repair), spec},
+		"box crlf": {strings.ReplaceAll(lookBox(spec, hot, skill, repair), "\n", "\r\n"), spec},
+		"one line": {lookBegin + "\n**Look closely:** " + hot + "; changes `skills/s/SKILL.md`; repairs #6, itself a fix; " +
+			"the spec check dismissed a finding.\n" + lookEnd,
+			"The spec check raised a finding, and the run chose not to fix it. Look for it under Verification."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := lookWithNoSources(t, tc.block+"\n\nSummary. Introduced in #6.\n")
+			want := lookBox(tc.spec, hot, "Changes `skills/t/SKILL.md`", repair) + "\n\nSummary. Introduced in #6.\n"
+			if got != want {
+				t.Errorf("body =\n%s\nwant\n%s", got, want)
+			}
+			if again := lookWithNoSources(t, got); again != got {
+				t.Errorf("a second write changed the body:\n%s", again)
+			}
+		})
+	}
+}
+
+// lookWithNoSources is one write on a PR changing a.go and a SKILL.md, by a
+// shift with no history and no PLAN.md to read.
+func lookWithNoSources(t *testing.T, body string) string {
+	t.Helper()
 	cfg, path := drainConfig(t, "stream", &ghState{
 		PRs: map[string]*fakePR{"issue-1": {Number: 42, Files: []string{"a.go", "skills/t/SKILL.md"}, Body: body}},
 	})
@@ -172,11 +220,22 @@ func TestLookCloselyKeepsReasonsWhoseSourceWontRead(t *testing.T) {
 	st := &issueState{}
 	noteLookClosely(context.Background(), cfg, 1, 42, st)
 	writeRanOn(context.Background(), cfg, 1, 42, st)
-	got := finalGhState(t, path).PRs["issue-1"].Body
-	want := lookBegin + "\n**Look closely:** " + hot + "; changes `skills/t/SKILL.md`; repairs #6, itself a fix; " +
-		specReason + ".\n" + lookEnd + "\n\nSummary. Introduced in #6.\n"
+	return finalGhState(t, path).PRs["issue-1"].Body
+}
+
+// A one-line block with its sources still there is rebuilt whole, and writing
+// the same facts again changes nothing.
+func TestSpliceLookUpgradesTheOldLine(t *testing.T) {
+	t.Parallel()
+	old := lookBegin + "\n**Look closely:** changes `s/SKILL.md`; the spec check dismissed a finding.\n" + lookEnd
+	f := lookFacts{skills: []string{"s/SKILL.md"}, specDismissed: []string{"x — not fixed — y"}, planKnown: true, ratesKnown: true}
+	got := spliceLook(old+"\n\nSummary.\n", f)
+	want := lookBox("The spec check raised this, and the run chose not to fix it:\n>   - x — not fixed — y", "Changes `s/SKILL.md`") + "\n\nSummary.\n"
 	if got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
+	}
+	if again := spliceLook(got, f); again != got {
+		t.Errorf("a second splice changed the body:\n%s", again)
 	}
 }
 
@@ -219,25 +278,6 @@ func readRatesOrFail(t *testing.T, dir string) quality.Rates {
 		t.Fatal("history didn't read")
 	}
 	return r
-}
-
-func TestSpecDismissedIn(t *testing.T) {
-	t.Parallel()
-	for plan, want := range map[string]bool{
-		dismissedPlan: true,
-		"## Review\n**Spec check: done**\n- Inputs: a renamed file — x.go:3 — breaks — not fixed — ruled out on the thread\n": true,
-		// Not under the spec check: a review finding, an edge probe line.
-		"## Review\n- race — not fixed — can't repro\nSpec check: done\n- Ask: y — fixed\n":            false,
-		"## Review\nSpec check: done\n- Ask: y — fixed\nEdge probe: done\n- empty — not fixed — n/a\n": false,
-		"## Review\nSpec check: unavailable — no skill\n- not fixed\n":                                 false,
-		// Not in ## Review at all.
-		"## Notes\nSpec check: done\n- Ask: y — not fixed — z\n": false,
-		"": false,
-	} {
-		if got := specDismissedIn(plan); got != want {
-			t.Errorf("specDismissedIn(%q) = %v, want %v", plan, got, want)
-		}
-	}
 }
 
 // status works the reasons out again from git and the PR's files, and puts

@@ -1,15 +1,16 @@
 package main
 
-// The look-closely block (issue #1031): one line in a PR body naming why this
-// PR deserves more than a skim at merge. The merge is the one human gate on a
-// run's work and it is usually a skim, while some PRs are much likelier than
-// others to need a fix later. Facts only, each one checkable: no score, no
-// model judgement.
+// The look-closely block (issues #1031, #1098): a warning box in a PR body
+// naming why this PR deserves more than a skim at merge. The merge is the one
+// human gate on a run's work and it is usually a skim, while some PRs are much
+// likelier than others to need a fix later. Facts only, each one checkable,
+// and no score. The one thing quoted is a spec-check finding the run left open
+// (lookquote.go), since a reviewer can't weigh a finding they can't read.
 //
 // Written in writeRanOn's edit, so it costs no extra write. The facts come
 // from git, the PR's file list and the run's own PLAN.md. Read off the body
 // are an `Introduced in #N`, with #N checked against git before it counts,
-// and the block's own line, to keep a reason whose source won't read this
+// and the block's own reasons, to keep a reason whose source won't read this
 // time. Nothing here reaches a record or the shift log, and nothing a
 // supervisor decides reads it.
 
@@ -21,7 +22,6 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/scharissis/polako/internal/quality"
@@ -45,7 +45,8 @@ type lookFacts struct {
 	// repoPRs and repoFixes are the window's PRs and fix PRs, repo-wide.
 	repoPRs, repoFixes int
 	skills             []string
-	specDismissed      bool
+	// specDismissed is the spec-check findings the run chose not to fix.
+	specDismissed []string
 	// rates is the history the hotspots and the repaired fix came from, kept
 	// so a later read that fails can reuse it.
 	rates                 quality.Rates
@@ -153,33 +154,4 @@ func issuePlan(ctx context.Context, cfg config, issue int) (string, bool) {
 		return "", false
 	}
 	return string(b), true
-}
-
-// specDismissedIn says the review gate's spec check reported something the
-// run chose not to act on: in PLAN.md's `## Review`, a line under `Spec
-// check:` marked "not fixed". The skill's own triage words, so only a run
-// that dismissed a finding writes one.
-func specDismissedIn(plan string) bool {
-	inReview, inSpec := false, false
-	for _, line := range strings.Split(plan, "\n") {
-		t := strings.TrimSpace(line)
-		if strings.HasPrefix(t, "#") {
-			inReview = strings.TrimSpace(strings.TrimLeft(t, "#")) == "Review"
-			inSpec = false
-			continue
-		}
-		if !inReview {
-			continue
-		}
-		bare := strings.Trim(strings.TrimLeft(t, "-* "), "*")
-		switch {
-		case strings.HasPrefix(bare, "Spec check:"):
-			inSpec = !strings.Contains(bare, "unavailable")
-		case strings.HasPrefix(bare, "Edge probe:"), strings.HasPrefix(bare, "Reviewed through:"):
-			inSpec = false
-		case inSpec && strings.Contains(strings.ToLower(t), "not fixed"):
-			return true
-		}
-	}
-	return false
 }

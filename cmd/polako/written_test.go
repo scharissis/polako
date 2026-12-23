@@ -91,7 +91,7 @@ func TestDrainNamesAPRBodyOverItsLimit(t *testing.T) {
 // it's counted, and none of their words count.
 func TestDrainSaysNothingAboutAPRBodyAtItsLimit(t *testing.T) {
 	t.Parallel()
-	body := lookBegin + "\n**Look closely:** changes `x/SKILL.md`, which is a long story to tell here.\n" + lookEnd + "\n\n" +
+	body := lookBegin + "\n" + lookHead + "> - Changes `x/SKILL.md`, which is a long story to tell here.\n" + lookEnd + "\n\n" +
 		wordy(prBodyMaxWords) + "\n" +
 		ranOnBegin + "\n" + ranOnHeading + "\n\n- anthropic · opus · effort high (implement)\n" + ranOnEnd + "\n\n" +
 		costBegin + "\n## Cost\n\n- Shift abc: 2 runs · $4.10\n" + costEnd + "\n"

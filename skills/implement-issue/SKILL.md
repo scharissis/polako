@@ -826,9 +826,14 @@ don't post again, and stop.
         every `Ask:` line reading `missing` and every `Inputs:` line: one
         you agree with is "pending", fixed below with a test that tries it,
         plus the code change if that test fails. `Messages:` lines the
-        same, fixed by rewording the message; one you don't — already
-        shown another way, untestable, ruled out on the thread — is "not
-        fixed — <why>", and the PR's `## Verification` lists those. A
+        same, fixed by rewording the message. One already shown another way
+        is "shown — <the command or test, and its result>", never a bare
+        "shown". One you disagree with, can't test, or the thread ruled out
+        is "not fixed — <why>", which the PR's warning box quotes. Write each
+        on one line, in full sentences that stand alone: what the issue asked
+        for or the input the check named, then your verdict, with no "above"
+        or "below". The PR's `## Verification` lists the `shown` and `not
+        fixed` lines in the same words, saying the spec check raised them. A
         `Flagged:` line goes in `## Flagged`, a `by hand:` one in
         `## Verification` as a check for the reviewer. No report is `Spec check:
         unavailable — <why>`, never a block.
@@ -1090,7 +1095,7 @@ don't post again, and stop.
      Reuse the implementation summary you would report anyway, structured as
      below. "House style" caps the whole body at 200 words and says what
      doesn't count. To get under it, trim design decisions first. Never cut
-     a line a step above requires (a finding not fixed, a check left by
+     a line a step above requires (a finding shown or not fixed, a check left by
      hand, `## Flagged`), even if the body stays over:
        ## Summary — what changed and why, 2–4 sentences, at most 60 words,
          starting with what changes for the person. A bug fix adds
