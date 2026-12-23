@@ -136,6 +136,20 @@ func TestMeasureReadingSkipsSymlinks(t *testing.T) {
 	}
 }
 
+func TestMeasureReadingCountsAgentsMD(t *testing.T) {
+	s := readingHistory(t)
+	s.git(41, "mv", "CLAUDE.md", "AGENTS.md")
+	s.write("CLAUDE.md", "@AGENTS.md")
+	s.commit(41, "docs: use AGENTS.md")
+	r, err := MeasureReading(s.dir, "HEAD", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Text{Files: 2, Words: 112, Long: 2}); r.Last.Agent != want {
+		t.Errorf("agent = %+v, want %+v", r.Last.Agent, want)
+	}
+}
+
 func TestMeasureReadingNothingToCount(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
