@@ -81,10 +81,8 @@ func open(repo, ref string) (string, map[string]*commit, []string, error) {
 	if err != nil {
 		// The ref may only be missing because it's past the clone's edge, so
 		// HEAD's history says whether fetching the rest could help.
-		if len(edges) > 0 {
-			if head, _, headErr := readHistory(repo, "HEAD"); headErr == nil && cutOff(head, edges) {
-				return "", nil, nil, &ShallowError{Repo: given}
-			}
+		if head, _, headErr := readHistory(repo, "HEAD"); headErr == nil && cutOff(head, edges) {
+			return "", nil, nil, &ShallowError{Repo: given}
 		}
 		return "", nil, nil, fmt.Errorf("%v (check that %s is a git checkout and %s names a commit in it)", err, repo, ref)
 	}
