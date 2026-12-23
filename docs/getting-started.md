@@ -104,30 +104,40 @@ same numbers in the PR's body.
 ### Look closely
 
 A merge is usually a skim, and some PRs are much likelier to need a fix
-later. So a PR that is one of those says so at the top of its body, in one
-line between `<!-- polako:look-closely -->` markers:
+later. So a PR that is one of those says so at the top of its body, in a
+warning box between `<!-- polako:look-closely -->` markers. This one's finding
+is made up:
 
+```markdown
+> [!WARNING]
+> **Look closely before you merge**
+> - The spec check raised this, and the run chose not to fix it:
+>   - The issue asks for the plain form when stderr isn't a terminal, and no test shows it. Not fixed: the fake terminal in the tests can't be turned off.
+> - `cmd/polako/reconcile.go` is a fix hotspot: 4 of 7 PRs in 90 days were fixes, against 27% repo-wide
+> - Changes `skills/implement-issue/SKILL.md`
+> - Repairs #1040, itself a fix
 ```
-**Look closely:** `cmd/polako/reconcile.go` is a fix hotspot: 4 of 7 PRs in 90 days were fixes, against 27% repo-wide; changes `skills/implement-issue/SKILL.md`.
-```
 
-It names each of these that holds:
+It has a bullet for each of these that holds:
 
+- the review gate's spec check, which holds the diff against the issue, raised
+  something and the run marked it `not fixed` in PLAN.md's `## Review`. The box
+  quotes up to five of those as plain text, long ones cut in the middle. One
+  the run marked `shown`, because a test or command already covers it, isn't
+  in the box, but the PR's Verification section lists both.
 - a file the diff touches had fix PRs at twice the repo's rate or more over
   the last 90 days, and at least two of them. Code, `SKILL.md`, scripts and
   workflows count, read from git at `-dir`'s `HEAD`.
 - it changes a `SKILL.md`.
 - it repairs a PR that was itself a fix: the body says `Introduced in #N`,
   and #N's title in git starts `fix`.
-- the review gate's spec check reported something the run marked `not
-  fixed` in PLAN.md's `## Review`.
 
 The binary writes it after the run that opens the PR and after each fix run
-that pushes, in the same edit as the `## Ran on` block. No line when none
+that pushes, in the same edit as the `## Ran on` block. No box when none
 holds, and one whose reasons have gone is taken out. Facts only, no score;
 never on a Dependabot PR. A shallow clone has no history to read, so it gets
-no hotspots and no repaired fix. `polako status` shows the first two beside
-the PR in `needs you`.
+no hotspots and no repaired fix. `polako status` shows the hotspots and the
+changed `SKILL.md` beside the PR in `needs you`.
 
 It also shows a fix run on your PR, a question waiting on your reply, and a
 pause for a usage limit, and the tab title follows along, so a background
