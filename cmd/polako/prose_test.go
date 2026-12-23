@@ -34,7 +34,7 @@ var longSentenceBudget = map[string]int{
 	"skills/design-plan/SKILL.md":     19,
 	"skills/implement-issue/SKILL.md": 88,
 	"skills/plan-backlog/SKILL.md":    21,
-	"skills/review-health/SKILL.md":   17,
+	"skills/review-health/SKILL.md":   16,
 	"skills/spec-check/SKILL.md":      1,
 	"docs/behaviour.md":               20,
 	"docs/continuous-improvement.md":  8,
