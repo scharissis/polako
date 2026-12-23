@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -505,7 +506,7 @@ func TestParsePRFactsCountsReviewsWithoutQuotingThem(t *testing.T) {
 	}
 	want := prFacts{Additions: 412, Deletions: 38, ChangedFiles: 7, Reviews: 2,
 		Opened: "2026-08-24T10:34:02Z", Merged: "2026-08-24T14:02:00Z"}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("facts = %+v, want %+v", got, want)
 	}
 	// prFacts has nowhere to put a review body, and that is the point: what a

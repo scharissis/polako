@@ -489,6 +489,7 @@ func runRemediation(ctx context.Context, cfg config, issue, prNumber int, reason
 	if err == nil {
 		noteLookClosely(ctx, cfg, issue, prNumber, st)
 		writeRanOn(ctx, cfg, issue, prNumber, st)
+		countWritten(ctx, cfg, issue, prNumber, st)
 	}
 	return err
 }

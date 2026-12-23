@@ -204,7 +204,9 @@ func (r *issueLoop) terminal(prNumber int, outcome, why string) {
 	if r.cfg.recording() {
 		usage.atTerminal, usage.hasTerminal = sampleWeekUsage(r.ctx, r.cfg)
 	}
-	r.cfg.rec.recordIssue(r.cfg, r.issue, prNumber, outcome, why, lookupPRFacts(r.ctx, r.cfg, prNumber), usage, r.policy.size)
+	facts := lookupPRFacts(r.ctx, r.cfg, prNumber)
+	facts.wrote = r.st.wrote.prWritten
+	r.cfg.rec.recordIssue(r.cfg, r.issue, prNumber, outcome, why, facts, usage, r.policy.size)
 	r.cfg.rec.flush(r.ctx, r.cfg)
 }
 
@@ -491,6 +493,7 @@ func (r *issueLoop) dispatchRun() (*pullRequest, error) {
 	a.record(pr.Number, outcomeOpenedPR)
 	noteLookClosely(ctx, cfg, r.issue, pr.Number, r.st)
 	writeRanOn(ctx, cfg, r.issue, pr.Number, r.st)
+	countWritten(ctx, cfg, r.issue, pr.Number, r.st)
 	r.ledger.clearRetries()
 	return pr, nil
 }

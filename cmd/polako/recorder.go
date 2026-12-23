@@ -131,6 +131,11 @@ func (r *recorder) recordIssue(cfg config, issue, pr int, outcome, why string, f
 		Reviews:      facts.Reviews,
 		PROpened:     facts.Opened,
 		PRMerged:     facts.Merged,
+
+		prWritten: facts.wrote,
+	}
+	if facts.wrote.counted() {
+		rec.PluginVersion = cfg.ranPluginVersion()
 	}
 	if usage.hasPickup {
 		rec.WeekUsageAtPickup = usage.atPickup
