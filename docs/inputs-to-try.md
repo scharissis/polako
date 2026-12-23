@@ -38,3 +38,5 @@ line, and name the shape, not the bug.
 - Ctrl+C while a question waits for an answer. #1139
 - A plugin updated, or its old folder deleted, between two runs of one shift.
   #1096
+- A full checkout, or a cut-off clone, holding another repo's commit fetched
+  with `--depth 1`. #1154
