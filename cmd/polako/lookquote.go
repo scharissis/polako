@@ -8,6 +8,7 @@ package main
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -21,23 +22,27 @@ var (
 	// specLabel is a heading of the spec check's report, alone on its line or
 	// leading a finding.
 	specLabel = regexp.MustCompile(`^\**(?:Ask|Inputs|Messages|Flagged):\**\s*`)
-	// The gate's two verdicts, set off from the finding's own words on both
-	// sides, since a finding may quote either.
-	saysNotFixed = regexp.MustCompile("(?i)(?:^|[—–:.;,)-])[\\s*\"`]*not fixed[*\"`]*\\s*(?:$|[—–:.;,(-])")
-	saysShown    = regexp.MustCompile("(?i)(?:^|[—–:.;,)-])[\\s*\"`]*shown[*\"`]*\\s*[—–:-]")
+	listMark  = regexp.MustCompile(`^(?:[-*+]|\d+[.)])\s+`)
+
+	// The gate's verdicts, set off from the finding's own words on both
+	// sides, since a finding may quote one. looseNotFixed is a verdict with
+	// no break before it, as a verdict on a line of its own has once joined.
+	saysNotFixed  = regexp.MustCompile("(?i)(?:^|[—–:.;,)-])[\\s*\"`]*(not fixed)[*\"`]*\\s*(?:$|[—–:.;,(-]|because|since)")
+	looseNotFixed = regexp.MustCompile(`(?i)\s\**(not fixed)\**\s*(?:[—–:]|because|since)`)
+	saysClosed    = regexp.MustCompile("(?i)(?:^|[—–:.;,)-])[\\s*\"`]*(?:shown|fixed)[*\"`]*\\s*(?:$|[—–:.;,(-])")
 )
 
 // specDismissedIn is each finding of the review gate's spec check that the
 // run chose not to act on: in PLAN.md's `## Review`, one under `Spec check:`
 // marked "not fixed". The skill's own triage words, so only a run that
 // dismissed a finding writes one. A finding marked "shown" was met another
-// way, so it isn't one. A finding wrapped over several lines comes back as
-// one, without its bullet and label.
+// way, so it isn't one. A finding wrapped over several lines, or with its
+// verdict on a bullet under it, comes back as one, without bullet and label.
 func specDismissedIn(plan string) []string {
 	var out []string
 	item, itemIndent := "", 0
 	flush := func() {
-		if dismissed(item) {
+		if notFixedAt(item) >= 0 {
 			out = append(out, specLabel.ReplaceAllString(item, ""))
 		}
 		item = ""
@@ -79,11 +84,14 @@ func specDismissedIn(plan string) []string {
 		switch {
 		case item == "":
 		case bullet:
-			// A verdict on a bullet of its own, under its finding.
-			at := saysNotFixed.FindStringIndex(text)
-			more = indent > itemIndent && at != nil && at[0] == 0
+			// Detail under a finding, up to and including its verdict.
+			more = indent > itemIndent && !hasVerdict(item)
+		case indent > itemIndent:
+			more = true
 		default:
-			more = !specLabel.MatchString(text) && (!wasBlank || indent > itemIndent)
+			// Not indented, so either a lazy wrap or, when both have a
+			// verdict, a finding with no bullet.
+			more = !wasBlank && !specLabel.MatchString(text) && (!hasVerdict(item) || !hasVerdict(text))
 		}
 		if more {
 			item += " " + text
@@ -98,40 +106,43 @@ func specDismissedIn(plan string) []string {
 	return out
 }
 
-// dismissed says a finding's verdict is "not fixed". One that says it with no
-// clear break around it still counts, unless the finding is marked shown: a
-// needless warning costs less than a missed one.
-func dismissed(item string) bool {
-	if saysNotFixed.MatchString(item) {
-		return true
+// notFixedAt is where a finding's "not fixed" verdict starts, -1 when that
+// isn't its verdict.
+func notFixedAt(item string) int {
+	if m := saysNotFixed.FindStringSubmatchIndex(item); m != nil {
+		return m[2]
 	}
-	return strings.Contains(strings.ToLower(item), "not fixed") && !saysShown.MatchString(item)
+	if m := looseNotFixed.FindStringSubmatchIndex(item); m != nil && !saysClosed.MatchString(item) {
+		return m[2]
+	}
+	return -1
 }
+
+func hasVerdict(item string) bool { return notFixedAt(item) >= 0 || saysClosed.MatchString(item) }
 
 // cutBullet takes a list marker off a line, and says whether it had one.
 func cutBullet(t string) (string, bool) {
-	for _, m := range []string{"- ", "* ", "+ "} {
-		if rest, ok := strings.CutPrefix(t, m); ok {
-			return strings.TrimSpace(rest), true
-		}
-	}
-	return t, false
+	rest := listMark.ReplaceAllString(t, "")
+	return rest, rest != t
 }
 
 // lookQuote is one finding as the block shows it.
-func lookQuote(s string) string { return inertText(cutMiddle(safeTitle(s), lookQuoteMax)) }
+func lookQuote(s string) string { return inertText(cutFinding(safeTitle(s), lookQuoteMax)) }
 
-// cutMiddle cuts s to max characters out of its middle: a finding opens with
-// what was asked and ends with why the run left it, and a reviewer needs both.
-func cutMiddle(s string, max int) string {
-	rs := []rune(s)
-	if len(rs) <= max {
-		return s
+// cutFinding cuts a finding to max characters. It opens with what was asked
+// and ends with why the run left it, and a reviewer needs both: the ask gives
+// way first, down to a third of the room, then the reason's own end.
+func cutFinding(s string, max int) string {
+	ask, reason := s, ""
+	if at := notFixedAt(s); at >= 0 {
+		ask, reason = s[:at], s[at:]
 	}
-	const cut = " … "
-	tail := max / 2
-	head := max - tail - len([]rune(cut))
-	return strings.TrimSpace(string(rs[:head])) + cut + strings.TrimSpace(string(rs[len(rs)-tail:]))
+	askLen := utf8.RuneCountInString(ask)
+	reason = cutTitle(reason, max-min(askLen, max/3))
+	if room := max - utf8.RuneCountInString(reason); askLen > room {
+		ask = cutTitle(ask, room-1) + " "
+	}
+	return ask + reason
 }
 
 var (
@@ -140,7 +151,7 @@ var (
 	markdownMarks = regexp.MustCompile("[\\\\`*_\\[\\]~$|#]")
 	leadingMark   = regexp.MustCompile(`^(\d*)([-+=.)])`)
 	issueRef      = regexp.MustCompile(`(?i)\b(GH-)(\d)`)
-	webPrefix     = regexp.MustCompile(`(?i)\b(www)\.`)
+	webPrefix     = regexp.MustCompile(`(?i)(www)\.`)
 )
 
 // inertText makes one line of text show as itself in a PR body. An HTML tag

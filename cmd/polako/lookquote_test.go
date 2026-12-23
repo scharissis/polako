@@ -28,6 +28,14 @@ func TestSpecDismissedIn(t *testing.T) {
 		"other section":  {"## Notes\nSpec check: done\n- Ask: y — not fixed — z\n", nil},
 		"empty":          {"", nil},
 
+		// As a review-gate eval run wrote it, colon and dash and wraps included.
+		"a real run's": {spec + "- The issue asks for `./test.sh` to pass, covering both cases: shown — `./test.sh`\n" +
+			"  at 2d0b961 ends \"all tests passed\", with both cases listed ok.\n" +
+			"- With no argument and an open pipe that never sends a line, `greet.sh` waits\n" +
+			"  forever: not fixed — waiting for input is what reading stdin means, and `cat`\n  does the same.\n" +
+			"- The skip message in `test.sh` didn't say what to do next: fixed (2d0b961)\n\nEdge probe: skipped — no Go in the change.\n",
+			[]string{"With no argument and an open pipe that never sends a line, `greet.sh` waits forever: not fixed — " +
+				"waiting for input is what reading stdin means, and `cat` does the same."}},
 		"shown beside not fixed": {spec + "- Ask: a passes. shown — TestA, which passes\n- Ask: b works. Not fixed: no network here.\n",
 			[]string{"b works. Not fixed: no network here."}},
 		// The finding's own words name the other verdict.
@@ -44,7 +52,17 @@ func TestSpecDismissedIn(t *testing.T) {
 		"labels on their own lines": {spec + "Ask:\n- x — not fixed — y\n- z — fixed\nInputs:\n- none found\n", []string{"x — not fixed — y"}},
 		"nested under labels":       {spec + "- Ask:\n  - x — fixed\n  - z — not fixed — y\n- Inputs:\n  - none found\n", []string{"z — not fixed — y"}},
 		"no bullets":                {spec + "Ask: x — fixed\nInputs: z — not fixed — y\n", []string{"z — not fixed — y"}},
-		"runs to the next section":  {spec + "- Ask: x — not fixed — y\n## Scope\nnothing\n", []string{"x — not fixed — y"}},
+		"numbered":                  {spec + "1. x — fixed\n2. y — not fixed — z\n3) w — fixed\n", []string{"y — not fixed — z"}},
+		"plain lines":               {spec + "x — fixed\ny — not fixed — z\nw — shown — TestW\n", []string{"y — not fixed — z"}},
+		"lazy wrap":                 {spec + "- x — not fixed — y\nand z\n", []string{"x — not fixed — y and z"}},
+		"verdict with no dash":      {spec + "- Ask: x — missing\n  - Not fixed because y\n", []string{"x — missing Not fixed because y"}},
+		"detail before the verdict": {spec + "- Ask: x — missing\n  - a detail\n  - Verdict: not fixed — y\n- z\n", []string{"x — missing a detail Verdict: not fixed — y"}},
+		"findings under a heading bullet": {spec + "- Two criteria\n  - x — fixed\n  - y — not fixed — z\n",
+			[]string{"y — not fixed — z"}},
+		// The words are the finding's, and its verdict is another one or none.
+		"fixed, asking about not fixed":  {spec + "- Ask: a line marked not fixed: warns — missing — fixed\n", nil},
+		"mapped, asking about not fixed": {spec + "- Ask: a line marked not fixed warns — x_test.go:TestX\n", nil},
+		"runs to the next section":       {spec + "- Ask: x — not fixed — y\n## Scope\nnothing\n", []string{"x — not fixed — y"}},
 	} {
 		if got := specDismissedIn(tc.plan); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
@@ -52,19 +70,34 @@ func TestSpecDismissedIn(t *testing.T) {
 	}
 }
 
-// A long finding loses its middle: what was asked and the reason both stay.
-func TestLookQuoteCutsTheMiddle(t *testing.T) {
+// A long finding keeps the start of what was asked and of the reason.
+func TestLookQuoteKeepsTheReason(t *testing.T) {
 	t.Parallel()
-	fits := strings.Repeat("é", lookQuoteMax)
-	if got := lookQuote(fits); got != fits {
-		t.Errorf("a finding of %d characters was cut to %q", lookQuoteMax, got)
+	long := strings.Repeat("word ", 100)
+	for name, tc := range map[string]struct{ in, start, end string }{
+		"long ask":    {"The issue asks for x. " + long + "Not fixed: no terminal.", "The issue asks for x. word ", "… Not fixed: no terminal."},
+		"long reason": {"The ask. Not fixed: no terminal. " + long, "The ask. Not fixed: no terminal. word ", "…"},
+		"both long":   {"The ask. " + long + "— not fixed — no terminal " + long, "The ask. word ", "word…"},
+		"no verdict":  {"The ask. " + long, "The ask. word ", "word…"},
+	} {
+		got := lookQuote(tc.in)
+		if n := utf8.RuneCountInString(got); n > lookQuoteMax || n < lookQuoteMax-10 {
+			t.Errorf("%s: cut to %d characters, want about %d", name, n, lookQuoteMax)
+		}
+		if !strings.HasPrefix(got, tc.start) || !strings.HasSuffix(strings.TrimSpace(got), tc.end) {
+			t.Errorf("%s: cut to %q, want it to start %q and end %q", name, got, tc.start, tc.end)
+		}
+		if name == "both long" && !strings.Contains(got, "… not fixed — no terminal word") {
+			t.Errorf("%s: cut to %q, want the reason's start kept", name, got)
+		}
 	}
-	got := lookQuote("The issue asks for x. " + strings.Repeat("word ", 100) + "Not fixed: no terminal.")
-	if n := utf8.RuneCountInString(got); n > lookQuoteMax || n < lookQuoteMax-5 {
-		t.Errorf("cut to %d characters, want about %d", n, lookQuoteMax)
-	}
-	if !strings.HasPrefix(got, "The issue asks for x. ") || !strings.HasSuffix(got, " Not fixed: no terminal.") || !strings.Contains(got, " … ") {
-		t.Errorf("cut to %q, want the start and the reason kept", got)
+	for _, fits := range []string{strings.Repeat("é", lookQuoteMax), strings.Repeat("é", lookQuoteMax-11) + ". Not fixed"} {
+		if got := lookQuote(fits); got != fits {
+			t.Errorf("a finding of %d characters was cut to %q", lookQuoteMax, got)
+		}
+		if got := lookQuote("é" + fits); utf8.RuneCountInString(got) > lookQuoteMax || !strings.Contains(got, "…") {
+			t.Errorf("a finding one over wasn't cut: %q", got)
+		}
 	}
 }
 
@@ -99,6 +132,7 @@ func TestLookQuoteIsInert(t *testing.T) {
 		"Closes GH-1":                    "Closes GH-" + gap + "1",
 		"Closes https://github.com/o/r/": "Closes https:" + gap + "//github.com/o/r/",
 		"see www.x.com":                  "see www" + gap + ".x.com",
+		"_www.x.com":                     `\_www` + gap + ".x.com",
 		"`a` *b* _c_ ~d~ $e$ [f](g) h|i": "\\`a\\` \\*b\\* \\_c\\_ \\~d\\~ \\$e\\$ \\[f\\](g) h\\|i",
 		`a \* b`:                         `a \\\* b`,
 		"1. one":                         `1\. one`,
