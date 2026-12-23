@@ -40,7 +40,7 @@ var longSentenceBudget = map[string]int{
 	"skills/spec-check/SKILL.md":      1,
 	"docs/behaviour.md":               20,
 	"docs/continuous-improvement.md":  8,
-	"docs/experiments.md":             14,
+	"docs/experiments.md":             13,
 	"docs/getting-started.md":         3,
 	"docs/hardening.md":               5,
 	"docs/install.md":                 5,
@@ -50,7 +50,7 @@ var longSentenceBudget = map[string]int{
 	"docs/reference.md":               31,
 	"docs/releasing.md":               18,
 	"docs/run-data.md":                13,
-	"docs/security.md":                21,
+	"docs/security.md":                20,
 	"docs/setup.md":                   13,
 	"docs/stats-json.md":              1,
 }
@@ -66,9 +66,21 @@ func proseLines(text string) []prose.Line {
 	return lines
 }
 
+// longSentences reads each table cell by itself. A row's cells rarely end in
+// a full stop, so read as one line they'd add up to a sentence nobody wrote.
 func longSentences(lines []prose.Line) []prose.Sentence {
+	var cells []prose.Line
+	for _, l := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(l.Prose), "|") {
+			cells = append(cells, l)
+			continue
+		}
+		for _, cell := range strings.Split(strings.ReplaceAll(l.Prose, `\|`, " "), "|") {
+			cells = append(cells, prose.Line{N: l.N, Prose: cell}, prose.Line{N: l.N})
+		}
+	}
 	var long []prose.Sentence
-	for _, s := range prose.Sentences(lines) {
+	for _, s := range prose.Sentences(cells) {
 		if s.Words > prose.MaxSentenceWords {
 			long = append(long, s)
 		}
@@ -183,6 +195,7 @@ func TestProseProblemsCatchesEachRule(t *testing.T) {
 		{"long sentence across a code-only line", strings.Repeat("word ", 20) + "\n`polako work`\n" + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
 		{"long sentence in a blockquote", "> " + strings.Repeat("word ", 20) + "\n> " + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
 		{"long sentence past an abbreviation", strings.Repeat("word ", 20) + "e.g. " + strings.Repeat("word ", 20) + "end.", true, "a 42-word sentence"},
+		{"long sentence in a table cell", "| Flag | What |\n| --- | --- |\n| x | " + long + " |", true, "x.md:3: a 37-word sentence"},
 		{"long sentence across lines", strings.Repeat("word ", 20) + "\n" + strings.Repeat("word ", 20) + "end.", true, "a 41-word sentence"},
 	} {
 		got := strings.Join(proseProblems("x.md", tc.text, tc.readme), "\n")
@@ -211,6 +224,7 @@ func TestProseProblemsSkipsCodeAndOptOuts(t *testing.T) {
 		{"stop inside a bracket and a quote", "(" + strings.Repeat("word ", 20) + "end.) \"" + strings.Repeat("word ", 20) + "end.\" " + strings.Repeat("word ", 20), true},
 		{"dashes and markup aren't words", strings.Repeat("word — ", 20) + "**word** [x](y.md).", true},
 		{"stop after a URL", strings.Repeat("word ", 10) + "see https://example.com/x. " + strings.Repeat("word ", 30) + "end.", true},
+		{"table cells are their own sentences", "| Flag | What |\n| --- | --- |\n| " + strings.Repeat("word ", 10) + "| " + strings.Repeat("word ", 30) + "|", true},
 		{"list items are their own sentences", strings.Repeat("- "+strings.Repeat("word ", 20)+"\n", 3), true},
 	} {
 		if got := proseProblems("x.md", tc.text, tc.readme); len(got) != 0 {
