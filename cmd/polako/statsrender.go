@@ -32,13 +32,12 @@ func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary s
 		if len(ds.unread) > 0 {
 			fmt.Fprintf(w, "%s there could not be opened: %s\n",
 				plural(len(ds.unread), "file"), strings.Join(ds.unread, ", "))
-			return
-		}
-		if ds.files == 0 {
+		} else if ds.files == 0 {
 			fmt.Fprintln(w, "A work run records there automatically, unless it was run with -metrics off.")
 		}
 		// Only plan, health or design ran here: what they wrote is all there is.
 		printPairs(w, rpt, "Written", writtenPairs(summary.written))
+		printWrittenByVersion(w, rpt, ds, opt)
 		return
 	}
 
@@ -55,14 +54,18 @@ func render(w io.Writer, rpt report, ds dataset, issues []*issueStats, summary s
 		printIssueTable(w, rpt, ds, issues)
 	case byModel, byTag, byShift, byReason, byVersion, byRepo:
 		printGroupTable(w, rpt, ds, issues, opt.by)
-		if rows := writtenVersionRows(ds); opt.by == byVersion && len(rows) > 0 {
-			printTable(w, rpt, writtenVersionTitle, writtenVersionHeader, rows, writtenVersionLeft)
-		}
+		printWrittenByVersion(w, rpt, ds, opt)
 	}
 	// Last, because it is the rawest view of the same rows every summary above
 	// it was derived from.
 	if opt.runs {
 		printRunTable(w, rpt, ds)
+	}
+}
+
+func printWrittenByVersion(w io.Writer, rpt report, ds dataset, opt statsOptions) {
+	if rows := writtenVersionRows(ds); opt.by == byVersion && len(rows) > 0 {
+		printTable(w, rpt, writtenVersionTitle, writtenVersionHeader, rows, writtenVersionLeft)
 	}
 }
 

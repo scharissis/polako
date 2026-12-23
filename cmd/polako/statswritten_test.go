@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -126,6 +129,20 @@ func TestStatsWrittenWithNoIssueRuns(t *testing.T) {
 	const want = "Issues 200 words median, 0.0 style hits per 100 words (1 counted)"
 	if out := stats(t, "-metrics", dir); !hasLine(out, "No run data in "+dir) || !hasLine(out, want) {
 		t.Errorf("report should say there are no runs and still count:\n%s", out)
+	}
+	// A file nobody can open is named, and doesn't take the counts with it.
+	// Windows and root can open it, so there this only checks the table.
+	blocked := filepath.Join(dir, "x--y.jsonl")
+	if err := os.WriteFile(blocked, nil, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(blocked, 0o600) })
+	out := stats(t, "-metrics", dir, "-by", byVersion)
+	if !hasLine(out, want) || !strings.Contains(out, writtenVersionTitle) {
+		t.Errorf("report should split the counts by version here too:\n%s", out)
+	}
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 && !strings.Contains(out, "x--y.jsonl") {
+		t.Errorf("the file nobody could open isn't named:\n%s", out)
 	}
 	if page := htmlReportOf(t, dir); !strings.Contains(page, "200 words median") {
 		t.Error("-html dropped the count")
