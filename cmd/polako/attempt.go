@@ -134,6 +134,10 @@ func (a *runAttempt) waitOutLimit(runErr error) (*pullRequest, error) {
 func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 	ctx, cfg, issue := a.ctx, a.cfg, a.issue
 	a.record(0, outcomeQuestions)
+	// The question is on the thread already, so a shift that stops anywhere
+	// from here to the reply says the issue is waiting on an answer rather
+	// than interrupted.
+	a.st.awaiting = true
 	comments, err := issueComments(ctx, cfg, issue)
 	if err != nil {
 		return nil, err
@@ -154,9 +158,6 @@ func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 		return nil, &deferredError{baseline: baseline}
 	}
 	cfg.narrate(sevTurn, "Your turn: answer the question on #%d — this shift waits for your reply", issue)
-	// Set only while it waits, so a shift stopped here says the issue is
-	// waiting on an answer rather than interrupted.
-	a.st.awaiting = true
 	if err := waitForReply(ctx, cfg, issue, baseline); err != nil {
 		return nil, err
 	}
