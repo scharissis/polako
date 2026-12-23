@@ -451,6 +451,8 @@ func runRemediation(ctx context.Context, cfg config, issue, prNumber int, reason
 	}
 	started := time.Now()
 	rep, err := execClaude(ctx, runCfg, prompt, "", "", runLimit(cfg, *tally))
+	st.worked += time.Since(started)
+	st.fixRuns++
 	if err == nil && beforeHead != "" {
 		if after, perr := prStatus(ctx, cfg, prNumber); perr == nil && after.head == beforeHead &&
 			!(reason == reasonReview && after.shotsAnswer()) {

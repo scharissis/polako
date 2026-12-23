@@ -34,3 +34,4 @@ line, and name the shape, not the bug.
   alone or beside a real failure. #1082
 - A fork's PR on an `issue-N` branch, alone or beside polako's own. #1101
 - That fork's PR checked out locally with `gh pr checkout`. #1101
+- A shift stopped with an issue in flight, on an open PR or mid-run. #1095

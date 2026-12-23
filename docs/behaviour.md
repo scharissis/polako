@@ -262,12 +262,13 @@ one — a helper renamed by a merge in between — doesn't, and lands as a PR
 that passes its own tests and breaks the default branch.
 
 Pass `-strict-order` for the old behaviour: the queue stays strictly
-ascending, an awaiting-answer issue blocks everything behind it, and
-nothing merges under a waiting branch. A shift that ends with issues still
-waiting says so:
+ascending, an awaiting-answer issue blocks everything behind it, and nothing
+merges under a waiting branch. A shift that ends with one waiting says so:
 
 ```
-Shift over: $12.86 spent, 4h02m of wall clock
+Shift over: 3 issues resolved, $12.86 spent, 4h2m of wall clock
+  First try  2 of 3 merged with no fix run
+  Time       1h24m working, 2h31m with a PR open (longest: #15, 1h40m)
 ✓ #14 Retry webhook sends on 5xx — merged ($4.90)
 ✓ #15 Add a dark theme toggle — merged ($6.12)
 → #16 Cache the rate-limit lookup — waiting on your answer ($0.64)
@@ -276,10 +277,9 @@ Your turn
 → Reply on #16: https://github.com/you/your-repo/issues/16
 ```
 
-One caveat: the wait's baseline lives in memory, so a restarted shift can't
-tell whether a reply arrived while it was down. It spends one run per
-flagged issue finding out: the skill re-reads the thread and stops again
-without re-asking if the answer isn't there yet.
+One caveat: a restarted shift can't tell whether a reply arrived while it was
+down. It spends one run per flagged issue finding out: the skill re-reads the
+thread and stops again without re-asking if the answer isn't there yet.
 
 ## Keeping an open PR green
 

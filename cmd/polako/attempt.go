@@ -29,6 +29,8 @@ func (a *runAttempt) record(prNumber int, outcome string) {
 	a.rc.pr, a.rc.outcome = prNumber, outcome
 	rec := a.cfg.rec.recordRun(a.cfg, a.rc, a.rep)
 	a.tally.add(rec)
+	a.st.worked += a.rc.ended.Sub(a.rc.started)
+	a.st.openedPR = a.st.openedPR || outcome == outcomeOpenedPR
 	noteRanOn(a.st, rec, a.rep)
 	noteIssueRunning(a.cfg, a.issue, *a.tally)
 }
@@ -152,9 +154,13 @@ func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 		return nil, &deferredError{baseline: baseline}
 	}
 	cfg.narrate(sevTurn, "Your turn: answer the question on #%d — this shift waits for your reply", issue)
+	// Set only while it waits, so a shift stopped here says the issue is
+	// waiting on an answer rather than interrupted.
+	a.st.awaiting = true
 	if err := waitForReply(ctx, cfg, issue, baseline); err != nil {
 		return nil, err
 	}
+	a.st.awaiting = false
 	cfg.logf("Somebody replied on #%d — re-running to fold the answers in", issue)
 	a.ledger.clearRetries()
 	a.st.answered = true

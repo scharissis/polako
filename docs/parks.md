@@ -18,7 +18,9 @@ issue by number and title, with what happened to it, then what's left for
 you:
 
 ```
-Shift over: $18.40 spent, 6h12m of wall clock
+Shift over: 3 issues resolved, 1 parked, $18.40 spent, 6h12m of wall clock
+  First try  3 of 3 merged with no fix run
+  Time       1h52m working, 4h15m with a PR open (longest: #15, 2h5m)
 ✓ #14 Retry webhook sends on 5xx — merged ($4.90)
 ✓ #15 Add a dark theme toggle — merged ($6.12)
 ! #16 Cache the rate-limit lookup — parked: the run completed without opening a PR ($2.27)
@@ -27,12 +29,36 @@ Your turn
 → Read the park on #16, then run polako unpark -apply 16
 ```
 
-The marks are for a terminal: `✓` merged, `!` parked, `→` waiting on you,
-`-` closed with no change or handed off. Piped, the lines carry the same words
-without them. Titles are cleaned of escape and control characters and cut
-to 50 characters; they never go into run data. Dollars appear only when
+The marks are for a terminal: `✓` merged, `!` parked or interrupted, `→`
+waiting on you, `-` closed with no change or handed off. Piped, the lines carry
+the same words without them. Titles are cleaned of escape and control characters
+and cut to 50 characters; they never go into run data. Dollars appear only when
 this shift spent some — a shift that only waited on an earlier PR prints
 the lines without them. With nothing left for you, there's no `Your turn`.
+
+The rows under `Shift over` say how the shift went. A row with nothing to say
+is left out:
+
+- **First try** counts the merged PRs that needed no fix run, for a conflict,
+  a red check, a review or a `/polako` comment. It only counts PRs this shift
+  opened.
+- **Time** splits into Claude running, fix runs included, and waiting on an
+  issue's open PR, CI included.
+- **Other runs** is spend with no issue line below: fix runs on Dependabot PRs,
+  or an issue somebody closed after a run on it.
+
+If you stop a shift, or an error ends it, the issue it was on gets a line too,
+and its cost is in the total:
+
+```
+Shift over: 1 issue resolved, $11.02 spent, 2h40m of wall clock
+  First try  1 of 1 merged with no fix run
+  Time       41m working, 1h55m with a PR open (longest: #15, 1h12m)
+✓ #14 Retry webhook sends on 5xx — merged ($4.90)
+→ #15 Add a dark theme toggle — PR #52 is open ($6.12)
+```
+
+With no PR yet, the line says `interrupted before a PR`.
 
 **An issue that needs no code change is closed, not parked.** Some issues
 describe a change that already happened — shipped elsewhere, a duplicate, a
@@ -45,7 +71,9 @@ question. The evidence is on the issue thread, in the comment the run
 leaves before closing, and it counts as finished in the summary:
 
 ```
-Shift over: $12.10 spent, 4h02m of wall clock
+Shift over: 3 issues resolved, $12.12 spent, 4h2m of wall clock
+  First try  2 of 2 merged with no fix run
+  Time       1h6m working, 2h48m with a PR open (longest: #14, 1h35m)
 ✓ #14 Retry webhook sends on 5xx — merged ($4.90)
 ✓ #15 Add a dark theme toggle — merged ($6.12)
 - #18 Drop the old retry flag — closed with no change needed ($1.10)

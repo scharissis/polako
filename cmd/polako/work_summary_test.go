@@ -19,7 +19,7 @@ func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 	}, nil, nil, nil, 90*time.Minute)
 
 	for _, want := range []string{
-		"Shift over: 1h30m of wall clock",
+		"Shift over: 3 issues resolved, 1 parked, 1h30m of wall clock",
 		"#2 — merged",
 		"#5 — merged",
 		"#4 — closed with no change needed",
@@ -40,7 +40,7 @@ func TestDrainSummaryReportsEveryOutcome(t *testing.T) {
 func TestDrainSummaryOmitsAnEmptyWaitingBucket(t *testing.T) {
 	t.Parallel()
 	got := summarize([]issueResult{{issue: 2}}, nil, nil, nil, time.Minute)
-	if want := "Shift over: 1m of wall clock"; !strings.Contains(got, want) {
+	if want := "Shift over: 1 issue resolved, 1m of wall clock"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
 	}
 	if strings.Contains(got, "waiting") || strings.Contains(got, "Your turn") {
@@ -67,7 +67,7 @@ func TestDrainSummaryPricesTheDrainAndEachIssue(t *testing.T) {
 	}, nil, nil, nil, 90*time.Minute)
 
 	for _, want := range []string{
-		"Shift over: $6.75 spent, 1h30m of wall clock",
+		"Shift over: 1 issue resolved, 1 parked, $6.75 spent, 1h30m of wall clock",
 		"#2 — merged ($4.00)",
 		"#3 — waiting on your answer ($0.25)",
 		"#1 — parked: no PR and no questions ($2.50)",
@@ -90,6 +90,60 @@ func TestDrainSummarySaysWhenTheTotalUndercounts(t *testing.T) {
 
 	if want := "$4.00 spent (2 runs reported none, so that is an undercount)"; !strings.Contains(got, want) {
 		t.Errorf("summary is missing %q\ngot:\n%s", want, got)
+	}
+}
+
+// The whole block for a shift stopped on an open PR: what was resolved, how
+// many of its PRs needed no fix run, where the time went, and spend no line
+// below stands for.
+func TestDrainSummarySaysHowTheShiftWent(t *testing.T) {
+	t.Parallel()
+	got := summarize([]issueResult{
+		{issue: 1, cost: 4, shiftCounts: shiftCounts{openedPR: true, worked: time.Hour, prWait: 2 * time.Hour}},
+		{issue: 2, cost: 2, shiftCounts: shiftCounts{openedPR: true, fixRuns: 1, worked: time.Hour, prWait: 8*time.Hour + 25*time.Minute}},
+		// An earlier shift opened this one, so First try leaves it out.
+		{issue: 3, shiftCounts: shiftCounts{prWait: time.Minute}},
+		{issue: 4, closedNoChange: true, cost: 1, shiftCounts: shiftCounts{worked: 5 * time.Minute}},
+		{issue: 5, parked: true, reason: "kept crashing", shiftCounts: shiftCounts{openedPR: true, fixRuns: 3}},
+		{issue: 6, unfinished: true, openPR: 94, cost: 3, shiftCounts: shiftCounts{openedPR: true, prWait: time.Hour}},
+		{cost: 0.5},
+	}, nil, nil, nil, 22*time.Hour)
+	want := strings.Join([]string{
+		"Shift over: 4 issues resolved, 1 parked, $10.50 spent, 22h of wall clock",
+		"  First try  1 of 2 merged with no fix run",
+		"  Time       2h5m working, 11h26m with a PR open (longest: #2, 8h25m)",
+		"  Other runs $0.50 on Dependabot fixes or issues no longer in the queue",
+		"#1 — merged ($4.00)",
+		"#2 — merged ($2.00)",
+		"#3 — merged ($0.00)",
+		"#4 — closed with no change needed ($1.00)",
+		"#5 — parked: kept crashing ($0.00)",
+		"#6 — PR #94 is open ($3.00)",
+		"Your turn",
+		"Read the park on #5, then run polako unpark -apply 5",
+	}, "\n")
+	if got != want {
+		t.Errorf("summary:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A shift that resolved nothing says no count of it, and a time part that is
+// zero is left out along with the longest wait when there was only one.
+func TestDrainSummaryLeavesOutWhatIsZero(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		result issueResult
+		want   string
+	}{
+		"parked": {issueResult{issue: 1, parked: true, reason: "r", shiftCounts: shiftCounts{worked: time.Minute}},
+			"Shift over: 1 issue parked, 1h of wall clock\n  Time       1m working\n#1"},
+		"only waited": {issueResult{issue: 1, unfinished: true, openPR: 9, shiftCounts: shiftCounts{prWait: time.Hour}},
+			"Shift over: 1h of wall clock\n  Time       1h with a PR open\n#1"},
+		"no time": {issueResult{issue: 1, awaiting: true}, "Shift over: 1h of wall clock\n#1"},
+	} {
+		if got := summarize([]issueResult{tc.result}, nil, nil, nil, time.Hour); !strings.HasPrefix(got, tc.want) {
+			t.Errorf("%s: summary:\n%s\nwant it to start:\n%s", name, got, tc.want)
+		}
 	}
 }
 

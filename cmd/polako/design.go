@@ -440,8 +440,8 @@ func designPairs(cfg config) [][2]string {
 // designRun is processIssue once, wrapped in the four exits drain gives it.
 // Only the fatal one returns an error; a question or a park is this verb
 // finishing, not failing. The summary and the stopped notification go
-// through drain's own shift.finish, so an unfinished issue is left out of
-// the summary here exactly as it is there.
+// through drain's own shift.finish, so an unfinished issue is named and priced
+// in the summary here exactly as it is there.
 func designRun(ctx context.Context, cfg config, issue int) error {
 	s := newShift(cfg)
 	// Before the pickup, as drain does: a design issue merged by hand since
@@ -473,6 +473,7 @@ func designRun(ctx context.Context, cfg config, issue int) error {
 		issueCostLine(cfg, issue, st, true)
 		err = nil
 	} else if err != nil {
+		s.states[issue], s.unfinished = st, issue
 		resumeHint(cfg, issue, st)
 		err = fmt.Errorf("issue #%d: %w", issue, err)
 	} else {

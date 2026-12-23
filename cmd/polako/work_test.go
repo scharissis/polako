@@ -142,7 +142,7 @@ func TestDrainParksADeadIssueAndKeepsGoing(t *testing.T) {
 		// The run cost something, so the summary prices the drain and each
 		// issue in it — including the issue this drain only waited on, whose
 		// honest share of the bill is nothing.
-		"Shift over: $0.50 spent",
+		"Shift over: 1 issue resolved, 1 parked, $0.50 spent",
 		"#2 — merged ($0.00)",
 		"#1 — parked: the run completed without opening a PR",
 	} {
@@ -331,6 +331,7 @@ func TestDrainClosesAnIssueThatNeedsNoCodeChange(t *testing.T) {
 
 	out := buf.String()
 	for _, want := range []string{
+		"Shift over: 1 issue resolved, $0.50 spent",
 		"#1 — closed with no change needed",
 	} {
 		if !strings.Contains(out, want) {
