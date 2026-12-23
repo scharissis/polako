@@ -87,7 +87,7 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	}
 	fresh := s.dependabot != switchMarked
 	if fresh {
-		if !prompt.askSwitch("Let polako look after Dependabot PRs here?", true) {
+		if !prompt.askSwitch(ctx, "Let polako look after Dependabot PRs here?", true) {
 			return rows
 		}
 		if !setSwitch(ctx, prompt, cfg, dependabotLabel, dependabotLabelColor, dependabotLabelDescription,
@@ -110,7 +110,7 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		// Left over from a pass someone turned off. It did nothing alone, but
 		// with the pass back on it would make the repo auto without this
 		// default-no question ever being asked — and -yes would never ask it.
-		if prompt.askSwitch(autoQuestion, false) {
+		if prompt.askSwitch(ctx, autoQuestion, false) {
 			autoNow = true
 			break
 		}
@@ -124,7 +124,7 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		prompt.switched = true
 		prompt.done(fmt.Sprintf("Left auto-merge off — unmarked the leftover %q label", automergeLabel))
 	case s.automerge != switchMarked &&
-		prompt.askSwitch(autoQuestion, false) &&
+		prompt.askSwitch(ctx, autoQuestion, false) &&
 		setSwitch(ctx, prompt, cfg, automergeLabel, automergeLabelColor, automergeLabelDescription,
 			s.automerge == switchUnmarked, "turn auto-merge on"):
 		s.automerge = switchMarked

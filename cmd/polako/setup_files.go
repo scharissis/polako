@@ -111,8 +111,8 @@ type setupFilesResult struct {
 }
 
 // applySetupFiles is -apply's file-proposal pass, run once after the label
-// pass (applySetup) using the same prompt — see setupPrompt's own doc
-// comment for why one Scanner has to serve every question this run asks.
+// pass (applySetup) using the same prompt — see answers for why a
+// run has only one.
 // Best-effort like applySetup's own creates: a failure here is reported and
 // setup moves on, never ends the run.
 func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows []setupRow) []setupRow {
@@ -129,23 +129,23 @@ func applySetupFiles(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		return "in a PR"
 	}
 	if gitignoreIdx >= 0 && rows[gitignoreIdx].status == setupMissing {
-		want.gitignore = prompt.ask("Propose the missing .gitignore lines "+where()+"?", true)
+		want.gitignore = prompt.ask(ctx, "Propose the missing .gitignore lines "+where()+"?", true)
 	}
 	if claudeIdx >= 0 && rows[claudeIdx].status == setupMissing {
 		verb := "Propose"
 		if want.any() {
 			verb = "Add"
 		}
-		want.claudeMd = prompt.ask(verb+" the CLAUDE.md polako block "+where()+"?", true)
+		want.claudeMd = prompt.ask(ctx, verb+" the CLAUDE.md polako block "+where()+"?", true)
 	}
 	// The vision row can read ok and still leave a page to scaffold, so the
 	// question keys off scaffoldOffered; the status check keeps a "couldn't
 	// tell" row (no repo to push to) from asking at all.
 	if visionIdx >= 0 && rows[visionIdx].status != setupUnknown && scaffoldOffered(cfg.dir) {
-		want.scaffold = prompt.ask(
+		want.scaffold = prompt.ask(ctx,
 			"Add a starter "+strings.Join(missingScaffoldPages(cfg.dir), " and ")+" "+where()+"?", false)
 	}
-	if !want.any() {
+	if !want.any() || ctx.Err() != nil {
 		return rows
 	}
 

@@ -10,7 +10,6 @@ package main
 // A doc with no items plans exactly as before; this file is never reached.
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -108,7 +107,7 @@ func planReconcile(ctx context.Context, cfg config, opt planOptions, in io.Reade
 		return errors.New("plan has changes to make and stdin isn't a terminal — pass -yes to make them without asking " +
 			"(guessed matches stay unconfirmed), run it where stdin is a terminal, or pass -dry-run to see them")
 	}
-	scan := bufio.NewScanner(in)
+	term := newAnswers(in, out)
 	if len(guessed) > 0 && !opt.yes {
 		byNumber := make(map[int]reconIssue, len(rin.issues))
 		for _, is := range rin.issues {
@@ -123,7 +122,10 @@ func planReconcile(ctx context.Context, cfg config, opt planOptions, in io.Reade
 		asked := map[guessPair]bool{}
 		head := guessesHead
 		for len(guessed) > 0 {
-			confirmed, rejected := askGuesses(out, scan, head, res, guessed, byNumber)
+			confirmed, rejected := askGuesses(ctx, term, head, res, guessed, byNumber)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			for n, ids := range confirmed {
 				rin.confirmed[n] = append(rin.confirmed[n], ids...)
 			}
@@ -149,8 +151,11 @@ func planReconcile(ctx context.Context, cfg config, opt planOptions, in io.Reade
 	fmt.Fprintln(out)
 	printChanges(out, changes.summary(res, opt.maxIssues))
 	if !opt.yes {
-		fmt.Fprint(out, "Make these changes? [y/N] ")
-		if !scan.Scan() || !isYes(scan.Text()) {
+		answer, _ := term.ask(ctx, "Make these changes? [y/N] ")
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !isYes(answer) {
 			fmt.Fprintln(out, "nothing changed")
 			return nil
 		}
@@ -244,13 +249,14 @@ func appliedLine(a reconApplied) string {
 // those items alone this run; naming items says which are wrong — "M13"
 // drops its guess, so plan files the item fresh, and "M13=#10" points it at
 // #10 — and confirms the rest. An unclear answer is asked again; a closed
-// stdin confirms nothing. The prompt spells that as ID and #N, never a
-// sample ID: any real-looking one is some doc's real row, and reads as a
-// hint that its guess is wrong.
+// stdin confirms nothing. So does Ctrl+C, and the caller stops on ctx.Err().
+// The prompt spells that as ID and #N, never a sample ID: any real-looking
+// one is some doc's real row, and reads as a hint that its guess is wrong.
 //
 // head opens the list: guessesHead the first time, guessesAgainHead for
 // guesses an earlier answer made.
-func askGuesses(out io.Writer, scan *bufio.Scanner, head string, res reconResult, guessed []reconRow, byNumber map[int]reconIssue) (confirmed map[int][]string, rejected map[string][]int) {
+func askGuesses(ctx context.Context, term *answers, head string, res reconResult, guessed []reconRow, byNumber map[int]reconIssue) (confirmed map[int][]string, rejected map[string][]int) {
+	out := term.out
 	fmt.Fprint(out, "\n"+head+"\n")
 	for _, r := range guessed {
 		p, _ := r.primary()
@@ -264,11 +270,11 @@ func askGuesses(out io.Writer, scan *bufio.Scanner, head string, res reconResult
 		fmt.Fprintf(out, "  %-5s #%d (%s) %s\n", "", p.issue, state, guessTitle(is.Title))
 	}
 	for tries := 0; tries < 3; tries++ {
-		fmt.Fprint(out, "Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N] ")
-		if !scan.Scan() {
+		text, ok := term.ask(ctx, "Confirm them? [y = all, N = none, or name the wrong ones: ID drops its guess, ID=#N points it at #N] ")
+		if !ok {
 			return nil, nil
 		}
-		ans, err := parseGuessAnswer(scan.Text(), res, guessed, byNumber)
+		ans, err := parseGuessAnswer(text, res, guessed, byNumber)
 		if err != nil {
 			fmt.Fprintln(out, err)
 			continue

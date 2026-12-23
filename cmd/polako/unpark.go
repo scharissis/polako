@@ -85,20 +85,26 @@ func runUnpark(ctx context.Context, args []string, in io.Reader, isTTY bool, out
 	renderUnpark(out, rpt, cfg, items, only != 0)
 	if !opt.apply {
 		printUnparkNextStep(out, items, only != 0)
+		return nil
 	}
-	if opt.apply {
-		// -yes means "clear everything, don't ask" here — not setup's own
-		// "take each step's own default", since every question below shares
-		// one default (no) and a script passing -yes wants the opposite of
-		// it. So the prompt itself is built with yes=false (confirmDefault's
-		// own short-circuit would otherwise hand back that same no) and
-		// opt.yes is applied as a bypass in applyUnpark instead; stdin is
-		// never read once it's set, matching the no-terminal refusal above.
-		prompt := newSetupPrompt(in, out, false)
-		union := applyUnpark(ctx, prompt, opt.yes, out, rpt, cfg, items)
-		printUnparkRerunLine(out, cfg, union)
-	}
-	return nil
+	return clearParks(ctx, in, opt.yes, out, rpt, cfg, items)
+}
+
+// clearParks is -apply: ask about each issue, clear the approved ones, then
+// print the rerun line. The line prints after Ctrl+C too, for what was already
+// cleared: a rerun no longer lists those issues, so their grants would be lost.
+func clearParks(ctx context.Context, in io.Reader, yes bool, out io.Writer, rpt report, cfg config, items []parkListItem) error {
+	// -yes means "clear everything, don't ask" here — not setup's own
+	// "take each step's own default", since every question below shares
+	// one default (no) and a script passing -yes wants the opposite of
+	// it. So the prompt itself is built with yes=false (confirmDefault's
+	// own short-circuit would otherwise hand back that same no) and
+	// yes is applied as a bypass in applyUnpark instead; stdin is
+	// never read once it's set, matching runUnpark's no-terminal refusal.
+	prompt := newSetupPrompt(in, out, false)
+	union := applyUnpark(ctx, prompt, yes, out, rpt, cfg, items)
+	printUnparkRerunLine(out, cfg, union)
+	return ctx.Err()
 }
 
 // unparkIssueArg reads the one optional positional argument: an issue number
@@ -358,8 +364,11 @@ func applyUnpark(ctx context.Context, prompt *setupPrompt, autoApprove bool, out
 	for _, it := range items {
 		approved := autoApprove
 		if !autoApprove {
-			approved = prompt.confirmDefault(fmt.Sprintf("Remove %s from #%d? (%s)",
+			approved = prompt.confirmDefault(ctx, fmt.Sprintf("Remove %s from #%d? (%s)",
 				needsHumanLabel, it.issue, parkNextStep(it)), false)
+		}
+		if ctx.Err() != nil {
+			break
 		}
 		if !approved {
 			continue

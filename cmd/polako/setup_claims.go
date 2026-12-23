@@ -98,7 +98,7 @@ func applyClaims(ctx context.Context, prompt *setupPrompt, cfg config, rows []se
 	if !unmarked && rows[i].detail != claimsOffDetail && rows[i].detail != claimsOffDetail+" — "+claimsOffHint {
 		return rows
 	}
-	if !prompt.askSwitch("Will several people run polako here? Yes turns on claims.", false) {
+	if !prompt.askSwitch(ctx, "Will several people run polako here? Yes turns on claims.", false) {
 		return rows
 	}
 	if !setSwitch(ctx, prompt, cfg, claimsLabel, claimsLabelColor, claimsLabelDescription, unmarked,

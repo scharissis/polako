@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
@@ -631,7 +630,7 @@ func TestAskGuessesShowsLongTitles(t *testing.T) {
 	row := reconRow{item: docItem{id: "T3", text: "Run the pass in work: rebase and wait after the queue empties\nBody."},
 		matches: []itemMatch{{issue: 55, how: matchWeak}}}
 	var out strings.Builder
-	askGuesses(&out, bufio.NewScanner(strings.NewReader("n\n")), guessesHead, reconResult{rows: []reconRow{row}}, []reconRow{row},
+	askGuesses(context.Background(), newAnswers(strings.NewReader("n\n"), &out), guessesHead, reconResult{rows: []reconRow{row}}, []reconRow{row},
 		map[int]reconIssue{55: {Number: 55, State: "CLOSED", Title: title}})
 	want := "  T3    Run the pass in work: rebase and wait after the queue empties\n        #55 (closed) " + title + "\n"
 	if !strings.Contains(out.String(), want) {
