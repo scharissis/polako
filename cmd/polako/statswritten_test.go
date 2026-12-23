@@ -102,6 +102,23 @@ func TestStatsWithoutWordCountsPrintsNothingNew(t *testing.T) {
 	}
 }
 
+// With no runs or issues to pick from, "last" is the newest plan, health or
+// design shift. Beside them it stays the newest work shift.
+func TestStatsShiftLastFindsAPlanOnlyMachinesShift(t *testing.T) {
+	t.Parallel()
+	const plans = `{"v":1,"kind":"plan","ts":"2026-08-20T09:00:00Z","shift":"p1","repo":"r/r","status":"ok","issue_words":[200]}
+{"v":1,"kind":"plan","ts":"2026-08-21T09:00:00Z","shift":"p2","repo":"r/r","status":"ok","issue_words":[100]}
+`
+	const want = "Issues 100 words median, 0.0 style hits per 100 words (1 counted)"
+	if out := stats(t, "-metrics", writeRecords(t, plans), "-shift", "last"); !hasLine(out, want) {
+		t.Errorf("-shift last should pick p2:\n%s", out)
+	}
+	mixed := `{"v":1,"kind":"issue","ts":"2026-08-19T09:00:00Z","shift":"w1","repo":"r/r","issue":1,"outcome":"merged"}` + "\n" + plans
+	if out := stats(t, "-metrics", writeRecords(t, mixed), "-shift", "last"); !strings.Contains(out, "w1") || strings.Contains(out, "\nWritten") {
+		t.Errorf("-shift last should stay on work's shift w1:\n%s", out)
+	}
+}
+
 // A machine that only plans still sees what its runs wrote.
 func TestStatsWrittenWithNoIssueRuns(t *testing.T) {
 	t.Parallel()

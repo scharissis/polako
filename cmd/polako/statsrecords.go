@@ -283,7 +283,7 @@ func loadRecords(sources []recordSource, opt statsOptions, now time.Time) datase
 	// would hand the drain being asked about the other drain's record — or
 	// drop the issue from its report entirely.
 	if opt.shift != "" {
-		ds.shift = resolveShift(opt.shift, ds.runs, terminal)
+		ds.shift = resolveShift(opt.shift, ds.runs, terminal, ds.written)
 		ds.runs = slices.DeleteFunc(ds.runs, func(r runRecord) bool { return !sameShift(r.Shift, ds.shift) })
 		terminal = slices.DeleteFunc(terminal, func(r issueRecord) bool { return !sameShift(r.Shift, ds.shift) })
 		ds.written = slices.DeleteFunc(ds.written, func(r writtenRecord) bool { return !sameShift(r.Shift, ds.shift) })
@@ -324,7 +324,11 @@ func dedupeIssues(records []issueRecord) []issueRecord {
 // Records are timed by when they were written — a run's end, not its start —
 // because a long run begun before a second drain started is still the older
 // record of the two.
-func resolveShift(spec string, runs []runRecord, issues []issueRecord) string {
+//
+// written is asked only when the other two are empty, as on a machine that only
+// plans. Beside work's records it would move "last" to a shift with no runs to
+// report.
+func resolveShift(spec string, runs []runRecord, issues []issueRecord, written []writtenRecord) string {
 	if !strings.EqualFold(spec, shiftLast) {
 		return spec
 	}
@@ -338,6 +342,13 @@ func resolveShift(spec string, runs []runRecord, issues []issueRecord) string {
 	for _, r := range issues {
 		if t := recTime(r.TS); t.After(newest) {
 			newest, id = t, r.Shift
+		}
+	}
+	if len(runs) == 0 && len(issues) == 0 {
+		for _, r := range written {
+			if t := recTime(r.TS); t.After(newest) {
+				newest, id = t, r.Shift
+			}
 		}
 	}
 	// Nothing in scope, or nothing in scope carrying an id: either way the
