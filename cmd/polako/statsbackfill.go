@@ -1,7 +1,7 @@
 package main
 
 // Sending this machine's older records to the stats repo, from `stats` alone
-// (docs/designs/shared-polako-stats-in-a-private-github.md): what was written
+// (docs/designs/done/shared-polako-stats-in-a-private-github.md): what was written
 // before the repo existed, or by a shift killed before its last upload. What
 // is missing is worked out from the download each time, so nothing remembers
 // having sent it. Best-effort: a failure costs one warning.

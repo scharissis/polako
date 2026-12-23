@@ -1,7 +1,7 @@
 package main
 
 // Which private GitHub repo, if any, holds this operator's run data for every
-// machine (docs/designs/shared-polako-stats-in-a-private-github.md). Creating
+// machine (docs/designs/done/shared-polako-stats-in-a-private-github.md). Creating
 // the repo is the opt-in, so the common answer is "there isn't one", and that
 // says nothing. polako never creates it. Best-effort throughout: no answer
 // here ever stops a shift.
