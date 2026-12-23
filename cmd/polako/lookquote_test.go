@@ -36,6 +36,10 @@ func TestSpecDismissedIn(t *testing.T) {
 			"- The skip message in `test.sh` didn't say what to do next: fixed (2d0b961)\n\nEdge probe: skipped — no Go in the change.\n",
 			[]string{"With no argument and an open pipe that never sends a line, `greet.sh` waits forever: not fixed — " +
 				"waiting for input is what reading stdin means, and `cat` does the same."}},
+		// Another run put the verdict first.
+		"verdict first": {spec + "1. not fixed — any reader waits like this: an idle pipe hangs.\n2. shown — `./test.sh` passes: the suite.\n",
+			[]string{"not fixed — any reader waits like this: an idle pipe hangs."}},
+		"mapped, beside not fixed": {spec + "- Ask: a — x_test.go:TestA\n- Ask: b — not fixed — y\n", []string{"b — not fixed — y"}},
 		"shown beside not fixed": {spec + "- Ask: a passes. shown — TestA, which passes\n- Ask: b works. Not fixed: no network here.\n",
 			[]string{"b works. Not fixed: no network here."}},
 		// The finding's own words name the other verdict.
@@ -169,6 +173,15 @@ func TestSpliceLookHoldsAHostileFinding(t *testing.T) {
 	}
 	if again := spliceLook(got, f); again != got {
 		t.Errorf("a second splice changed the body:\n%s", again)
+	}
+}
+
+// A box a person edited down to a finding with no reason above it still reads.
+func TestLookReasonsInSkipsAnOrphanFinding(t *testing.T) {
+	t.Parallel()
+	body := lookBegin + "\n>   - an orphan\n> - Repairs #6, itself a fix\n" + lookEnd + "\n"
+	if got := lookReasonsIn(body); !slices.Equal(got, []string{"Repairs #6, itself a fix"}) {
+		t.Errorf("reasons = %q, want the one bullet", got)
 	}
 }
 

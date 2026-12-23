@@ -122,7 +122,7 @@ It has a bullet for each of these that holds:
 
 - the review gate's spec check, which holds the diff against the issue, raised
   something and the run marked it `not fixed` in PLAN.md's `## Review`. The box
-  quotes up to five of those as plain text, long ones cut in the middle. One
+  quotes up to five of those as plain text, each cut to 300 characters. One
   the run marked `shown`, because a test or command already covers it, isn't
   in the box, but the PR's Verification section lists both.
 - a file the diff touches had fix PRs at twice the repo's rate or more over
