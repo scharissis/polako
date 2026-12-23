@@ -160,7 +160,7 @@ func TestSetupApplyHealthSaysWhenItCannotWrite(t *testing.T) {
 	rows := []setupRow{setupHealthRow(context.Background(), cfg, "")}
 	var out strings.Builder
 	rows = applyHealth(context.Background(), newSetupPrompt(strings.NewReader("y\n"), &out, false), cfg, rows)
-	if !strings.Contains(out.String(), "Could not turn the health switch on — needs write access") || rows[0].detail != "off" {
+	if !strings.Contains(out.String(), "Could not turn the health switch on — needs write access to "+cfg.repo+". Get it, then rerun `polako setup -apply`\n") || rows[0].detail != "off" {
 		t.Errorf("row = %+v, output:\n%s", rows[0], out.String())
 	}
 }

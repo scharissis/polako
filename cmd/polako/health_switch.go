@@ -1,13 +1,9 @@
 package main
 
 // The health switch (docs/designs/health-loop.md, ticket 8): whether a shift
-// may start a health run nobody typed. A marked label like the Dependabot
-// switches (dependabot_switch.go), so it holds for every teammate at once.
-// Only `setup -apply` creates it, behind a default-no question, since such a
-// run costs money and files issues.
-//
-// No shift reads it yet, so every line here says so rather than promise a
-// pass that doesn't run.
+// may start a health run nobody typed. A marked label, like the Dependabot
+// switches (dependabot_switch.go). No shift reads it yet, so every line here
+// says so rather than promise a pass that doesn't run.
 
 import (
 	"context"
