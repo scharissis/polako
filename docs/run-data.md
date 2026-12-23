@@ -345,7 +345,7 @@ and the breaks of the [writing rules](writing.md#what-checks-what) in them
   adds `doc_words` and `doc_hits` outside its tickets, `ticket_words` (one
   number a ticket) and `ticket_hits`.
 - `plan` and `health`: `issue_words`, one number an issue, and `issue_hits`;
-  `epic_words` and `epic_hits` for epics.
+  `epic_words` and `epic_hits` for epics. The `Proposed by` footer is left out.
 
 `stats` adds a `Written` section: the median words of each kind, and its hits
 per 100 words. `-by version` splits it by skill release. Records without

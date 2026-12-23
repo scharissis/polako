@@ -315,6 +315,29 @@ func TestLabelPassCountsProposals(t *testing.T) {
 	}
 }
 
+// The footers are the skills' own templates, read out of the SKILL.md files so
+// a reworded one can't quietly start counting again.
+func TestCountProposalLeavesTheFooterOut(t *testing.T) {
+	t.Parallel()
+	for skill, prefix := range map[string]string{"plan-backlog": planFooterPrefix, "review-health": healthFooterPrefix} {
+		footer := ""
+		for _, l := range strings.Split(readRepoFile(t, "skills", skill, "SKILL.md"), "\n") {
+			if l = strings.TrimSpace(l); strings.HasPrefix(l, prefix) {
+				footer = l
+			}
+		}
+		if footer == "" {
+			t.Errorf("%s/SKILL.md has no footer starting %q", skill, prefix)
+			continue
+		}
+		var out labelPassOutcome
+		out.countProposal(7, false, wordy(issueMaxWords)+"\n<!-- polako:item=VISION/M1 -->\n"+footer+"\n")
+		if !slices.Equal(out.wrote.IssueWords, []int{issueMaxWords}) || out.wrote.IssueHits != 0 || len(out.overLimit) != 0 {
+			t.Errorf("%s: counted %+v, over %v; want %d words and no hits", skill, out.wrote, out.overLimit, issueMaxWords)
+		}
+	}
+}
+
 // Both intake verbs put the counts on their record.
 func TestPlanAndHealthRecordTheirWordCounts(t *testing.T) {
 	t.Parallel()

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -176,10 +177,23 @@ func writtenLines(results []issueResult) []summaryLine {
 	return lines
 }
 
+// withoutProposalFooter drops the footer the skill tells the run to end an
+// issue with. Its wording is fixed and has a dash in it, so counted it would
+// charge every issue a style hit no run could avoid.
+func withoutProposalFooter(body string) string {
+	lines := strings.Split(body, "\n")
+	for i, l := range slices.Backward(lines) {
+		if strings.HasPrefix(l, planFooterPrefix) || strings.HasPrefix(l, healthFooterPrefix) {
+			return strings.Join(slices.Delete(lines, i, i+1), "\n")
+		}
+	}
+	return body
+}
+
 // countProposal counts one issue a plan or health run filed, and names it in
 // overLimit when it's too long. An empty body still counts, as 0 words.
 func (o *labelPassOutcome) countProposal(number int, epic bool, body string) {
-	r := prose.Check(body)
+	r := prose.Check(withoutProposalFooter(body))
 	what, limit := fmt.Sprintf("#%d", number), issueMaxWords
 	if epic {
 		what, limit = fmt.Sprintf("Epic #%d", number), epicMaxWords
