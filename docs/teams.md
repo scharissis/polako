@@ -181,6 +181,10 @@ export POLAKO_STATS_REPO=org/polako-stats
 Shifts upload there from then on. The first `polako stats` each person runs
 sends their older records too.
 
+Check that the report's `Read` line names `org/polako-stats`. polako doesn't
+warn about a repo it can't find, so if the name isn't there, look for a typo
+or an org invite you haven't accepted.
+
 **Everyone who can read the repo sees everyone's costs.** It also gets each
 person's records for every repo they've run polako on, the team's or not.
 [security.md](security.md#the-stats-repo) says what's in a record and how to
