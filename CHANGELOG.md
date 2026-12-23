@@ -13,6 +13,26 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.59.0]
+
+### What's Changed
+* feat: stats reads the stats repo beside local files by @scharissis in https://github.com/scharissis/polako/pull/1119 (closes #1072)
+* feat: stats uploads local history the stats repo lacks by @scharissis in https://github.com/scharissis/polako/pull/1120 (closes #1073)
+* feat: word limits and writing rules with examples in every skill by @scharissis in https://github.com/scharissis/polako/pull/1121 (closes #1111)
+* docs: replace the team copy recipe with a shared stats repo by @scharissis in https://github.com/scharissis/polako/pull/1122 (closes #1074)
+* feat: setup reports the stats repo by @scharissis in https://github.com/scharissis/polako/pull/1123 (closes #1075)
+* feat: the end-of-shift summary says how the shift went, and counts the unfinished issue by @scharissis in https://github.com/scharissis/polako/pull/1126 (closes #1095)
+* fix: a shift keeps the plugin version it started with by @scharissis in https://github.com/scharissis/polako/pull/1127 (closes #1096)
+* feat: a run checks its PR body for length and style before opening it by @scharissis in https://github.com/scharissis/polako/pull/1128 (closes #1112)
+* feat: count what each run wrote and name anything over its limit by @scharissis in https://github.com/scharissis/polako/pull/1129 (closes #1113)
+* test: word ceilings for CLAUDE.md and the docs that follow cuts down by @scharissis in https://github.com/scharissis/polako/pull/1130 (closes #1114)
+* feat: scripts/quality prints how much there is to read, by month by @scharissis in https://github.com/scharissis/polako/pull/1132 (closes #1115)
+* docs: move shared-polako-stats design to done/ by @scharissis in https://github.com/scharissis/polako/pull/1133 (closes #1124)
+* chore(deps): Bump the actions group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/scharissis/polako/pull/1060
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.58.0...v0.59.0
+
 ## [0.58.0]
 
 ### What's Changed
