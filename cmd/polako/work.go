@@ -43,6 +43,23 @@ type issueResult struct {
 	cost         float64
 	tokens       int64
 	approximated int
+	// unfinished is the issue the shift stopped on, with openPR its PR if it
+	// was waiting on one. maybePR is a run that got to opening one the shift
+	// never saw. A result with no issue number is runs that belong to no line
+	// (strayRuns).
+	unfinished bool
+	openPR     int
+	maybePR    bool
+	shiftCounts
+}
+
+// shiftCounts is what the exit summary's First try and Time rows add up,
+// counted in memory as the shift goes.
+type shiftCounts struct {
+	openedPR bool          // a run of this shift opened the PR
+	fixRuns  int           // runs sent at the open PR, whatever for
+	worked   time.Duration // clock time of every run, fix runs included
+	prWait   time.Duration // waiting on the open PR, less its fix runs
 }
 
 // issueState is what one drain remembers between the runs it dispatches for a
@@ -136,6 +153,12 @@ type issueState struct {
 	// nil until noteLookClosely has read them: writeRanOn then leaves any
 	// block on the PR alone.
 	look *lookFacts
+	// openPR is the PR this shift is waiting on, zero once it merged or
+	// closed. merged is set as soon as a merge is seen, so a shift stopped
+	// while cleaning up after it doesn't call the issue unfinished.
+	openPR int
+	merged bool
+	shiftCounts
 }
 
 // resumeHint points the operator at the local handles for an issue a shift
@@ -213,6 +236,9 @@ type shift struct {
 	closedContainers map[int]bool
 
 	results []issueResult
+	// unfinished is the issue a fatal error or Ctrl+C stopped this shift on,
+	// for the exit summary. Its tally stays in states.
+	unfinished int
 	// closedEpics accumulates across passes for the exit summary: a container
 	// closed mid-shift is gone from the next listing, so lastContainers can
 	// no longer speak for it. Not state either — a restart re-derives an
@@ -314,12 +340,13 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 }
 
 // finish runs on every exit from drain, fatal ones included: a session that
-// died on issue nine should still account for the eight before it. The issue
-// it died on is not among them — unfinished is not an outcome — so a run
-// that dies on its first issue has nothing to summarize and says nothing.
+// died on issue nine should still account for the eight before it, and for
+// what it had spent on the ninth. The lines come from what the shift already
+// knows: after a Ctrl+C nothing here asks GitHub about the issue.
 func (s *shift) finish(ctx context.Context, err error) error {
 	s.cfg.sink().liveIssue(0, s.cfg.repo, spendSoFar{}, spendSoFar{}) // the summary is history; nothing is happening now
-	results := append(s.results, stillWaiting(s.states)...)
+	results := slices.Concat(s.results, stillWaiting(s.states), stoppedOn(s.unfinished, s.states),
+		strayRuns(s.unfinished, s.states))
 	lines := drainSummary(results, s.titles, s.cfg.repo, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
 	// results. A shift that only ever held stops on an error that says the
@@ -446,7 +473,11 @@ func (s *shift) pick(ctx context.Context) (issue int, done bool, err error) {
 			// opened meanwhile is still this shift's.
 			return 0, false, s.dependabotPass(ctx)
 		}
-		clear(s.states)
+		// Nothing left is waiting on a reply (reportNothingLeftToWork), but
+		// what those issues and the Dependabot fix runs cost still counts.
+		for _, st := range s.states {
+			st.awaiting = false
+		}
 		reportNothingLeftToWork(ctx, s.cfg, q.parked, heldBackRefs(q.heldBack, s.skip))
 		return 0, true, nil
 	}
@@ -498,6 +529,7 @@ func (s *shift) handleOutcome(ctx context.Context, issue int, st *issueState, er
 		// somebody will want to reopen — and the id is dropped on exit
 		// otherwise (#218).
 		resumeHint(s.cfg, issue, st)
+		s.unfinished = issue
 		return fmt.Errorf("issue #%d: %w", issue, err)
 	default:
 		s.results = append(s.results, spend(st, issueResult{issue: issue, closedNoChange: st.closedNoChange}))
@@ -607,6 +639,7 @@ func drain(ctx context.Context, cfg config) error {
 // the last moment it is readable, since the state is dropped immediately after.
 func spend(st *issueState, r issueResult) issueResult {
 	r.cost, r.tokens, r.approximated = st.tally.costUSD, st.tally.tokens.total(), st.tally.approximated
+	r.shiftCounts = st.shiftCounts
 	return r
 }
 

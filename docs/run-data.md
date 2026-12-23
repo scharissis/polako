@@ -128,10 +128,10 @@ spent and exits 0; starting again picks up exactly where it stopped.
 
 One honest limitation: a crashed, stalled or interrupted run never emitted
 a `result` event, so it reports zero cost, and a shift that keeps dying
-spends more than the number admits:
+spends more than this admits (`cost unknown` if no run reported one):
 
 ```
-Shift over: $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
+Shift over: 2 issues resolved, $9.10 spent (3 runs reported none, so that is an undercount), 5h40m of wall clock
 ```
 
 ## Putting it on the PR: `-post-summary`

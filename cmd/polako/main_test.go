@@ -1229,6 +1229,14 @@ func fakeClaude(mode string) int {
 			return 1
 		}
 		return fakeClaude("stream")
+	case "implementopen":
+		// The same with the PR left open and nothing wrong with it, for a
+		// shift that has to be stopped while it waits.
+		if err := plantPR("OPEN"); err != nil {
+			fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+			return 1
+		}
+		return fakeClaude("stream")
 	case "implementthenrebase":
 		// A fresh implement run that opens a CONFLICTING PR, then — dispatched
 		// again with a prose prompt — clears the conflict. Branches on whether

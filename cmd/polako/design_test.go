@@ -397,7 +397,7 @@ func TestDesignRunsALabelledIssueToMerge(t *testing.T) {
 		"Could not sweep finished worktrees", // the sweep ran (against a non-checkout)
 		"Issue #1: PR #42 merged",
 		"polako plan -design",
-		"Shift over: $0.50 spent",
+		"Shift over: 1 issue resolved, $0.50 spent",
 		"#1 — merged ($0.50)",
 	} {
 		if !strings.Contains(out, want) {

@@ -29,6 +29,8 @@ func (a *runAttempt) record(prNumber int, outcome string) {
 	a.rc.pr, a.rc.outcome = prNumber, outcome
 	rec := a.cfg.rec.recordRun(a.cfg, a.rc, a.rep)
 	a.tally.add(rec)
+	a.st.worked += a.rc.ended.Sub(a.rc.started)
+	a.st.openedPR = a.st.openedPR || outcome == outcomeOpenedPR
 	noteRanOn(a.st, rec, a.rep)
 	noteIssueRunning(a.cfg, a.issue, *a.tally)
 }
@@ -132,6 +134,10 @@ func (a *runAttempt) waitOutLimit(runErr error) (*pullRequest, error) {
 func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 	ctx, cfg, issue := a.ctx, a.cfg, a.issue
 	a.record(0, outcomeQuestions)
+	// The question is on the thread already, so a shift that stops anywhere
+	// from here to the reply says the issue is waiting on an answer rather
+	// than interrupted.
+	a.st.awaiting = true
 	comments, err := issueComments(ctx, cfg, issue)
 	if err != nil {
 		return nil, err
@@ -155,6 +161,7 @@ func (a *runAttempt) handOffQuestion() (*pullRequest, error) {
 	if err := waitForReply(ctx, cfg, issue, baseline); err != nil {
 		return nil, err
 	}
+	a.st.awaiting = false
 	cfg.logf("Somebody replied on #%d — re-running to fold the answers in", issue)
 	a.ledger.clearRetries()
 	a.st.answered = true

@@ -70,7 +70,7 @@ func TestDrainSummaryBlocksStyledAndPlain(t *testing.T) {
 	}
 
 	plain := strings.Join([]string{
-		"Shift over: $3.50 spent, 1h30m of wall clock",
+		"Shift over: 1 issue resolved, 1 parked, $3.50 spent, 1h30m of wall clock",
 		"#2 Retry webhook sends on 5xx — merged ($1.00)",
 		"#3 Fix the login page — parked: kept crashing ($2.00)",
 		"#4 Pick a cache size — waiting on your answer ($0.50)",
@@ -84,7 +84,7 @@ func TestDrainSummaryBlocksStyledAndPlain(t *testing.T) {
 	}
 
 	styled := strings.Join([]string{
-		"\x1b[1mShift over: $3.50 spent, 1h30m of wall clock\x1b[0m",
+		"\x1b[1mShift over: 1 issue resolved, 1 parked, $3.50 spent, 1h30m of wall clock\x1b[0m",
 		"\x1b[32m✓\x1b[0m #2 Retry webhook sends on 5xx — merged ($1.00)",
 		"\x1b[33m!\x1b[0m #3 Fix the login page — parked: kept crashing ($2.00)",
 		"\x1b[36m→\x1b[0m #4 Pick a cache size — waiting on your answer ($0.50)",

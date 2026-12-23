@@ -585,7 +585,12 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 		// and reasonReview resolve identically (remediationReasons), so the
 		// class representative is enough.
 		remChoice := r.policy.choose(reasonRemediate)
+		r.st.openPR = pr.Number
+		since, worked := time.Now(), r.st.worked
 		state, err := supervisePR(ctx, cfg, issue, pr.Number, r.st, r.tally, remChoice)
+		// Less the fix runs, which are already in worked: the summary's two
+		// times mustn't overlap.
+		r.st.prWait += time.Since(since) - (r.st.worked - worked)
 		if errors.Is(err, errHandedOff) {
 			return r.handedOff(pr.Number)
 		}
@@ -596,9 +601,11 @@ func (r *issueLoop) superviseToClose(pr *pullRequest) error {
 			return err
 		}
 		pr.State = state
+		r.st.openPR = 0
 		fallthrough
 	case "MERGED", "CLOSED":
 		if pr.State == "MERGED" {
+			r.st.merged = true
 			cfg.narrate(sevSuccess, "PR #%d merged — cleaning up and advancing", pr.Number)
 			// Reclaims this issue's worktree and branch, plus anything else a
 			// hand-merge between shifts left finished. The sweep fast-forwards
