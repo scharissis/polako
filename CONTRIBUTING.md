@@ -98,6 +98,11 @@ asking: 13 fixes came from that, each found mid-shift. So
 day, runs one tiny `claude -p` on haiku and the `gh` calls polako makes, and
 checks the shapes polako reads. A red run names the field that moved.
 
+It also installs the published plugin into a throwaway Claude config, then
+checks that `claude plugin list --json` names the plugin's folder and that
+`--plugin-dir` loads it. A running shift relies on both to stay on the plugin
+version it started with.
+
 The `gh` half asks for exactly the `--json` fields polako's source does: the
 test reads them off the source, so a field you add is checked too. It needs a
 kind in `ghFieldShapes` (`cmd/polako/canary_shape_test.go`), and it has to be
@@ -115,9 +120,9 @@ go test ./cmd/polako -run '^TestCanary$' -count=1 -v -canary
 
 Not covered yet: polako's `gh api` REST reads (issue comments, labels,
 milestones, merge settings), the GraphQL in `retire.go` and
-`plandoclinks.go`, and `claude plugin list --json` and `claude auth status
---json`. A run logs each `gh` path its data never reached, say a
-StatusContext on a repo with none, rather than passing it in silence.
+`plandoclinks.go`, and `claude auth status --json`. A run logs each `gh` path
+its data never reached, say a StatusContext on a repo with none, rather than
+passing it in silence.
 
 `-canary-skip-claude` drops the claude run. `-canary-save <dir>` also writes
 each raw output there, to see what moved or refresh `testdata/canary/`.

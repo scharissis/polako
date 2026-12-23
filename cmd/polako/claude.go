@@ -248,6 +248,9 @@ func buildArgs(cfg config, prompt, resumeID string) []string {
 	if cfg.remote && cfg.remoteName != "" {
 		args = append(args, "-n", cfg.remoteName)
 	}
+	if dir := cfg.plugin.path(); dir != "" {
+		args = append(args, "--plugin-dir", dir)
+	}
 	return append(args,
 		"--allowedTools", resolveTools(cfg.tools, cfg.addTools),
 		"--output-format", "stream-json", // one JSON event per message, in real time
@@ -471,6 +474,7 @@ type claudeProc struct {
 // starts it. On any error dispatchClaude still returns the initialised
 // runReport: its sessionID is what a retry resumes.
 func startClaude(ctx context.Context, cfg config, prompt, resumeID string) (*claudeProc, error) {
+	cfg.checkPluginPin()
 	args := buildArgs(cfg, prompt, resumeID)
 	sink := cfg.sink()
 	sink.detailf("Running: %s %s", cfg.claudeBin, strings.Join(args, " "))

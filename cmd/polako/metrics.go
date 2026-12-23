@@ -479,7 +479,7 @@ func newRunRecord(cfg config, rc runContext, rep runReport) runRecord {
 
 		PolakoVersion: polakoVersion(),
 		ClaudeVersion: cmp.Or(rep.claudeVer, cfg.claudeVersion),
-		PluginVersion: cfg.pluginVersion,
+		PluginVersion: cfg.ranPluginVersion(),
 	}
 	// No result event: the run died mid-flight. Report what was seen going
 	// past, flagged as the approximation it is, and time it from the clock

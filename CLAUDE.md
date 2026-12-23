@@ -180,9 +180,14 @@ in the PR body rather than doing it quietly.
   refuses a stats repo its local records name as one polako worked on.
   A new destination beyond these four, or widening `-post-summary` further,
   is a change to argue for out loud, not slip in.
-- **`update` runs only between shifts, and its write surface is the two
-  release channels.** `work` never updates itself — a shift's binary and
-  skill don't change under it by polako's hand. Checking what's published is
+- **A shift never changes version part way, and `update`'s write surface is
+  the two release channels.** `work` never updates itself, and a `work` or
+  `design` shift passes the plugin folder it started with to every run as
+  `--plugin-dir` (`pluginpin.go`, issue #1096), so `update`, a hand-run
+  `claude plugin update` and Claude Code's auto-update are all safe while one
+  runs. Two exceptions: with no single installed copy to name, runs load
+  whatever is installed; and once Claude Code deletes the old folder the
+  shift warns and does the same. Checking what's published is
   one `gh api` call for a public file, under a 10s timeout, the same
   best-effort shape `probeUsage` has: nothing durable remembers having
   checked, the same write-only rule the run-data recorder and the shift log

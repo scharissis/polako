@@ -293,6 +293,9 @@ type config struct {
 	repo          string
 	claudeVersion string
 	pluginVersion string
+	// plugin is the installed plugin's own folder, which every run of a work
+	// or design shift loads (pluginpin.go). Nil when there's none to name.
+	plugin *pluginPin
 	// resumeBase is the session total the last run on a resumed session
 	// reported, set by dispatchRun on one run's own copy of config and nil
 	// everywhere else. dispatchClaude hands it to ownSpend.

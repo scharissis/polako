@@ -7,9 +7,9 @@ package main
 // ahead of what the plugin side resolves to in the window between the two
 // tags landing.
 //
-// It never runs inside a drain — `work` never updates itself, so a shift's
-// binary and skill don't change under it by polako's hand. It is a verb a
-// person or a script runs between shifts, same as `tidy`.
+// It is a verb a person or a script runs, at any time: `work` never updates
+// itself, and a shift already running keeps its own binary and loads the
+// plugin version it started with (pluginpin.go).
 
 import (
 	"context"
@@ -767,7 +767,7 @@ func binaryFailed(err error, b binaryPlan, pluginMoved bool, published string) e
 	}
 	if pluginMoved {
 		fe.reason = fmt.Sprintf("The plugin is on %s now and the binary is still on %s, "+
-			"so polako work warns until they match.", published, b.current)
+			"so the next polako work warns until they match. %s", published, b.current, runningShiftLine)
 	}
 	if b.tier == tierStamped {
 		// applyStampedBinary's own errors already say what went wrong and

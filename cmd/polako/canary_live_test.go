@@ -10,9 +10,13 @@ package main
 // claude flags, the source's own --json fields, prQuery for the stats query,
 // observe for the fold — so it checks what polako sends, not a copy of it.
 //
+// The claude half also checks what keeps a shift on one plugin version (issue
+// #1096): `plugin list --json` names the plugin's folder, and --plugin-dir
+// loads it.
+//
 // Not covered: the gh api REST reads (issue comments, labels, milestones, merge settings),
-// retire.go's and plandoclinks.go's GraphQL, and claude's plugin list and
-// auth status. #1013 asked for the --json calls and stats' query.
+// retire.go's and plandoclinks.go's GraphQL, and claude's auth status. #1013
+// asked for the --json calls and stats' query.
 
 import (
 	"bytes"
@@ -55,20 +59,65 @@ func TestCanary(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	t.Run("claude", func(t *testing.T) { canaryClaude(ctx, t) })
+	// The outer t's, so the plugin is still on disk for the claude run.
+	pluginConfig := t.TempDir()
+	var plugin *pluginPin
+	t.Run("plugin", func(t *testing.T) { plugin = canaryPlugin(ctx, t, pluginConfig) })
+	t.Run("claude", func(t *testing.T) { canaryClaude(ctx, t, plugin) })
 	t.Run("gh", func(t *testing.T) { canaryGH(ctx, t) })
 }
 
-func canaryClaude(ctx context.Context, t *testing.T) {
+// canaryPlugin installs the published plugin into configDir, a Claude config
+// of its own, and checks a shift would find its folder there (pluginpin.go).
+// It needs no login.
+func canaryPlugin(ctx context.Context, t *testing.T, configDir string) *pluginPin {
+	if *canarySkipClaude {
+		t.Skip("-canary-skip-claude: gh alone is checked")
+	}
+	dir, env := t.TempDir(), []string{"CLAUDE_CONFIG_DIR=" + configDir}
+	for _, args := range [][]string{
+		{"plugin", "marketplace", "add", updateRepo},
+		{"plugin", "install", pluginName + "@" + updateMarketplaceName},
+	} {
+		if _, err := captureAll(ctx, dir, env, nil, "claude", args...); err != nil {
+			t.Fatalf("installing the plugin failed, so there's no installPath to check: %v", err)
+		}
+	}
+	list, err := captureAll(ctx, dir, env, nil, "claude", "plugin", "list", "--json")
+	canarySaveFile(t, "plugin-list.json", list)
+	if err != nil {
+		t.Fatalf("claude plugin list --json failed: %v", err)
+	}
+	p := installedCopy(list, pluginName)
+	if p.Version == "" || p.ID == "" || p.Scope == "" || p.InstallPath == "" {
+		t.Fatalf("claude plugin list --json lost a field polako reads: version %q, id %q, scope %q, installPath set: %v",
+			p.Version, p.ID, p.Scope, p.InstallPath != "")
+	}
+	pin := newPluginPin(p)
+	if pin == nil {
+		t.Fatal("the installPath claude plugin list --json gives isn't a folder with a plugin manifest")
+	}
+	return pin
+}
+
+func canaryClaude(ctx context.Context, t *testing.T, plugin *pluginPin) {
 	if *canarySkipClaude {
 		t.Skip("-canary-skip-claude: no Claude secret, so gh alone is checked")
+	}
+	if plugin == nil {
+		// The install failed and said so; this checkout still tests the flag.
+		root, err := filepath.Abs(repoRoot())
+		if err != nil {
+			t.Fatal(err)
+		}
+		plugin = &pluginPin{dir: root}
 	}
 	// A temp dir, so the run loads no repo's CLAUDE.md and reads nothing real.
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "canary.txt"), []byte(canaryWord+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config{permissionMode: "acceptEdits", model: "haiku", tools: "Read"}
+	cfg := config{permissionMode: "acceptEdits", model: "haiku", tools: "Read", plugin: plugin}
 	args := append(buildArgs(cfg, canaryPrompt, ""), "--max-turns", "4")
 	out, err := captureAll(ctx, dir, nil, nil, "claude", args...)
 	canarySaveFile(t, "stream.jsonl", out)
@@ -81,25 +130,31 @@ func canaryClaude(ctx context.Context, t *testing.T) {
 	// polako's own fold over the same stream: a field that kept its shape but
 	// lost its meaning shows here instead.
 	rep := runReport{turns: -1}
+	var commands []string
 	for _, line := range bytes.Split(out, []byte("\n")) {
 		if ev, ok := parseEvent(line); ok {
 			rep.observe(ev)
+			if ev.Type == "system" && ev.Subtype == "init" {
+				commands = ev.SlashCommands
+			}
 		}
 	}
 	for want, ok := range map[string]bool{
-		"an init event":            rep.started,
-		"a result event":           rep.hasResult,
-		"the model":                rep.model != "",
-		"the CLI version":          rep.claudeVer != "",
-		"a session id":             rep.sessionID != "",
-		"a cost":                   rep.costUSD > 0,
-		"output tokens":            rep.usage.Out > 0,
-		"a per-model breakdown":    len(rep.modelUsage) > 0,
-		"a turn count":             rep.turns > 0,
-		"a tool call":              rep.toolUses > 0,
-		"the file's word, replied": strings.Contains(strings.ToLower(rep.lastResultText), canaryWord),
-		"status ok":                rep.status() == "ok",
-		"its Read let through":     !rep.permissionRefused,
+		// Proves the flag only where polako isn't installed, as on CI.
+		"--plugin-dir's own commands": slices.Contains(commands, defaultSkill),
+		"an init event":               rep.started,
+		"a result event":              rep.hasResult,
+		"the model":                   rep.model != "",
+		"the CLI version":             rep.claudeVer != "",
+		"a session id":                rep.sessionID != "",
+		"a cost":                      rep.costUSD > 0,
+		"output tokens":               rep.usage.Out > 0,
+		"a per-model breakdown":       len(rep.modelUsage) > 0,
+		"a turn count":                rep.turns > 0,
+		"a tool call":                 rep.toolUses > 0,
+		"the file's word, replied":    strings.Contains(strings.ToLower(rep.lastResultText), canaryWord),
+		"status ok":                   rep.status() == "ok",
+		"its Read let through":        !rep.permissionRefused,
 	} {
 		if !ok {
 			t.Errorf("polako's fold of the stream wanted %s and didn't get it", want)

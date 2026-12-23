@@ -74,17 +74,28 @@ polako 0.52.0 is the newest release
 Plugin  updated 0.51.0 → 0.52.0
 Binary  updated 0.51.0 → 0.52.0
 
+A shift that's already running finishes on the version it started with.
 What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md
 ```
 <!-- /polako:gen -->
 
-Each polako run starts a fresh `claude`, so the next one loads the new
-plugin. A Claude Code session you already have open keeps the old one until
+The next polako command you start loads the new plugin. A Claude Code session you already have open keeps the old one until
 `/reload-plugins` or a restart.
 
-Run it between shifts, not during one — `work` never updates itself, so
-there's no point mid-shift where swapping the binary or the plugin under it
-would be safe.
+You can run it at any time, with a shift running or not. A `work` or `design`
+shift keeps its own binary and passes the plugin folder it started with to
+every run, so it finishes on one version. The next shift you start uses the
+new one. The same goes for a `claude plugin update` by hand and for
+[auto-update](#auto-update-pinning-and-uninstall).
+
+Two cases differ:
+
+- Claude Code can delete an old version 14 days after an update. If that
+  happens to a shift still running, it warns once and its later runs load the
+  installed plugin.
+- A shift can only keep a version when there's one installed copy to point
+  at. With a hand-copied skill, two copies, or a Claude Code too old to say
+  where the plugin is, each run loads whatever is there when it starts.
 
 "Published" means the tag the publish PR's `marketplace.json` names, which
 lands one merge after the release tag itself exists
