@@ -167,7 +167,8 @@ func TestHealthSkillNamesTheHabitsTheGrantRefuses(t *testing.T) {
 	flat := strings.Join(strings.Fields(skill[start:end]), " ")
 	for _, want := range []struct{ text, why string }{
 		{"one command per call", "a loop, a pipe or a `;` chain is what most refused calls had in common"},
-		{"may `cd` there first, alone", "`gh` acts on the repo the session is in, so a run auditing another one has to get there"},
+		{"may `cd` down into it first, alone", "`gh` acts on the repo the session is in, and the CLI refuses a `cd` out of the workspace"},
+		{"a `glob` for source files", "an unfiltered count lists every doc and vendored file, which floods a big repo's run"},
 		{"`for f in …; do cat -n $f; done`", "a shell loop over the files is refused, and it was the usual refusal"},
 		{"Read each file instead", "a run told not to loop needs telling how to see every file"},
 		{"`wc -l`", "`wc` is in no verb's grant"},

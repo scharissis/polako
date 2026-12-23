@@ -52,13 +52,13 @@ unattended run that meets a refusal loses a turn or ends there.
 The same goes for every other command. Use Bash only for those `gh` calls,
 read-only `git` (`log`, `show`, `status`, `branch`, `blame`) and deleting
 `ISSUE_BODY.md`, one command per call: no loop, no pipe, no `;` chain. A
-session that starts outside the repo may `cd` there first, alone. Four habits
-get refused:
+session that starts above the repo may `cd` down into it first, alone. Four
+habits get refused:
 
 - A loop that prints files, `for f in …; do cat -n $f; done`. Read each file
   instead, several in one message. It numbers the lines.
-- `wc -l` to size files. Grep for `^` in `count` mode, `head_limit` 0, gives
-  every file's line count in one call.
+- `wc -l` to size files. Grep for `^` in `count` mode, with `head_limit` 0 and
+  a `glob` for source files, gives every line count in one call.
 - `find`, `ls` or `cat` to look around. Glob lists files and Grep searches them.
 - Edit, on any file. To fix `ISSUE_BODY.md`, Write the whole file again.
 
@@ -176,7 +176,7 @@ elsewhere); do any text extraction yourself — no awk/sed/head pipelines.
 
 Build a picture of the repo's shape before judging any part of it:
 
-- **Sizes.** Per source file: line count, from Grep, not `wc`. Per unit (function/method/class,
+- **Sizes.** Per source file: line count. Per unit (function/method/class,
   however the language delimits them): line count. Take the medians and the
   long tail. An outlier is a file or unit several times the median, not one a
   fixed number of lines over a constant.
@@ -333,8 +333,7 @@ Acceptance criteria name each function by `file:line` and its fix.
 ## Phase 2 — Shape the work
 
 Decomposition is the whole product: a wrong cut
-costs every run downstream, and no amount of careful wording later recovers
-from it.
+costs every run downstream.
 
 **The sizing contract: one issue is one PR that `/polako:implement-issue` can
 produce unattended without stopping to ask.** That is the test every proposal
