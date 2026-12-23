@@ -14,8 +14,8 @@ much there is.
 
 ## What exists today
 
-Measured on this worktree at `f386af4`, 2026-12-20. The lenses, the word
-ceiling and ticket 12's tracing were checked again at `2fb5a39`, 2026-12-23.
+Measured on this worktree at `f386af4`, 2026-12-20, and at `2fb5a39`,
+2026-12-23, for the lenses, the word ceiling and ticket 12's tracing.
 
 - **Health has five lenses.** `shape`, `prompts` and `docs` read the tree.
   Since #1012 and #1045, `history` and `deadcode` read a file the binary
