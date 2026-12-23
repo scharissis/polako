@@ -77,11 +77,13 @@ func writeUpdate(w io.Writer, rpt report, published string, check bool, halves [
 		return nil
 	}
 	fmt.Fprintf(w, "%s\n\n", rpt.bold(fmt.Sprintf("polako %s is the newest release", published)))
+	moved := false
 	for _, h := range halves {
 		if !h.action || check {
 			writeUpdateRow(w, rpt, h.sev, h.name, h.text, h.detail)
 			continue
 		}
+		moved = true
 		live := rpt.tty && rpt.style.on
 		if live {
 			// No newline: the finished row overwrites it. Short enough never
@@ -102,11 +104,14 @@ func writeUpdate(w io.Writer, rpt report, published string, check bool, halves [
 	} else {
 		fmt.Fprintln(w)
 	}
+	indent := ""
+	if rpt.tty {
+		indent = markIndent
+	}
+	if moved {
+		fmt.Fprintln(w, indent+"A shift that's already running finishes on the version it started with.")
+	}
 	if from := oldestBehind(halves); from != "" {
-		indent := ""
-		if rpt.tty {
-			indent = markIndent
-		}
 		fmt.Fprintf(w, "%sWhat's new since %s: %s\n", indent, from, changelogURL(published))
 	}
 	return nil
@@ -143,8 +148,8 @@ func writeUpdateRow(w io.Writer, rpt report, sev severity, name, text string, de
 // updateNext is the one thing left for you, or "". A check that found work
 // needs the real run; a missing plugin needs installing. Nothing else does:
 // every other row's fix sits under it already. A real run that moved the
-// plugin needs nothing either: each polako run starts a fresh claude, which
-// loads the installed copy. Only a Claude Code session already open keeps
+// plugin needs nothing either: the next polako command loads the new copy,
+// and a shift already running keeps its own (pluginpin.go). Only a Claude Code session already open keeps
 // the old one, and docs/install.md says so rather than every run.
 func updateNext(halves []updateHalf, check bool) string {
 	if check {

@@ -7,9 +7,9 @@ package main
 // ahead of what the plugin side resolves to in the window between the two
 // tags landing.
 //
-// It never runs inside a drain — `work` never updates itself, so a shift's
-// binary and skill don't change under it by polako's hand. It is a verb a
-// person or a script runs between shifts, same as `tidy`.
+// It is a verb a person or a script runs, at any time: `work` never updates
+// itself, and a shift already running keeps its own binary and loads the
+// plugin version it started with (pluginpin.go).
 
 import (
 	"context"

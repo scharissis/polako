@@ -182,7 +182,8 @@ func preflightShared(ctx context.Context, cfg *config, gate func(visibility stri
 	if !cfg.dryRun {
 		cfg.provider = claudeProvider(ctx, *cfg)
 	}
-	cfg.pluginVersion, _, _ = pluginVersion(ctx, *cfg)
+	installed := loadedPlugin(ctx, *cfg)
+	cfg.pluginVersion, cfg.plugin = installed.Version, newPluginPin(installed)
 	warnClaudeModelEnv(*cfg)
 	if err := refuseOrNote(*cfg, effortFlagGate(ctx, *cfg), cfg.dryRun); err != nil {
 		return err

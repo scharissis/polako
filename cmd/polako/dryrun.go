@@ -129,6 +129,7 @@ func printIssueInvocation(ctx context.Context, cfg config, issue int, out io.Wri
 		// thing it exists to reveal.
 		cfg.logf("-remote is on, so the prompt travels on stdin, not argv: %s", prompt)
 	}
+	runCfg.checkPluginPin()
 	_, err = fmt.Fprintln(out, commandLine(cfg.claudeBin, buildArgs(runCfg, prompt, "")))
 	return err
 }

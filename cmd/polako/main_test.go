@@ -32,6 +32,10 @@ const fakeClaudeEnv = "POLAKO_FAKE_CLAUDE"
 // is what a CLI too old to have it does.
 const fakePluginEnv = "POLAKO_FAKE_PLUGIN_VERSION"
 
+// fakePluginListEnv is the whole reply to `claude plugin list --json`, for a
+// test that needs more than a version in it. It wins over fakePluginEnv.
+const fakePluginListEnv = "POLAKO_FAKE_PLUGIN_LIST"
+
 // envCanaryVar is a variable the "envcanary" mode echoes back, standing in for
 // the HTTPS_PROXY and CA-certificate variables docs/hardening.md tells an
 // operator to export around a shift. Nothing but a name: what is under test is
@@ -335,6 +339,10 @@ func fakeClaude(mode string) int {
 	// `claude plugin list --json` is a different call on the same binary, so it
 	// dispatches on argv rather than on mode: any run can make it.
 	if len(os.Args) > 2 && os.Args[1] == "plugin" && os.Args[2] == "list" {
+		if list := os.Getenv(fakePluginListEnv); list != "" {
+			emit(list)
+			return 0
+		}
 		v := os.Getenv(fakePluginEnv)
 		if v == "" {
 			return 1 // no such subcommand on this CLI

@@ -193,11 +193,18 @@ func claudeVersion(ctx context.Context, cfg config) string {
 // all, a CLI too old for `plugin list --json` fails the call, and a list
 // that holds the plugin more than once may not say which copy wins.
 func pluginVersion(ctx context.Context, cfg config) (version, id, scope string) {
+	p := loadedPlugin(ctx, cfg)
+	return p.Version, p.ID, p.Scope
+}
+
+// loadedPlugin is pluginVersion's read with the whole copy kept, for
+// preflight, which also wants its folder.
+func loadedPlugin(ctx context.Context, cfg config) installedPlugin {
 	plugin, _, ok := strings.Cut(cfg.skill, ":")
 	if !ok || plugin == "" {
-		return "", "", ""
+		return installedPlugin{}
 	}
-	return installedPluginVersion(ctx, cfg, plugin)
+	return readInstalledPlugin(ctx, cfg, plugin)
 }
 
 // installedPluginVersion is pluginVersion's own read, taking the plugin name
@@ -207,11 +214,16 @@ func pluginVersion(ctx context.Context, cfg config) (version, id, scope string) 
 // repo's own plugin (pluginName) rather than a value manufactured to look
 // like one.
 func installedPluginVersion(ctx context.Context, cfg config, plugin string) (version, id, scope string) {
+	p := readInstalledPlugin(ctx, cfg, plugin)
+	return p.Version, p.ID, p.Scope
+}
+
+func readInstalledPlugin(ctx context.Context, cfg config, plugin string) installedPlugin {
 	out, err := capture(ctx, cfg.dir, cfg.env, cfg.claudeBin, "plugin", "list", "--json")
 	if err != nil {
-		return "", "", ""
+		return installedPlugin{}
 	}
-	return installedVersion(out, plugin)
+	return installedCopy(out, plugin)
 }
 
 // installedPlugin is the part of a `plugin list --json` entry this reads.
@@ -223,23 +235,30 @@ type installedPlugin struct {
 	Version string `json:"version"`
 	Scope   string `json:"scope"`
 	Enabled *bool  `json:"enabled"`
+	// InstallPath is this version's own folder. Empty on a CLI too old to say.
+	InstallPath string `json:"installPath"`
 }
 
 // loadable reports whether a session would pick this copy up at all.
 func (p installedPlugin) loadable() bool { return p.Enabled == nil || *p.Enabled }
 
-// installedVersion picks the copy of plugin a session started now would load,
+// installedVersion is installedCopy's version, id and scope.
+func installedVersion(list []byte, plugin string) (version, id, scope string) {
+	p := installedCopy(list, plugin)
+	return p.Version, p.ID, p.Scope
+}
+
+// installedCopy picks the copy of plugin a session started now would load,
 // out of `plugin list --json` output. The list can hold the same plugin twice,
 // and the first entry is not the one that drives the run. It returns that
-// copy's version and its `<plugin>@<marketplace>` id and scope — id and scope
-// only when one copy is unambiguously in the running, because the
-// marketplace half is operator-chosen and `update` needs both to build a
-// `claude plugin update <id> --scope <scope>` command that names the right
-// copy.
-func installedVersion(list []byte, plugin string) (version, id, scope string) {
+// copy, or its version alone when several are in the running and agree on
+// one: the marketplace half of the id is operator-chosen, `update` needs id
+// and scope to build a `claude plugin update <id> --scope <scope>` command
+// that names the right copy, and a shift loads its folder.
+func installedCopy(list []byte, plugin string) installedPlugin {
 	var installed []installedPlugin
 	if err := json.Unmarshal(list, &installed); err != nil {
-		return "", "", ""
+		return installedPlugin{}
 	}
 	// The id is <plugin>@<marketplace>; the marketplace is whatever the
 	// operator named it when they added it, so only the plugin half is ours to
@@ -268,7 +287,7 @@ func installedVersion(list []byte, plugin string) (version, id, scope string) {
 		}
 	}
 	if len(matches) == 0 {
-		return "", "", ""
+		return installedPlugin{}
 	}
 	// Several copies still in the running. Report a version only if they agree
 	// on one, because picking between them would be a guess, and a wrong
@@ -276,18 +295,18 @@ func installedVersion(list []byte, plugin string) (version, id, scope string) {
 	// later can tell that it is wrong.
 	for _, p := range matches[1:] {
 		if p.Version != matches[0].Version {
-			return "", "", ""
+			return installedPlugin{}
 		}
 	}
-	// The id and scope go back only when a single copy is left: two
-	// marketplaces that happen to agree on a version still have no one right
-	// `plugin update` target, so a caller building that command drops it
-	// rather than guess between them — the same "wrong identifier is worse
-	// than none" rule the version follows.
+	// The rest goes back only when a single copy is left: two marketplaces
+	// that happen to agree on a version still have no one right `plugin
+	// update` target, so a caller building that command drops it rather than
+	// guess between them — the same "wrong identifier is worse than none" rule
+	// the version follows.
 	if len(matches) == 1 {
-		return matches[0].Version, matches[0].ID, matches[0].Scope
+		return matches[0]
 	}
-	return matches[0].Version, "", ""
+	return installedPlugin{Version: matches[0].Version}
 }
 
 // warnOnVersionSkew reports a binary and a skill that did not ship together.

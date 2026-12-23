@@ -5,7 +5,9 @@ name: Canary
 # sends. 13 fixes came from one of those changing under polako (#948's new
 # usage-limit wording, #960's running totals), each found mid-shift. This
 # installs the latest of both every day and checks the shapes polako reads
-# (cmd/polako/canary_*_test.go). A red run names the field that moved.
+# (cmd/polako/canary_*_test.go). A red run names the field that moved. It also
+# installs the plugin into a throwaway config, to check that a shift can still
+# find the plugin's folder and load it with --plugin-dir.
 #
 # Needs the secret evals.yml takes: CLAUDE_CODE_OAUTH_TOKEN (from `claude
 # setup-token`) or ANTHROPIC_API_KEY. Without one it says so and checks gh

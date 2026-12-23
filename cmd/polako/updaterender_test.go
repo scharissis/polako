@@ -31,6 +31,7 @@ func TestWriteUpdateRealRun(t *testing.T) {
 		"Plugin  updated 0.51.0 → 0.52.0\n" +
 		"Binary  updated 0.51.0 → 0.52.0\n" +
 		"\n" +
+		"A shift that's already running finishes on the version it started with.\n" +
 		"What's new since 0.51.0: https://github.com/scharissis/polako/blob/v0.52.0/CHANGELOG.md\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
@@ -76,6 +77,7 @@ func TestWriteUpdateShowsProgressOnATerminal(t *testing.T) {
 	for _, want := range []string{
 		"Binary  updating to 0.52.0…\x1b[0m\r\x1b[2K",
 		"\x1b[32m✓\x1b[0m Binary  updated 0.51.0 → 0.52.0\n",
+		"\n  A shift that's already running finishes",
 		"\n  What's new since 0.51.0: ",
 	} {
 		if !strings.Contains(got, want) {
@@ -198,6 +200,9 @@ func TestWriteUpdateSaysToInstallAMissingPlugin(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "What's new") {
 		t.Errorf("nothing was behind, yet it links what's new:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "already running") {
+		t.Errorf("nothing moved, yet it talks about a running shift:\n%s", out.String())
 	}
 }
 
