@@ -53,7 +53,7 @@ Optional
   - Claims  Off
   - Dependabot  Off
   - Stats repo
-    Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`
+    Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
 
 → Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
@@ -86,7 +86,7 @@ setup
   Delete branches on merge  ok
   Claims                    ok       Off
   Dependabot                ok       Off
-  Stats repo                missing  Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`
+  Stats repo                missing  Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
   needs-human               missing  gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  ok
   awaiting-answer           ok

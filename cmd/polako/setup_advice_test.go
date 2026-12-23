@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,10 +149,10 @@ func TestSetupStatsRepoRow(t *testing.T) {
 			want: setupRow{status: setupOK, detail: ownStatsRepo, detailAsIs: true}, mark: markSuccess},
 		{name: "missing", mark: markAside, want: setupRow{status: setupMissing,
 			detail: "advice only — gh can't see " + ownStatsRepo + ". To share run data between machines, create it with " +
-				"`gh repo create " + ownStatsRepo + " --private --add-readme`"}},
+				"`gh repo create " + ownStatsRepo + " --private --add-readme`. If it already exists, check the name and that your account has access"}},
 		{name: "named and missing", spec: "org/polako-stats", mark: markAside, want: setupRow{status: setupMissing,
 			detail: "advice only — gh can't see org/polako-stats. To share run data between machines, create it with " +
-				"`gh repo create org/polako-stats --private --add-readme`"}},
+				"`gh repo create org/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access"}},
 		{name: "public", st: ghState{StatsRepos: map[string]string{ownStatsRepo: "PUBLIC"}}, mark: markWarning,
 			want: off("off — " + ownStatsRepo + " is public, so polako won't use it — make it private, or pass -stats-repo off")},
 		{name: "the repo being set up", spec: "example/repo", st: ghState{StatsRepos: map[string]string{"example/repo": "PRIVATE"}},
@@ -159,7 +160,7 @@ func TestSetupStatsRepoRow(t *testing.T) {
 				"name another private repo, or pass -stats-repo off")},
 		{name: "lookup failed", st: ghState{FailReads: map[string]int{"api stats-repo": 1}}, mark: markWarning,
 			want: setupRow{status: setupUnknown,
-				detail: "could not look it up (GitHub gave no usable answer, check `gh auth status`)"}},
+				detail: "could not look it up (GitHub gave no usable answer, check `gh auth status`) — rerun setup, or pass -stats-repo off to skip it"}},
 		{name: "not owner/name", spec: "numbers", mark: markWarning, want: setupRow{status: setupUnknown,
 			detail: `-stats-repo "numbers" isn't owner/name or off — fix the flag or POLAKO_STATS_REPO`}},
 		{name: "off", spec: "off", st: ghState{StatsRepos: map[string]string{ownStatsRepo: "PRIVATE"}}, mark: markAside,
@@ -242,5 +243,14 @@ func TestSetupStatsRepoFlagReachesTheConfig(t *testing.T) {
 	cfg, err := setupConfig(setupOptions{dir: ".", statsRepo: "org/polako-stats"})
 	if err != nil || cfg.statsRepoSpec != "org/polako-stats" {
 		t.Errorf("statsRepoSpec = %q, %v; want org/polako-stats", cfg.statsRepoSpec, err)
+	}
+	// The command line takes it: a cancelled context stops past the parsing,
+	// before any gh call.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	args := []string{"-dir", t.TempDir(), "-stats-repo", "org/polako-stats"}
+	if err := runSetup(ctx, args, strings.NewReader(""), false, &out, report{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("runSetup(%q) = %v, want the flag parsed:\n%s", args, err, out.String())
 	}
 }

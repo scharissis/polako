@@ -194,7 +194,7 @@ func setupStatsRepoRow(ctx context.Context, cfg config) setupRow {
 		row.detail = fmt.Sprintf("-stats-repo %q isn't owner/name or off — fix the flag or %s",
 			cfg.statsRepoSpec, envVarName("stats-repo"))
 	default:
-		row.status, row.detail = setupUnknown, "could not look it up ("+l.failure+")"
+		row.status, row.detail = setupUnknown, "could not look it up ("+l.failure+") — rerun setup, or pass -stats-repo off to skip it"
 	}
 	return row
 }
@@ -203,5 +203,5 @@ func setupStatsRepoRow(ctx context.Context, cfg config) setupRow {
 // GitHub answers the same for a repo this account has no access to.
 func statsRepoMissingDetail(repo string) string {
 	return fmt.Sprintf("advice only — gh can't see %s. To share run data between machines, create it with "+
-		"`gh repo create %[1]s --private --add-readme`", repo)
+		"`gh repo create %[1]s --private --add-readme`. If it already exists, check the name and that your account has access", repo)
 }
