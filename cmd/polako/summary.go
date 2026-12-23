@@ -42,7 +42,8 @@ func stoppedOn(issue int, states map[int]*issueState) []issueResult {
 	if issue == 0 || st == nil || st.awaiting || (st.tally.runs == 0 && st.openPR == 0 && !st.merged) {
 		return nil
 	}
-	return []issueResult{spend(st, issueResult{issue: issue, unfinished: !st.merged, openPR: st.openPR})}
+	return []issueResult{spend(st, issueResult{issue: issue, unfinished: !st.merged, openPR: st.openPR,
+		maybePR: st.furthest == stagePR})}
 }
 
 // strayRuns is the runs no issue's line stands for — Dependabot fixes, and an
@@ -132,6 +133,8 @@ func drainSummary(results []issueResult, titles map[int]string, repo string,
 			l = summaryLine{sevAside, ref + " — handed off: reassigned on GitHub, so this shift stepped back"}
 		case r.unfinished && r.openPR != 0:
 			l = summaryLine{sevTurn, fmt.Sprintf("%s — PR #%d is open", ref, r.openPR)}
+		case r.unfinished && r.maybePR:
+			l = summaryLine{sevWarning, ref + " — interrupted while opening its PR, so check GitHub for one"}
 		case r.unfinished:
 			l = summaryLine{sevWarning, ref + " — interrupted before a PR"}
 		default:

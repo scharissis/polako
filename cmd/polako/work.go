@@ -44,10 +44,12 @@ type issueResult struct {
 	tokens       int64
 	approximated int
 	// unfinished is the issue the shift stopped on, with openPR its PR if it
-	// was waiting on one. A result with no issue number is runs that belong
-	// to no line (strayRuns).
+	// was waiting on one. maybePR is a run that got to opening one the shift
+	// never saw. A result with no issue number is runs that belong to no line
+	// (strayRuns).
 	unfinished bool
 	openPR     int
+	maybePR    bool
 	shiftCounts
 }
 

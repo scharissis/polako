@@ -58,7 +58,8 @@ Shift over: 1 issue resolved, $11.02 spent, 2h40m of wall clock
 → #15 Add a dark theme toggle — PR #52 is open ($6.12)
 ```
 
-With no PR yet, the line says `interrupted before a PR`.
+With no PR yet, the line says `interrupted before a PR`. If the run was opening
+one when it stopped, the line says to check GitHub for it.
 
 **An issue that needs no code change is closed, not parked.** Some issues
 describe a change that already happened — shipped elsewhere, a duplicate, a
