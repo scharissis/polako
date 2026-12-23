@@ -27,7 +27,7 @@ func TestPRBodyIsCheckedBeforeThePROpens(t *testing.T) {
 		t.Error("the house style's PR body limit is no longer 200 words; change the step's -max to match")
 	}
 	for _, want := range []string{
-		"Cut to the limit and rewrite each hit, in one pass.",
+		"Cut to the limit and rewrite each hit, in one pass, but never reword a quote.",
 		"keeps the argument and may stay over",
 		"(no `go`, or it errors), skip it and say so in PLAN.md",
 	} {

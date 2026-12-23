@@ -1168,7 +1168,7 @@ don't post again, and stop.
 
      It prints the word count and each broken writing rule, and fails only
      over the limit. Cut to the limit and rewrite each hit, in one
-     pass. A body that argues for bending one of the repo's own rules keeps
+     pass, but never reword a quote. A body that argues for bending one of the repo's own rules keeps
      the argument and may stay over, as may the required lines above. If the
      helper can't run (no `go`, or it errors), skip it and say so in PLAN.md.
    - If the push is rejected — the push of issue-$issue itself, by
@@ -1209,5 +1209,5 @@ don't post again, and stop.
      block reads `Decision: capture`: `git -C <worktree> clean -fdq --
      .polako-evidence`. Not before — a failed `gh pr create` still wants
      the shots on hand to retry against. Run it even when an earlier run
-     took the shots and this one only opened the PR.
+     took the shots.
 4. Report the PR URL.
