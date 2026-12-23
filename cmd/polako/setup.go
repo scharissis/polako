@@ -570,6 +570,7 @@ func suggestedWorkLine(cfg config) string {
 	if cfg.label != "" {
 		cmd += " -label " + cfg.label
 	}
+	cmd += setupStatsRepoFlag(cfg.statsRepoSpec)
 	if tools, err := missingBuildTools(cfg); err == nil && len(tools) > 0 {
 		cmd += " " + addToolsFlag(tools)
 	}

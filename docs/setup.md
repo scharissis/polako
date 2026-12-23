@@ -112,7 +112,8 @@ The last line is the command to run next, picked from the rows above:
 - Ready, no open issues, no doc: both ways to start, `polako design -brief
   "<idea>"` and `polako health`.
 
-If `gh` can't list the issues, it prints the `work` line. A command leaves
+If `gh` can't list the issues, it prints the `work` line. Every command
+carries `-stats-repo` when you passed it to `setup`. A command leaves
 out `-dir` when you ran `setup` from that folder, since it would find it
 anyway. With `-apply`, the line comes once, after your answers, because
 they can change it.

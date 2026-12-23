@@ -33,12 +33,22 @@ func setupNextStep(ctx context.Context, cfg config, rows []setupRow, rerun strin
 		// line stays what it always was rather than guessing an empty one.
 		return suggestedWorkLine(cfg)
 	}
-	dir := setupDirFlag(cfg.dir)
+	flags := setupDirFlag(cfg.dir) + setupStatsRepoFlag(cfg.statsRepoSpec)
 	if doc := setupPlanDoc(cfg.dir); doc != "" {
-		return fmt.Sprintf("polako plan%s -design %s -dry-run", dir, doc)
+		return fmt.Sprintf("polako plan%s -design %s -dry-run", flags, doc)
 	}
 	return fmt.Sprintf("No issues and no design doc yet — start with `polako design%s -brief \"<idea>\"` "+
-		"or `polako health%s`", dir, dir)
+		"or `polako health%s`", flags, flags)
+}
+
+// setupStatsRepoFlag is " -stats-repo <spec>" for a command the report prints.
+// Without it, an operator who checked with `-stats-repo off` would be handed a
+// command that uploads.
+func setupStatsRepoFlag(spec string) string {
+	if spec == "" {
+		return ""
+	}
+	return " -stats-repo " + spec
 }
 
 // setupDirFlag is " -dir <dir>" for a command the report prints, or "" when
@@ -169,9 +179,7 @@ func setupRerunLine(opt setupOptions, cfg config) string {
 	if opt.label != "" {
 		cmd += " -label " + opt.label
 	}
-	if opt.statsRepo != "" {
-		cmd += " -stats-repo " + opt.statsRepo
-	}
+	cmd += setupStatsRepoFlag(opt.statsRepo)
 	if opt.policyLabels {
 		cmd += " -policy-labels"
 	}
