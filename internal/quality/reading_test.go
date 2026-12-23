@@ -97,6 +97,28 @@ func TestMeasureReadingSince(t *testing.T) {
 	}
 }
 
+// Nobody commits from March to December; the quiet months still get a row.
+func TestMeasureReadingFillsQuietMonths(t *testing.T) {
+	s := readingHistory(t)
+	s.write("app.go", "a")
+	s.commit(370, "feat: back (#4)")
+	r, err := MeasureReading(s.dir, "HEAD", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Months) != 13 {
+		t.Fatalf("%d months, want 13: %+v", len(r.Months), r.Months)
+	}
+	feb, dec, jan := r.Months[1], r.Months[11], r.Months[12]
+	feb.Period = "2026-12"
+	if dec != feb {
+		t.Errorf("quiet December = %+v, want February's load %+v", dec, feb)
+	}
+	if jan.Period != "2027-01" || jan.Code != 3 {
+		t.Errorf("last month = %+v, want 2027-01 with 3 code lines", jan)
+	}
+}
+
 // AGENTS.md is often a link to CLAUDE.md, and the link's own content is a
 // path, not text. Written through the index, since Windows may not link.
 func TestMeasureReadingSkipsSymlinks(t *testing.T) {

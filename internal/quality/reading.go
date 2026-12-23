@@ -41,9 +41,9 @@ type Reading struct {
 }
 
 // MeasureReading counts the words, long sentences and code lines a repo held
-// at the end of each month with a commit on or after since, and at ref. It is
-// apart from Measure because `polako health` calls that one and has no use for
-// this.
+// at the end of each month, from the first commit on or after since, and at
+// ref. It is apart from Measure because `polako health` calls that one and has
+// no use for this.
 func MeasureReading(repo, ref string, since time.Time) (Reading, error) {
 	repo, commits, line, err := open(repo, ref)
 	if err != nil {
@@ -72,11 +72,30 @@ func MeasureReading(repo, ref string, since time.Time) (Reading, error) {
 		return Reading{}, err
 	}
 	out := Reading{Months: []Load{}, Last: load("last", tip, trees[tip], counts)}
-	for _, month := range slices.Sorted(maps.Keys(monthEnd)) {
-		sha := monthEnd[month]
+	sha := ""
+	for _, month := range monthsBetween(slices.Sorted(maps.Keys(monthEnd))) {
+		// A month nobody committed in ends as the one before it did.
+		if end, ok := monthEnd[month]; ok {
+			sha = end
+		}
 		out.Months = append(out.Months, load(month, sha, trees[sha], counts))
 	}
 	return out, nil
+}
+
+// monthsBetween fills the gaps in a sorted list of months.
+func monthsBetween(months []string) []string {
+	if len(months) == 0 {
+		return nil
+	}
+	var out []string
+	last := months[len(months)-1]
+	// Every month here came out of Format, so it parses.
+	m, _ := time.Parse("2006-01", months[0])
+	for ; m.Format("2006-01") < last; m = m.AddDate(0, 1, 0) {
+		out = append(out, m.Format("2006-01"))
+	}
+	return append(out, last)
 }
 
 type group int
