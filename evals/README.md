@@ -274,9 +274,9 @@ thing each. `lib/judge_score.py` asks a judge about all of them, the way
 `grade.py` does, and counts the wrong answers.
 
 ```bash
-evals/lib/judge_score.py haiku sonnet      # score these judges; costs money
-evals/lib/judge_score.py --one-word haiku  # asked for one word, as the CLI asks
-evals/lib/judge_score.py --regex           # the regex graders only; free
+python3 evals/lib/judge_score.py haiku sonnet      # score these judges; costs money
+python3 evals/lib/judge_score.py --one-word haiku  # asked for one word, as the CLI asks
+python3 evals/lib/judge_score.py --regex           # the regex graders only; free
 ```
 
 On 2026-12-24, over 40 judged verdicts at three votes each:
