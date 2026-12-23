@@ -46,15 +46,8 @@ func interruptAfter(t *testing.T, answers string, verb func(ctx context.Context,
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want context.Canceled, which endReport calls an interrupt", err)
 		}
-	case <-ctx.Done():
-		select {
-		case err := <-done:
-			if !errors.Is(err, context.Canceled) {
-				t.Fatalf("err = %v, want context.Canceled, which endReport calls an interrupt", err)
-			}
-		case <-time.After(20 * time.Second):
-			t.Fatal("still waiting for an answer 20s after Ctrl+C")
-		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("still waiting for an answer after Ctrl+C")
 	}
 }
 

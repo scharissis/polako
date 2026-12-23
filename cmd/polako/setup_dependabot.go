@@ -103,7 +103,8 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		if leftover = s.automerge == switchMarked; leftover {
 			if _, err := gh(ctx, cfg, "label", "edit", automergeLabel, "--description", automergeOffDescription); err != nil {
 				if ctx.Err() == nil {
-					prompt.fail(fmt.Sprintf("Could not turn %q off, so left the Dependabot pass off — needs write access to %s", automergeLabel, cfg.repo))
+					prompt.fail(fmt.Sprintf("Could not turn %q off, so left the Dependabot pass off — "+
+						"get write access to %s, then rerun `polako setup -apply`", automergeLabel, cfg.repo))
 				}
 				return rows
 			}

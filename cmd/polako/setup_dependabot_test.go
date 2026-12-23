@@ -201,6 +201,24 @@ func TestSetupApplyYesUnmarksALeftoverAutoMerge(t *testing.T) {
 	}
 }
 
+// A leftover that can't be unmarked keeps the pass off: on, the two would make
+// the repo auto with nobody asked.
+func TestSetupApplyKeepsThePassOffWhenALeftoverStays(t *testing.T) {
+	t.Parallel()
+	st := dependabotState(map[string]string{automergeLabel: automergeLabelDescription})
+	st.FailWith = map[string]*fakeFailure{"label edit": {Times: 1, Stderr: "HTTP 403"}}
+	cfg := setupCfg(t, st, t.TempDir())
+	rows := []setupRow{setupDependabotRow(context.Background(), cfg, "")}
+	var out strings.Builder
+	applyDependabot(context.Background(), newSetupPrompt(strings.NewReader("y\ny\n"), &out, false), cfg, rows)
+	if mode, err := readDependabot(context.Background(), cfg); err != nil || mode != dependabotOff {
+		t.Errorf("mode = %v, %v; want off", mode, err)
+	}
+	if got := out.String(); !strings.Contains(got, "then rerun `polako setup -apply`") || strings.Contains(got, "auto-merge green") {
+		t.Errorf("want the way out and no auto-merge question:\n%s", got)
+	}
+}
+
 // Unmarked labels of either name are marked, not created, on a yes.
 func TestSetupApplyMarksUnmarkedSwitchLabels(t *testing.T) {
 	t.Parallel()
