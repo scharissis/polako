@@ -74,9 +74,13 @@ polako's own words are fine once a page has said what they mean.
 | `docsgen_test.go` | Generated samples and pictures match what the renderers print. Run it with `-update` after a renderer change. |
 | `readme_test.go` | The README's sections, line and word budget, and the two loop diagrams saying the same thing. |
 | `docsrefs_test.go` | Every command, flag, link and anchor the docs name exists, and every page is linked. |
-| `docsbudget_test.go` | No docs page grows past 500 lines. |
-| `prose_test.go` | The word list below. |
+| `docsbudget_test.go` | No docs page grows past 500 lines. `CLAUDE.md` has a word ceiling, and so do the README and docs pages together. |
+| `skillbudget_test.go` | Each `SKILL.md` stays under its word ceiling. |
+| `prose_test.go` | The word list below, and how many long sentences each file holds. |
 | `repo_test.go` | Every copy of the limits and rules above says the same thing. |
+
+A word ceiling also fails when the text drops more than 5% under it. The
+message gives the new number, so a cut lowers the ceiling in the same PR.
 
 `prose_test.go` checks README.md and `docs/*.md`:
 
@@ -86,6 +90,9 @@ polako's own words are fine once a page has said what they mean.
 - GitHub, Claude Code and macOS spelt that way.
 - README only: sentences of 35 words or fewer, and none of `drain`,
   `remediation`, `orchestration`, `invariant`, `halves` or `write surface`.
+
+It also counts the sentences over 35 words in `CLAUDE.md`, each `SKILL.md`
+and each docs page. A file's count can't rise, and a new page starts at none.
 
 The word list lives in `internal/prose`, along with the rules a program can
 check in what a run writes. Before `implement-issue` opens a PR, it runs a
