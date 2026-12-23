@@ -31,8 +31,49 @@ var (
 	fenceOpen   = regexp.MustCompile("^((?:\\s|>|(?:[-*+]|\\d+[.)])\\s)*)(?:(`{3,})[^`]*|(~{3,}).*)$")
 	headingLine = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$`)
 	setextLine  = regexp.MustCompile(`^ {0,3}(?:=+|-+)\s*$`)
-	codeSpan    = regexp.MustCompile("(`+)(.+?)(`+)")
+	backticks   = regexp.MustCompile("`+")
 )
+
+// blankSpans puts CodeMark in place of each code span in raw. A span closes on
+// a run of backticks as long as the one that opened it. When one never closes
+// on this line, run is the first such opener and openAt its place in out.
+func blankSpans(raw string) (out string, code []string, openAt int, run string) {
+	for {
+		loc := backticks.FindStringIndex(raw)
+		if loc == nil {
+			return out + raw, code, openAt, run
+		}
+		opener := raw[loc[0]:loc[1]]
+		out += raw[:loc[0]]
+		raw = raw[loc[1]:]
+		if at := findRun(raw, opener); at >= 0 {
+			code = append(code, raw[:at])
+			out += CodeMark
+			raw = raw[at+len(opener):]
+			continue
+		}
+		if run == "" {
+			openAt, run = len(out), opener
+		}
+		out += opener
+	}
+}
+
+// findRun is where s first holds a run of backticks exactly as long as run,
+// or -1.
+func findRun(s, run string) int {
+	for _, loc := range backticks.FindAllStringIndex(s, -1) {
+		if loc[1]-loc[0] == len(run) {
+			return loc[0]
+		}
+	}
+	return -1
+}
+
+// continues reports whether raw can be the next line of a paragraph.
+func continues(raw string) bool {
+	return strings.TrimSpace(raw) != "" && !blockStart.MatchString(strings.TrimLeft(raw, "> \t")) && !fenceOpen.MatchString(raw)
+}
 
 // Parse splits text into its lines. A `\r\n` ending reads the same as `\n`.
 func Parse(text string) []Line {
@@ -58,14 +99,19 @@ func Parse(text string) []Line {
 			lines = append(lines, l)
 			continue
 		}
-		l.Prose = codeSpan.ReplaceAllStringFunc(raw, func(s string) string {
-			m := codeSpan.FindStringSubmatch(s)
-			if m[1] != m[3] {
-				return s
+		var openAt int
+		var run string
+		l.Prose, l.Code, openAt, run = blankSpans(raw)
+		// A hard-wrapped page breaks a span over two lines. It counts on the
+		// first; the rest of the second stays prose, behind a comment that
+		// keeps a line with nothing left on it from ending the paragraph.
+		if run != "" && i+1 < len(raws) && continues(raws[i+1]) {
+			if at := findRun(raws[i+1], run); at >= 0 {
+				l.Code = append(l.Code, l.Prose[openAt+len(run):]+" "+strings.TrimSpace(raws[i+1][:at]))
+				l.Prose = l.Prose[:openAt] + CodeMark
+				raws[i+1] = "<!-- -->" + raws[i+1][at+len(run):]
 			}
-			l.Code = append(l.Code, m[2])
-			return CodeMark
-		})
+		}
 		if m := headingLine.FindStringSubmatch(raw); m != nil {
 			l.Heading = m[1]
 		}
