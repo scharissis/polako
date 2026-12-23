@@ -1,10 +1,11 @@
 package main
 
-// issue #418's three advice rows: never required, so these
-// tests only check status/detail, never setupFailed.
+// The advice rows: never required, so these tests only check status/detail,
+// never setupFailed.
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,5 +130,127 @@ func TestSetupDeleteBranchOnMergeRow(t *testing.T) {
 	cfg = setupCfg(t, &ghState{}, checkout)
 	if row := setupDeleteBranchOnMergeRow(context.Background(), cfg, setupNoRepoYet); row.status != setupUnknown {
 		t.Errorf("no repo: row = %+v, want %q", row, setupUnknown)
+	}
+}
+
+// Issue #1075: the row stands in for the warning the other verbs print, so the
+// lookup itself has to log nothing.
+func TestSetupStatsRepoRow(t *testing.T) {
+	t.Parallel()
+	off := func(detail string) setupRow { return setupRow{status: setupOK, warn: true, detail: detail} }
+	for _, tc := range []struct {
+		name string
+		spec string
+		st   ghState
+		want setupRow
+		mark string
+	}{
+		{name: "private", st: ghState{StatsRepos: map[string]string{ownStatsRepo: "PRIVATE"}},
+			want: setupRow{status: setupOK, detail: ownStatsRepo, detailAsIs: true}, mark: markSuccess},
+		{name: "missing", mark: markAside, want: setupRow{status: setupMissing,
+			detail: "advice only — gh can't see " + ownStatsRepo + ". To share run data between machines, create it with " +
+				"`gh repo create " + ownStatsRepo + " --private --add-readme`. If it already exists, check the name and that your account has access"}},
+		{name: "named and missing", spec: "org/polako-stats", mark: markAside, want: setupRow{status: setupMissing,
+			detail: "advice only — gh can't see org/polako-stats. To share run data between machines, create it with " +
+				"`gh repo create org/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access"}},
+		{name: "public", st: ghState{StatsRepos: map[string]string{ownStatsRepo: "PUBLIC"}}, mark: markWarning,
+			want: off("off — " + ownStatsRepo + " is public, so polako won't use it — make it private, or pass -stats-repo off")},
+		{name: "the repo being set up", spec: "example/repo", st: ghState{StatsRepos: map[string]string{"example/repo": "PRIVATE"}},
+			mark: markWarning, want: off("off — example/repo is the repo being worked on, so polako won't commit run data to it — " +
+				"name another private repo, or pass -stats-repo off")},
+		{name: "lookup failed", st: ghState{FailReads: map[string]int{"api stats-repo": 1}}, mark: markWarning,
+			want: setupRow{status: setupUnknown,
+				detail: "could not look it up (GitHub gave no usable answer, check `gh auth status`) — rerun setup, or pass -stats-repo off to skip it"}},
+		{name: "not owner/name", spec: "numbers", mark: markWarning, want: setupRow{status: setupUnknown,
+			detail: `-stats-repo "numbers" isn't owner/name or off — fix the flag or POLAKO_STATS_REPO`}},
+		{name: "off", spec: "off", st: ghState{StatsRepos: map[string]string{ownStatsRepo: "PRIVATE"}}, mark: markAside,
+			want: setupRow{status: setupOK, detail: "off"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg, log, _ := statsRepoCfg(t, &tc.st)
+			cfg.repo, cfg.statsRepoSpec = "example/repo", tc.spec
+			tc.want.name, tc.want.optional = statsRepoRowName, true
+			row := setupStatsRepoRow(context.Background(), cfg)
+			if row != tc.want {
+				t.Errorf("row = %+v\nwant  %+v", row, tc.want)
+			}
+			if mark := setupMark(report{}, row); mark != tc.mark {
+				t.Errorf("mark = %q, want %q", mark, tc.mark)
+			}
+			checkOneWarning(t, log.String(), "")
+		})
+	}
+}
+
+// A folder that isn't a repo yet, or a -dir that isn't there, says nothing
+// about the operator's own stats repo.
+func TestSetupStatsRepoRowNeedsNoCheckout(t *testing.T) {
+	t.Parallel()
+	for name, dir := range map[string]string{
+		"not a repo":  t.TempDir(),
+		"missing dir": filepath.Join(t.TempDir(), "gone"),
+	} {
+		cfg := setupCfg(t, &ghState{StatsRepos: map[string]string{ownStatsRepo: "PRIVATE"}}, dir)
+		_, rows, _ := readSetup(context.Background(), cfg, false)
+		if r := findSetupRow(t, rows, statsRepoRowName); r.status != setupOK || r.detail != ownStatsRepo {
+			t.Errorf("%s: row = %+v, want ok with %s", name, r, ownStatsRepo)
+		}
+	}
+}
+
+func TestSetupStatsRepoRowWithNoGh(t *testing.T) {
+	t.Parallel()
+	row := setupStatsRepoRow(context.Background(), config{ghBin: "polako-no-such-gh"})
+	if row.status != setupUnknown || !strings.Contains(row.detail, "gh isn't on PATH") {
+		t.Errorf("row = %+v, want %q naming the missing gh", row, setupUnknown)
+	}
+}
+
+// Creating the stats repo is the opt-in, so -apply answering yes to everything
+// still leaves it to the operator.
+func TestSetupApplyNeverCreatesTheStatsRepo(t *testing.T) {
+	t.Parallel()
+	_, checkout := upstream(t)
+	cfg := setupCfg(t, publicSetupState(), checkout)
+	cfg.env = append(cfg.env, gitIdentity...) // the setup PR's commit
+	cfg.statsRepoSpec = "org/polako-stats"
+	ghLog := filepath.Join(t.TempDir(), "gh.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, ghLog)
+
+	var out strings.Builder
+	in := strings.NewReader(strings.Repeat("y\n", 20))
+	if err := runSetupChecks(context.Background(), cfg, setupOptions{apply: true}, in, &out, report{}); err != nil {
+		t.Fatalf("runSetupChecks: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "`gh repo create org/polako-stats --private --add-readme`") {
+		t.Errorf("the report lacks the command to create org/polako-stats:\n%s", out.String())
+	}
+	b, err := os.ReadFile(ghLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "label create") {
+		t.Errorf("-apply wrote nothing, so this proves nothing:\n%s", b)
+	}
+	if strings.Contains(string(b), "repo create") {
+		t.Errorf("setup created a repo:\n%s", b)
+	}
+}
+
+func TestSetupStatsRepoFlagReachesTheConfig(t *testing.T) {
+	t.Parallel()
+	cfg, err := setupConfig(setupOptions{dir: ".", statsRepo: "org/polako-stats"})
+	if err != nil || cfg.statsRepoSpec != "org/polako-stats" {
+		t.Errorf("statsRepoSpec = %q, %v; want org/polako-stats", cfg.statsRepoSpec, err)
+	}
+	// The command line takes it: a cancelled context stops past the parsing,
+	// before any gh call.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	args := []string{"-dir", t.TempDir(), "-stats-repo", "org/polako-stats"}
+	if err := runSetup(ctx, args, strings.NewReader(""), false, &out, report{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("runSetup(%q) = %v, want the flag parsed:\n%s", args, err, out.String())
 	}
 }

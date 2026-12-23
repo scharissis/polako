@@ -52,6 +52,8 @@ Optional
     Missing docs/VISION.md, docs/designs/README.md — `polako setup -apply` can scaffold them
   - Claims  Off
   - Dependabot  Off
+  - Stats repo
+    Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
 
 → Next: fix the needs-human row, then rerun `polako setup -dir ../my-project`
 ```
@@ -84,6 +86,7 @@ setup
   Delete branches on merge  ok
   Claims                    ok       Off
   Dependabot                ok       Off
+  Stats repo                missing  Advice only — gh can't see example/polako-stats. To share run data between machines, create it with `gh repo create example/polako-stats --private --add-readme`. If it already exists, check the name and that your account has access
   needs-human               missing  gh label create needs-human --color D93F0B --description "polako parked this issue for a human"
   proposed                  ok
   awaiting-answer           ok
@@ -109,7 +112,8 @@ The last line is the command to run next, picked from the rows above:
 - Ready, no open issues, no doc: both ways to start, `polako design -brief
   "<idea>"` and `polako health`.
 
-If `gh` can't list the issues, it prints the `work` line. A command leaves
+If `gh` can't list the issues, it prints the `work` line. Every command
+carries `-stats-repo` when you passed it to `setup`. A command leaves
 out `-dir` when you ran `setup` from that folder, since it would find it
 anyway. With `-apply`, the line comes once, after your answers, because
 they can change it.
@@ -239,6 +243,15 @@ that doesn't exist is told to check the path.
   [Dependabot](#dependabot-the-two-switches) below. `off`, `manual` or
   `auto`; never required. In `auto` it also reads `autoMergeAllowed`, and
   says so when the repo doesn't allow auto-merge.
+- Whether polako finds a private [stats
+  repo](run-data.md#the-stats-repo--stats-repo) to share run data through:
+  `<your login>/polako-stats`, or the one `-stats-repo` names. Never
+  required. Found, the row names it. If `gh` can't see one, the row gives the
+  `gh repo create` command. That can also mean a typo, or an org invite you
+  haven't accepted. A repo that's public, internal or the one you're setting
+  up isn't used, and the row says how to fix that. `-stats-repo off` reads
+  `off`. `-apply` never creates the repo, because creating it is what turns
+  uploads on.
 
 ## Flags
 
@@ -247,6 +260,7 @@ that doesn't exist is told to check the path.
 | `-dir` | `.` | Path to the repository's main checkout, used to resolve the repository when `-repo` is not given. |
 | `-repo` | *(whatever `-dir` is a checkout of)* | Repository to check readiness for, `owner/name`. |
 | `-label` | *(none)* | Gate label `polako work -label` would use — checked as one more row, and named in the suggested command at the end of the report. |
+| `-stats-repo` | `<your login>/polako-stats` | The stats repo to look for, `owner/name`, or `off`. Pass what you pass the other verbs, or set `POLAKO_STATS_REPO` for all of them. |
 | `-apply` | off | Fix what the report found, asking first: missing labels, the switches, and one PR for repo files — see below. |
 | `-yes` | off | With `-apply`, take the default answer for every step without asking. Required when stdin isn't a terminal. |
 | `-policy-labels` | off | Show the `model:`/`effort:` policy labels in the report too, and, with `-apply`, offer to create them — tier aliases only. |
@@ -259,7 +273,8 @@ ignores `POLAKO_APPLY` the same way.
 **Reads only, unless `-apply` says otherwise.** Every other call is one of
 the read subcommands polako itself already re-derives state with, plus the
 one label lookup (`gh api repos/{owner}/{repo}/labels/<name>`) `polako
-work`'s own preflight uses to check its gate label. Nothing here opens an
+work`'s own preflight uses to check its gate label, and the stats repo
+lookup every shift makes at startup. Nothing here opens an
 issue or touches anything but labels and, with `-apply`, one branch and PR
 — see below.
 

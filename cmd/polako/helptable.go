@@ -175,7 +175,7 @@ var verbHelps = map[string]verbHelpSpec{
 		},
 		env: "REPO=owner/name",
 		groups: []flagGroup{
-			{"Repository", []string{"dir", "repo", "label"}, nil},
+			{"Repository", []string{"dir", "repo", "label"}, []string{"stats-repo"}},
 			{"Acting", []string{"apply", "yes", "policy-labels"}, nil},
 		},
 	},

@@ -125,13 +125,13 @@ func setupMark(rpt report, r setupRow) string {
 	}
 }
 
-// setupOff is a switch row reading plain off — claims or Dependabot: ok,
-// since a repo is ready without either, but not something it has, so both
-// get the same - . An off with a hint or a warning after it is a warn row
-// instead.
+// setupOff is a switch row reading plain off — claims, Dependabot or the
+// stats repo: ok, since a repo is ready without any of them, but not something
+// it has, so all get the same - . An off with a hint or a warning after it is a
+// warn row instead.
 func setupOff(r setupRow) bool {
-	return (r.name == claimsRowName || r.name == dependabotRowName) && r.status == setupOK &&
-		r.detail == "off" && !r.warn
+	return (r.name == claimsRowName || r.name == dependabotRowName || r.name == statsRepoRowName) &&
+		r.status == setupOK && r.detail == "off" && !r.warn
 }
 
 // setupCommandWords start a detail that is itself a command to paste.

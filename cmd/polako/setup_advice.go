@@ -1,7 +1,8 @@
 package main
 
-// Issue #418's three advice rows: never required, never touched by -apply —
-// these are the repository owner's own settings, not polako's to touch.
+// The advice rows: never required, never touched by -apply. Issue #418's
+// three are the repository owner's own settings, not polako's to touch; the
+// stats repo is the operator's to create, since creating it is the opt-in.
 // Reported so an operator sees the gap without hunting for it, same spirit
 // as the .gitignore/CLAUDE.md rows.
 
@@ -164,4 +165,43 @@ func setupDeleteBranchOnMergeRow(ctx context.Context, cfg config, repoGap string
 	}
 	return setupRow{name: name, status: setupMissing,
 		detail: "advice only — turn on \"automatically delete head branches\" in the repository's settings"}
+}
+
+const statsRepoRowName = "stats repo"
+
+// setupStatsRepoRow says whether the other verbs would find a stats repo to
+// share run data through. Every one of them stays silent about a missing one,
+// so this row is where an operator learns the feature exists, or that the repo
+// they made isn't seen. It takes no repoGap: the stats repo isn't the repo
+// being set up.
+func setupStatsRepoRow(ctx context.Context, cfg config) setupRow {
+	row := setupRow{name: statsRepoRowName, optional: true}
+	// The lookup names no local path, and a -dir that doesn't exist would
+	// otherwise fail it.
+	cfg.dir = ""
+	l := lookUpStatsRepo(ctx, cfg, cfg.statsRepoSpec)
+	switch {
+	case l.why == "":
+		row.status, row.detail, row.detailAsIs = setupOK, l.repo.NameWithOwner, true
+	case l.why == statsRepoOff:
+		row.status, row.detail = setupOK, "off"
+	case l.why == statsRepoMissing:
+		row.status, row.detail = setupMissing, statsRepoMissingDetail(l.repo.NameWithOwner)
+	case l.why == statsRepoIsWorkRepo, l.why == statsRepoNotPrivate:
+		row.status, row.warn, row.detail = setupOK, true, "off — "+l.refusal()
+	case l.badSpec:
+		row.status = setupUnknown
+		row.detail = fmt.Sprintf("-stats-repo %q isn't owner/name or off — fix the flag or %s",
+			cfg.statsRepoSpec, envVarName("stats-repo"))
+	default:
+		row.status, row.detail = setupUnknown, "could not look it up ("+l.failure+") — rerun setup, or pass -stats-repo off to skip it"
+	}
+	return row
+}
+
+// statsRepoMissingDetail says gh can't see the repo, not that there isn't one:
+// GitHub answers the same for a repo this account has no access to.
+func statsRepoMissingDetail(repo string) string {
+	return fmt.Sprintf("advice only — gh can't see %s. To share run data between machines, create it with "+
+		"`gh repo create %[1]s --private --add-readme`. If it already exists, check the name and that your account has access", repo)
 }

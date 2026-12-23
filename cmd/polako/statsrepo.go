@@ -51,16 +51,57 @@ const (
 // reach people the operator never added. So is the repo being worked on: an
 // upload is a commit to the default branch, where only a person's merge goes.
 func resolveStatsRepo(ctx context.Context, cfg config, spec string) (string, statsRepoWhy) {
+	l := lookUpStatsRepo(ctx, cfg, spec)
+	switch {
+	case l.badSpec:
+		cfg.narrate(sevWarning, "-stats-repo %q isn't owner/name or off, so this run has no stats repo — fix the flag or %s",
+			strings.TrimSpace(spec), envVarName("stats-repo"))
+	case l.why == statsRepoIsWorkRepo, l.why == statsRepoNotPrivate:
+		cfg.narrate(sevWarning, "Stats repo %s", l.refusal())
+	case l.why == statsRepoLookupFailed && ctx.Err() != nil:
+		// Ctrl+C, which the caller reports as itself.
+	case l.why == statsRepoLookupFailed:
+		cfg.narrate(sevWarning, "Couldn't look up the stats repo (%s) — carrying on without it; pass -stats-repo off to skip the lookup",
+			l.failure)
+	}
+	if l.why != "" {
+		return "", l.why
+	}
+	return l.repo.NameWithOwner, ""
+}
+
+// statsRepoLookup is one lookup's answer. On statsRepoMissing, repo still
+// names what was asked for. failure is why a statsRepoLookupFailed got no
+// answer, unless badSpec: then nothing was asked.
+type statsRepoLookup struct {
+	repo    statsRepoFound
+	why     statsRepoWhy
+	badSpec bool
+	failure string
+}
+
+// refusal is why a repo that exists isn't used, and the fix. The verbs' warning
+// and setup's row both say it, so the two can't drift.
+func (l statsRepoLookup) refusal() string {
+	if l.why == statsRepoIsWorkRepo {
+		return l.repo.NameWithOwner + " is the repo being worked on, so polako won't commit run data to it — " +
+			"name another private repo, or pass -stats-repo off"
+	}
+	return fmt.Sprintf("%s is %s, so polako won't use it — make it private, or pass -stats-repo off",
+		l.repo.NameWithOwner, strings.ToLower(l.repo.Visibility))
+}
+
+// lookUpStatsRepo is resolveStatsRepo without the warning, for setup, whose
+// row says it instead.
+func lookUpStatsRepo(ctx context.Context, cfg config, spec string) statsRepoLookup {
 	spec = strings.TrimSpace(spec)
 	// No gh is stats' own test seam: ask nothing (resolveFromGitHub).
 	if strings.EqualFold(spec, statsRepoOffSpec) || cfg.ghBin == "" {
-		return "", statsRepoOff
+		return statsRepoLookup{why: statsRepoOff}
 	}
 	named, err := parseRepoFlag(spec)
 	if err != nil {
-		cfg.narrate(sevWarning, "-stats-repo %q isn't owner/name or off, so this run has no stats repo — fix the flag or %s",
-			spec, envVarName("stats-repo"))
-		return "", statsRepoLookupFailed
+		return statsRepoLookup{why: statsRepoLookupFailed, badSpec: true}
 	}
 
 	timeout := cmp.Or(cfg.statsRepoTimeout, statsRepoLookupTimeout)
@@ -69,27 +110,17 @@ func resolveStatsRepo(ctx context.Context, cfg config, spec string) (string, sta
 	// captureAll, not gh: gh exits 1 over a repo GitHub can't find, and what
 	// tells that from a failed lookup is the body it still prints.
 	out, err := captureAll(askCtx, cfg.dir, cfg.env, nil, cfg.ghBin, statsRepoArgs(named)...)
-	found, why := readStatsRepoAnswer(out)
-	if why == "" && strings.EqualFold(found.NameWithOwner, cfg.repo) {
-		why = statsRepoIsWorkRepo
-	}
+	var l statsRepoLookup
+	l.repo, l.why = readStatsRepoAnswer(out)
 	switch {
-	case why == statsRepoIsWorkRepo:
-		cfg.narrate(sevWarning, "Stats repo %s is the repo being worked on, so polako won't commit run data to it — name another private repo, or pass -stats-repo off",
-			found.NameWithOwner)
-	case why == statsRepoLookupFailed && ctx.Err() != nil:
-		// Ctrl+C, which the caller reports as itself.
-	case why == statsRepoLookupFailed:
-		cfg.narrate(sevWarning, "Couldn't look up the stats repo (%s) — carrying on without it; pass -stats-repo off to skip the lookup",
-			statsRepoFailure(err, timeout))
-	case why == statsRepoNotPrivate:
-		cfg.narrate(sevWarning, "Stats repo %s is %s, so polako won't use it — make it private, or pass -stats-repo off",
-			found.NameWithOwner, strings.ToLower(found.Visibility))
+	case l.why == "" && strings.EqualFold(l.repo.NameWithOwner, cfg.repo):
+		l.why = statsRepoIsWorkRepo
+	case l.why == statsRepoMissing && named != "":
+		l.repo.NameWithOwner = named
+	case l.why == statsRepoLookupFailed:
+		l.failure = statsRepoFailure(err, timeout)
 	}
-	if why != "" {
-		return "", why
-	}
-	return found.NameWithOwner, ""
+	return l
 }
 
 // statsRepoArgs is the gh call that asks: for named, or with none for the
@@ -115,6 +146,7 @@ func readStatsRepoAnswer(out []byte) (statsRepoFound, statsRepoWhy) {
 		Data *struct {
 			Repository *statsRepoFound `json:"repository"`
 			Viewer     struct {
+				Login      string          `json:"login"`
 				Repository *statsRepoFound `json:"repository"`
 			} `json:"viewer"`
 		} `json:"data"`
@@ -132,7 +164,8 @@ func readStatsRepoAnswer(out []byte) (statsRepoFound, statsRepoWhy) {
 				return statsRepoFound{}, statsRepoLookupFailed
 			}
 		}
-		return statsRepoFound{}, statsRepoMissing
+		// The operator's own, which only this answer can put a login to.
+		return statsRepoFound{NameWithOwner: resp.Data.Viewer.Login + "/" + statsRepoName}, statsRepoMissing
 	}
 	switch {
 	case repo.NameWithOwner == "" || repo.Visibility == "":
@@ -150,7 +183,7 @@ func statsRepoFailure(err error, timeout time.Duration) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return fmt.Sprintf("gh didn't answer in %s", dur(timeout))
 	case errors.Is(err, exec.ErrNotFound):
-		// Only stats gets here: every verb that starts runs refuses first.
+		// Only stats and setup get here: every verb that starts runs refuses first.
 		return "gh isn't on PATH, install it to use one"
 	case err != nil && ghRefused(err):
 		return "GitHub refused gh's token, check `gh auth status`"

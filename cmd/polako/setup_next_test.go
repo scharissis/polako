@@ -100,11 +100,42 @@ func TestSetupNextStepWithNothingNamesDesignAndHealth(t *testing.T) {
 	}
 }
 
+// Every command the last line can name keeps the -stats-repo setup was given:
+// dropping an "off" would hand over a command that uploads.
+func TestSetupNextStepKeepsTheStatsRepo(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, file string
+		issues     map[string]*fakeIssue
+		want       []string
+	}{
+		{name: "work", issues: map[string]*fakeIssue{"7": {Open: true}}, want: []string{"polako work -dir DIR -stats-repo off -dry-run"}},
+		{name: "plan", file: visionMdPath, want: []string{"polako plan -dir DIR -stats-repo off -design " + visionMdPath}},
+		{name: "design or health", want: []string{"polako design -dir DIR -stats-repo off -brief", "`polako health -dir DIR -stats-repo off`"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, checkout := upstream(t)
+			if tc.file != "" {
+				writeTestFile(t, checkout, tc.file)
+			}
+			cfg := setupCfg(t, &ghState{Issues: tc.issues}, checkout)
+			cfg.statsRepoSpec = "off"
+			got := strings.ReplaceAll(setupNextStep(context.Background(), cfg, readyRows, ""), checkout, "DIR")
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("setupNextStep = %q, want it to contain %q", got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestSetupRerunLineKeepsRepoAndLabel(t *testing.T) {
 	t.Parallel()
-	got := setupRerunLine(setupOptions{repo: "example/repo", label: "ready", policyLabels: true},
+	got := setupRerunLine(setupOptions{repo: "example/repo", label: "ready", statsRepo: "org/polako-stats", policyLabels: true},
 		config{dir: "/x", label: "ready"})
-	if want := "polako setup -dir /x -repo example/repo -label ready -policy-labels"; got != want {
+	if want := "polako setup -dir /x -repo example/repo -label ready -stats-repo org/polako-stats -policy-labels"; got != want {
 		t.Errorf("setupRerunLine = %q, want %q", got, want)
 	}
 	// A gate label setup found by its marker is found again on the rerun,
