@@ -6,7 +6,9 @@
 
 polako works through your GitHub issues one at a time. It hands each one to
 Claude Code, waits while you review and merge the pull request, then starts
-the next one from what you merged. It never merges anything itself.
+the next one from what you merged. It never merges its own pull requests. It can
+merge Dependabot's small updates, but only if you
+[turn that on](docs/setup.md#dependabot-the-two-switches).
 
 *Polako* is Croatian for "take it easy". One pull request at a time is one
 you'll actually read.
@@ -97,7 +99,8 @@ you remove the label. More in [docs/planning.md](docs/planning.md).
 
 - **One issue at a time.** Each run starts from what you last merged, so
   runs can't conflict. Teams get one each: [docs/teams.md](docs/teams.md).
-- **Nothing merges itself.** No flag changes that.
+- **polako never merges its own pull requests.** No flag changes that. Only
+  Dependabot's can merge without you, and that's off until you turn it on.
 - **GitHub holds the state.** Stop polako anywhere and start it again later.
 - **Stuck issues get parked.** A `needs-human` label, a comment saying why,
   and on to the next. [docs/parks.md](docs/parks.md)
@@ -113,7 +116,7 @@ full numbers are in [docs/cost.md](docs/cost.md).
 
 ## What it won't do
 
-- Merge for you.
+- Merge its own pull requests.
 - Sandbox your build. Point it at repos you'd run `make test` in.
 - Tell a good issue from a vague one. A vague one costs a question or a park.
 - Stand still. It's pre-1.0, and flags still change.

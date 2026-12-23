@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="352" viewBox="0 0 880 352" role="img" aria-labelledby="t d">
 <title id="t">How polako works</title>
-<desc id="d">Four steps in a loop. 1, polako turns an idea into a design doc, and a doc or the code into proposed issues, with design, plan or health. 2, you curate them on GitHub. 3, polako works the lowest issue into a pull request with Claude Code, and asks on the issue when unsure. 4, you review and merge; polako never merges. Then it starts the next issue from what you merged, one at a time.</desc>
+<desc id="d">Four steps in a loop. 1, polako turns an idea into a design doc, and a doc or the code into proposed issues, with design, plan or health. 2, you curate them on GitHub. 3, polako works the lowest issue into a pull request with Claude Code, and asks on the issue when unsure. 4, you review and merge; polako never merges its own pull requests. Then it starts the next issue from what you merged, one at a time.</desc>
 <style>
 .s{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
 .mo{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
@@ -83,5 +83,5 @@
 <text class="s lp" x="670.0" y="282.5" text-anchor="middle">next issue, from what you merged</text>
 <circle cx="6" cy="332" r="4" fill="#0b7285"/><text class="s lg" x="16" y="336">polako works unattended</text>
 <circle cx="190" cy="332" r="4" fill="#a0530b"/><text class="s lg" x="200" y="336">you decide, on GitHub</text>
-<text class="s lg" x="880" y="336" text-anchor="end">One issue at a time. Nothing merges itself.</text>
+<text class="s lg" x="880" y="336" text-anchor="end">One issue at a time. It never merges its own PRs.</text>
 </svg>
