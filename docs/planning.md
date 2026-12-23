@@ -81,7 +81,7 @@ polako plan -design docs/VISION.md            # the real thing
 | `-max-cost` | `0` | Warn once the run has cost this many dollars. Advisory only: a plan run is one `claude` invocation with no next run to decline, so unlike `polako work` there is nothing for the cap to stop — it is reported, not enforced. |
 | `-dir`, `-claude`, `-permission-mode`, `-stats-repo`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"plan"` record the run writes, or `off`. Same meaning and default as `polako work`'s. |
-| `-run-tag` | *(none)* | Label recorded with the `plan` record, so one batch's plan run can be compared against another. `stats` skips plan records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs). |
+| `-run-tag` | *(none)* | Label recorded with the `plan` record, so one batch's plan run can be compared against another. `stats` reads only the word counts of plan records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs). |
 | `-notify` | *(none)* | Command run when the plan run finishes with proposals to curate — the [`proposed` event](reference.md#being-told-when-it-needs-you--notify). Checked at preflight like `polako work`'s. |
 
 ### Retiring a design by hand: `-retire`
@@ -173,7 +173,7 @@ polako health -dir ~/code/some-repo            # the real thing
 | `-max-cost` | `0` | Warn once the run has cost this many dollars. Advisory only, the same reasoning `plan`'s carries. |
 | `-dir`, `-claude`, `-permission-mode`, `-stats-repo`, `-dry-run` | | Same meaning as `polako work`'s [flags](reference.md#flags). |
 | `-metrics` | `~/.polako/metrics` | Directory for the one `kind:"health"` record the run writes, or `off`. |
-| `-run-tag` | *(none)* | Label recorded with the `health` record, so one run can be compared against another. `stats` skips health records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs), `"plan"` swapped for `"health"`. |
+| `-run-tag` | *(none)* | Label recorded with the `health` record, so one run can be compared against another. `stats` reads only the word counts of health records; compare them with the `jq` line in [experiments.md](experiments.md#plan-and-health-runs), `"plan"` swapped for `"health"`. |
 | `-notify` | *(none)* | Command run when the health run finishes with proposals to curate — the `proposed` event. Checked at preflight like `polako work`'s. |
 
 ## Writing a design doc: `polako design`
@@ -197,7 +197,7 @@ issue #12 is waiting on your answer — reply on the thread; the next polako wor
 `-wait` holds the process instead, polling the thread until someone replies,
 then runs again. On a merge it prints the hand-off — `polako plan -design <doc>`,
 naming the doc the PR added, files its tickets — never run
-for you: the merge is a human gate. Records `design-run`/`design-issue`; `stats` skips them.
+for you: the merge is a human gate. Records `design-run`/`design-issue`; `stats` reads only their word counts.
 
 ```bash
 polako design -issue 12 -dry-run

@@ -421,8 +421,9 @@ func designPairs(cfg config) [][2]string {
 	for _, p := range preflightPairs(cfg) {
 		switch p[0] {
 		case "Shift":
-			// stats skips design kinds, so its -shift pointer would name an
-			// empty report — resumeHint drops it for the same reason.
+			// stats reads only a design record's word counts, so its -shift
+			// pointer would name a report with no runs or cost in it —
+			// resumeHint drops it for the same reason.
 			continue
 		case "Dry run":
 			p[1] = "printing the invocation only — no claude run, no GitHub write, no run data"

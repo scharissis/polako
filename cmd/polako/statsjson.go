@@ -40,9 +40,12 @@ type statsDoc struct {
 	Window *statsDocWindow `json:"window,omitempty"`
 	// Plan is what a terminal issue cost the plan, present only when at
 	// least one has a usable sample — see statsDocPlan.
-	Plan   *statsDocPlan `json:"plan,omitempty"`
-	By     *statsDocBy   `json:"by,omitempty"`
-	RunLog []statsDocRun `json:"run_log,omitempty"`
+	Plan *statsDocPlan `json:"plan,omitempty"`
+	// Written is the text report's Written section, absent when no record in
+	// scope carries a word count.
+	Written []statsDocWritten `json:"written,omitempty"`
+	By      *statsDocBy       `json:"by,omitempty"`
+	RunLog  []statsDocRun     `json:"run_log,omitempty"`
 }
 
 // statsDocWindow is -window's resolved bounds: the calendar period it named,
@@ -203,6 +206,8 @@ type statsDocBy struct {
 	// ModelMoved is the text table's model note, -by tag only: each request
 	// inside a tag that ran on more than one model.
 	ModelMoved []statsDocTagMove `json:"model_moved,omitempty"`
+	// Written is the "Written, by version" table, -by version only.
+	Written []statsDocWritten `json:"written,omitempty"`
 	// FixedLaterRef is the commit the "fixed later" numbers were traced at;
 	// FixedLaterSkipped says why they weren't. Both absent when nothing in
 	// scope merged, or stats ran with no checkout to read.
@@ -304,6 +309,7 @@ func statsDocFrom(ds dataset, issues []*issueStats, summary statsSummary, opt st
 	}
 	doc.Window = statsDocWindowFrom(summary.source)
 	doc.Plan = statsDocPlanFrom(summary.plan)
+	doc.Written = statsDocWrittenFrom(summary.written)
 	if opt.by != "" {
 		by := statsDocByFrom(ds, issues, opt.by)
 		doc.By = &by
@@ -511,6 +517,14 @@ func statsDocByFrom(ds dataset, issues []*issueStats, by string) statsDocBy {
 	doc := statsDocBy{Kind: by, Groups: rows, Spanning: spanningCount(groups, order)}
 	if by == byTag {
 		doc.ModelMoved = statsDocTagMovesFrom(movedTags(ds))
+	}
+	if by == byVersion {
+		for _, v := range writtenByVersion(ds) {
+			for _, row := range statsDocWrittenFrom(v.rows) {
+				row.Version = v.version
+				doc.Written = append(doc.Written, row)
+			}
+		}
 	}
 	return withFixedLater(doc, ds.fixed, traced)
 }

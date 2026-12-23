@@ -50,6 +50,7 @@ type issueResult struct {
 	unfinished bool
 	openPR     int
 	maybePR    bool
+	wrote      writtenCount
 	shiftCounts
 }
 
@@ -158,6 +159,8 @@ type issueState struct {
 	// while cleaning up after it doesn't call the issue unfinished.
 	openPR int
 	merged bool
+	// wrote is the last count of what the PR holds to read (written.go).
+	wrote writtenCount
 	shiftCounts
 }
 
@@ -199,8 +202,8 @@ func resumeHint(cfg config, issue int, st *issueState) {
 	// path — the path is exactly the kind of local detail that belongs beside
 	// the resume id, not on the issue thread — so it is repeated here, at the
 	// one park-adjacent line an operator reading only the terminal (or its
-	// scrollback later) is guaranteed to see. stats skips design kinds, so for
-	// a design run its pointer would name an empty report.
+	// scrollback later) is guaranteed to see. stats reads only a design record's
+	// word counts, so its pointer would name a report with no runs in it.
 	if cfg.logPath != "" {
 		cfg.narrate(sevHint, "Full transcript, refused tool calls included: %s", cfg.logPath)
 	}
@@ -639,7 +642,7 @@ func drain(ctx context.Context, cfg config) error {
 // the last moment it is readable, since the state is dropped immediately after.
 func spend(st *issueState, r issueResult) issueResult {
 	r.cost, r.tokens, r.approximated = st.tally.costUSD, st.tally.tokens.total(), st.tally.approximated
-	r.shiftCounts = st.shiftCounts
+	r.shiftCounts, r.wrote = st.shiftCounts, st.wrote
 	return r
 }
 

@@ -351,6 +351,12 @@ type issueRecord struct {
 	// trade the fields above already make.
 	WeekUsageAtPickup   int `json:"week_usage_at_pickup_pct,omitempty"`
 	WeekUsageAtTerminal int `json:"week_usage_at_terminal_pct,omitempty"`
+
+	// How long the PR's body, and a design run's doc, came out, and the skill
+	// version that wrote them. Absent when no run of this shift opened or
+	// pushed to the PR, or when the read failed.
+	prWritten
+	PluginVersion string `json:"plugin_version,omitempty"`
 }
 
 // issueUsageSamples is the plan's week-usage percent read at an issue's
@@ -375,6 +381,9 @@ type prFacts struct {
 	Reviews      int
 	Opened       string
 	Merged       string
+	// wrote isn't GitHub's answer but the count of what the runs wrote in the
+	// PR (written.go), along for the same trip to the record.
+	wrote prWritten
 }
 
 // issueTally is what one process saw while working one issue: the numbers
@@ -414,8 +423,9 @@ func (t *issueTally) add(rec runRecord) {
 const designVerb = "design"
 
 // recordKind returns base, or "design-"+base for a design run. Readers drop
-// kinds they don't know, so `stats` and proposalPricingLine skip design
-// records without a change of their own — the reason this was picked over
+// kinds they don't know, so `stats` and proposalPricingLine price nothing off
+// design records without a change of their own (statswritten.go asks for their
+// word counts by name) — the reason this was picked over
 // filtering by skill name, which a hand-set -skill would misfile.
 func recordKind(cfg config, base string) string {
 	if cfg.verb == designVerb {
@@ -511,6 +521,7 @@ type proposalFacts struct {
 	epicsCreated   int
 	cap            int
 	labelsEnforced int
+	wrote          proposalWritten
 	started        time.Time
 	ended          time.Time
 }
@@ -579,6 +590,7 @@ type proposalRunTail struct {
 	EpicsCreated   int `json:"epics_created"`
 	Cap            int `json:"cap"`
 	LabelsEnforced int `json:"labels_enforced"`
+	proposalWritten
 
 	PolakoVersion string `json:"polako_version"`
 	ClaudeVersion string `json:"claude_version"`
@@ -586,9 +598,8 @@ type proposalRunTail struct {
 }
 
 // planRecord is one `polako plan` run, written when it ends whatever its
-// status — a clean finish, the -max-issues cap, a crash, a Ctrl+C. Additive:
-// readers ignore unknown kinds, so `stats` skips it until a later change
-// teaches it to read one.
+// status — a clean finish, the -max-issues cap, a crash, a Ctrl+C. `stats`
+// reads only its word counts (statswritten.go).
 type planRecord struct {
 	proposalRunHead
 	// What the run planned from — plan's alone; health has no document.
@@ -648,6 +659,8 @@ func proposalTail(base runRecord, pf proposalFacts) proposalRunTail {
 		EpicsCreated:   pf.epicsCreated,
 		Cap:            pf.cap,
 		LabelsEnforced: pf.labelsEnforced,
+
+		proposalWritten: pf.wrote,
 
 		PolakoVersion: base.PolakoVersion,
 		ClaudeVersion: base.ClaudeVersion,

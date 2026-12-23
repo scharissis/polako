@@ -345,6 +345,9 @@ type dataset struct {
 	skipped    int      // lines that were not usable JSON — a torn tail, or junk
 	duplicates int      // lines an earlier file already held, byte for byte
 	unread     []string // files that could not be opened at all
+	// written is every count of what a run wrote for a person to read, from
+	// the kinds above and the design, plan and health ones (statswritten.go).
+	written []writtenRecord
 	// statsRepo is the stats repo's share of files, nil when none was read.
 	// Set by statsReport, as fixed is.
 	statsRepo *statsRepoRead

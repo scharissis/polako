@@ -280,10 +280,7 @@ func headingItem(lines []mdLine, i int, sectionKind itemKind, sectionLevel int) 
 		it.id = id
 	}
 
-	end := i + 1
-	for end < len(lines) && (lines[end].fenced || lines[end].level == 0 || lines[end].level > l.level) {
-		end++
-	}
+	end := headingEnd(lines, i)
 	body, _, err := takeDocMarker(joinLines(lines[i+1 : end]))
 	if err != nil {
 		return docItem{}, false, err
@@ -291,6 +288,16 @@ func headingItem(lines []mdLine, i int, sectionKind itemKind, sectionLevel int) 
 	it.text = strings.TrimSpace(title + "\n" + body)
 	it.name = itemName(title)
 	return it, true, nil
+}
+
+// headingEnd is the index just past what sits under the heading at lines[i]:
+// the next heading at its level or above, or the end of the doc.
+func headingEnd(lines []mdLine, i int) int {
+	end := i + 1
+	for end < len(lines) && (lines[end].fenced || lines[end].level == 0 || lines[end].level > lines[i].level) {
+		end++
+	}
+	return end
 }
 
 // itemLetter is the ID prefix an item of kind gets from its number.

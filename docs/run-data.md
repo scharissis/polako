@@ -24,7 +24,8 @@ each write their own kind, `plan` and `health` — one line per run, plus
 `issues_created`, `epics_created`, `cap` (the cap it ran under) and
 `labels_enforced`; `plan` also carries `design` and `milestone`, `health`
 neither, and neither an issue or PR number. Design runs write their own
-`design-run` and `design-issue`, not `run`/`issue`; `stats` skips all four.
+`design-run` and `design-issue`, not `run`/`issue`. `stats` reads these four
+for their [word counts](#what-runs-wrote) alone.
 
 **What is never written:** issue titles, bodies, PR titles, comment text,
 review text, diffs, or anything the model said — reviews are counted, never
@@ -54,8 +55,9 @@ polako work -metrics off -stats-repo off
 ```
 
 Records are write-only, with exactly three readers — `stats`, the cost line
-`plan` and `health` print, and `status`'s "last shift here", ready-row price
-and park reasons. Deleting the directory mid-shift changes nothing about what
+`plan` and `health` print, and
+[`status`](reference.md#where-the-backlog-stands-polako-status)'s "last shift
+here", ready-row price and park reasons. Deleting the directory mid-shift changes nothing about what
 the supervisor does next. Writes are best-effort: a failure warns once.
 
 ## The stats repo: `-stats-repo`
@@ -159,11 +161,6 @@ warning, never a failed shift.
 
 ## Reading it back: `polako stats`
 
-`stats` is one of three readers. The pricing line after `plan` and `health`
-is another; [`status`](reference.md#where-the-backlog-stands-polako-status)'s
-last-shift line and row details, read after GitHub, are the third. A line
-another file already held counts once: `Read` says `(N duplicate lines skipped)`, `-json` `source.duplicates`.
-
 ```bash
 polako stats
 ```
@@ -231,8 +228,8 @@ says how many files came from it:
 ```
 <!-- /polako:gen -->
 
-The duplicates are this machine's own uploads, counted once. `-json` has the
-repo as `source.stats_repo`. A download that fails prints one warning and the
+The duplicates are this machine's own uploads, counted once; `-json` has them
+as `source.duplicates` and the repo as `source.stats_repo`. A download that fails prints one warning and the
 report covers local records only. `-stats-repo off` reads `-metrics` alone.
 
 After the report, `stats` uploads the local records the repo lacks, as
@@ -337,6 +334,23 @@ truth; dollars are derived from them. For anything `stats` doesn't answer,
 the files are JSONL, readable by jq, DuckDB or any spreadsheet.
 [experiments.md](experiments.md) covers comparing configurations.
 
+## What runs wrote
+
+polako counts the words in each PR body, design doc and issue its runs write,
+and the breaks of the [writing rules](writing.md#what-checks-what) in them
+("hits"). Records carry the numbers, never the text:
+
+- `issue` and `design-issue`: `pr_words` and `pr_hits`, for the body as the
+  last run to push left it, and `plugin_version` beside them. A design doc
+  adds `doc_words` and `doc_hits` outside its tickets, `ticket_words` (one
+  number a ticket) and `ticket_hits`.
+- `plan` and `health`: `issue_words`, one number an issue, and `issue_hits`;
+  `epic_words` and `epic_hits` for epics. The `Proposed by` footer is left out.
+
+`stats` adds a `Written` section: the median words of each kind, and its hits
+per 100 words. `-by version` splits it by skill release. Records without
+counts print nothing, and Dependabot's PRs are never counted.
+
 ## Calendar windows: `-window`
 
 `-since` looks back a fixed span from now. A plan's own limits reset on a
@@ -381,23 +395,19 @@ plan, as a percentage of a week:
   plan cost per issue  1.4% mean, 1.7% median of a week — about 59 issues to a full week (upper bound: counts everything the account did meanwhile, not just this issue; polako's own share was 29% of the last 24h)
 ```
 
-**Stated as the upper bound it is** — the delta counts everything the
-account did during that span, not only this issue. The parenthetical is a
-cross-check: the usage probe's own attribution figure ("polako was N% of
-the last 24h"), shown beside the mean/median but never folded into it.
+It's an upper bound: the delta counts everything the account did in that
+span. The last figure is the usage probe's own ("polako was N% of the last
+24h"), shown as a cross-check and never folded in.
 Absent when no terminal issue in scope has a usable sample; a mid-issue
 reset drops that reading rather than average it into a meaningless
 negative.
 
-`-json` and `-html` carry the same figures, as a typed `plan` object or a
-card respectively, present only when at least one issue has a usable
-sample.
+`-json` carries the same figures as a `plan` object, and `-html` as a card.
 
 ## Telling one shift from another: `-shift`
 
-Records from last night's batch and a shift still running interleave in one
-file, and `-since` can't separate them. So every shift stamps its records
-with a random id, once at startup:
+One file can hold last night's batch and a shift still running. So every
+shift stamps its records with a random id:
 
 ```
   Shift     7f3a91c4 — polako stats -shift 7f3a91c4
@@ -430,9 +440,8 @@ the one that handed the issue on).
 
 ## Reopening a past run: `-runs`
 
-Everything above is a rollup. `-runs` adds the ledger those numbers were
-derived from — one row per run, in order, under whatever `-repo`, `-since`
-and `-shift` are already in force:
+`-runs` adds one row per run, in order, for the same `-repo`, `-since` and
+`-shift`:
 
 ```bash
 polako stats -runs -since 48h
@@ -471,27 +480,18 @@ issue thread.
 
 ## Keeping a copy: `-html`
 
-`-html` writes the same report as one self-contained HTML file you can
-keep, send to a teammate, or open next month without the records that
-produced it:
+`-html` writes the same report as one HTML file you can keep or send on:
 
 ```bash
 polako stats -html ~/polako-report.html
 ```
 
-The text report still prints — `-html` adds an output, it doesn't swap one
-out. The page holds what the text report does, laid out: headline cards, a
-spend chart, how issues and runs ended as bars, the summary sections and
-the `By shift`/`By issue` tables, plus `By repo` unasked when the records
-span repos. Issue numbers link to GitHub; `-repo`, `-since`, `-shift`,
-`-by` and `-runs` narrow it as they narrow the text.
-
-**Self-contained means self-contained** — no script, no external stylesheet,
-no webfont, no image; the chart is inline SVG. Links to github.com are the
-one thing naming a remote host, fetched only when clicked.
-
-Written `0600`, the same as the records themselves, holding no issue,
-comment or PR text either. An empty window still gets a file, saying so.
+The text report still prints. The page adds headline cards, a spend chart,
+bars for how issues and runs ended, and the `By shift` and `By issue` tables,
+plus `By repo` when the records span repos. The other flags narrow it as they
+narrow the text. It loads nothing: no script, stylesheet, font or image, and
+links to GitHub open only when clicked. It's written `0600` and holds no
+issue, comment or PR text. An empty window still gets a file, saying so.
 
 ## As JSON: `-json`
 

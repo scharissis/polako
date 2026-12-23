@@ -46,16 +46,18 @@ func openIssuesBefore(ctx context.Context, cfg config) (map[int]bool, error) {
 // action that did not take means a proposal may be sitting unguarded, so it is
 // collected here rather than swallowed and it makes the run exit nonzero.
 type labelPassOutcome struct {
-	created   int      // new issues this account was found to have filed
-	numbers   []int    // which ones — what the summary names, so the operator can find them
-	epics     int      // of those, the ones that are containers (sub-issues > 0)
-	labelled  []int    // issues confirmed to carry exactly proposedLabel afterwards
-	added     int      // missing proposedLabel labels the pass applied
-	stripped  int      // stray labels removed, across all of them
-	milestone []int    // issues the batch milestone was newly attached to
-	title     string   // that milestone's title; "" for a run with none
-	failures  []string // one line per action that did not take — loud
-	listErr   error    // the after-listing itself failed: nothing could be checked
+	created   int             // new issues this account was found to have filed
+	numbers   []int           // which ones — what the summary names, so the operator can find them
+	epics     int             // of those, the ones that are containers (sub-issues > 0)
+	labelled  []int           // issues confirmed to carry exactly proposedLabel afterwards
+	added     int             // missing proposedLabel labels the pass applied
+	stripped  int             // stray labels removed, across all of them
+	milestone []int           // issues the batch milestone was newly attached to
+	title     string          // that milestone's title; "" for a run with none
+	wrote     proposalWritten // how long the issues came out (written.go)
+	overLimit []string        // one line per issue over its word limit
+	failures  []string        // one line per action that did not take — loud
+	listErr   error           // the after-listing itself failed: nothing could be checked
 }
 
 // labelsEnforced is how many label edits the pass had to make — adds plus
@@ -92,11 +94,11 @@ func normaliseProposals(ctx context.Context, cfg config, before map[int]bool, mi
 	// before it asks GitHub anything, so fall back to the listing without it —
 	// epics_created then reads 0, the same degradation the drain's container
 	// skip takes, and a flat run has no epics to miss anyway.
-	fields := "number,labels,milestone,subIssuesSummary"
+	fields := "number,labels,milestone,body,subIssuesSummary"
 	raw, err := gh(ctx, cfg, "issue", "list", "--author", "@me", "--state", "open",
 		"--limit", "1000", "--json", fields)
 	if unknownJSONField(err) {
-		fields = "number,labels,milestone"
+		fields = "number,labels,milestone,body"
 		raw, err = gh(ctx, cfg, "issue", "list", "--author", "@me", "--state", "open",
 			"--limit", "1000", "--json", fields)
 	}
@@ -106,6 +108,7 @@ func normaliseProposals(ctx context.Context, cfg config, before map[int]bool, mi
 	}
 	var rows []struct {
 		Number    int       `json:"number"`
+		Body      string    `json:"body"`
 		Labels    []ghLabel `json:"labels"`
 		Milestone *struct {
 			Title string `json:"title"`
@@ -128,6 +131,7 @@ func normaliseProposals(ctx context.Context, cfg config, before map[int]bool, mi
 		if r.SubIssues.Total > 0 {
 			out.epics++
 		}
+		out.countProposal(r.Number, r.SubIssues.Total > 0, r.Body)
 		n := strconv.Itoa(r.Number)
 		clean := true
 
@@ -199,6 +203,9 @@ func (o labelPassOutcome) report(cfg config, prefix string, maxCost float64, rep
 		sev = sevWarning
 	}
 	cfg.narrate(sev, "%s: %s", prefix, o.summary(rep))
+	for _, l := range o.overLimit {
+		cfg.narrate(sevProgress, "%s: %s", prefix, l)
+	}
 }
 
 func (o labelPassOutcome) summary(rep runReport) string {

@@ -134,7 +134,7 @@ type htmlReport struct {
 	Generated  string
 	Version    string
 	Facts      [][2]string
-	Empty      string // set when there is nothing to report, and then nothing else is
+	Empty      string // set when there are no runs or issues, and then only Written can follow
 	Cards      []htmlCard
 	Chart      htmlChart
 	Breakdowns []htmlBreakdown
@@ -165,6 +165,7 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 		if ds.files == 0 {
 			rep.Empty += " A work run records automatically, unless it was run with -metrics off."
 		}
+		rep.addWritten(ds, summary, opt)
 		return rep
 	}
 
@@ -197,11 +198,23 @@ func buildHTMLReport(ds dataset, issues []*issueStats, summary statsSummary, opt
 	if opt.by == byModel || opt.by == byTag || opt.by == byReason || opt.by == byVersion {
 		rep.Tables = append(rep.Tables, groupTable(ds, issues, opt.by))
 	}
+	rep.addWritten(ds, summary, opt)
 	rep.Tables = append(rep.Tables, perIssueTable(ds, issues))
 	if opt.runs {
 		rep.Tables = append(rep.Tables, runLogTable(ds))
 	}
 	return rep
+}
+
+// addWritten adds what the runs wrote. A machine that only plans has no runs
+// or issues to report, and still has this.
+func (rep *htmlReport) addWritten(ds dataset, summary statsSummary, opt statsOptions) {
+	if pairs := writtenPairs(summary.written); len(pairs) > 0 {
+		rep.Sections = append(rep.Sections, htmlSection{"Written", pairs})
+	}
+	if rows := writtenVersionRows(ds); opt.by == byVersion && len(rows) > 0 {
+		rep.Tables = append(rep.Tables, htmlTableOf(writtenVersionTitle, writtenVersionHeader, rows, writtenVersionLeft, ""))
+	}
 }
 
 // headlineCards are the half-dozen numbers somebody opens this file to see —
@@ -770,6 +783,8 @@ footer p { margin: .3rem 0; }
 </div>
 {{end}}
 
+{{end}}
+
 {{range .Sections}}
 <h2>{{.Title}}</h2>
 <div class="panel"><dl class="pairs">
@@ -792,8 +807,6 @@ footer p { margin: .3rem 0; }
 {{- if .Note}}<p class="note">{{.Note}}</p>{{end}}
 {{- else}}<p class="empty">{{.Empty}}</p>{{end}}
 </div>
-{{end}}
-
 {{end}}
 
 <footer>

@@ -323,6 +323,7 @@ func intakeRun(ctx context.Context, cfg config, opt intakeOptions, spec intakeRu
 		epicsCreated:   pass.epics,
 		cap:            opt.maxIssues,
 		labelsEnforced: pass.labelsEnforced(),
+		wrote:          pass.wrote,
 		started:        started,
 		ended:          ended,
 	}, milestone)

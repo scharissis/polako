@@ -68,8 +68,11 @@ Field for field, this is the text report: `source` is the
 of `files`), `issues`/`runs`/`cost`/`latency` the four
 summary sections (`runs.ran_on` the `Ran on` line), `epochs` the `Models`
 line — always there, `[]` when the line isn't printed, each entry adding
-`first_claude_version` when the records have one. `-by` and `run_log` are
-top-level fields present only when given:
+`first_claude_version` when the records have one. `written` is the [`Written`](run-data.md#what-runs-wrote)
+section, one entry a line and absent when nothing was counted:
+`{ "what", "counted", "median_words", "hits_per_100_words" }`, with `what`
+one of `pr_body`, `design_doc`, `doc_ticket`, `issue` or `epic`. `-by` and
+`run_log` are top-level fields present only when given:
 
 ```bash
 polako stats -json -by tag -runs | jq '.by, .run_log[0]'
@@ -100,7 +103,8 @@ given. Each group's `fixed_later` is the
 `share` absent when `of` is 0; each issue row's is `fixed`, `clean` or
 `too_recent`, absent for one not traced. `.by.fixed_later_ref` is the
 commit traced at; `.by.fixed_later_skipped` says why nothing was, in place
-of both. Under `-by tag`, `.by.model_moved` lists each tag whose one request
+of both. Under `-by version`, `.by.written` holds `written`'s entries again, split,
+each with its `version`. Under `-by tag`, `.by.model_moved` lists each tag whose one request
 ran on more than one model — `{ "tag", "requested", "models" }`, with
 `requested` reading `inherit` for no request — and is absent when none did.
 

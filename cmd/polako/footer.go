@@ -12,6 +12,10 @@ import (
 // still agree on the wording.
 const planFooterPrefix = "Proposed by polako plan from "
 
+// healthFooterPrefix is the same for the issues `polako health` files. Nothing
+// parses that footer; countProposal leaves both out of an issue's words.
+const healthFooterPrefix = "Proposed by review-health against "
+
 // planFooter is what a proposed issue's footer points at: the plan document the
 // issue was filed from, and the short commit SHA the repository was at when
 // `plan` filed it. sha is "" when the footer has been edited to drop it — the

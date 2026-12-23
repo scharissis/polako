@@ -143,6 +143,7 @@ func drainSummary(results []issueResult, titles map[int]string, repo string,
 		l.text += price(r.cost)
 		lines = append(lines, l)
 	}
+	lines = append(lines, writtenLines(results)...)
 	lines = append(lines, parkGrantsBlock(results)...)
 	lines = append(lines, epics...)
 	return append(lines, yourTurn(replies, parks, held, repo)...)

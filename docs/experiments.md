@@ -179,7 +179,7 @@ jq -s '(map(select(.kind == "run" and .reason == "implement")) | map({key: "\(.r
 
 ### Plan and health runs
 
-`stats` skips `plan` and `health` records, so `stats -by tag` can't settle
+`stats` reads only the word counts of `plan` and `health` records, so `stats -by tag` can't settle
 `plan-best`. This can — each tag and model's runs, spend and issues filed:
 
 ```bash
