@@ -244,6 +244,9 @@ func loadRecords(sources []recordSource, opt statsOptions, now time.Time) datase
 				ds.duplicates++
 				continue
 			}
+			if rec, ok := writtenIn(head.Kind, line); ok && inScope(rec.Repo, rec.TS, opt, cutoff) {
+				ds.written = append(ds.written, rec)
+			}
 			switch head.Kind {
 			case "run":
 				var rec runRecord
@@ -264,8 +267,10 @@ func loadRecords(sources []recordSource, opt statsOptions, now time.Time) datase
 					terminal = append(terminal, rec)
 				}
 			}
-			// Any other kind belongs to a newer writer than this reader.
-			// Ignoring it is what lets the schema grow without migrations.
+			// Any other kind is a design, plan or health record, read above for
+			// its word counts alone, or belongs to a newer writer than this
+			// reader. Ignoring it is what lets the schema grow without
+			// migrations.
 		}
 		f.Close()
 		if err := sc.Err(); err != nil {
@@ -281,7 +286,9 @@ func loadRecords(sources []recordSource, opt statsOptions, now time.Time) datase
 		ds.shift = resolveShift(opt.shift, ds.runs, terminal)
 		ds.runs = slices.DeleteFunc(ds.runs, func(r runRecord) bool { return !sameShift(r.Shift, ds.shift) })
 		terminal = slices.DeleteFunc(terminal, func(r issueRecord) bool { return !sameShift(r.Shift, ds.shift) })
+		ds.written = slices.DeleteFunc(ds.written, func(r writtenRecord) bool { return !sameShift(r.Shift, ds.shift) })
 	}
+	ds.written = latestWritten(ds.written)
 	ds.issues = dedupeIssues(terminal)
 	sort.SliceStable(ds.runs, func(i, j int) bool {
 		return recTime(ds.runs[i].TS).Before(recTime(ds.runs[j].TS))

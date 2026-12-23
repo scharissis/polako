@@ -24,6 +24,7 @@ type statsSummary struct {
 	cost    costSummary
 	latency latencySummary
 	plan    planCostSummary
+	written []writtenRow
 }
 
 func buildStatsSummary(ds dataset, issues []*issueStats, opt statsOptions, now time.Time, bounds windowBounds, probe *usageSnapshot) statsSummary {
@@ -35,6 +36,7 @@ func buildStatsSummary(ds dataset, issues []*issueStats, opt statsOptions, now t
 		cost:    buildCostSummary(ds, issues, from, to),
 		latency: buildLatencySummary(issues),
 		plan:    buildPlanCostSummary(issues, probe),
+		written: buildWritten(ds.written),
 	}
 }
 
