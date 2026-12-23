@@ -151,6 +151,51 @@ func TestHealthSkillClosesItsGhSurface(t *testing.T) {
 	}
 }
 
+// Issue #1131: runs of the eval case kept meeting refusals outside `gh` — a
+// `for` loop printing files, a `wc -l` — and one used Edit on its own body
+// file. The skill names each habit beside what to do instead, next to the
+// `gh` surface it already closes.
+func TestHealthSkillNamesTheHabitsTheGrantRefuses(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+	start := strings.Index(skill, "## What this run may do, and what it may not")
+	end := strings.Index(skill, "## It does its own measuring")
+	if start < 0 || end < start {
+		t.Fatal("SKILL.md no longer has a `## What this run may do, and what it may not` section" +
+			" before `## It does its own measuring`")
+	}
+	flat := strings.Join(strings.Fields(skill[start:end]), " ")
+	for _, want := range []struct{ text, why string }{
+		{"one command per call", "a loop, a pipe or a `;` chain is what most refused calls had in common"},
+		{"may `cd` down into it first, alone", "`gh` acts on the repo the session is in, and the CLI refuses a `cd` out of the workspace"},
+		{"a `glob` for source files", "an unfiltered count lists every doc and vendored file, which floods a big repo's run"},
+		{"`for f in …; do cat -n $f; done`", "a shell loop over the files is refused, and it was the usual refusal"},
+		{"Read each file instead", "a run told not to loop needs telling how to see every file"},
+		{"`wc -l`", "`wc` is in no verb's grant"},
+		{"Grep for `^` in `count` mode", "sizing files without `wc` needs another way to count lines"},
+		{"`find`, `ls` or `cat`", "Bash to look around is refused as often as not"},
+		{"Glob lists files", "a run told not to use `find` needs telling what lists files"},
+		{"Edit, on any file", "a health run changes no file, and Edit isn't in healthTools"},
+		{"Write the whole file again", "the one edit a run made was a fix to its own ISSUE_BODY.md"},
+	} {
+		if !strings.Contains(flat, want.text) {
+			t.Errorf("SKILL.md's write-surface section no longer says %q: %s", want.text, want.why)
+		}
+	}
+
+	// The habits are only worth naming while the grant really leaves them out.
+	for _, entry := range strings.Split(healthTools, ",") {
+		if entry == "Edit" || entry == "Bash" || strings.HasPrefix(entry, "Bash(wc") {
+			t.Errorf("healthTools grants %s, which SKILL.md tells a run it doesn't have", entry)
+		}
+	}
+	for _, tool := range []string{"Read", "Glob", "Grep", "Write"} {
+		if !strings.Contains(","+healthTools+",", ","+tool+",") {
+			t.Errorf("SKILL.md sends a run to %s instead of the refused habits, but healthTools doesn't grant it", tool)
+		}
+	}
+}
+
 // Mirrors TestPlanSkillCreatesIssuesAndNothingElse: the one guarantee that
 // makes proposals safe to file unattended is that this run creates labelled
 // issues and does nothing else — no commits, pushes, PRs, and no touching

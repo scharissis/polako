@@ -46,10 +46,21 @@ every issue with. The footer's `<repo>` is the checkout's directory name, read
 off the path you already have — no command for it, since `pwd` and
 `basename` aren't granted — and its short SHA comes from `git -C <the $repo Phase 0 resolved> log -1
 --format=%h`. No shipped skill is granted a
-wider `gh` surface, so a call outside those three shapes raises a permission
-prompt nobody is there to answer under an unattended run, and the run hangs
-instead of reporting. Improvising one, however reasonable it looks, is worse
-than skipping a check that was never asked for.
+wider `gh` surface, so a call outside those three shapes is refused, and an
+unattended run that meets a refusal loses a turn or ends there.
+
+The same goes for every other command. Use Bash only for those `gh` calls,
+read-only `git` (`log`, `show`, `status`, `branch`, `blame`) and deleting
+`ISSUE_BODY.md`, one command per call: no loop, no pipe, no `;` chain. A
+session that starts above the repo may `cd` down into it first, alone. Four
+habits get refused:
+
+- A loop that prints files, `for f in …; do cat -n $f; done`. Read each file
+  instead, several in one message. It numbers the lines.
+- `wc -l` to size files. Grep for `^` in `count` mode, with `head_limit` 0 and
+  a `glob` for source files, gives every line count in one call.
+- `find`, `ls` or `cat` to look around. Glob lists files and Grep searches them.
+- Edit, on any file. To fix `ISSUE_BODY.md`, Write the whole file again.
 
 Outside `gh`, the run makes one Skill call: `claude-api` with args
 `prompt-audit`, in Phase 1b. That recipe ends in a proposed diff. This run
@@ -57,8 +68,7 @@ never applies it; the diff becomes issue text.
 
 ## It does its own measuring
 
-This is the part that must not be got wrong, so it is stated before the method:
-**the skill measures the repository itself, and depends on no external report.**
+**The skill measures the repository itself, and depends on no external report.**
 A repo may carry its own health script — polako has `scripts/health.sh` — but
 that script measures one language in one layout and serves one project's CI. A
 skill that leaned on it would work on exactly one repository.
@@ -323,8 +333,7 @@ Acceptance criteria name each function by `file:line` and its fix.
 ## Phase 2 — Shape the work
 
 Decomposition is the whole product: a wrong cut
-costs every run downstream, and no amount of careful wording later recovers
-from it.
+costs every run downstream.
 
 **The sizing contract: one issue is one PR that `/polako:implement-issue` can
 produce unattended without stopping to ask.** That is the test every proposal
