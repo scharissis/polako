@@ -117,6 +117,22 @@ func TestDrainStoppedAwaitingAReplySaysSo(t *testing.T) {
 	wantInSummary(t, buf.String(), "#1 — waiting on your answer ($0.50)", "Reply on #1")
 }
 
+// A question is on the thread before the comments are read, so a read that
+// fails still leaves the issue waiting on an answer.
+func TestDrainFailingToReadTheThreadStillSaysAwaiting(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, _ := drainConfig(t, "asks", &ghState{
+		Issues:    map[string]*fakeIssue{"1": {Open: true}},
+		Labels:    []string{awaitingAnswerLabel},
+		FailReads: map[string]int{"api comments": 99},
+	})
+	if err := drain(context.Background(), cfg); err == nil {
+		t.Fatal("drain succeeded, want the failed read")
+	}
+	wantInSummary(t, buf.String(), "#1 — waiting on your answer ($0.50)", "Reply on #1")
+}
+
 func TestStoppedOn(t *testing.T) {
 	t.Parallel()
 	ran := issueTally{runs: 1, costUSD: 2}
@@ -124,9 +140,12 @@ func TestStoppedOn(t *testing.T) {
 		st   issueState
 		want string // the summary's line, "" for none
 	}{
-		"nothing done":         {issueState{}, ""},
-		"open PR, no run":      {issueState{openPR: 9}, "#7 — PR #9 is open"},
-		"run, no PR":           {issueState{tally: ran}, "#7 — interrupted before a PR ($2.00)"},
+		"nothing done":    {issueState{}, ""},
+		"open PR, no run": {issueState{openPR: 9}, "#7 — PR #9 is open"},
+		"run, no PR":      {issueState{tally: ran}, "#7 — interrupted before a PR ($2.00)"},
+		// The run ran `gh pr create`, but the shift stopped before it saw a PR.
+		"maybe a PR": {issueState{tally: ran, furthest: stagePR},
+			"#7 — interrupted while opening its PR, so check GitHub for one ($2.00)"},
 		"merged, not cleaned":  {issueState{tally: ran, merged: true}, "#7 — merged ($2.00)"},
 		"waiting on an answer": {issueState{tally: ran, awaiting: true}, ""},
 	} {
@@ -188,4 +207,51 @@ func TestDrainSummaryCountsDependabotFixRuns(t *testing.T) {
 		t.Fatalf("drain: %v", err)
 	}
 	wantInSummary(t, buf.String(), "1 issue resolved, $0.50 spent", "Other runs $0.50 on Dependabot fixes", "#1 — merged ($0.00)")
+}
+
+// With no issue to list, the fix run's cost is still the shift's bill.
+func TestDrainSummaryPricesAShiftOfDependabotFixesAlone(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, _ := drainConfig(t, "fixci", autoDependabotRepo(redMinorPR(), true))
+	cfg.dependabot = true
+	if err := drain(context.Background(), cfg); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	wantInSummary(t, buf.String(), "Shift over: $0.50 spent", "Other runs $0.50 on Dependabot fixes")
+}
+
+// An issue picked up and let go with no run on it spent nothing, so it alone
+// gives the summary nothing to say.
+func TestFinishStaysQuietWhenNothingRan(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, _ := drainConfig(t, "stream", &ghState{})
+	s := newShift(cfg)
+	s.states[7] = &issueState{}
+	_ = s.finish(context.Background(), nil)
+	if strings.Contains(buf.String(), "Shift over") {
+		t.Errorf("a shift with no runs printed a summary:\n%s", buf.String())
+	}
+}
+
+// Whoever pressed Ctrl+C wants out: the summary comes from memory, with no gh
+// call behind it.
+func TestFinishAfterCtrlCAsksGitHubNothing(t *testing.T) {
+	t.Parallel()
+	buf := captureLog(t)
+	cfg, _ := drainConfig(t, "stream", &ghState{})
+	calls := filepath.Join(t.TempDir(), "gh-calls.log")
+	setFakeEnv(&cfg, fakeGhLogEnv, calls)
+	s := newShift(cfg)
+	s.states[7] = &issueState{tally: issueTally{runs: 1, costUSD: 2}, openPR: 9}
+	// Not cancelled, so a gh call would go through and be logged.
+	if err := s.handleOutcome(context.Background(), 7, s.states[7], context.Canceled); err == nil {
+		t.Fatal("handleOutcome swallowed the interrupt")
+	}
+	_ = s.finish(context.Background(), context.Canceled)
+	wantInSummary(t, buf.String(), "#7 — PR #9 is open ($2.00)")
+	if b, err := os.ReadFile(calls); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("gh was called after the stop (read err %v):\n%s", err, b)
+	}
 }
