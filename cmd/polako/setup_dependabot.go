@@ -85,10 +85,29 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 	if err != nil || s.dependabot == switchGateNamed {
 		return rows
 	}
-	fresh := s.dependabot != switchMarked
-	if fresh {
+	leftover := false
+	if s.dependabot != switchMarked {
 		if !prompt.askSwitch(ctx, "Let polako look after Dependabot PRs here?", true) {
 			return rows
+		}
+		if s.automerge, err = readSwitchMark(ctx, cfg, automergeLabel, automergeLabelDescription); err != nil {
+			if ctx.Err() == nil {
+				prompt.fail(fmt.Sprintf("Could not read the %q label (%v), so left the Dependabot pass off — rerun to try again", automergeLabel, err))
+			}
+			return rows
+		}
+		// Left over from a pass someone turned off. It did nothing alone, but
+		// with the pass back on it would make the repo auto without the
+		// default-no question below ever getting a yes. So it goes off before
+		// the pass goes on: Ctrl+C at that question then leaves manual.
+		if leftover = s.automerge == switchMarked; leftover {
+			if _, err := gh(ctx, cfg, "label", "edit", automergeLabel, "--description", automergeOffDescription); err != nil {
+				if ctx.Err() == nil {
+					prompt.fail(fmt.Sprintf("Could not turn %q off, so left the Dependabot pass off — needs write access to %s", automergeLabel, cfg.repo))
+				}
+				return rows
+			}
+			s.automerge = switchUnmarked
 		}
 		if !setSwitch(ctx, prompt, cfg, dependabotLabel, dependabotLabelColor, dependabotLabelDescription,
 			s.dependabot == switchUnmarked, "turn the Dependabot pass on") {
@@ -97,43 +116,19 @@ func applyDependabot(ctx context.Context, prompt *setupPrompt, cfg config, rows 
 		s.dependabot = switchMarked
 		prompt.switched = true
 		prompt.done(fmt.Sprintf("Turned the Dependabot pass on (the %q label)", dependabotLabel))
-		if s.automerge, err = readSwitchMark(ctx, cfg, automergeLabel, automergeLabelDescription); err != nil {
-			rows[i] = setupRow{name: dependabotRowName, status: setupOK, optional: true, detail: "manual — polako never merges"}
-			return rows
-		}
 	}
-	const autoQuestion = "Let GitHub auto-merge green minor and patch bumps?"
-	autoNow := false
 	switch {
 	case s.automerge == switchGateNamed:
-	case s.automerge == switchMarked && fresh:
-		// Left over from a pass someone turned off. It did nothing alone, but
-		// with the pass back on it would make the repo auto without this
-		// default-no question ever being asked — and -yes would never ask it.
-		if prompt.askSwitch(ctx, autoQuestion, false) {
-			autoNow = true
-			break
-		}
-		if _, err := gh(ctx, cfg, "label", "edit", automergeLabel, "--description", automergeOffDescription); err != nil {
-			if ctx.Err() == nil {
-				prompt.fail(fmt.Sprintf("Could not turn %q off — needs write access to %s", automergeLabel, cfg.repo))
-			}
-			break
-		}
-		s.automerge = switchUnmarked
-		prompt.switched = true
-		prompt.done(fmt.Sprintf("Left auto-merge off — unmarked the leftover %q label", automergeLabel))
 	case s.automerge != switchMarked &&
-		prompt.askSwitch(ctx, autoQuestion, false) &&
+		prompt.askSwitch(ctx, "Let GitHub auto-merge green minor and patch bumps?", false) &&
 		setSwitch(ctx, prompt, cfg, automergeLabel, automergeLabelColor, automergeLabelDescription,
 			s.automerge == switchUnmarked, "turn auto-merge on"):
 		s.automerge = switchMarked
-		autoNow = true
 		prompt.switched = true
 		prompt.done(fmt.Sprintf("Turned auto-merge on (the %q label)", automergeLabel))
-	}
-	if autoNow {
 		warnAutoMergeOff(ctx, prompt, cfg)
+	case leftover && ctx.Err() == nil:
+		prompt.done(fmt.Sprintf("Left auto-merge off — unmarked the leftover %q label", automergeLabel))
 	}
 	rows[i] = dependabotRow(ctx, cfg, s)
 	return rows

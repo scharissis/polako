@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -174,7 +175,22 @@ func TestSetupApplyYesUnmarksALeftoverAutoMerge(t *testing.T) {
 		t.Errorf("row = %+v, want manual", r)
 	}
 
-	// Answered yes, the leftover stays and the repo is auto.
+	// Ctrl+C at the question is no yes either.
+	st = dependabotState(map[string]string{automergeLabel: automergeLabelDescription})
+	st.AutoMergeAllowed = true
+	cfg = setupCfg(t, st, t.TempDir())
+	rows = []setupRow{setupDependabotRow(context.Background(), cfg, "")}
+	out.Reset()
+	interruptAfter(t, "y\n", func(ctx context.Context, in io.Reader) error {
+		applyDependabot(ctx, newSetupPrompt(in, &out, false), cfg, rows)
+		return ctx.Err()
+	})
+	endsAtQuestion(t, out.String(), "auto-merge green minor and patch bumps? [y/N]")
+	if mode, err := readDependabot(context.Background(), cfg); err != nil || mode != dependabotManual {
+		t.Errorf("mode after Ctrl+C = %v, %v; want manual", mode, err)
+	}
+
+	// Answered yes, the repo is auto.
 	st = dependabotState(map[string]string{automergeLabel: automergeLabelDescription})
 	st.AutoMergeAllowed = true
 	cfg = setupCfg(t, st, t.TempDir())
