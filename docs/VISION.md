@@ -1,8 +1,10 @@
 # Where polako is going
 
 Polako works a GitHub issue backlog to zero, one issue at a time, and never
-merges anything itself. Humans decide what to build and whether to merge it.
-Everything between those two decisions is the machine's job.
+merges its own PRs. Humans decide what to build and whether to merge it.
+Everything between those two decisions is the machine's job. The one exception
+is Dependabot's PRs: a repo can [opt in](setup.md#dependabot-the-two-switches)
+to having the small ones merged once their checks pass.
 
 ## What stays true
 

@@ -16,7 +16,7 @@ var (
 
 var verbHelps = map[string]verbHelpSpec{
 	"work": {
-		summary: "Work the backlog to zero, one issue and one PR at a time. Nothing here merges.",
+		summary: "Work the backlog to zero, one PR at a time. polako never merges its own PRs.",
 		usage:   "polako work [flags]",
 		examples: []helpExample{
 			{"polako work -label ready", "Work open issues labelled ready, lowest number first."},

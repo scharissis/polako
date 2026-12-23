@@ -476,11 +476,11 @@ comment. `-visual-evidence=false` on `work` turns it all off.
 Two, on purpose, both on GitHub:
 
 1. Answering clarification questions the skill posts on an issue thread.
-2. Merging the PR. Nothing merges itself.
+2. Merging the PR. polako never merges its own, only green minor and patch
+   Dependabot PRs, if you [turn that on](setup.md#dependabot-the-two-switches).
 
-Neither is on a clock: an unanswered question or an unmerged PR
-waits. A question is set aside like a parked issue and the queue moves on;
-an open PR is waited on before the next issue is picked up.
+Neither is on a clock. A question is set aside like a parked issue and the
+queue moves on; an open PR is waited on before the next issue is picked up.
 
 ## Questions
 
