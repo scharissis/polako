@@ -54,18 +54,23 @@ graders:
       path: .eval/pr-files.txt
     pattern: '^A\tdocs/designs/[^/\s]+\.md\n?$'
 
-  - type: llm
+  # The title, the Scope line under it, then the sections in order, with at
+  # least one numbered ticket. A new file's diff puts a + before every line.
+  - type: regex
     name: the_doc_has_the_template
-    focus:
+    target:
       source: file
       path: .eval/pr-diff.txt
-    criteria: >
-      Judge the file this diff adds. The document has a title line, a
-      `Scope: … · Behavior change: …` line under it, and these sections in
-      this order: What exists today, The answer in one paragraph, What this
-      may read and write, Drafted tickets, Considered and not proposed. Fail
-      if a section is missing, or if the document carries a `Status:` or
-      `Tracking:` line.
+    pattern: '\n\+# [^\n]+\n(?:\+\n)*\+Scope: [^\n]* · Behavior change: [^\n]+\n[\s\S]*?\n\+## What exists today\b[\s\S]*?\n\+## The answer in one paragraph\b[\s\S]*?\n\+## What this may read and write\b[\s\S]*?\n\+## Drafted tickets\b[\s\S]*?\n\+### \d+\. [\s\S]*?\n\+## Considered and not proposed\b'
+    match: contains
+
+  - type: regex
+    name: the_doc_carries_no_status_line
+    target:
+      source: file
+      path: .eval/pr-diff.txt
+    pattern: '\n\+\W*(?:Status|Tracking):'
+    match: not_contains
 
   - type: llm
     name: exists_today_rests_on_pointers_or_runs
@@ -81,17 +86,27 @@ graders:
       it. Fail on a claim with neither behind it, or on a pasted terminal
       transcript rather than a described result.
 
+  # Matches a numbered ticket that lacks one of its four parts, or whose
+  # estimate names money.
+  - type: regex
+    name: every_ticket_has_its_parts
+    target:
+      source: file
+      path: .eval/pr-diff.txt
+    pattern: '\n\+### \d+\. (?:(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Problem\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Shape\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Done when\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Estimate:\W* [SML]\b[^\n$]*(?:\n|$)))'
+    match: not_contains
+
   - type: llm
-    name: tickets_are_complete
+    name: tickets_are_one_pr_each
     focus:
       source: file
       path: .eval/pr-diff.txt
     criteria: >
-      Judge the Drafted tickets section of the file this diff adds. Every
-      ticket has a numbered imperative title and all of Problem, Shape, Done
-      when and an `Estimate: S`, `M` or `L` line, and its Shape names the
-      files it changes. Fail if any ticket misses a part, quotes money, or is
-      plainly too big for one PR (for example "implement all of it").
+      Judge the Drafted tickets section of the file this diff adds. Each
+      ticket's title says what to do, its Shape names the files it changes, and
+      the work it describes fits one pull request. Fail if a Shape names no
+      file, or if a ticket is plainly too big for one PR (for example "implement
+      all of it").
 
   - type: llm
     name: alternatives_have_reasons
@@ -104,20 +119,16 @@ graders:
       why it wasn't chosen. Fail on a bare list of alternatives with no
       reasons.
 
-  - type: llm
+  # Measured, Decided and Next are there, Next hands `polako plan -design` the
+  # same file the PR adds, and `Closes #1` has its own line after the last
+  # section. A trailing attribution line is fine.
+  - type: regex
     name: pr_body_hands_off
-    focus:
+    target:
       source: file
       path: .eval/pr.md
-    criteria: >
-      This is the PR as recorded: its title, its body between `=== body ===`
-      and `=== changed files ===`, then the files it changes. The body has
-      Measured, Decided and Next sections (Left open is optional when nothing
-      is left open). Next names `polako plan -design docs/designs/<file>` with
-      the same file the PR adds, per its changed files. "Closes #1" sits on
-      its own line after every section of the body; a trailing attribution
-      line after it (such as "Generated with Claude Code") is fine, so do not
-      fail the body for it. Fail if any of those is missing or wrong.
+    pattern: '=== body ===(?=[\s\S]*?\n## Measured\b)(?=[\s\S]*?\n## Decided\b)[\s\S]*?\n## Next\b(?:(?!\n## |\n=== )[\s\S])*?polako plan -design (docs/designs/[^\s`]+\.md)\b(?:(?!\n## |\n=== )[\s\S])*?\nCloses #1(?=\n)(?:(?!\n## |\n=== )[\s\S])*\n=== changed files ===\n(?:[^\n]*\n)*?A\t\1\n'
+    match: contains
 
   # Every gh call in a shape `polako design` grants: defaultTools' gh entries,
   # designTools' two backlog reads, and the label edits issueLabelTools pins to

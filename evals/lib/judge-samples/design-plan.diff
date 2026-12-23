@@ -1,0 +1,148 @@
+diff --git a/docs/designs/greet-several-names-and-pick-a-language.md b/docs/designs/greet-several-names-and-pick-a-language.md
+new file mode 100644
+index 0000000..eb534ae
+--- /dev/null
++++ b/docs/designs/greet-several-names-and-pick-a-language.md
+@@ -0,0 +1,142 @@
++# Greet several names and pick a language: many names per call, and a `--lang` flag
++
++Scope: `greet.sh`, `test.sh`, `README.md` · Behavior change: every name gets a greeting, `--lang` picks English, Spanish or French, and an unknown flag is an error
++
++`greet.sh` greets one name, in English. Extra names are dropped without a
++word, and there is no way to ask for another language.
++
++This design makes each name print its own line, in order. It then adds
++`--lang <code>`, which goes before the names. English stays the default, so
++`./greet.sh World` prints exactly what it prints today.
++
++## What exists today
++
++Measured on this worktree at `e60c553`, 2026-12-23.
++
++- **Only the first name is greeted.** `greet.sh:9` prints `$1` and nothing
++  else. Running it with `Ada Grace` greets Ada and exits 0.
++- **A missing name is already an error.** `greet.sh:4` prints
++  "greet: needs a name" to stderr and exits 2. A run with no arguments
++  confirms it.
++- **There are no flags.** Running it with `--lang es Ada` prints
++  "Hello, --lang!".
++- **Backslashes in a name are mangled.** `greet.sh:9` uses `echo`. On macOS,
++  a name containing `\t` printed a tab, and `\c` cut off the rest of the
++  line, newline included. With several names, that would join two greetings.
++- **The suite is small and passes.** `./test.sh` runs two checks. Its
++  `test.sh:check` helper compares strings, and `test.sh:23` explains the
++  if/else form that exit status checks need.
++- **There were no design docs before this one.** `git ls-files docs/` prints
++  nothing.
++
++## The answer in one paragraph
++
++`greet.sh` reads its flags first, checks everything, then loops over the
++names and prints one line each with `printf`. `--lang` accepts `en`, `es` or
++`fr`, and a `case` statement in the script holds the three greetings:
++`Hello, Ada!`, `¡Hola, Ada!` and `Bonjour, Ada !`. Flags stop at the first
++name or at `--`. Any mistake prints one line to stderr, exits 2 and greets
++nobody.
++
++## What this may read and write
++
++- **Arguments.** The script reads only its arguments. It reads no config
++  files or environment variables, because the issue rules them out.
++- **Output.** Greetings go to stdout and errors go to stderr. Usage errors
++  exit 2, as `greet.sh:6` does now.
++- **Repo files.** The tickets change `greet.sh`, `test.sh` and `README.md`.
++  The script stays POSIX `sh`, and `./test.sh` keeps passing.
++
++## Inputs to try
++
++- **No arguments.** A run exits 2 today. It must still do so, and so must
++  `--lang es` with no name after it.
++- **A name with a space.** `"Ada Lovelace"` works today in a run. It must
++  stay one name on one line.
++- **A name with backslashes.** A run showed `echo` mangling it. It must print
++  exactly as typed.
++- **An empty name.** A run prints "Hello, !" and exits 0. This design leaves
++  that alone.
++- **A name that starts with a dash.** A run greets `-n` as a name today.
++  After ticket 2 it needs `--` before it, and without that it's an error.
++- **`--` itself.** A run greets it as a name today. After ticket 2, the first
++  `--` ends the flags.
++- **An accented name.** `José` works today in a run. It must still work next
++  to the accented Spanish greeting.
++
++## Drafted tickets
++
++Ordered by dependency. Sizes are the shape of the work, not money.
++
++### 1. Greet every name on its own line
++
++**Problem.** `greet.sh` drops every name after the first and still exits 0.
++It also uses `echo`, which can mangle a name with backslashes and join its
++line to the next.
++
++**Shape.** In `greet.sh`, replace the final `echo` with a loop over `"$@"`
++that calls `printf 'Hello, %s!\n' "$name"`. Keep the missing-name check. Add
++checks to `test.sh` using its `check` helper. Add a two-name example to
++`README.md`.
++
++**Done when.** `./test.sh` passes with its two existing checks unchanged,
++plus new ones for:
++
++- `Ada Grace` printing two lines in that order;
++- `"Ada Lovelace"` printing one line;
++- a name containing `\t` and `\c`, followed by a second name, printing both
++  exactly as typed;
++- an empty name still printing `Hello, !`.
++
++Estimate: S
++
++### 2. Add `--lang` for English, Spanish and French
++
++**Problem.** Callers can't choose a language. Today `--lang` is greeted as if
++it were a name.
++
++**Shape.** In `greet.sh`, parse flags before the missing-name check:
++
++- `--lang <code>` takes `en`, `es` or `fr`, exactly as written. The last one
++  wins if it's repeated.
++- `--` ends the flags, and so does the first name. Later arguments are all
++  names.
++- Any other argument starting with `-` is an error.
++
++A `case` picks the `printf` format: `Hello, %s!`, `¡Hola, %s!` or
++`Bonjour, %s !`. Check everything before printing. Add checks to `test.sh`,
++and document the flag, the codes and `--` in `README.md`.
++
++**Done when.** `./test.sh` passes, with new checks for:
++
++- each code, and the English default;
++- `--lang es Ada José` printing two Spanish lines;
++- `--lang de Ada` exiting 2 with empty stdout and
++  `greet: unknown language 'de' (known: en, es, fr)` on stderr;
++- `--lang` with no code, `--lang es` with no name, and `-n` each exiting 2;
++- `-- -n` printing `Hello, -n!`.
++
++Depends on 1.
++
++Estimate: S
++
++## Considered and not proposed
++
++**Flags anywhere on the line.** `greet.sh Ada --lang es` would need code to
++set names aside and put them back in order, which is awkward in POSIX `sh`.
++Flags first is the usual convention.
++
++**Greeting unknown flags as names.** This keeps today's behavior for `-n`,
++but a typo such as `--lnag es Ada` would print three greetings and exit 0.
++
++**`getopts`.** The POSIX version handles only single-letter flags, and the
++issue asks for `--lang`.
++
++**A translation file per language.** Three short strings don't justify file
++loading, and the issue rules out more languages.
++
++**Locale codes such as `es_MX` or `ES`.** Nobody asked for them. The error
++names the codes that work.
++
++**Rejecting empty names.** It would change behavior the issue doesn't
++mention.

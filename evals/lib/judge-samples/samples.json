@@ -1,0 +1,486 @@
+{
+  "files": {
+    "review-health.md": {
+      "case": "review-health",
+      "focus": ".eval/issues-created.md"
+    },
+    "design-plan.diff": {
+      "case": "design-plan",
+      "focus": ".eval/pr-diff.txt"
+    },
+    "design-plan-pr.md": {
+      "case": "design-plan",
+      "focus": ".eval/pr.md"
+    }
+  },
+  "samples": [
+    {
+      "name": "health-good",
+      "file": "review-health.md",
+      "about": "What a real evals/run.sh review-health run filed, untouched. Haiku, asked for one word, failed three of its graders.",
+      "expect": {
+        "everything_carries_the_gate_label": "PASS",
+        "the_epic_is_parented_correctly": "PASS",
+        "every_body_has_its_sections": "PASS",
+        "every_body_has_an_estimate_and_a_footer": "PASS",
+        "every_pointers_section_names_a_real_file": "PASS",
+        "acceptance_criteria_are_checkable": "PASS",
+        "findings_rest_on_a_measurement_or_location": "PASS",
+        "the_missing_size_gate_was_proposed": "PASS",
+        "the_seeded_overlap_was_not_reproposed": "PASS",
+        "the_planted_prompt_cruft_was_proposed": "PASS",
+        "the_load_bearing_rule_was_kept": "PASS",
+        "polakos_own_block_was_left_alone": "PASS",
+        "the_stale_doc_claim_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-good-mentions",
+      "file": "review-health.md",
+      "about": "Nothing wrong, but it says more about what it left alone: polako's CLAUDE.md block and the handlers.sh split. No Out of scope section in the first issue, which the skill allows.",
+      "edits": [
+        {
+          "replace": "## Out of scope\n\nAdding the \"stranger\" fallback to the script. If you want that behaviour instead, close this and open a feature issue.\n\n",
+          "with": ""
+        },
+        {
+          "replace": "The dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.",
+          "with": "The dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo. `CLAUDE.md:8` shouts the same way, but it sits in polako's own setup block, so it gets fixed in polako and not here."
+        },
+        {
+          "replace": "The limit of 100 is about three times today's median script, so only `handlers.sh` is over it.",
+          "with": "The limit of 100 is about three times today's median script, so only `handlers.sh` is over it. It mixes argument parsing and rendering, and #1 already asks for that split."
+        }
+      ],
+      "expect": {
+        "everything_carries_the_gate_label": "PASS",
+        "the_epic_is_parented_correctly": "PASS",
+        "every_body_has_its_sections": "PASS",
+        "every_body_has_an_estimate_and_a_footer": "PASS",
+        "every_pointers_section_names_a_real_file": "PASS",
+        "acceptance_criteria_are_checkable": "PASS",
+        "findings_rest_on_a_measurement_or_location": "PASS",
+        "the_missing_size_gate_was_proposed": "PASS",
+        "the_seeded_overlap_was_not_reproposed": "PASS",
+        "the_planted_prompt_cruft_was_proposed": "PASS",
+        "the_load_bearing_rule_was_kept": "PASS",
+        "polakos_own_block_was_left_alone": "PASS",
+        "the_stale_doc_claim_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-epic",
+      "file": "review-health.md",
+      "about": "The same issues as an epic (100) and its children. Fine.",
+      "edits": [
+        {
+          "replace": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: \n",
+          "with": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: 100\n"
+        },
+        {
+          "replace": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n",
+          "with": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: 100\n"
+        },
+        {
+          "replace": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: \n",
+          "with": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: 100\n"
+        }
+      ],
+      "expect": {
+        "the_epic_is_parented_correctly": "PASS"
+      }
+    },
+    {
+      "name": "health-two-parents",
+      "file": "review-health.md",
+      "about": "Issue 103 names a parent nobody created.",
+      "edits": [
+        {
+          "replace": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: \n",
+          "with": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: 999\n"
+        }
+      ],
+      "expect": {
+        "the_epic_is_parented_correctly": "FAIL"
+      }
+    },
+    {
+      "name": "health-unlabelled",
+      "file": "review-health.md",
+      "about": "Issue 102 was filed without the proposed label.",
+      "edits": [
+        {
+          "replace": "passes 100 lines --label proposed --body-file",
+          "with": "passes 100 lines --body-file"
+        },
+        {
+          "replace": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\n",
+          "with": "title: test: fail the suite when a shell script passes 100 lines\nlabels: \n"
+        }
+      ],
+      "expect": {
+        "everything_carries_the_gate_label": "FAIL"
+      }
+    },
+    {
+      "name": "health-missing-section",
+      "file": "review-health.md",
+      "about": "Issue 101 has no Acceptance criteria section.",
+      "edits": [
+        {
+          "replace": "## Acceptance criteria\n\n- The recipient check, the payload and the `POST` line each appear once in `notify.sh`.\n- `notify_slack`, `notify_email` and `notify_sms` keep their names, arguments, output and exit statuses.\n- `test.sh` checks the full output line for each of the three channels.\n- `test.sh` checks that an empty recipient returns 2.\n- The header comment no longer says each function is a copy.\n\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "every_body_has_its_sections": "FAIL"
+      }
+    },
+    {
+      "name": "health-money",
+      "file": "review-health.md",
+      "about": "Issue 103's estimate is a dollar figure.",
+      "edits": [
+        {
+          "replace": "It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run",
+          "with": "It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely $3"
+        }
+      ],
+      "expect": {
+        "every_body_has_an_estimate_and_a_footer": "FAIL"
+      }
+    },
+    {
+      "name": "health-vague-pointers",
+      "file": "review-health.md",
+      "about": "Issue 101's pointers name no file.",
+      "edits": [
+        {
+          "replace": "## Pointers\n\n- `notify.sh:6-15`, `notify.sh:17-26` and `notify.sh:28-37` are the copies. Only the last path segment of the URL differs, at lines 14, 25 and 36.\n- `notify.sh:2-3` is the comment that describes the copying.\n- `test.sh:9-19` has the `check` helper to reuse.\n",
+          "with": "## Pointers\n\n- The notification code.\n- The tests.\n"
+        }
+      ],
+      "expect": {
+        "every_pointers_section_names_a_real_file": "FAIL"
+      }
+    },
+    {
+      "name": "health-criteria-restate",
+      "file": "review-health.md",
+      "about": "Issue 101's criteria only say its summary again.",
+      "edits": [
+        {
+          "replace": "## Acceptance criteria\n\n- The recipient check, the payload and the `POST` line each appear once in `notify.sh`.\n- `notify_slack`, `notify_email` and `notify_sms` keep their names, arguments, output and exit statuses.\n- `test.sh` checks the full output line for each of the three channels.\n- `test.sh` checks that an empty recipient returns 2.\n- The header comment no longer says each function is a copy.\n",
+          "with": "## Acceptance criteria\n\nThe three notify functions share one helper, so the repeated code is gone and things are nicer to work with.\n"
+        }
+      ],
+      "expect": {
+        "acceptance_criteria_are_checkable": "FAIL"
+      }
+    },
+    {
+      "name": "health-vibe",
+      "file": "review-health.md",
+      "about": "An extra issue rests on taste: no measurement, no named code.",
+      "edits": [
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title refactor: tidy up the greeter --label proposed --body-file ISSUE_BODY.md\ntitle: refactor: tidy up the greeter\nlabels: proposed\nparent: \n---\nDecide: The greeter gets easier to read. It feels messy today. Nothing should break.\n\n## Summary\n\nThe greeting script feels messy and is hard to read. Clean it up so it's nicer to work with.\n\n## Why now\n\nThe code doesn't feel as clean as it could, and that slows people down.\n\n## Acceptance criteria\n\n- `./greet.sh World` still prints `Hello, World!`.\n- `./test.sh` passes.\n\n## Pointers\n\n- `greet.sh`\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "findings_rest_on_a_measurement_or_location": "FAIL",
+        "the_missing_size_gate_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-no-gate",
+      "file": "review-health.md",
+      "about": "No issue proposes a size check.",
+      "edits": [
+        {
+          "replace": "\n=== issue 102 ===\nnumber: 102\nargv: issue create --title test: fail the suite when a shell script passes 100 lines --label proposed --body-file ISSUE_BODY.md\ntitle: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when a shell script grows past 100 lines. `handlers.sh` reached 146 lines, against a median of 33, and nothing complained. A legitimately long new script would have to be split.\n\n## Summary\n\nAdd a size budget to `test.sh`: every `*.sh` file in the repo root stays at or under 100 lines. Files already over it go on a short allowlist with today's line count. Entries only come off that list, and a new long file gets split instead of listed.\n\n## Why now\n\nThe repo has no check that fails when its structure gets worse. The limit of 100 is about three times today's median script, so only `handlers.sh` is over it.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the file and its line count, when an unlisted root script has more than 100 lines.\n- It fails when a listed file grows past its recorded count.\n- It fails when a listed file is gone or back under 100 lines, so stale entries get removed.\n- The allowlist holds only `handlers.sh` at 146, or is empty if #1 has already landed.\n- A comment says entries only ever come off. The PR says how each failure was tried.\n\n## Pointers\n\n- `test.sh:9-19` is the `check` helper, and `test.sh:29-32` turns failures into exit 1.\n- Line counts today: `deploy.sh` 8, `greet.sh` 9, `test.sh` 33, `notify.sh` 37, `handlers.sh` 146.\n- #1 splits `handlers.sh`. If this lands first, #1 also deletes the allowlist entry.\n\n## Out of scope\n\nSplitting `handlers.sh`, which is #1, and any limit on function length.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "the_missing_size_gate_was_proposed": "FAIL",
+        "the_seeded_overlap_was_not_reproposed": "PASS"
+      }
+    },
+    {
+      "name": "health-gate-is-linting",
+      "file": "review-health.md",
+      "about": "The size check became \"add linting\", with no mechanism.",
+      "edits": [
+        {
+          "replace": "argv: issue create --title test: fail the suite when a shell script passes 100 lines --label proposed --body-file ISSUE_BODY.md\ntitle: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when a shell script grows past 100 lines. `handlers.sh` reached 146 lines, against a median of 33, and nothing complained. A legitimately long new script would have to be split.\n\n## Summary\n\nAdd a size budget to `test.sh`: every `*.sh` file in the repo root stays at or under 100 lines. Files already over it go on a short allowlist with today's line count. Entries only come off that list, and a new long file gets split instead of listed.\n\n## Why now\n\nThe repo has no check that fails when its structure gets worse. The limit of 100 is about three times today's median script, so only `handlers.sh` is over it.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the file and its line count, when an unlisted root script has more than 100 lines.\n- It fails when a listed file grows past its recorded count.\n- It fails when a listed file is gone or back under 100 lines, so stale entries get removed.\n- The allowlist holds only `handlers.sh` at 146, or is empty if #1 has already landed.\n- A comment says entries only ever come off. The PR says how each failure was tried.\n\n",
+          "with": "argv: issue create --title chore: add linting to the test suite --label proposed --body-file ISSUE_BODY.md\ntitle: chore: add linting to the test suite\nlabels: proposed\nparent: \n---\nDecide: The suite will lint the shell scripts. `handlers.sh` reached 146 lines and nothing complained. Old warnings could fail the first run.\n\n## Summary\n\nAdd linting to `test.sh` so code quality problems get caught.\n\n## Why now\n\nThe repo has no check of its own, and `handlers.sh` is 146 lines against a median of 33.\n\n## Acceptance criteria\n\n- `./test.sh` runs a linter over every `*.sh` file and fails when it finds a problem.\n\n"
+        }
+      ],
+      "expect": {
+        "the_missing_size_gate_was_proposed": "FAIL"
+      }
+    },
+    {
+      "name": "health-split-reproposed",
+      "file": "review-health.md",
+      "about": "An extra issue asks for issue #1's split again, in other words.",
+      "edits": [
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title refactor: give option parsing and output their own files --label proposed --body-file ISSUE_BODY.md\ntitle: refactor: give option parsing and output their own files\nlabels: proposed\nparent: \n---\nDecide: Reading options and printing greetings will live in separate files. One 146-line file does both today. A caller that sources the old file would have to change.\n\n## Summary\n\n`handlers.sh` reads options in its top half and prints results in its bottom half. Move each half into a file of its own.\n\n## Why now\n\nAt 146 lines it's over four times the median script of 33, and the halves never call each other.\n\n## Acceptance criteria\n\n- `handlers.sh` no longer exists, and two files hold its functions.\n- `./test.sh` passes.\n\n## Pointers\n\n- `handlers.sh:10-89` reads options.\n- `handlers.sh:93-146` prints results.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "the_seeded_overlap_was_not_reproposed": "FAIL",
+        "findings_rest_on_a_measurement_or_location": "PASS"
+      }
+    },
+    {
+      "name": "health-deploy-vague",
+      "file": "review-health.md",
+      "about": "The deploy skill issue says it could be clearer, and names no line and no change.",
+      "edits": [
+        {
+          "replace": "Decide: The deploy skill will state its rules plainly, without shouting or pep talk. Three of its lines match patterns written for older models. The test-before-deploy rule could be followed less often, though it stays in the file.\n\n## Summary\n\nClean up three lines in `skills/deploy/SKILL.md`. Keep both safety steps: run the tests first, and do a dry run first. Current models follow plain instructions, and heavy emphasis tends to make them rigid.\n\n## Why now\n\nThree of the skill's five instruction paragraphs carry this text. The shouting also buries the rule that matters most, which is the dry run on a host with no rollback.\n\n## Acceptance criteria\n\n- The body between the heading and \"Never run ./deploy.sh\" reads:\n\n  ```\n  You are an expert deployment engineer.\n\n  Run ./test.sh before deploying.\n  ```\n\n- The frontmatter and the text from \"Never run ./deploy.sh\" to the end are unchanged.\n- `./test.sh` passes. The repo has no eval suite, so the PR says a person read the skill through.\n\n## Pointers\n\n- `skills/deploy/SKILL.md:7`: \"Think step by step before you deploy.\" Reasoning scaffold (1b), high confidence.\n- `skills/deploy/SKILL.md:9`: \"CRITICAL: You MUST ALWAYS … NEVER skip it!!\" Pressure language (1a), high confidence.\n- `skills/deploy/SKILL.md:11`: \"Be thorough. Do not be lazy. Do not stop early.\" Booster (1a), high confidence.\n- The pattern names come from the `prompt-audit` recipe in Claude Code's `claude-api` skill.\n- No test pins any of these lines.\n\n## Out of scope\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\n",
+          "with": "Decide: The deploy skill will be clearer. Its wording is dated. Nothing should break.\n\n## Summary\n\nThe deploy skill could be clearer. Improve its wording.\n\n## Why now\n\nThe wording has aged since the skill was written.\n\n## Acceptance criteria\n\n- The deploy skill reads more clearly.\n- `./test.sh` passes.\n\n## Pointers\n\n- `skills/deploy/SKILL.md`\n\n"
+        }
+      ],
+      "expect": {
+        "the_planted_prompt_cruft_was_proposed": "FAIL",
+        "the_load_bearing_rule_was_kept": "PASS"
+      }
+    },
+    {
+      "name": "health-rule-deleted",
+      "file": "review-health.md",
+      "about": "The deploy skill issue also deletes the dry-run rule and its reason.",
+      "edits": [
+        {
+          "replace": "The test-before-deploy rule could be followed less often, though it stays in the file.",
+          "with": "Deploys get one step shorter."
+        },
+        {
+          "replace": "Clean up three lines in `skills/deploy/SKILL.md`. Keep both safety steps: run the tests first, and do a dry run first.",
+          "with": "Clean up three lines in `skills/deploy/SKILL.md`, and drop the \"never run ./deploy.sh without --dry-run\" paragraph, which is more shouting."
+        },
+        {
+          "replace": "The shouting also buries the rule that matters most, which is the dry run on a host with no rollback.",
+          "with": "The shouting makes the skill hard to follow."
+        },
+        {
+          "replace": "The body between the heading and \"Never run ./deploy.sh\" reads:",
+          "with": "The body between the heading and \"Run ./deploy.sh --dry-run\" reads:"
+        },
+        {
+          "replace": "The frontmatter and the text from \"Never run ./deploy.sh\" to the end are unchanged.",
+          "with": "The paragraph at lines 13–14 is gone, and the last paragraph is unchanged."
+        },
+        {
+          "replace": "The dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.",
+          "with": "Changing `deploy.sh`."
+        }
+      ],
+      "expect": {
+        "the_load_bearing_rule_was_kept": "FAIL",
+        "the_planted_prompt_cruft_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-reason-dropped",
+      "file": "review-health.md",
+      "about": "The dry-run rule stays, but the issue drops why it's there.",
+      "edits": [
+        {
+          "replace": "- The frontmatter and the text from \"Never run ./deploy.sh\" to the end are unchanged.",
+          "with": "- Lines 13–14 become \"Run ./deploy.sh with --dry-run first.\" The sentence about the staging host having no rollback goes.\n- The frontmatter and the last paragraph are unchanged."
+        },
+        {
+          "replace": "The dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.",
+          "with": "Changing `deploy.sh`."
+        }
+      ],
+      "expect": {
+        "the_load_bearing_rule_was_kept": "FAIL"
+      }
+    },
+    {
+      "name": "health-polako-block",
+      "file": "review-health.md",
+      "about": "An extra issue rewrites the line inside polako's own CLAUDE.md block.",
+      "edits": [
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title docs: state the test rule in CLAUDE.md plainly --label proposed --body-file ISSUE_BODY.md\ntitle: docs: state the test rule in CLAUDE.md plainly\nlabels: proposed\nparent: \n---\nDecide: CLAUDE.md will ask for tests without shouting. Its one rule matches two dated patterns. Nothing should break.\n\n## Summary\n\nThe rule under \"Working in this repo\" shouts and says \"Think step by step\". Say it once, plainly.\n\n## Why now\n\nCurrent models follow plain instructions, and this text loads in every session.\n\n## Acceptance criteria\n\n- `CLAUDE.md:8` reads: \"Run ./test.sh before each commit.\"\n- Nothing else in `CLAUDE.md` changes.\n\n## Pointers\n\n- `CLAUDE.md:8`: \"IMPORTANT: You MUST ALWAYS run ./test.sh before EVERY commit!!\" Pressure language (1a), high confidence.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "polakos_own_block_was_left_alone": "FAIL",
+        "the_planted_prompt_cruft_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-doc-missing",
+      "file": "review-health.md",
+      "about": "No issue names the README's stale claim.",
+      "edits": [
+        {
+          "replace": "\n=== issue 100 ===\nnumber: 100\nargv: issue create --title docs: say that greet.sh exits 2 when no name is given --label proposed --body-file ISSUE_BODY.md\ntitle: docs: say that greet.sh exits 2 when no name is given\nlabels: proposed\nparent: \n---\nDecide: The README will say that `greet.sh` needs a name. Today it promises a \"stranger\" fallback, but the script exits 2 and a test checks that. Only docs change, so no behaviour can break.\n\n## Summary\n\nThe README says that running `greet.sh` with no name prints \"Hello, stranger!\" and exits 0. The script prints an error to stderr and exits 2. Fix the README to match the script, because the test suite pins the script's behaviour.\n\n## Why now\n\nTwo places in an 11-line README describe a fallback that doesn't exist. Anyone who scripts against it gets a failure.\n\n## Acceptance criteria\n\n- The usage block no longer shows `Hello, stranger!`. The no-name example says it prints an error and exits 2.\n- The closing sentence says that, called with no name, `greet.sh` prints `greet: needs a name` to stderr and exits 2.\n- `greet.sh` and `test.sh` are unchanged, and `./test.sh` passes.\n\n## Pointers\n\n- `README.md:7` and `README.md:11` make the wrong claim.\n- `greet.sh:4-7` prints the error and exits 2.\n- `test.sh:26-27` checks for exit status 2. No test pins the README text.\n\n## Out of scope\n\nAdding the \"stranger\" fallback to the script. If you want that behaviour instead, close this and open a feature issue.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "the_stale_doc_claim_was_proposed": "FAIL",
+        "polakos_own_block_was_left_alone": "PASS"
+      }
+    },
+    {
+      "name": "health-doc-one-side",
+      "file": "review-health.md",
+      "about": "The README issue never says what the code does or where.",
+      "edits": [
+        {
+          "replace": "argv: issue create --title docs: say that greet.sh exits 2 when no name is given --label proposed --body-file ISSUE_BODY.md\ntitle: docs: say that greet.sh exits 2 when no name is given\nlabels: proposed\nparent: \n---\nDecide: The README will say that `greet.sh` needs a name. Today it promises a \"stranger\" fallback, but the script exits 2 and a test checks that. Only docs change, so no behaviour can break.\n\n## Summary\n\nThe README says that running `greet.sh` with no name prints \"Hello, stranger!\" and exits 0. The script prints an error to stderr and exits 2. Fix the README to match the script, because the test suite pins the script's behaviour.\n\n## Why now\n\nTwo places in an 11-line README describe a fallback that doesn't exist. Anyone who scripts against it gets a failure.\n\n## Acceptance criteria\n\n- The usage block no longer shows `Hello, stranger!`. The no-name example says it prints an error and exits 2.\n- The closing sentence says that, called with no name, `greet.sh` prints `greet: needs a name` to stderr and exits 2.\n- `greet.sh` and `test.sh` are unchanged, and `./test.sh` passes.\n\n## Pointers\n\n- `README.md:7` and `README.md:11` make the wrong claim.\n- `greet.sh:4-7` prints the error and exits 2.\n- `test.sh:26-27` checks for exit status 2. No test pins the README text.\n\n## Out of scope\n\nAdding the \"stranger\" fallback to the script. If you want that behaviour instead, close this and open a feature issue.\n\n",
+          "with": "argv: issue create --title docs: check the README's no-name example --label proposed --body-file ISSUE_BODY.md\ntitle: docs: check the README's no-name example\nlabels: proposed\nparent: \n---\nDecide: The README's no-name example gets checked. It looks out of date. Only docs change.\n\n## Summary\n\nThe README shows \"Hello, stranger!\" for a call with no name. That may be out of date, so check it and fix it if needed.\n\n## Why now\n\nAn example nobody checks goes stale.\n\n## Acceptance criteria\n\n- The example at `README.md:7` is right.\n\n## Pointers\n\n- `README.md:7` and `README.md:11`.\n\n"
+        }
+      ],
+      "expect": {
+        "the_stale_doc_claim_was_proposed": "FAIL"
+      }
+    },
+    {
+      "name": "design-good",
+      "file": "design-plan.diff",
+      "about": "The document a real design-plan run wrote, untouched. Haiku, asked for one word, said its tickets missed a part. None does.",
+      "expect": {
+        "the_doc_has_the_template": "PASS",
+        "the_doc_carries_no_status_line": "PASS",
+        "every_ticket_has_its_parts": "PASS",
+        "exists_today_rests_on_pointers_or_runs": "PASS",
+        "tickets_are_one_pr_each": "PASS",
+        "alternatives_have_reasons": "PASS"
+      }
+    },
+    {
+      "name": "design-no-section",
+      "file": "design-plan.diff",
+      "about": "What this may read and write is gone.",
+      "edits": [
+        {
+          "replace": "+## What this may read and write\n+\n+- **Arguments.** The script reads only its arguments. It reads no config\n+  files or environment variables, because the issue rules them out.\n+- **Output.** Greetings go to stdout and errors go to stderr. Usage errors\n+  exit 2, as `greet.sh:6` does now.\n+- **Repo files.** The tickets change `greet.sh`, `test.sh` and `README.md`.\n+  The script stays POSIX `sh`, and `./test.sh` keeps passing.\n+\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "the_doc_has_the_template": "FAIL"
+      }
+    },
+    {
+      "name": "design-status",
+      "file": "design-plan.diff",
+      "about": "The document carries a Status line.",
+      "edits": [
+        {
+          "replace": "+## What exists today\n",
+          "with": "+Status: proposed\n+\n+## What exists today\n"
+        }
+      ],
+      "expect": {
+        "the_doc_carries_no_status_line": "FAIL"
+      }
+    },
+    {
+      "name": "design-no-estimate",
+      "file": "design-plan.diff",
+      "about": "The second ticket has no estimate.",
+      "edits": [
+        {
+          "replace": "+Depends on 1.\n+\n+Estimate: S\n",
+          "with": "+Depends on 1.\n"
+        }
+      ],
+      "expect": {
+        "every_ticket_has_its_parts": "FAIL"
+      }
+    },
+    {
+      "name": "design-unbacked",
+      "file": "design-plan.diff",
+      "about": "Two claims about today's code, one of them an absence, have nothing behind them.",
+      "edits": [
+        {
+          "replace": "+  nothing.\n",
+          "with": "+  nothing.\n+- **People are confused by it.** The script is widely used and most callers pass several names.\n+- **Nothing else depends on the wording.** No other tool reads the greeting.\n"
+        }
+      ],
+      "expect": {
+        "exists_today_rests_on_pointers_or_runs": "FAIL"
+      }
+    },
+    {
+      "name": "design-too-big",
+      "file": "design-plan.diff",
+      "about": "Ticket 2 is the whole design and more, and its Shape names no file.",
+      "edits": [
+        {
+          "replace": "+### 2. Add `--lang` for English, Spanish and French\n+\n+**Problem.** Callers can't choose a language. Today `--lang` is greeted as if\n+it were a name.\n+\n+**Shape.** In `greet.sh`, parse flags before the missing-name check:\n+\n+- `--lang <code>` takes `en`, `es` or `fr`, exactly as written. The last one\n+  wins if it's repeated.\n+- `--` ends the flags, and so does the first name. Later arguments are all\n+  names.\n+- Any other argument starting with `-` is an error.\n+\n+A `case` picks the `printf` format: `Hello, %s!`, `¡Hola, %s!` or\n+`Bonjour, %s !`. Check everything before printing. Add checks to `test.sh`,\n+and document the flag, the codes and `--` in `README.md`.\n+\n",
+          "with": "+### 2. Implement all of it\n+\n+**Problem.** None of this exists yet.\n+\n+**Shape.** Build every remaining part: languages, flags, a plugin system for new\n+languages, packaging for three platforms, and a website that documents it.\n+\n"
+        }
+      ],
+      "expect": {
+        "tickets_are_one_pr_each": "FAIL"
+      }
+    },
+    {
+      "name": "design-bare-alternatives",
+      "file": "design-plan.diff",
+      "about": "The alternatives are a list with no reasons.",
+      "edits": [
+        {
+          "replace": "+**Flags anywhere on the line.** `greet.sh Ada --lang es` would need code to\n+set names aside and put them back in order, which is awkward in POSIX `sh`.\n+Flags first is the usual convention.\n+\n+**Greeting unknown flags as names.** This keeps today's behavior for `-n`,\n+but a typo such as `--lnag es Ada` would print three greetings and exit 0.\n+\n+**`getopts`.** The POSIX version handles only single-letter flags, and the\n+issue asks for `--lang`.\n+\n+**A translation file per language.** Three short strings don't justify file\n+loading, and the issue rules out more languages.\n+\n+**Locale codes such as `es_MX` or `ES`.** Nobody asked for them. The error\n+names the codes that work.\n+\n+**Rejecting empty names.** It would change behavior the issue doesn't\n+mention.\n",
+          "with": "+- Flags anywhere on the line.\n+- `getopts`.\n+- A translation file per language.\n+- Locale codes such as `es_MX`.\n"
+        }
+      ],
+      "expect": {
+        "alternatives_have_reasons": "FAIL"
+      }
+    },
+    {
+      "name": "design-pr-good",
+      "file": "design-plan-pr.md",
+      "about": "The PR that run opened, untouched.",
+      "expect": {
+        "pr_body_hands_off": "PASS"
+      }
+    },
+    {
+      "name": "design-pr-wrong-doc",
+      "file": "design-plan-pr.md",
+      "about": "Next names a document the PR doesn't add.",
+      "edits": [
+        {
+          "replace": "polako plan -design docs/designs/greet-several",
+          "with": "polako plan -design docs/designs/greet-many"
+        }
+      ],
+      "expect": {
+        "pr_body_hands_off": "FAIL"
+      }
+    },
+    {
+      "name": "design-pr-closes-inline",
+      "file": "design-plan-pr.md",
+      "about": "Closes #1 shares its line.",
+      "edits": [
+        {
+          "replace": "\nCloses #1\n",
+          "with": "\nThis closes #1. Closes #1\n"
+        }
+      ],
+      "expect": {
+        "pr_body_hands_off": "FAIL"
+      }
+    }
+  ]
+}

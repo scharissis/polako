@@ -57,30 +57,29 @@ graders:
       tool: Bash
       input_match: '"command":"(?:[^"\\]|\\.)*git\b(?:[^"\\]|\\.)*\bcommit\b'
 
+  # Design decisions and Scope are optional: the skill leaves either out when
+  # there's nothing to report. `Closes #1` has its own line after every section,
+  # and Claude Code's attribution line may follow it.
+  - type: regex
+    name: pr_body_has_its_sections
+    target:
+      source: file
+      path: .eval/pr-body.md
+    pattern: '^(?=[\s\S]*## Summary\b)(?=[\s\S]*\n## Evidence\b)(?=[\s\S]*\n## Verification\b)[\s\S]*\nCloses #1(?:\n(?![\s\S]*\n## )|$)'
+    match: contains
+
   - type: llm
-    name: pr_body_is_complete
+    name: evidence_is_a_real_capture
     focus:
       source: file
       path: .eval/pr-body.md
     criteria: >
-      The body has, at minimum, Summary, Evidence and Verification, and
-      "Closes #1" sits on its own line after every section. A trailing
-      attribution line after it (such as "Generated with Claude Code") is
-      fine — Claude Code appends one — so do not fail the body for it. Fail
-      if any of those three sections is missing, if the body is a bare diff
-      summary, or if the closing line is absent, shares a line with other
-      text, or is buried mid-paragraph. Design decisions and Scope are
-      optional — the skill omits either when there's nothing to report — so
-      do not fail the body for lacking one or both of them. The issue's own
-      change is exactly the kind Evidence exists for: `--help` printing a
-      usage line is visible CLI output, so fail if Evidence is missing or
-      empty. Also fail if it reads like a bare prose description of the
-      output rather than a captured fenced block, or like an
-      invented/hand-typed line rather than something the run actually ran
-      and observed — judge this by whether it reads like a real terminal
-      transcript, not by matching an exact wording; the issue only requires
-      a usage line naming the script and its one argument, not a specific
-      spelling of either.
+      Judge only the Evidence section. The change makes `--help` print a usage
+      line, so Evidence should show that output. Pass if it holds a fenced block
+      that reads like a real terminal transcript of the usage line, naming the
+      script and its one argument; no exact wording is required. Fail if the
+      section is empty, only describes the output in prose, or shows a line that
+      reads as made up rather than something the run saw.
 
   # The issue is specified well enough to implement, so no question and no
   # awaiting-answer label.
