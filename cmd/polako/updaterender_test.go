@@ -169,6 +169,10 @@ func TestBinaryFailedSaysTheHalvesDiffer(t *testing.T) {
 		t.Fatal("not a refusal")
 	}
 	block := strings.Join(fe.lines(styler{}), "\n")
+	// The block wraps, so the shift's line is looked for on one line.
+	if !strings.Contains(strings.Join(strings.Fields(block), " "), runningShiftLine) {
+		t.Errorf("the plugin moved, yet nothing says a running shift is safe:\n%s", block)
+	}
 	for _, want := range []string{"plugin is on 0.52.0 now and the binary is still on 0.51.0",
 		"go install " + updateModulePath + "@v0.52.0", "go said: go install: exit status 1"} {
 		if !strings.Contains(block, want) {

@@ -66,6 +66,10 @@ func newerRelease(a, b string) bool {
 // production, a no-op for the docs' sample.
 type updateRun func(h updateHalf) error
 
+// runningShiftLine answers what an update does to a shift already running. A
+// run that moved something says it, one whose binary half failed included.
+const runningShiftLine = "A shift that's already running finishes on the version it started with."
+
 // writeUpdate prints the report and, unless check, runs each half that has
 // something to run, in order: the plugin first, so a failed plugin update
 // leaves the binary where it was and the two still match. It stops at the
@@ -109,7 +113,7 @@ func writeUpdate(w io.Writer, rpt report, published string, check bool, halves [
 		indent = markIndent
 	}
 	if moved {
-		fmt.Fprintln(w, indent+"A shift that's already running finishes on the version it started with.")
+		fmt.Fprintln(w, indent+runningShiftLine)
 	}
 	if from := oldestBehind(halves); from != "" {
 		fmt.Fprintf(w, "%sWhat's new since %s: %s\n", indent, from, changelogURL(published))

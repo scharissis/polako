@@ -767,7 +767,7 @@ func binaryFailed(err error, b binaryPlan, pluginMoved bool, published string) e
 	}
 	if pluginMoved {
 		fe.reason = fmt.Sprintf("The plugin is on %s now and the binary is still on %s, "+
-			"so polako work warns until they match.", published, b.current)
+			"so the next polako work warns until they match. %s", published, b.current, runningShiftLine)
 	}
 	if b.tier == tierStamped {
 		// applyStampedBinary's own errors already say what went wrong and
