@@ -15,136 +15,54 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"unicode"
+
+	"github.com/scharissis/polako/internal/prose"
 )
 
 const proseOptOut = "<!-- prose:ok -->"
 
-var (
-	hypeWord = regexp.MustCompile(`(?i)\b(simply|just|easily|seamless(?:ly)?|powerful|robust|blazing(?:ly)?|effortless(?:ly)?|revolutionary)\b`)
-	// Each brand, matched any case; anything but the right spelling is a hit.
-	brandSpellings = []struct {
-		re   *regexp.Regexp
-		want string
-	}{
-		{regexp.MustCompile(`(?i)\bgithub\b`), "GitHub"},
-		{regexp.MustCompile(`(?i)\bclaude\s+code\b`), "Claude Code"},
-		{regexp.MustCompile(`(?i)\bmacos\b`), "macOS"},
-	}
-	// The README is the one page a newcomer reads first, so it keeps to the
-	// words they already know.
-	readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|orchestration|invariants?|halves|write\s+surfaces?)\b`)
-
-	htmlComment = regexp.MustCompile(`<!--.*?-->`)
-	// A URL never ends in punctuation, so a full stop after one still ends
-	// the sentence.
-	bareURL = regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://\S*[^\s.,;:!?)"']|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io|org|dev)(?:/\S*[^\s.,;:!?)"'])?`)
-	// Closing emphasis, brackets and quotes can sit between the stop and the
-	// space: `**Nothing merges itself.** Next`.
-	proseStop = regexp.MustCompile(`[.?!]+[*_)"'’”]*(?:\s+|$)`)
-	// A list item, table row or heading starts its own block. A wrapped line
-	// may start with `#894`, and a blockquote's lines are one paragraph.
-	blockStart   = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+\.\s|\||#{1,6}\s)`)
-	abbreviation = regexp.MustCompile(`(?i)\b(e\.g|i\.e|vs)\.`)
-)
-
-const readmeMaxSentenceWords = 35
-
-// proseText is what a reader sees of a line, minus anything that isn't
-// wording polako chose: comments, link targets, URLs and tags. Code spans
-// are already blanked by parseMarkdown.
-func proseText(prose string) string {
-	s := htmlComment.ReplaceAllString(prose, " ")
-	s = markdownLink.ReplaceAllString(s, " $1 ")
-	s = xmlTag.ReplaceAllString(s, " ")
-	return bareURL.ReplaceAllString(s, " ")
-}
+// The README is the one page a newcomer reads first, so it keeps to the words
+// they already know.
+var readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|orchestration|invariants?|halves|write\s+surfaces?)\b`)
 
 // proseProblems checks one page. Every problem names the file, the line and
-// the fix.
+// the fix. The word list and the sentence rule are internal/prose's, which a
+// run's PR body is held to too; the opt-out, the `!` rule and the README's
+// jargon are the docs' own.
 func proseProblems(name, text string, readme bool) []string {
 	var problems []string
 	report := func(n int, format string, args ...any) {
 		problems = append(problems, fmt.Sprintf("%s:%d: %s", name, n, fmt.Sprintf(format, args...)))
 	}
 
-	type block struct {
-		n    int
-		text string
-	}
-	var blocks []block
-	cur := -1 // index into blocks of the paragraph this line continues
-
-	raws := strings.Split(text, "\n")
-	for _, l := range parseMarkdown(text) {
-		// A blank line or a fence ends a paragraph; a line that is all code
-		// span is still part of one.
-		if strings.TrimSpace(raws[l.n-1]) == "" || l.prose == "" {
-			cur = -1
+	lines := prose.Parse(text)
+	for i, l := range lines {
+		if strings.Contains(l.Prose, proseOptOut) {
+			lines[i].Prose = ""
 			continue
 		}
-		if strings.Contains(l.prose, proseOptOut) {
-			cur = -1
-			continue
-		}
-		s := proseText(l.prose)
-		for _, m := range hypeWord.FindAllString(s, -1) {
-			report(l.n, "%q is filler — cut it, or say what it stands for", m)
+		s := prose.Text(l.Prose)
+		for _, p := range prose.WordProblems(s) {
+			report(l.N, "%s", p)
 		}
 		if strings.Contains(strings.ReplaceAll(s, "![", ""), "!") {
-			report(l.n, "`!` outside code — end the sentence with a full stop")
+			report(l.N, "`!` outside code — end the sentence with a full stop")
 		}
-		for _, b := range brandSpellings {
-			for _, m := range b.re.FindAllString(s, -1) {
-				if m != b.want {
-					report(l.n, "%q — spell it %q", m, b.want)
-				}
+		if readme {
+			for _, m := range readmeJargon.FindAllString(s, -1) {
+				report(l.N, "%q is polako's own jargon — the README uses plain words; move the detail to the docs page that owns it, or reword", m)
 			}
-		}
-		if !readme {
-			continue
-		}
-		for _, m := range readmeJargon.FindAllString(s, -1) {
-			report(l.n, "%q is polako's own jargon — the README uses plain words; move the detail to the docs page that owns it, or reword", m)
-		}
-		if cur < 0 || blockStart.MatchString(l.prose) || l.heading != "" {
-			blocks = append(blocks, block{n: l.n})
-			cur = len(blocks) - 1
-		}
-		// A reader counts a code span as words too; one is enough.
-		blocks[cur].text += " " + s + strings.Repeat(" code", len(l.code))
-		if l.heading != "" {
-			cur = -1
 		}
 	}
-
-	for _, b := range blocks {
-		rest := abbreviation.ReplaceAllString(b.text, "$1")
-		for rest != "" {
-			cut := len(rest)
-			next := ""
-			if loc := proseStop.FindStringIndex(rest); loc != nil {
-				cut, next = loc[1], rest[loc[1]:]
-			}
-			if words := sentenceWords(rest[:cut]); words > readmeMaxSentenceWords {
-				report(b.n, "a %d-word sentence — split it; README sentences stay at %d words or fewer", words, readmeMaxSentenceWords)
-			}
-			rest = next
+	if !readme {
+		return problems
+	}
+	for _, s := range prose.Sentences(lines) {
+		if s.Words > prose.MaxSentenceWords {
+			report(s.Line, "a %d-word sentence — split it; README sentences stay at %d words or fewer", s.Words, prose.MaxSentenceWords)
 		}
 	}
 	return problems
-}
-
-// sentenceWords skips tokens a reader doesn't count: a spaced dash, a stop
-// left behind by a link, bits of markup.
-func sentenceWords(s string) int {
-	n := 0
-	for _, f := range strings.Fields(s) {
-		if strings.IndexFunc(f, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0 {
-			n++
-		}
-	}
-	return n
 }
 
 func TestDocsProse(t *testing.T) {
