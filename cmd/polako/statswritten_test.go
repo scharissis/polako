@@ -122,6 +122,34 @@ func TestStatsShiftLastFindsAPlanOnlyMachinesShift(t *testing.T) {
 	}
 }
 
+// The fixtures above are typed by hand. This goes through the real recorder,
+// so a tag the writer and the reader spell differently shows up.
+func TestStatsReadsTheCountsRunsRecord(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfg := metricsConfig(t, dir)
+	cfg.verb = designVerb
+	cfg.rec.recordIssue(cfg, 2, 20, issueMerged, "", prFacts{wrote: prWritten{PRWords: 100, PRHits: 1,
+		DocWords: 1000, DocHits: 5, TicketWords: []int{100, 300}, TicketHits: 2}}, issueUsageSamples{}, "")
+	cfg.rec.recordPlan(cfg, runReport{}, planFacts{proposalFacts: proposalFacts{
+		wrote: proposalWritten{IssueWords: []int{200}, IssueHits: 1, EpicWords: []int{400}, EpicHits: 8}}})
+	cfg.rec.recordHealth(cfg, runReport{}, healthFacts{proposalFacts: proposalFacts{
+		wrote: proposalWritten{IssueWords: []int{200}, IssueHits: 3}}})
+
+	out := stats(t, "-metrics", dir)
+	for _, want := range []string{
+		"PR bodies 100 words median, 1.0 style hits per 100 words (1 counted)",
+		"Design docs 1000 words median, 0.5 style hits per 100 words (1 counted)",
+		"Doc tickets 200 words median, 0.5 style hits per 100 words (2 counted)",
+		"Issues 200 words median, 1.0 style hits per 100 words (2 counted)",
+		"Epics 400 words median, 2.0 style hits per 100 words (1 counted)",
+	} {
+		if !hasLine(out, want) {
+			t.Errorf("report is missing %q\ngot:\n%s", want, out)
+		}
+	}
+}
+
 // A machine that only plans still sees what its runs wrote.
 func TestStatsWrittenWithNoIssueRuns(t *testing.T) {
 	t.Parallel()
