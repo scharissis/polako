@@ -26,7 +26,9 @@ type Line struct {
 var (
 	// A backtick fence can't have a backtick after it on its line: that is a
 	// code span, and reading it as a fence would swallow the rest of the page.
-	fenceOpen   = regexp.MustCompile("^\\s*(?:(`{3,})[^`]*|(~{3,}).*)$")
+	// One can open on a list item's or a quote's own line; missed there, its
+	// close would read as an opener and swallow the page the same way.
+	fenceOpen   = regexp.MustCompile("^((?:\\s|>|(?:[-*+]|\\d+[.)])\\s)*)(?:(`{3,})[^`]*|(~{3,}).*)$")
 	headingLine = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$`)
 	setextLine  = regexp.MustCompile(`^ {0,3}(?:=+|-+)\s*$`)
 	codeSpan    = regexp.MustCompile("(`+)(.+?)(`+)")
@@ -35,13 +37,16 @@ var (
 // Parse splits text into its lines. A `\r\n` ending reads the same as `\n`.
 func Parse(text string) []Line {
 	var lines []Line
-	fence := ""
+	fence, quoted := "", false
 	raws := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i, raw := range raws {
 		l := Line{N: i + 1}
+		if quoted && !strings.HasPrefix(strings.TrimSpace(raw), ">") {
+			fence, quoted = "", false // the quote ended, and its fence with it
+		}
 		if fence != "" {
-			if strings.HasPrefix(strings.TrimSpace(raw), fence) {
-				fence = ""
+			if strings.HasPrefix(strings.TrimLeft(raw, "> \t"), fence) {
+				fence, quoted = "", false
 			} else {
 				l.Code = []string{raw}
 			}
@@ -49,7 +54,7 @@ func Parse(text string) []Line {
 			continue
 		}
 		if m := fenceOpen.FindStringSubmatch(raw); m != nil {
-			fence = m[1] + m[2]
+			fence, quoted = m[2]+m[3], strings.Contains(m[1], ">")
 			lines = append(lines, l)
 			continue
 		}
