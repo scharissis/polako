@@ -211,12 +211,17 @@ func TestCountBlobLines(t *testing.T) {
 }
 
 func TestReadBatchBadAnswer(t *testing.T) {
-	for _, in := range []string{"", "abc missing\n", "abc blob x\n", "abc blob 9\nshort\n"} {
+	for in, want := range map[string]string{
+		"":                    "EOF",
+		"abc missing\n":       "run `git fsck`",
+		"abc blob x\n":        "unexpected answer",
+		"abc blob 9\nshort\n": "unexpected EOF",
+	} {
 		err := readBatch(bufio.NewReader(strings.NewReader(in)), 1, func(string, []byte) {
 			t.Errorf("%q: counted a file that isn't there", in)
 		})
-		if err == nil {
-			t.Errorf("%q: no error", in)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v, want it to hold %q", in, err, want)
 		}
 	}
 }

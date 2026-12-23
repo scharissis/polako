@@ -209,6 +209,9 @@ func readBatch(r *bufio.Reader, n int, each func(sha string, body []byte)) error
 			return err
 		}
 		f := strings.Fields(head)
+		if len(f) == 2 && f[1] == "missing" {
+			return fmt.Errorf("this clone lacks the content of file %s; run `git fsck` to see what else is gone, or clone the repo again", f[0])
+		}
 		if len(f) != 3 {
 			return fmt.Errorf("unexpected answer %q", strings.TrimSpace(head))
 		}
