@@ -29,7 +29,7 @@ func TestSetupHealthRow(t *testing.T) {
 		"marked":          {map[string]string{healthLabel: healthLabelDescription}, "on — no shift reads this switch yet", false},
 		"no marker":       {map[string]string{healthLabel: ""}, unmarked, true},
 		"made by hand":    {map[string]string{healthLabel: "run health"}, unmarked, true},
-		"the gate label":  {map[string]string{healthLabel: gateLabelDescription}, "off — the polako-health label is the gate label; rename it to use this switch", true},
+		"the gate label":  {map[string]string{healthLabel: gateLabelDescription}, "off — the polako-health label is the gate label; rename it to use this switch: `gh label edit polako-health --name <new-name>`", true},
 		"another's label": {map[string]string{dependabotLabel: dependabotLabelDescription}, "off", false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -176,7 +176,7 @@ func TestStatusSaysWhereTheHealthSwitchLives(t *testing.T) {
 		"absent":    {nil, "off — it's a polako-health label on GitHub, which `polako setup -apply` can add"},
 		"marked":    {map[string]string{healthLabel: healthLabelDescription}, "on — it's the polako-health label on GitHub; no shift reads it yet"},
 		"unmarked":  {map[string]string{healthLabel: ""}, "off — a polako-health label exists, not marked as the switch; `polako setup -apply` marks it"},
-		"gate name": {map[string]string{healthLabel: gateLabelDescription}, "off — the polako-health label is the gate label; rename it to use this switch"},
+		"gate name": {map[string]string{healthLabel: gateLabelDescription}, "off — the polako-health label is the gate label; rename it to use this switch: `gh label edit polako-health --name <new-name>`"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

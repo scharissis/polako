@@ -94,8 +94,11 @@ func healthSwitchLine(mark switchMark) string {
 // and the command that fixes it, or "".
 func healthOffNote(mark switchMark) string {
 	note := switchNote(healthLabel, mark)
-	if mark == switchUnmarked {
+	switch mark {
+	case switchUnmarked:
 		note += "; `polako setup -apply` marks it"
+	case switchGateNamed:
+		note += ": `gh label edit " + healthLabel + " --name <new-name>`"
 	}
 	return note
 }
