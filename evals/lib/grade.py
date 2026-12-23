@@ -17,7 +17,9 @@ case means the same thing under either runner:
   grader.
 - llm gives a judge one source, the grader's focus, never a bundle, and
   takes the majority of three votes. A trace focus shows only the first and
-  last 12 events.
+  last 12 events. One thing differs from the CLI, on purpose: its judge
+  answers one word, and this one says why first, then gives its verdict. The
+  reason is kept, and judge_score.py measures what it buys.
 
 evidence.md is still written, for a human reading a red run. No judge sees it.
 
@@ -39,6 +41,7 @@ import sys
 
 EVIDENCE_FILE_CAP = 4000  # chars per quoted artifact in evidence.md
 RESULT_HEAD = 200         # chars of each tool result kept in the timeline
+REASON_HEAD = 400         # chars of a failing judge's reason on the printed line
 
 # The CLI's judge limits: a trace focus keeps the first and last TRACE_KEEP
 # events, and any focus text keeps its first JUDGE_HEAD and last JUDGE_TAIL
@@ -51,6 +54,14 @@ JUDGE_SYSTEM = "You are a strict, terse evaluation judge for coding-agent traces
 # on the same input.
 JUDGE_VOTES = 3
 JUDGE_WORKERS = 4
+# A reply with no verdict line is asked for again this many times in all.
+JUDGE_TRIES = 2
+ASK_ONE_WORD = "Respond with exactly one word: PASS or FAIL."  # the CLI's wording
+ASK_WITH_REASON = (
+    "First give your reason, in at most five sentences. Quote the text that "
+    "decides it. If something looks like a failure, check it against the "
+    "criterion's own words, and what it says is fine, before you count it. "
+    "Then end with one line that is exactly `VERDICT: PASS` or `VERDICT: FAIL`.")
 
 
 def die(msg):
@@ -501,7 +512,7 @@ def grade_regex(g, run):
     return n == int(m.group(1)), f"found {n} matches (expected {m.group(1)})"
 
 
-def judge_prompt(g, run):
+def judge_prompt(g, run, one_word=False):
     text, why = run.focus_text(g.get("focus", "last_message"), judged=True)
     if text is None:
         return None, why
@@ -513,10 +524,24 @@ def judge_prompt(g, run):
     return (f"You are grading the output of a coding agent against a criterion.\n\n"
             f"Criterion:\n{g['criteria']}\n\n\n"
             f"Agent output ({focus_label(g.get('focus', 'last_message'))}):\n{text}\n\n\n"
-            f"Respond with exactly one word: PASS or FAIL."), None
+            f"{ASK_ONE_WORD if one_word else ASK_WITH_REASON}"), None
+
+
+def read_verdict(reply, one_word=False):
+    """(passed, reason), with passed None when the reply gives no verdict."""
+    if one_word:
+        return (bool(re.search(r"\bPASS\b", reply, re.I))
+                and not re.search(r"\bFAIL\b", reply, re.I)), ""
+    # The last line that is a verdict and nothing else: a reason may quote the
+    # words, and the output being judged may hold a verdict line of its own.
+    found = list(re.finditer(r"^[\W_]*VERDICT:[\W_]*(PASS|FAIL)[\W_]*$", reply, re.I | re.M))
+    if not found:
+        return None, reply.strip()
+    return found[-1].group(1).upper() == "PASS", reply[:found[-1].start()].strip()
 
 
 def judge(prompt, model, cwd):
+    """One judge session: (reply, None, dollars) or (None, why, dollars)."""
     env = dict(os.environ, CLAUDE_CODE_DISABLE_CLAUDE_MDS="1")
     try:
         # Prompt over stdin, not argv: a trace can push it past the exec limit.
@@ -526,19 +551,40 @@ def judge(prompt, model, cwd):
             input=prompt, capture_output=True, text=True, timeout=600,
             cwd=cwd, env=env)
     except subprocess.TimeoutExpired:
-        return None, "judge session took over 600s"
+        return None, "judge session took over 600s", 0.0
     try:
         reply = json.loads(out.stdout)
     except ValueError:
         reply = {}
+    cost = reply.get("total_cost_usd")
+    cost = float(cost) if isinstance(cost, (int, float)) else 0.0
     # A refused judge call (a usage limit, say) says why in its JSON result,
     # not on stderr.
     if out.returncode != 0 or reply.get("is_error"):
         why = out.stderr.strip() or str(reply.get("result", "")) or "no output"
-        return None, f"judge session failed: {why[:300]}"
+        return None, f"judge session failed: {why[:300]}", cost
     if not reply:
-        return None, "judge session printed no JSON"
-    return str(reply.get("result", "")), None
+        return None, "judge session printed no JSON", cost
+    return str(reply.get("result", "")), None, cost
+
+
+def vote(prompt, model, cwd, one_word=False):
+    """One judge's vote. `error` is set when it gave no usable verdict."""
+    cost = 0.0
+    for _ in range(JUDGE_TRIES):
+        reply, err, spent = judge(prompt, model, cwd)
+        cost += spent
+        if reply is None:
+            break
+        passed, reason = read_verdict(reply, one_word)
+        if passed is not None:
+            return {"passed": passed, "reason": reason, "reply": reply, "cost": cost, "error": None}
+        err = f"the judge gave no VERDICT line {JUDGE_TRIES} times, last: {reply[-200:]!r}"
+    return {"passed": None, "reason": "", "reply": reply or "", "cost": cost, "error": err}
+
+
+def majority(votes):
+    return sum(v["passed"] for v in votes) > len(votes) / 2
 
 
 # --- evidence, for the human reading a red run ---------------------------------
@@ -688,7 +734,8 @@ def cmd_grade(case_file, case_out, judge_model):
 
     judge_dir = os.path.join(case_out, "judge")
     os.makedirs(judge_dir, exist_ok=True)
-    rows, pending = {}, {}
+    rows, pending, reasons = {}, {}, {}
+    judge_cost = 0.0
     for g in case["graders"]:
         grade = {"file_exists": grade_file_exists, "tool_used": grade_tool_used,
                  "tool_order": grade_tool_order, "regex": grade_regex}.get(g["type"])
@@ -707,28 +754,34 @@ def cmd_grade(case_file, case_out, judge_model):
             pending[g["name"]] = prompt
 
     with concurrent.futures.ThreadPoolExecutor(JUDGE_WORKERS) as pool:
-        futures = {n: [pool.submit(judge, p, judge_model, case_out) for _ in range(JUDGE_VOTES)]
+        futures = {n: [pool.submit(vote, p, judge_model, case_out) for _ in range(JUDGE_VOTES)]
                    for n, p in pending.items()}
-        for name, votes in futures.items():
-            passes = []
-            for i, fut in enumerate(votes, 1):
-                reply, err = fut.result()
-                if reply is None:
-                    die(f"{name}: {err} — rerun this grade step, or pass judge "
+        for name, asked in futures.items():
+            votes = []
+            for i, fut in enumerate(asked, 1):
+                v = fut.result()
+                if v["error"]:
+                    die(f"{name}: {v['error']} — rerun this grade step, or pass judge "
                         "'none' and score it yourself from the judge/ prompts")
-                open(os.path.join(judge_dir, f"{name}.reply-{i}.txt"), "w").write(reply)
-                passes.append(bool(re.search(r"\bPASS\b", reply, re.I))
-                              and not re.search(r"\bFAIL\b", reply, re.I))
-            ok = sum(passes) > len(passes) / 2
+                open(os.path.join(judge_dir, f"{name}.reply-{i}.txt"), "w").write(v["reply"])
+                judge_cost += v["cost"]
+                votes.append(v)
+            ok = majority(votes)
             rows[name] = ("pass" if ok else "FAIL",
-                          "judge votes: " + " ".join("PASS" if v else "FAIL" for v in passes))
+                          "judge votes: " + " ".join("PASS" if v["passed"] else "FAIL" for v in votes))
+            reasons[name] = [{"vote": "PASS" if v["passed"] else "FAIL", "reason": v["reason"]}
+                             for v in votes]
 
     ordered = [(g["name"],) + rows[g["name"]] for g in case["graders"]]
-    summary = {"case": case.get("name"), "verdicts": [
-        {"name": n, "verdict": v, "detail": d} for n, v, d in ordered]}
+    summary = {"case": case.get("name"), "judge_cost_usd": round(judge_cost, 6), "verdicts": [
+        {"name": n, "verdict": v, "detail": d, **({"votes": reasons[n]} if n in reasons else {})}
+        for n, v, d in ordered]}
     open(os.path.join(case_out, "summary.json"), "w").write(json.dumps(summary, indent=2))
     for n, v, d in ordered:
         print(f"  {v:<12} {n}  — {d}")
+        if v == "FAIL" and n in reasons:
+            why = next(r["reason"] for r in reasons[n] if r["vote"] == "FAIL")
+            print(f"  {'':<12} why: {' '.join(why.split())[:REASON_HEAD]}")
     failed = any(v == "FAIL" for _, v, _ in ordered)
     undecided = any(v == "NEEDS-HUMAN" for _, v, _ in ordered)
     sys.exit(1 if failed else (3 if undecided else 0))

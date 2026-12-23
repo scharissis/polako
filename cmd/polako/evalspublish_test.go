@@ -67,7 +67,8 @@ func TestPublishPyReport(t *testing.T) {
 		}
 	}
 	write("clear-issue", "verdict", "GREEN\n")
-	write("clear-issue", "summary.json", `{"verdicts":[{"name":"a","verdict":"pass"},{"name":"b","verdict":"pass"}]}`)
+	// The judge's own sessions count towards a case's cost.
+	write("clear-issue", "summary.json", `{"judge_cost_usd":0.1,"verdicts":[{"name":"a","verdict":"pass"},{"name":"b","verdict":"pass"}]}`)
 	write("clear-issue", "run.stream.jsonl", `{"type":"system"}`+"\n"+`{"type":"result","total_cost_usd":0.87}`+"\n")
 	write("review-health", "verdict", "TIMED-OUT\n")
 	write("review-health", "summary.json", `{"verdicts":[{"name":"x","verdict":"FAIL"},{"name":"y","verdict":"pass"}]}`)
@@ -77,11 +78,11 @@ func TestPublishPyReport(t *testing.T) {
 
 	got := runPublishPy(t, "report", results, "v1.2.0", "https://example.com/run",
 		"clear-issue", "review-health", "design-plan", "review-gate")
-	want := "**Evals on v1.2.0:** 1 of 4 cases green, $2.18 ([run](https://example.com/run)).\n" +
+	want := "**Evals on v1.2.0:** 1 of 4 cases green, $2.28 ([run](https://example.com/run)).\n" +
 		"\n" +
 		"| Case | Verdict | Graders passed | Cost |\n" +
 		"| --- | --- | --- | --- |\n" +
-		"| `clear-issue` | green | 2/2 | $0.87 |\n" +
+		"| `clear-issue` | green | 2/2 | $0.97 |\n" +
 		"| `review-health` | **red**, timed out | 1/2 | $1.31 |\n" +
 		"| `design-plan` | harness error, not a skill verdict |  | $0.00 |\n" +
 		"| `review-gate` | not run, the spend cap stopped the suite |  |  |\n" +

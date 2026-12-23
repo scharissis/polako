@@ -21,7 +21,9 @@
 #     so the root would also run every stale copy of the suite under
 #     .worktrees/. The plugin still loads from the root above evals/.
 #
-# Every other flag is the CLI's own and passes straight through. A first run
+# It also names the judge model run.sh uses (lib/judge.sh); a --judge-model of
+# your own comes later on the line and wins. Every other flag is the CLI's own
+# and passes straight through. A first run
 # looks like:
 #
 #   evals/plugin-eval.sh --case clear-issue --ablation none --no-publish \
@@ -38,6 +40,8 @@ evals_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 plugin_root=$(dirname "$evals_dir")
 # shellcheck source=lib/grants.sh
 . "$evals_dir/lib/grants.sh"
+# shellcheck source=lib/judge.sh
+. "$evals_dir/lib/judge.sh"
 
 for tool in claude python3; do
   command -v "$tool" >/dev/null || {
@@ -88,4 +92,4 @@ pin git-upload-pack "'$git_real' upload-pack"
 pin git-receive-pack "'$git_real' receive-pack"
 
 PATH="$tools_dir:$PATH" exec claude plugin eval "$evals_dir" \
-  --scaffold --allow-tools "${eval_grants[@]}" "$@"
+  --scaffold --allow-tools "${eval_grants[@]}" --judge-model "$judge_model" "$@"
