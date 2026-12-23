@@ -14,8 +14,18 @@ much there is.
 
 ## What exists today
 
-Measured on this worktree at `f386af4`, 2026-12-20.
+Measured on this worktree at `f386af4`, 2026-12-20. The lenses, the word
+ceiling and ticket 12's tracing were checked again at `2fb5a39`, 2026-12-23.
 
+- **Health has five lenses.** `shape`, `prompts` and `docs` read the tree.
+  Since #1012 and #1045, `history` and `deadcode` read a file the binary
+  writes before the run (`healthhistory.go`, `healthdeadcode.go`). Both are
+  skipped when the binary has nothing to hand over: a shallow clone, or a
+  repo that isn't Go.
+- **The skill is near its word ceiling.** `skills/review-health/SKILL.md`
+  has 5,006 words against 5,100 (`skillbudget_test.go`). Tickets 1, 3, 7
+  and 11 add to it, so each cuts as well, or raises the ceiling and says
+  why.
 - **Health has filed 34 issues here, in five runs.** By the `Proposed by
   review-health` footer over the `gh api` issue list: 26 on code shape, 4
   on docs, 2 on prompts, 2 bugs. All 34 had `proposed` lifted. That is not
@@ -106,6 +116,9 @@ stops it coming back.
   and every lens is due.
 - **A stale or shallow clone.** A lens whose ref names a commit the clone
   lacks is not due, and `status` says why.
+- **A lens with nothing to read.** On a repo that isn't Go, `deadcode` is
+  skipped every time. If that recorded nothing, it would stay the lens
+  furthest behind, and every shift would pay for an empty pass.
 
 ## Drafted tickets
 
@@ -119,16 +132,18 @@ two issues are the same finding.
 
 **Shape.** `skills/review-health/SKILL.md`, Phase 5: one line above the
 footer, `<!-- polako:finding=<lens>/<kind>/<path>[:<name>] -->`. Lenses:
-`shape`, `prompts`, `docs`. Kinds, a fixed list in the skill: for shape
-`split`, `share`, `drop`, `gate`, `bug`; for prompts `pattern`; for docs
-`contradicted`, `sample`, `repeated`, `misplaced`; for an epic `epic`.
-`<path>` is the file the finding is about, with no line number. `<name>`
-is the function, rule or heading. `split` and `epic` may leave it out.
-Every other kind needs it, so two findings in one file get two keys.
+`shape`, `prompts`, `docs`, `history`, `deadcode`. Kinds, a fixed list in
+the skill: for shape `split`, `share`, `drop`, `gate`, `bug`; for prompts
+`pattern`; for docs `contradicted`, `sample`, `repeated`, `misplaced`; for
+history `untested`; for deadcode `unreached`, `test-only`; for an epic
+`epic`. `<path>` is the file the finding is about, with no line number.
+`<name>` is the function, rule or heading. `split`, `epic` and the history
+and deadcode kinds may leave it out, since those lenses file one issue per
+file. Every other kind needs it, so two findings in one file get two keys.
 `footer.go` gains `parseFindingMarker` and `parseHealthFooter`.
 `health_skill_test.go` holds the skill to the parser. `CLAUDE.md` gains
-"The finding marker is a contract too." #1012 and #1045 add lenses.
-Whichever lands after this adds its lens and kinds to the list.
+"The finding marker is a contract too." A later lens adds itself and its
+kinds to the list.
 
 **Done when.** Parser tests cover a good marker, one with a name, none, an
 unknown lens and a path with a space. `review-health` passes under
@@ -136,7 +151,7 @@ unknown lens and a path with a space. `review-health` passes under
 
 Estimate: S
 
-### 2. M1: Read health's ledger from GitHub and show it in status
+### 2. M1: Build health's ledger from GitHub and show it in status
 
 **Problem.** Nothing records what health filed or what became of it. The
 cap, the memory and the brakes all need that.
@@ -245,9 +260,10 @@ looked yesterday looks like one that never has.
 
 **Shape.** `health.go`: after a run that ended its own turn or was stopped
 at the cap, by hand or from a shift, record `HEAD` of `-dir` in
-`refs/polako/health/<lens>` for each lens it ran. Write it through `gh
-api` (`git/refs`), the credential every verb already proves. Nothing is
-written in four cases:
+`refs/polako/health/<lens>` for each lens it ran. A lens skipped because
+there was nothing to hand it counts as run. Write it through `gh api`
+(`git/refs`), the credential every verb already proves. Nothing is written
+in four cases:
 
 - The run crashed, stalled or was interrupted.
 - `HEAD` is not on the default branch (`git merge-base --is-ancestor`).
@@ -259,9 +275,9 @@ A refused write logs once and fails nothing. Amend `CLAUDE.md`'s "no
 pushes" in the same PR.
 
 **Done when.** Fake-`gh` tests: the ref is written after a clean run and
-after a cap stop. It is not written after a crash, on a feature branch,
-under `-focus`, or when it would move back. A refused write logs, and the
-run exits 0.
+after a cap stop, and for a skipped lens. It is not written after a crash,
+on a feature branch, under `-focus`, or when it would move back. A refused
+write logs, and the run exits 0.
 
 Depends on 1.
 
@@ -270,14 +286,15 @@ Estimate: M
 ### 7. M1: Say when a lens is due, and run one lens
 
 **Problem.** Nothing says which lens should look next, and a run always
-does all three.
+does all five.
 
 **Shape.** `healthDue` reads the refs with one `gh api` call
 (`git/matching-refs/polako/health`). In the local clone it counts each
 lens's first-parent commits from its ref to the default branch. A lens is
 due at 20 or more, or with no ref. It is not due when the clone lacks the
 ref's commit, and the reason is printed. A new flag, `-lens` (default all
-three), reaches the skill as `$lens`, and Phase 1 runs only that pass.
+five), reaches the skill as `$lens`, and Phase 1 runs only that pass. The
+binary prepares the history or dead-code file only when that lens runs.
 `status` shows how far behind each lens is. Document the flag in
 `docs/planning.md`.
 
@@ -321,15 +338,19 @@ pass, once per shift. It runs when all of these hold:
 - The pass's lock is free (`takeNamedLock`, `health.lock`).
 
 It runs the due lens furthest behind through `intakeRun`, under health's
-skill, tools and model. Its spend joins the shift's tally the way the
-Dependabot fix run's does (`dependabot_fix.go`). The exit summary names
-what it filed. Update `docs/reference.md`.
+skill, tools and model. When that lens is `history` or `deadcode` and the
+binary has nothing to hand it, the shift records the commit and takes the
+next due lens, with no claude run. A run's spend joins the shift's tally
+the way the Dependabot fix run's does (`dependabot_fix.go`). The exit
+summary names what it filed. Update `docs/reference.md`.
 
 **Done when.** Fake-CLI tests:
 
 - With the switch off, no pass runs.
 - With it on, room and a due lens, one run starts with that lens and cap.
 - With no room, one line prints and nothing runs.
+- With `deadcode` due on a repo that isn't Go, no run starts for it, its
+  commit is recorded, and the next due lens runs.
 - With the lock held, a second shift skips.
 - The pass's cost shows in the shift's total.
 - A failed pass leaves the shift and its exit code alone.
@@ -388,16 +409,17 @@ Estimate: S
 its PRs keep needing fixes. Later fixes are the one count that needs
 nobody to have read anything.
 
-**Shape.** Move the tracing in `scripts/quality` (`history.go`,
-`trace.go`) into a package it and `cmd/polako` both import. `health
--ledger` adds "fixed later" per lens: its merged PRs that a later fix PR
-traces back to within 30 days, joined by `issue-N` branch. `healthDue`
-skips a lens with 10 or more built whose share fixed later is above the
-share for all the repo's run PRs. It is worked out only when a pass would
-otherwise run, over the last 90 days. The trace can't see every repo: it
-wants merge commits from `issue-N` branches (`history.go:runBranch`) and
-counts Go, skills and scripts (`trace.go:counted`). Where it can't see,
-`-ledger` prints "not measured" and nothing pauses.
+**Shape.** The tracing is already shared: `scripts/quality` and
+`cmd/polako` both import `internal/quality`. Its report has no count for a
+chosen set of PRs, so add one. `health -ledger` adds "fixed later" per
+lens: its merged PRs that a later fix PR traces back to within 30 days,
+joined by `issue-N` branch. `healthDue` skips a lens with 10 or more built
+whose share fixed later is above the share for all the repo's run PRs. It
+is worked out only when a pass would otherwise run, over the last 90 days.
+The trace can't see every repo: it wants merge commits from `issue-N`
+branches (`history.go:runBranch`) and counts Go, skills and scripts
+(`trace.go:counted`). Where it can't see, `-ledger` prints "not measured"
+and nothing pauses.
 
 **Done when.** Temp-repo tests: a lens over the repo's share pauses, one
 under doesn't, 9 built never pauses. A shallow clone, a repo that
