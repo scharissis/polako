@@ -1,7 +1,7 @@
 package main
 
 // Sending a shift's records to the private stats repo resolveStatsRepo found
-// (docs/designs/shared-polako-stats-in-a-private-github.md). One shift owns
+// (docs/designs/done/shared-polako-stats-in-a-private-github.md). One shift owns
 // one file there and sends the whole of it each time, from memory: nothing
 // reads the local records back, and no cap reads this copy. Best-effort
 // throughout: an upload that fails never stops a shift.

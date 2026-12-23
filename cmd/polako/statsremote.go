@@ -1,7 +1,7 @@
 package main
 
 // Reading the stats repo back, for `stats` alone
-// (docs/designs/shared-polako-stats-in-a-private-github.md). One tarball
+// (docs/designs/done/shared-polako-stats-in-a-private-github.md). One tarball
 // download, held in memory: each .jsonl file in it is one more source for
 // loadRecords, whose cross-file dedupe drops what this machine already holds.
 // Best-effort: a download that fails costs one warning, and the report covers
