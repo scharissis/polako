@@ -98,6 +98,13 @@ helper on the PR body. The helper counts the words and lists:
 
 A code span or a link's address counts as one word.
 
+The binary runs the same count on what a run wrote: a PR's body after each
+run that pushes to it, a design run's doc, and each issue `plan` or `health`
+files. Over a limit, the end of the run says so on one line, such as
+`PR #9's body is 260 words, over the limit of 200`. Nothing is edited or
+parked for it. [`stats`](run-data.md#what-runs-wrote) shows the counts over
+time.
+
 In the docs, code spans and fenced blocks are skipped. A line that needs one of these
 words on purpose ends with `<!-- prose:ok -->`. Tone a word list can't
 see is still the reviewer's job.
