@@ -32,6 +32,7 @@ type setupOptions struct {
 	dir          string
 	repo         string
 	label        string
+	statsRepo    string
 	apply        bool
 	yes          bool
 	policyLabels bool
@@ -51,6 +52,7 @@ func runSetup(ctx context.Context, args []string, in io.Reader, isTTY bool, out 
 		"repository to check readiness for (owner/name), instead of whichever -dir is a checkout of")
 	fs.StringVar(&opt.label, "label", "",
 		"gate label polako work -label would use — checked as one more row, and named in the suggested command")
+	fs.StringVar(&opt.statsRepo, "stats-repo", "", statsRepoHelp)
 	fs.BoolVar(&opt.apply, "apply", false,
 		"fix what the report found, asking first: missing labels, the switches, and one PR for repo files — "+
 			"needs a terminal, or -yes")
@@ -176,11 +178,12 @@ func setupApplyNeedsYes(apply, yes, isTTY bool) bool {
 // to refuse before it can say so.
 func setupConfig(opt setupOptions) (config, error) {
 	cfg := config{
-		ghBin:       "gh",
-		claudeBin:   "claude",
-		ghRetryWait: ghRetryDelay,
-		skill:       defaultSkill,
-		label:       opt.label,
+		ghBin:         "gh",
+		claudeBin:     "claude",
+		ghRetryWait:   ghRetryDelay,
+		skill:         defaultSkill,
+		label:         opt.label,
+		statsRepoSpec: opt.statsRepo,
 		// setup has no -branch-prefix; the claims row's hint looks for PRs on
 		// the default one.
 		branchPrefix: "issue-",
@@ -351,11 +354,13 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 	rows = append(rows, setupDeleteBranchOnMergeRow(ctx, cfg, repoGap))
 	// Before the label rows: applyClaims and applyDependabot find their rows
 	// as the first one named "claims" or "dependabot", and a -label of that
-	// name would otherwise come first.
+	// name would otherwise come first. The stats repo's sits with them, the
+	// third switch that's off until someone turns it on.
 	claims := setupClaimsRows(ctx, cfg, repoGap, permission)
 	claims[0].optional = true // a solo repo is ready without them
 	rows = append(rows, claims...)
 	rows = append(rows, setupDependabotRow(ctx, cfg, repoGap))
+	rows = append(rows, setupStatsRepoRow(ctx, cfg))
 	// A check whose missing state is required is required when it passes
 	// too, so the checklist keeps it under Required either way. setupFailed
 	// still reads only missing rows.

@@ -39,6 +39,7 @@ func docsSetupRows() []setupRow {
 		{name: "delete branches on merge", status: setupOK},
 		{name: claimsRowName, status: setupOK, optional: true, detail: claimsOffDetail},
 		{name: dependabotRowName, status: setupOK, optional: true, detail: "off"},
+		{name: statsRepoRowName, status: setupMissing, optional: true, detail: statsRepoMissingDetail("example/" + statsRepoName)},
 		{name: needsHumanLabel, status: setupMissing, required: true, isLabel: true,
 			detail: `gh label create needs-human --color D93F0B --description "polako parked this issue for a human"`},
 		{name: proposedLabel, status: setupOK, required: true, isLabel: true},

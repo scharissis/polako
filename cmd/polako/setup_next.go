@@ -169,6 +169,9 @@ func setupRerunLine(opt setupOptions, cfg config) string {
 	if opt.label != "" {
 		cmd += " -label " + opt.label
 	}
+	if opt.statsRepo != "" {
+		cmd += " -stats-repo " + opt.statsRepo
+	}
 	if opt.policyLabels {
 		cmd += " -policy-labels"
 	}

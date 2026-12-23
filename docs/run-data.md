@@ -75,8 +75,8 @@ uploads nothing.
 `<your login>/polako-stats` at startup, in one call, 10s at most. polako
 never creates it.
 
-- **No such repo**, or one your token can't see: off, and nothing is printed.
-  A name you typed wrong looks the same.
+- **No such repo**, one your token can't see, or a name typed wrong: off, and
+  nothing is printed. [`polako setup`](setup.md) says if it finds the repo.
 - **Public or internal:** not used, with one warning. Make it private, or
   pass `-stats-repo off`.
 - **The repo you're working on:** not used either, since each upload is a
