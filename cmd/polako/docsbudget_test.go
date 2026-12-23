@@ -1,23 +1,25 @@
 package main
 
-// A line budget for the docs, enforced as a test so it fails CI. Same shape
-// and same reasoning as sizebudget_test.go's fileBudget/fileDebt: a rewrite
-// that leaves docs terser reverses in three PRs without a gate that does not
-// depend on a model remembering. This does not judge prose — it only stops
-// re-bloat.
+// Budgets for the docs, enforced as tests so they fail CI: lines for each
+// page, words for the pages together and for CLAUDE.md. Same shape and same
+// reasoning as sizebudget_test.go's fileBudget/fileDebt: a rewrite that leaves
+// docs terser reverses in three PRs without a gate that does not depend on a
+// model remembering. This does not judge prose — it only stops re-bloat.
 //
 // Scope: every .md file directly under docs/ (os.ReadDir, not recursive —
 // same walk TestDocsDocumentEveryFlag uses) plus README.md at the repo root.
 // That non-recursive walk already excludes docs/designs/, done/ included:
 // those are plan documents, not doc pages, and this test does not descend
 // into them.
-// CLAUDE.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, CHANGELOG.md and
-// skill SKILL.md files are out of scope the same way — nothing here ever looks
-// at them.
+// CLAUDE.md has the word ceiling only. CONTRIBUTING.md, SECURITY.md,
+// CODE_OF_CONDUCT.md and CHANGELOG.md are out of scope — nothing here ever
+// looks at them. The skills' ceilings are in skillbudget_test.go.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -33,20 +35,97 @@ const docsBudget = 500
 // moved reference.md's plan/health/design and behaviour.md's parks out).
 var docsDebt = map[string]int{}
 
+// The word ceilings (issue #1114): the count the day they landed plus about
+// 3%, rounded up to the next hundred. Words are strings.Fields over the whole
+// file, the same count `wc -w` gives. Raising one is a one-line change on
+// purpose, so the reviewer sees the number move.
+const (
+	claudeWordBudget = 7400
+	docsWordBudget   = 52700 // README.md plus docs/*.md, all together
+)
+
+// nextWordBudget is the ceiling to set for a text of this many words. It
+// rounds down, not up to a hundred: on a small file a hundred is more than
+// 5%, and the ceiling a message prints has to pass wordBudgetProblem itself.
+func nextWordBudget(words int) int { return words + words*3/100 }
+
+// wordBudgetProblem holds a count to its ceiling from both sides, and is empty
+// when it fits. A ceiling left well above the text lets a cut grow back
+// unseen, so more than 5% under fails too. setting names the line to change.
+func wordBudgetProblem(what, setting string, words, budget int) string {
+	switch {
+	case words > budget:
+		return fmt.Sprintf("%s: %d words, over the ceiling of %d. Cut first what the binary or a test already enforces: "+
+			"a rule a check holds doesn't need prose to hold it too. If the new words earn their place, set %s to %d and say why in the PR.",
+			what, words, budget, setting, nextWordBudget(words))
+	case words*100 < budget*95:
+		return fmt.Sprintf("%s: %d words, more than 5%% under the ceiling of %d. Lower the ceiling so the text can't grow back unseen: set %s to %d.",
+			what, words, budget, setting, nextWordBudget(words))
+	}
+	return ""
+}
+
+// docsPages lists the pages in scope, as slash paths under root.
+func docsPages(t *testing.T, root string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(root, "docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := []string{"README.md"}
+	for _, e := range entries {
+		if !e.IsDir() && filepath.Ext(e.Name()) == ".md" {
+			pages = append(pages, "docs/"+e.Name())
+		}
+	}
+	if len(pages) < 10 {
+		t.Fatalf("found only %d pages — the walk has gone stale", len(pages))
+	}
+	return pages
+}
+
+func readUnder(t *testing.T, root, rel string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// standingWordProblems checks CLAUDE.md, and the docs as a whole, under root.
+func standingWordProblems(t *testing.T, root string) []string {
+	t.Helper()
+	docs := 0
+	for _, page := range docsPages(t, root) {
+		docs += len(strings.Fields(readUnder(t, root, page)))
+	}
+	var problems []string
+	for _, p := range []string{
+		wordBudgetProblem("CLAUDE.md", "claudeWordBudget in cmd/polako/docsbudget_test.go",
+			len(strings.Fields(readUnder(t, root, "CLAUDE.md"))), claudeWordBudget),
+		wordBudgetProblem("README.md and docs/*.md together", "docsWordBudget in cmd/polako/docsbudget_test.go",
+			docs, docsWordBudget),
+	} {
+		if p != "" {
+			problems = append(problems, p)
+		}
+	}
+	return problems
+}
+
+func TestStandingTextStaysWithinWordBudget(t *testing.T) {
+	t.Parallel()
+	for _, p := range standingWordProblems(t, repoRoot()) {
+		t.Error(p)
+	}
+}
+
 func TestDocsStayWithinLineBudget(t *testing.T) {
 	t.Parallel()
-	files := map[string]int{"README.md": countRepoFileLines(t, "README.md")}
-
-	dir := filepath.Join(repoRoot(), "docs")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("reading %s: %v", dir, err)
-	}
-	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".md" {
-			continue
-		}
-		files[e.Name()] = countRepoFileLines(t, "docs", e.Name())
+	files := map[string]int{}
+	for _, page := range docsPages(t, repoRoot()) {
+		files[filepath.Base(page)] = countRepoFileLines(t, filepath.FromSlash(page))
 	}
 
 	seen := map[string]bool{}

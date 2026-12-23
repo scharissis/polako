@@ -6,13 +6,14 @@ package main
 // a word list can see. Tone a word list can't see stays with review.
 //
 // Scope is docsbudget_test.go's: README.md plus docs/*.md, not recursive, so
-// docs/designs/ stays out — those record the past as it was written.
+// docs/designs/ stays out — those record the past as it was written. The count
+// of long sentences covers CLAUDE.md and the skills as well.
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,6 +26,97 @@ const proseOptOut = "<!-- prose:ok -->"
 // they already know.
 var readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|orchestration|invariants?|halves|write\s+surfaces?)\b`)
 
+// longSentenceBudget is how many sentences over prose.MaxSentenceWords each
+// file may hold: its count the day this landed (issue #1114). A file that
+// isn't listed may hold none. Counted per file rather than in one total, so a
+// failure can list the few places to look. The README isn't here because
+// proseProblems allows it none.
+var longSentenceBudget = map[string]int{
+	"CLAUDE.md":                       47,
+	"skills/design-plan/SKILL.md":     19,
+	"skills/implement-issue/SKILL.md": 88,
+	"skills/plan-backlog/SKILL.md":    21,
+	"skills/review-health/SKILL.md":   17,
+	"skills/spec-check/SKILL.md":      1,
+	"docs/behaviour.md":               20,
+	"docs/continuous-improvement.md":  8,
+	"docs/experiments.md":             14,
+	"docs/getting-started.md":         3,
+	"docs/hardening.md":               5,
+	"docs/install.md":                 5,
+	"docs/parks.md":                   7,
+	"docs/planning.md":                7,
+	"docs/reconcile.md":               2,
+	"docs/reference.md":               31,
+	"docs/releasing.md":               18,
+	"docs/run-data.md":                13,
+	"docs/security.md":                21,
+	"docs/setup.md":                   13,
+	"docs/stats-json.md":              1,
+}
+
+// proseLines is text's lines, with the opted-out ones left empty.
+func proseLines(text string) []prose.Line {
+	lines := prose.Parse(text)
+	for i, l := range lines {
+		if strings.Contains(l.Prose, proseOptOut) {
+			lines[i].Prose = ""
+		}
+	}
+	return lines
+}
+
+func longSentences(lines []prose.Line) []prose.Sentence {
+	var long []prose.Sentence
+	for _, s := range prose.Sentences(lines) {
+		if s.Words > prose.MaxSentenceWords {
+			long = append(long, s)
+		}
+	}
+	return long
+}
+
+// longSentenceProblems holds CLAUDE.md, each skill and each docs page under
+// root to its count.
+func longSentenceProblems(t *testing.T, root string) []string {
+	t.Helper()
+	files := append([]string{"CLAUDE.md"}, skillFiles(t, root)...)
+	for _, page := range docsPages(t, root) {
+		if page != "README.md" {
+			files = append(files, page)
+		}
+	}
+	var problems []string
+	seen := map[string]bool{}
+	for _, file := range files {
+		seen[file] = true
+		long, most := longSentences(proseLines(readUnder(t, root, file))), longSentenceBudget[file]
+		if len(long) <= most {
+			continue
+		}
+		var at []string
+		for _, s := range long {
+			at = append(at, strconv.Itoa(s.Line))
+		}
+		problems = append(problems, fmt.Sprintf("%s: sentences over %d words: %d, and it may hold %d. Split the new one; "+
+			"they start on these lines: %s. If it has to stay long, set longSentenceBudget[%q] in cmd/polako/prose_test.go to %d and say why in the PR.",
+			file, prose.MaxSentenceWords, len(long), most, strings.Join(at, ", "), file, len(long)))
+	}
+	for file := range longSentenceBudget {
+		if !seen[file] {
+			problems = append(problems, fmt.Sprintf("longSentenceBudget lists %q, which isn't a file this test reads. Remove the stale entry.", file))
+		}
+	}
+	return problems
+}
+
+func TestLongSentencesDoNotRise(t *testing.T) {
+	t.Parallel()
+	for _, p := range longSentenceProblems(t, repoRoot()) {
+		t.Error(p)
+	}
+}
+
 // proseProblems checks one page. Every problem names the file, the line and
 // the fix. The word list and the sentence rule are internal/prose's, which a
 // run's PR body is held to too; the opt-out, the `!` rule and the README's
@@ -35,12 +127,8 @@ func proseProblems(name, text string, readme bool) []string {
 		problems = append(problems, fmt.Sprintf("%s:%d: %s", name, n, fmt.Sprintf(format, args...)))
 	}
 
-	lines := prose.Parse(text)
-	for i, l := range lines {
-		if strings.Contains(l.Prose, proseOptOut) {
-			lines[i].Prose = ""
-			continue
-		}
+	lines := proseLines(text)
+	for _, l := range lines {
 		s := prose.Text(l.Prose)
 		for _, p := range prose.WordProblems(s) {
 			report(l.N, "%s", p)
@@ -57,31 +145,16 @@ func proseProblems(name, text string, readme bool) []string {
 	if !readme {
 		return problems
 	}
-	for _, s := range prose.Sentences(lines) {
-		if s.Words > prose.MaxSentenceWords {
-			report(s.Line, "a %d-word sentence — split it; README sentences stay at %d words or fewer", s.Words, prose.MaxSentenceWords)
-		}
+	for _, s := range longSentences(lines) {
+		report(s.Line, "a %d-word sentence — split it; README sentences stay at %d words or fewer", s.Words, prose.MaxSentenceWords)
 	}
 	return problems
 }
 
 func TestDocsProse(t *testing.T) {
 	t.Parallel()
-	pages := map[string]bool{"README.md": true}
-	entries, err := os.ReadDir(filepath.Join(repoRoot(), "docs"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() && filepath.Ext(e.Name()) == ".md" {
-			pages["docs/"+e.Name()] = false
-		}
-	}
-	if len(pages) < 10 {
-		t.Fatalf("found only %d pages — the walk has gone stale", len(pages))
-	}
-	for name, readme := range pages {
-		for _, p := range proseProblems(name, readRepoFile(t, filepath.FromSlash(name)), readme) {
+	for _, name := range docsPages(t, repoRoot()) {
+		for _, p := range proseProblems(name, readRepoFile(t, filepath.FromSlash(name)), name == "README.md") {
 			t.Error(p)
 		}
 	}

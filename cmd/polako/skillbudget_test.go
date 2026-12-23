@@ -8,7 +8,8 @@ package main
 // one-line change on purpose, so the reviewer sees the number move.
 
 import (
-	"os"
+	"fmt"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,7 +17,9 @@ import (
 
 // skillWordBudget holds each skill's count the day this test landed plus about
 // 3%, rounded up to the next hundred. Words are strings.Fields over the whole
-// file, frontmatter included — the same count `wc -w` gives.
+// file, frontmatter included — the same count `wc -w` gives. A skill cut to
+// more than 5% under its number fails too (wordBudgetProblem), so the number
+// follows a cut down.
 //
 // Issue #1111 raised four of them by 200 to 300 for the shared block of word
 // limits and writing rules: about 200 words each, since a skill has to carry
@@ -29,39 +32,54 @@ var skillWordBudget = map[string]int{
 	"spec-check":      800,   // +50 for reading docs/inputs-to-try.md (issue #1030), +150 for the messages check (issue #1032)
 }
 
-func TestSkillsStayWithinWordBudget(t *testing.T) {
-	t.Parallel()
-	dir := filepath.Join(repoRoot(), "skills")
-	entries, err := os.ReadDir(dir)
+// skillFiles lists each shipped skill's SKILL.md, as slash paths under root.
+func skillFiles(t *testing.T, root string) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(root, "skills", "*", "SKILL.md"))
 	if err != nil {
-		t.Fatalf("reading %s: %v", dir, err)
+		t.Fatal(err)
 	}
+	if len(paths) == 0 {
+		t.Fatalf("found no skills under %s — the walk has gone stale", root)
+	}
+	var files []string
+	for _, p := range paths {
+		files = append(files, "skills/"+filepath.Base(filepath.Dir(p))+"/SKILL.md")
+	}
+	return files
+}
+
+// skillWordProblems checks every skill under root against its ceiling.
+func skillWordProblems(t *testing.T, root string) []string {
+	t.Helper()
+	var problems []string
 	seen := map[string]bool{}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(dir, e.Name(), "SKILL.md")); err != nil {
-			continue
-		}
-		name := e.Name()
+	for _, file := range skillFiles(t, root) {
+		name := path.Base(path.Dir(file))
 		seen[name] = true
-		words := len(strings.Fields(readRepoFile(t, "skills", name, "SKILL.md")))
+		words := len(strings.Fields(readUnder(t, root, file)))
 		budget, ok := skillWordBudget[name]
 		if !ok {
-			t.Errorf("skills/%s/SKILL.md has no word budget. Add it to skillWordBudget at its count (%d words) plus a little headroom.",
-				name, words)
+			problems = append(problems, fmt.Sprintf("%s has no word ceiling. Add %q: %d to skillWordBudget in cmd/polako/skillbudget_test.go.",
+				file, name, nextWordBudget(words)))
 			continue
 		}
-		if words > budget {
-			t.Errorf("skills/%s/SKILL.md is %d words, over its %d-word budget. Cut first what the binary or a test already enforces: "+
-				"a rule a check holds doesn't need prose to hold it too. Raise the budget only if the new words earn it, and say why in the PR.",
-				name, words, budget)
+		setting := fmt.Sprintf("skillWordBudget[%q] in cmd/polako/skillbudget_test.go", name)
+		if p := wordBudgetProblem(file, setting, words, budget); p != "" {
+			problems = append(problems, p)
 		}
 	}
 	for name := range skillWordBudget {
 		if !seen[name] {
-			t.Errorf("skillWordBudget lists %q, which has no skills/%s/SKILL.md. Remove the stale entry.", name, name)
+			problems = append(problems, fmt.Sprintf("skillWordBudget lists %q, which has no skills/%s/SKILL.md. Remove the stale entry.", name, name))
 		}
+	}
+	return problems
+}
+
+func TestSkillsStayWithinWordBudget(t *testing.T) {
+	t.Parallel()
+	for _, p := range skillWordProblems(t, repoRoot()) {
+		t.Error(p)
 	}
 }
