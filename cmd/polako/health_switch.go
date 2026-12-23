@@ -12,6 +12,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 const (
@@ -55,7 +56,9 @@ func setupHealthRow(ctx context.Context, cfg config, repoGap string) setupRow {
 // the switch on.
 func applyHealth(ctx context.Context, prompt *setupPrompt, cfg config, rows []setupRow) []setupRow {
 	i := rowIndex(rows, healthRowName)
-	if i < 0 || rows[i].status != setupOK {
+	// A -label of this name is a gate label setup just refused; a yes here
+	// would turn it into the switch.
+	if i < 0 || rows[i].status != setupOK || strings.EqualFold(cfg.label, healthLabel) {
 		return rows
 	}
 	// Read again rather than parsed back out of the row's wording.

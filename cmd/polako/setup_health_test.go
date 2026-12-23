@@ -133,6 +133,24 @@ func TestSetupApplyKeepsAGateLabelNamedLikeTheHealthSwitch(t *testing.T) {
 	}
 }
 
+// -label naming the switch, before that label carries any marker: setup has
+// just said to pick another gate label, so it doesn't offer to take this one.
+func TestSetupApplyHealthSkipsTheLabelNamedAsTheGate(t *testing.T) {
+	t.Parallel()
+	for name, descs := range map[string]map[string]string{"missing": nil, "unmarked": {healthLabel: "mine"}} {
+		for _, label := range []string{healthLabel, "Polako-Health"} {
+			cfg := setupCfg(t, dependabotState(descs), t.TempDir())
+			cfg.label = label
+			rows := []setupRow{setupHealthRow(context.Background(), cfg, "")}
+			var out strings.Builder
+			applyHealth(context.Background(), newSetupPrompt(strings.NewReader("y\n"), &out, false), cfg, rows)
+			if out.String() != "" || healthSwitchOn(t, cfg) {
+				t.Errorf("%s, -label %s: offered the gate label as the switch:\n%s", name, label, out.String())
+			}
+		}
+	}
+}
+
 func TestSetupApplyHealthSaysWhenItCannotWrite(t *testing.T) {
 	t.Parallel()
 	st := dependabotState(nil)
