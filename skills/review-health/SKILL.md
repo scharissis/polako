@@ -51,8 +51,9 @@ unattended run that meets a refusal loses a turn or ends there.
 
 The same goes for every other command. Use Bash only for those `gh` calls,
 read-only `git` (`log`, `show`, `status`, `branch`, `blame`) and deleting
-`ISSUE_BODY.md`, one command per call: no loop, no pipe, no `;` chain. Runs of
-this skill keep reaching for four things they aren't granted:
+`ISSUE_BODY.md`, one command per call: no loop, no pipe, no `;` chain. A
+session that starts outside the repo may `cd` there first, alone. Four habits
+get refused:
 
 - A loop that prints files, `for f in …; do cat -n $f; done`. Read each file
   instead, as many as you like in one message. Read numbers the lines.
