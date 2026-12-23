@@ -87,8 +87,8 @@ func printReading(w io.Writer, r quality.Reading) {
 	tw.Flush()
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, "Each month is counted at its last commit; the bottom row is %s itself.\n", r.Last.Commit[:min(7, len(r.Last.Commit))])
-	fmt.Fprintln(w, "agent file: words in CLAUDE.md and AGENTS.md. docs: README.md and docs/*.md. skills: each skill's SKILL.md.")
-	fmt.Fprintf(w, "long: sentences over %d words. code lines: Go that isn't a test, scripts/ and .github/. A dash means no such file.\n", prose.MaxSentenceWords)
+	fmt.Fprintln(w, "agent file: words in CLAUDE.md and AGENTS.md. docs: README.md and docs/*.md. skills: SKILL.md files under skills/ and .claude/skills/.")
+	fmt.Fprintf(w, "long: sentences over %d words. code lines: Go that isn't a test, scripts/ and .github/. A dash means no file in those places.\n", prose.MaxSentenceWords)
 }
 
 // text is a group's two cells. A dash, not a zero, where the group has no
