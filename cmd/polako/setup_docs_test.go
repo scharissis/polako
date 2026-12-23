@@ -39,6 +39,7 @@ func docsSetupRows() []setupRow {
 		{name: "delete branches on merge", status: setupOK},
 		{name: claimsRowName, status: setupOK, optional: true, detail: claimsOffDetail},
 		{name: dependabotRowName, status: setupOK, optional: true, detail: "off"},
+		{name: healthRowName, status: setupOK, optional: true, detail: "off"},
 		{name: statsRepoRowName, status: setupMissing, optional: true, detail: statsRepoMissingDetail("example/" + statsRepoName)},
 		{name: needsHumanLabel, status: setupMissing, required: true, isLabel: true,
 			detail: `gh label create needs-human --color D93F0B --description "polako parked this issue for a human"`},
@@ -67,7 +68,7 @@ func setupApplySample(t *testing.T) string {
 	cfg := setupCfg(t, st, checkout)
 	cfg.env = append(cfg.env, gitIdentity...) // the setup PR's commit
 	var out strings.Builder
-	in := &echoAnswers{out: &out, lines: []string{"", "", "", "", "y", "y", "", "", ""}}
+	in := &echoAnswers{out: &out, lines: []string{"", "", "", "", "y", "y", "", "", "", ""}}
 	if err := runSetupChecks(context.Background(), cfg, setupOptions{apply: true}, in, &out, report{tty: true}); err != nil {
 		t.Fatalf("runSetupChecks: %v", err)
 	}

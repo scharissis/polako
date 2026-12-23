@@ -169,7 +169,8 @@ func TestSetupCtrlCAtAQuestion(t *testing.T) {
 		"the gate label":       {"PUBLIC", "", "name the label that lets polako work an issue [ready]"},
 		"claims":               {"PRIVATE", "n\nn\nn\nn\n", "Yes turns on claims. [y/N]"},
 		"dependabot":           {"PRIVATE", "n\nn\nn\nn\nn\n", "look after Dependabot PRs here? [Y/n]"},
-		"a file after one yes": {"PRIVATE", "n\nn\nn\nn\nn\nn\ny\n", "Add the CLAUDE.md polako block to that PR? [Y/n]"},
+		"health":               {"PRIVATE", "n\nn\nn\nn\nn\nn\n", "may shifts run health here on their own? [y/N]"},
+		"a file after one yes": {"PRIVATE", "n\nn\nn\nn\nn\nn\nn\ny\n", "Add the CLAUDE.md polako block to that PR? [Y/n]"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

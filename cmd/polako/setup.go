@@ -131,6 +131,10 @@ func runSetupChecks(ctx context.Context, cfg config, opt setupOptions, in io.Rea
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	rows = applyHealth(ctx, prompt, cfg, rows)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	rows = applySetupFiles(ctx, prompt, cfg, rows)
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -351,14 +355,15 @@ func readSetup(ctx context.Context, cfg config, policyLabels bool) (config, []se
 		rows = append(rows, setupBranchProtectionRow(ctx, cfg, repoGap, gitOK))
 	}
 	rows = append(rows, setupDeleteBranchOnMergeRow(ctx, cfg, repoGap))
-	// Before the label rows: applyClaims and applyDependabot find their rows
-	// as the first one named "claims" or "dependabot", and a -label of that
-	// name would otherwise come first. The stats repo's sits with them, the
-	// third switch that's off until someone turns it on.
+	// Before the label rows: applyClaims, applyDependabot and applyHealth find
+	// their rows as the first one named "claims", "dependabot" or "health", and
+	// a -label of that name would otherwise come first. The stats repo's sits
+	// with them, since it too is off until someone turns it on.
 	claims := setupClaimsRows(ctx, cfg, repoGap, permission)
 	claims[0].optional = true // a solo repo is ready without them
 	rows = append(rows, claims...)
 	rows = append(rows, setupDependabotRow(ctx, cfg, repoGap))
+	rows = append(rows, setupHealthRow(ctx, cfg, repoGap))
 	rows = append(rows, setupStatsRepoRow(ctx, cfg))
 	// A check whose missing state is required is required when it passes
 	// too, so the checklist keeps it under Required either way. setupFailed

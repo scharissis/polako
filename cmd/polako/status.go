@@ -433,6 +433,9 @@ type statusSnapshot struct {
 	// dependabot is the open Dependabot PRs (dependabot.go). Best-effort like
 	// plans: nil when the read failed, and the block is left out.
 	dependabot []dependabotPR
+	// healthSwitch is healthSwitchLine's answer, or "" when the label
+	// wouldn't read, and the row is left out.
+	healthSwitch string
 	// fillHint names the commands that fill the backlog (fillBacklogHint),
 	// set only when no issue is open at all — a backlog with every issue
 	// held already names its hold instead.
@@ -552,6 +555,11 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	}
 	if err == nil {
 		snap.dependabot = deps
+	} else if ctx.Err() != nil {
+		return snap, ctx.Err()
+	}
+	if mark, err := readHealthSwitch(ctx, cfg); err == nil {
+		snap.healthSwitch = healthSwitchLine(mark)
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
 	}

@@ -58,6 +58,7 @@ func TestSetupApplyLaysOutTheChangesSection(t *testing.T) {
 		"",  // claims: no
 		"y", // the Dependabot pass
 		"y", // auto-merge
+		"y", // the health switch
 		"",  // .gitignore
 		"y", // CLAUDE.md
 		"",  // scaffold: no
@@ -82,6 +83,8 @@ func TestSetupApplyLaysOutTheChangesSection(t *testing.T) {
   → Let GitHub auto-merge green minor and patch bumps? [y/N] y
     ✓ Turned auto-merge on (the "polako-automerge" label)
     ! example/repo doesn't allow auto-merge yet, so bumps still wait for you. Turn on "Allow auto-merge" at https://github.com/example/repo/settings
+  → Once a polako release can, may shifts run health here on their own? [y/N] y
+    ✓ Turned the health switch on (the "polako-health" label). No shift reads it yet
   → Propose the missing .gitignore lines in a PR? [Y/n]
   → Add the CLAUDE.md polako block to that PR? [Y/n] y
   → Add a starter docs/VISION.md and docs/designs/README.md to that PR? [y/N]
@@ -129,7 +132,7 @@ func TestSetupApplyYesListsResultsOnly(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", want, got)
 		}
 	}
-	for _, unwanted := range []string{setupDefaultHint, "→ Create", "auto-merge on"} {
+	for _, unwanted := range []string{setupDefaultHint, "→ Create", "auto-merge on", healthLabel} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("-yes printed %q:\n%s", unwanted, got)
 		}

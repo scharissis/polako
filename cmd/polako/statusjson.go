@@ -52,6 +52,9 @@ type statusDoc struct {
 	// notice fires, since a caller may want to know the current release
 	// either way. Nil when the read failed, timed out, or could not run.
 	Published *string `json:"published,omitempty"`
+	// HealthSwitch is the text report's Health switch row, absent when the
+	// label wouldn't read.
+	HealthSwitch string `json:"health_switch,omitempty"`
 	// LastShift is the "last shift here" line's facts, from this machine's
 	// run data — null, never absent, when there is none or -metrics is off.
 	LastShift *statusDocLastShift `json:"last_shift"`
@@ -353,7 +356,8 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 			Docs: nonNilSlice(planDocs), Gone: nonNilSlice(gone), Truncated: snap.plans.truncated,
 			LinksIncomplete: snap.plans.linksIncomplete,
 		},
-		LastShift: toStatusDocLastShift(snap.runData.lastShift),
+		HealthSwitch: snap.healthSwitch,
+		LastShift:    toStatusDocLastShift(snap.runData.lastShift),
 	}
 	if line := statusPlanLine(snap); line != "" {
 		doc.Plan = &line
