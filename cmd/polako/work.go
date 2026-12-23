@@ -343,10 +343,8 @@ func (s *shift) retire(ctx context.Context, closedNow []containerInfo) (filed bo
 // knows: after a Ctrl+C nothing here asks GitHub about the issue.
 func (s *shift) finish(ctx context.Context, err error) error {
 	s.cfg.sink().liveIssue(0, s.cfg.repo, spendSoFar{}, spendSoFar{}) // the summary is history; nothing is happening now
-	results := slices.Concat(s.results, stillWaiting(s.states), stoppedOn(s.unfinished, s.states))
-	if len(results) > 0 {
-		results = append(results, strayRuns(s.unfinished, s.states)...)
-	}
+	results := slices.Concat(s.results, stillWaiting(s.states), stoppedOn(s.unfinished, s.states),
+		strayRuns(s.unfinished, s.states))
 	lines := drainSummary(results, s.titles, s.cfg.repo, s.lastContainers, s.closedEpics, s.retiredDocs, time.Since(s.started))
 	// Right under the heading, which drainSummary only writes when there are
 	// results. A shift that only ever held stops on an error that says the
