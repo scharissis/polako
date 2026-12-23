@@ -2,6 +2,7 @@
 // often they needed fixing: the fix share, what each fix repaired, how soon
 // features needed one, and the files whose PRs were most often fixes.
 // scripts/quality prints it; `polako health` hands it to its run.
+// MeasureReading counts how much there is to read, for scripts/quality alone.
 //
 // Git alone, no network: a PR is the first-parent commit that landed it, so
 // a clone holds everything this needs.

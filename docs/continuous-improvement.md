@@ -189,6 +189,15 @@ change is a pure addition is traced by the line above it, a weaker signal the
 footer counts. A feature counts for a window only once it is that old. Reverts
 it doesn't see: the [Recipes](#recipes) below still cover those.
 
+A second table says how much there is to read, with a row for each month and
+one for the last commit. A month is counted as its last commit left it. The
+table gives words and sentences over 35 words for the agent file, the docs and
+the skills, then lines of non-test code. The agent file is `CLAUDE.md`,
+`AGENTS.md` or both, and the docs are the README plus `docs/*.md`. Words are
+counted as the budget tests count them, and long sentences by the same code as
+`prose_test.go`. Read it to see whether a rule about shorter or plainer text
+did anything. It gates nothing.
+
 Run it occasionally as part of the retro. Promote it to a verb or a `stats`
 enrichment only when it proves it earns one — the same
 wait-until-pulled-for that has kept `stats` small. It reads git and the
