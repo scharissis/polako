@@ -44,6 +44,7 @@ func TestDependabotAutoFixesARedMinorOnce(t *testing.T) {
 	t.Parallel()
 	buf := captureLog(t)
 	cfg, path, calls, args := fixDrain(t, "fixci", redMinorPR())
+	cfg.plugin = &pluginPin{dir: installPlugin(t, "0.3.0")}
 	for range 2 {
 		if err := drain(context.Background(), cfg); err != nil {
 			t.Fatalf("drain: %v", err)
@@ -51,6 +52,11 @@ func TestDependabotAutoFixesARedMinorOnce(t *testing.T) {
 	}
 	if got := fixRuns(args()); got != 1 {
 		t.Errorf("fix runs = %d, want 1 across two shifts", got)
+	}
+	for _, a := range runArgs(args()) {
+		if !strings.Contains(a, "--plugin-dir "+cfg.plugin.dir+" ") {
+			t.Errorf("the fix run doesn't load the shift's own plugin version:\n%s", a)
+		}
 	}
 	if got := countComments(t, path, fixNotePrefix+"aaa"); got != 1 {
 		t.Errorf("fix-run notes = %d, want 1", got)
