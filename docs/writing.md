@@ -87,6 +87,17 @@ polako's own words are fine once a page has said what they mean.
 - README only: sentences of 35 words or fewer, and none of `drain`,
   `remediation`, `orchestration`, `invariant`, `halves` or `write surface`.
 
-Code spans and fenced blocks are skipped. A line that needs one of these
+The word list lives in `internal/prose`, along with the rules a program can
+check in what a run writes. Before `implement-issue` opens a PR, it runs a
+helper on the PR body. The helper counts the words and lists:
+
+- a sentence over 35 words
+- a sentence where a third or more of the words are code names
+- an arrow, or a dash used as glue
+- filler, or GitHub, Claude Code or macOS misspelt
+
+A code span or a link's address counts as one word.
+
+In the docs, code spans and fenced blocks are skipped. A line that needs one of these
 words on purpose ends with `<!-- prose:ok -->`. Tone a word list can't
 see is still the reviewer's job.

@@ -14,6 +14,13 @@
 // that the difference doesn't move a verdict.
 //
 // Usage: go -C <skill-dir> run ./accretion -repo <worktree> -base <ref>
+//
+// With -prose it checks a PR body instead (Phase 3 step 3): it counts the
+// words and lists the sentences that break a writing rule, exiting 1 when the
+// body is over the limit. It shares this command because a run can start one
+// Go helper as easily as another, and has no `wc`.
+//
+// Usage: go -C <skill-dir> run ./accretion -prose <file> -max <words>
 package main
 
 import (
@@ -52,7 +59,20 @@ func (m measure) ratio() float64 {
 func main() {
 	repo := flag.String("repo", ".", "the worktree to measure")
 	base := flag.String("base", "", "the ref the branch was cut from, e.g. origin/main")
+	proseFile := flag.String("prose", "", "check this file's length and style instead of measuring the worktree")
+	limit := flag.Int("max", 0, "with -prose, the most words the file may hold")
 	flag.Parse()
+	if *proseFile != "" {
+		over, err := runProse(os.Stdout, *proseFile, *limit)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "accretion:", err)
+			os.Exit(2)
+		}
+		if over {
+			os.Exit(1)
+		}
+		return
+	}
 	if *base == "" {
 		fmt.Fprintln(os.Stderr, "accretion: -base is required — pass the origin/… ref the branch was cut from")
 		os.Exit(2)

@@ -1085,10 +1085,8 @@ don't post again, and stop.
      path) using the Write tool (not a heredoc), then `gh pr create --head
      issue-$issue --title "..." --body-file
      <worktree>/.polako-scratch/PR_BODY.md`. Pass both flags
-     always, even when cwd happens to already be `<worktree>`: `gh` reads
-     the head branch from cwd by default and `--body-file` resolves a bare
-     filename against it too, and Phase 1's other two cases leave cwd
-     somewhere else entirely under this skill's no-`cd` rule.
+     always: without them `gh` reads the head branch, and resolves a bare
+     filename, from cwd, which is rarely `<worktree>`.
      Reuse the implementation summary you would report anyway, structured as
      below. "House style" caps the whole body at 200 words and says what
      doesn't count. To get under it, trim design decisions first. Never cut
@@ -1164,6 +1162,15 @@ don't post again, and stop.
      quote what it said and confirm you did not act on it.
      End the body with `Closes #$issue` on its own line — the merge
      auto-closing the issue is what advances the automation.
+     Then check the body, once, before `gh pr create`:
+
+         go -C <skill-dir> run ./accretion -prose <worktree>/.polako-scratch/PR_BODY.md -max 200
+
+     It prints the word count and each broken writing rule, and fails only
+     over the limit. Cut to the limit and rewrite each hit, in one
+     pass. A body that argues for bending one of the repo's own rules keeps
+     the argument and may stay over, as may the required lines above. If the
+     helper can't run (no `go`, or it errors), skip it and say so in PLAN.md.
    - If the push is rejected — the push of issue-$issue itself, by
      `gh pr create` or a `git push` before it: an auth failure, a ruleset,
      a protected branch — that is a blocker, and it goes on the thread.
@@ -1197,15 +1204,10 @@ don't post again, and stop.
        shift still running picks the reply up by itself; only if none
        is, start one with `polako work`. A second shift beside a waiting
        one works the same issue twice.
-   - Leave the body file where it is. The scratch directory ignores itself,
-     so it can't be committed, and no `rm` is in this run's grant.
+   - Leave the body file where it is: the scratch directory ignores itself.
    - Once `gh pr create` returns, and only if the `## Visual evidence`
      block reads `Decision: capture`: `git -C <worktree> clean -fdq --
      .polako-evidence`. Not before — a failed `gh pr create` still wants
-     the shots on hand to retry against. This has to run whether this
-     turn's own shoot ran or not: a run that shoots and publishes, then
-     dies before `gh pr create` succeeds, leaves `After: captured @ <sha>`
-     for the next run to find already done — that resumed run skips
-     straight to `gh pr create` without re-shooting, and the cleanup still
-     has to fire once that succeeds.
+     the shots on hand to retry against. Run it even when an earlier run
+     took the shots and this one only opened the PR.
 4. Report the PR URL.
