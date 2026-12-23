@@ -87,8 +87,9 @@ func countWritten(ctx context.Context, cfg config, issue, prNumber int, st *issu
 	if doc == "" {
 		return
 	}
-	// The local branch is what the run just pushed, so this needs no fetch.
-	text, err := git(ctx, cfg, "show", issueBranch(cfg.branchPrefix, issue)+":"+doc)
+	// The run's push moved origin's ref here, so this needs no fetch. The local
+	// branch can be behind it: a fix run may work on a detached checkout.
+	text, err := git(ctx, cfg, "show", "origin/"+issueBranch(cfg.branchPrefix, issue)+":"+doc)
 	if err != nil {
 		return
 	}

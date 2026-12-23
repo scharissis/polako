@@ -219,7 +219,7 @@ func TestAddDocSplitsTheHits(t *testing.T) {
 	}
 }
 
-// A design run's doc is read off the branch the run pushed, and only for a
+// A design run's doc is read off what the run pushed, and only for a
 // design run.
 func TestCountWrittenReadsTheDesignDocOffTheBranch(t *testing.T) {
 	t.Parallel()
@@ -237,7 +237,10 @@ func TestCountWrittenReadsTheDesignDocOffTheBranch(t *testing.T) {
 	}
 	gitAt(t, cfg.dir, "add", "-A")
 	gitAt(t, cfg.dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "docs: a design")
+	gitAt(t, cfg.dir, "update-ref", "refs/remotes/origin/issue-1", "HEAD")
+	// A fix run on a detached checkout pushes without moving the local branch.
 	gitAt(t, cfg.dir, "checkout", "-q", "main")
+	gitAt(t, cfg.dir, "branch", "-f", "issue-1", "main")
 
 	st := &issueState{}
 	countWritten(context.Background(), cfg, 1, 9, st)
