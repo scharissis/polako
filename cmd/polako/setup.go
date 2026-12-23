@@ -111,9 +111,8 @@ func runSetupChecks(ctx context.Context, cfg config, opt setupOptions, in io.Rea
 		return setupVerdict(rows)
 	}
 	renderSetup(out, rpt, cfg, rows, "")
-	// One prompt for every write pass below — see setupPrompt's own doc
-	// comment for why a second Scanner over the same in would silently drop
-	// whatever the first had already read ahead.
+	// One prompt for every write pass below — see answers for why a run has
+	// only one.
 	prompt := newSetupPrompt(in, out, opt.yes)
 	prompt.rpt = rpt
 	var gateLabel string

@@ -118,7 +118,7 @@ func callLiterals(call *ast.CallExpr) []*ast.BasicLit {
 	case "Fprintf", "Fprintln", "Fprint":
 		return []*ast.BasicLit{leftLiteral(arg(1))}
 	case "confirmDefault":
-		return []*ast.BasicLit{leftLiteral(arg(0))}
+		return []*ast.BasicLit{leftLiteral(arg(1))}
 	}
 	return nil
 }

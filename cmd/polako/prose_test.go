@@ -45,7 +45,7 @@ var longSentenceBudget = map[string]int{
 	"docs/parks.md":                   7,
 	"docs/planning.md":                7,
 	"docs/reconcile.md":               2,
-	"docs/reference.md":               31,
+	"docs/reference.md":               30,
 	"docs/releasing.md":               18,
 	"docs/run-data.md":                13,
 	"docs/security.md":                20,

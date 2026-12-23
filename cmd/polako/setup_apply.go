@@ -8,7 +8,6 @@ package main
 // read-only report these functions extend.
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -157,10 +156,9 @@ func setupLabelRows(ctx context.Context, cfg config, repoGap string, defs []labe
 	return rows
 }
 
-// setupPrompt asks the questions -apply needs, sharing one bufio.Scanner
-// over in across every question this run asks — two Scanners over the same
-// reader would each buffer independently, and the second would silently
-// drop whatever the first had already read ahead.
+// setupPrompt asks the questions -apply needs, all through the one answers a
+// run may have. After Ctrl+C no question prints, and each returns at once;
+// the caller tells that from a real answer by ctx.Err().
 //
 // confirmDefault is the plain question unpark shares. setup's own questions
 // and their results go through ask, askName and the result methods below,
@@ -168,7 +166,7 @@ func setupLabelRows(ctx context.Context, cfg config, repoGap string, defs []labe
 // question behind the → mark, each result marked under it — so the answers
 // read like the checklist above them rather than a dump of lines.
 type setupPrompt struct {
-	scan *bufio.Scanner
+	term *answers
 	out  io.Writer
 	yes  bool
 	// rpt styles setup's section; the zero value, unpark's, is plain.
@@ -182,7 +180,7 @@ type setupPrompt struct {
 }
 
 func newSetupPrompt(in io.Reader, out io.Writer, yes bool) *setupPrompt {
-	return &setupPrompt{scan: bufio.NewScanner(in), out: out, yes: yes}
+	return &setupPrompt{term: newAnswers(in, out), out: out, yes: yes}
 }
 
 // setupChangesHeading heads -apply's section, the way Required and the rest
@@ -210,30 +208,30 @@ func (p *setupPrompt) begin() {
 
 // ask is setup's yes/no question: confirmDefault inside the section, behind
 // the → mark, since the next move is the operator's.
-func (p *setupPrompt) ask(step string, defaultYes bool) bool {
+func (p *setupPrompt) ask(ctx context.Context, step string, defaultYes bool) bool {
 	if p.yes {
 		return defaultYes
 	}
 	p.begin()
-	return p.confirmDefault(markIndent+p.marked("\x1b[36m", markTurn, step), defaultYes)
+	return p.confirmDefault(ctx, markIndent+p.marked("\x1b[36m", markTurn, step), defaultYes)
 }
 
 // askSwitch is ask for a switch's question, which earns the closing note on
 // where the answer is kept.
-func (p *setupPrompt) askSwitch(step string, defaultYes bool) bool {
+func (p *setupPrompt) askSwitch(ctx context.Context, step string, defaultYes bool) bool {
 	if !p.yes {
 		p.switched = true
 	}
-	return p.ask(step, defaultYes)
+	return p.ask(ctx, step, defaultYes)
 }
 
 // askName is name inside the section.
-func (p *setupPrompt) askName(question, suggestion string) string {
+func (p *setupPrompt) askName(ctx context.Context, question, suggestion string) string {
 	if p.yes {
 		return suggestion
 	}
 	p.begin()
-	return p.name(markIndent+p.marked("\x1b[36m", markTurn, question), suggestion)
+	return p.name(ctx, markIndent+p.marked("\x1b[36m", markTurn, question), suggestion)
 }
 
 // done, warn and fail print one result of the step just asked, marked the
@@ -290,11 +288,11 @@ func (p *setupPrompt) switchesNote(labelsURL string) {
 // on it would. An EOF is not the same as an empty line either way: it means
 // stdin closed — an operator's Ctrl-D meant to back out, or a terminal that
 // died mid-run — so it declines rather than accepting the default, and every
-// later confirmDefault() in the same run declines too, since bufio.Scanner
-// keeps returning false once its reader is exhausted. -apply's own preflight
+// later confirmDefault() in the same run declines too, since answers stays
+// ended once its reader is exhausted. -apply's own preflight
 // already refused a non-terminal stdin without -yes, so this path is never
 // reached by -yes itself; only a live terminal reaches it.
-func (p *setupPrompt) confirmDefault(step string, defaultYes bool) bool {
+func (p *setupPrompt) confirmDefault(ctx context.Context, step string, defaultYes bool) bool {
 	if p.yes {
 		return defaultYes
 	}
@@ -302,11 +300,11 @@ func (p *setupPrompt) confirmDefault(step string, defaultYes bool) bool {
 	if !defaultYes {
 		hint = "[y/N]"
 	}
-	fmt.Fprintf(p.out, "%s %s ", step, hint)
-	if !p.scan.Scan() {
+	answer, ok := p.term.ask(ctx, fmt.Sprintf("%s %s ", step, hint))
+	if !ok {
 		return false
 	}
-	a := strings.ToLower(strings.TrimSpace(p.scan.Text()))
+	a := strings.ToLower(strings.TrimSpace(answer))
 	if a == "" {
 		return defaultYes
 	}
@@ -316,15 +314,12 @@ func (p *setupPrompt) confirmDefault(step string, defaultYes bool) bool {
 // name asks question, offering suggestion as the default an empty answer (or
 // -yes, or EOF) takes. The one free-text prompt this run has, for the gate
 // label's own name.
-func (p *setupPrompt) name(question, suggestion string) string {
+func (p *setupPrompt) name(ctx context.Context, question, suggestion string) string {
 	if p.yes {
 		return suggestion
 	}
-	fmt.Fprintf(p.out, "%s [%s] ", question, suggestion)
-	if !p.scan.Scan() {
-		return suggestion
-	}
-	if v := strings.TrimSpace(p.scan.Text()); v != "" {
+	answer, _ := p.term.ask(ctx, fmt.Sprintf("%s [%s] ", question, suggestion))
+	if v := strings.TrimSpace(answer); v != "" {
 		return v
 	}
 	return suggestion
@@ -340,8 +335,7 @@ func (p *setupPrompt) name(question, suggestion string) string {
 // unrelated row that happens to share the label's name).
 //
 // prompt is built once by the caller (runSetup) and shared with
-// applySetupFiles — see setupPrompt's own doc comment for why two Scanners
-// over the same stdin would silently drop buffered input.
+// applySetupFiles — see answers for why a run has only one.
 //
 // Mutates and returns rows so the caller's setupFailed check reflects what
 // this pass actually created, without a second full read pass. gateLabel is
@@ -357,7 +351,10 @@ func applySetup(ctx context.Context, prompt *setupPrompt, cfg config, rows []set
 	// label, not -ungated". Its label is created right after it's named,
 	// before the loop below, so the two questions about it sit together.
 	if cfg.label == "" && queueGate(cfg.visibility, cfg.label, false, "") != nil {
-		gateLabel = prompt.askName("This repo is public: name the label that lets polako work an issue", "ready")
+		gateLabel = prompt.askName(ctx, "This repo is public: name the label that lets polako work an issue", "ready")
+		if ctx.Err() != nil {
+			return rows, ""
+		}
 		def := labelDef{name: gateLabel, color: "ededed", description: gateLabelDescription, required: true, isGateLabel: true}
 		row := checkLabelDef(ctx, cfg, "", def)
 		if row.status == setupOK && !row.warn {
@@ -388,8 +385,8 @@ func applyLabelDef(ctx context.Context, prompt *setupPrompt, cfg config, def lab
 	switch {
 	case def.isGateLabel && nameTakenDetail(def.name) != "":
 	case row.status == setupMissing:
-		if !prompt.ask(fmt.Sprintf("Create the %q label?", def.name), true) {
-			return row, true
+		if !prompt.ask(ctx, fmt.Sprintf("Create the %q label?", def.name), true) {
+			return row, ctx.Err() == nil
 		}
 		if err := ensureLabel(ctx, cfg, def.name, def.color, def.description); err != nil {
 			if ctx.Err() != nil {
@@ -414,8 +411,8 @@ func applyLabelDef(ctx context.Context, prompt *setupPrompt, cfg config, def lab
 		prompt.done(fmt.Sprintf("Created %q", def.name))
 		return setupRow{name: def.name, status: setupOK, required: def.required}, true
 	case def.isGateLabel && row.detail == unmarkedGateLabelDetail:
-		if !prompt.ask(fmt.Sprintf("Mark %q as the gate label?", def.name), true) {
-			return row, true
+		if !prompt.ask(ctx, fmt.Sprintf("Mark %q as the gate label?", def.name), true) {
+			return row, ctx.Err() == nil
 		}
 		if err := ensureLabelMarked(ctx, cfg, def.name); err != nil {
 			if ctx.Err() != nil {

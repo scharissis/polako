@@ -312,7 +312,7 @@ func TestSetupChangesSectionColours(t *testing.T) {
 	var out strings.Builder
 	p := newSetupPrompt(strings.NewReader("y\n"), &out, false)
 	p.rpt = report{tty: true, style: styler{on: true}}
-	p.ask(`Create the "ready" label?`, true)
+	p.ask(context.Background(), `Create the "ready" label?`, true)
 	p.done(`Created "ready"`)
 	p.warn("Could be better")
 	p.fail("Could not")

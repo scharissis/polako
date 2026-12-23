@@ -35,5 +35,6 @@ line, and name the shape, not the bug.
 - A fork's PR on an `issue-N` branch, alone or beside polako's own. #1101
 - That fork's PR checked out locally with `gh pr checkout`. #1101
 - A shift stopped with an issue in flight, on an open PR or mid-run. #1095
+- Ctrl+C while a question waits for an answer. #1139
 - A plugin updated, or its old folder deleted, between two runs of one shift.
   #1096

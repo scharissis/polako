@@ -315,7 +315,8 @@ Changes
 Each question shows its default in capitals, and Enter takes it: `[Y/n]`
 is yes, `[y/N]` is no. Claims, auto-merge and the docs scaffold default
 to no, so `-yes` never turns them on. Each result sits under its question,
-marked the way the report marks its rows.
+marked the way the report marks its rows. Ctrl+C at a question stops there
+and keeps what's already done.
 
 `-yes` takes the default for every step without asking — the one way to run
 this from a script, since stdin has to be a terminal otherwise. It prints

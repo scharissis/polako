@@ -95,6 +95,7 @@ Dropping a guess frees its issue, and another item may then guess it. Plan
 asks about that one too before it shows the changes, so no item is left out
 on a guess you never saw.
 Nothing is written before the second yes, not even the `proposed` label.
+Ctrl+C at either question stops plan there.
 
 Then, in that order:
 
