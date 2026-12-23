@@ -56,7 +56,7 @@ session that starts outside the repo may `cd` there first, alone. Four habits
 get refused:
 
 - A loop that prints files, `for f in …; do cat -n $f; done`. Read each file
-  instead, as many as you like in one message. Read numbers the lines.
+  instead, several in one message. It numbers the lines.
 - `wc -l` to size files. Grep for `^` in `count` mode, `head_limit` 0, gives
   every file's line count in one call.
 - `find`, `ls` or `cat` to look around. Glob lists files and Grep searches them.
