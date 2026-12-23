@@ -152,13 +152,8 @@ needs-human is off, or reassign it".
 
 Claims share the queue, nothing else:
 
-- **`stats`** reads this machine's run data, and
-  [a stats repo](run-data.md#the-stats-repo--stats-repo)'s if you have one.
-  For a team view without one, copy
-  everyone's `~/.polako/metrics` files into one folder, renamed so they
-  don't overwrite each other (`stats` reads every `.jsonl` there), and run
-  `polako stats -metrics <folder>`. A file copied in twice, or an old
-  copy beside a newer one, is harmless: `stats` counts each record once.
+- **`stats`** reads this machine's run data. To see the whole team's, share
+  [one private repo](#one-stats-repo-for-the-team).
 - **Shift logs** stay under each person's `~/.polako/logs`.
 - **Spending limits** — `-max-cost`, `-max-issue-time`,
   `-max-session-cost` — cap your own shift. Nothing caps the team's total.
@@ -166,3 +161,38 @@ Claims share the queue, nothing else:
 - **`PLAN.md`** stays in your worktree, and a hand-over deletes it with
   the worktree. Copy it out first, or into the thread, if the new owner
   should see it.
+
+## One stats repo for the team
+
+One private repo in your org can hold everyone's run data, so `polako stats`
+reports on the whole team. Someone creates it once:
+
+```bash
+gh repo create org/polako-stats --private --add-readme
+```
+
+Give every member write access. Then each person sets this for good, or
+passes `-stats-repo org/polako-stats` to every command that takes it:
+
+```bash
+export POLAKO_STATS_REPO=org/polako-stats
+```
+
+Shifts upload there from then on. The first `polako stats` each person runs
+sends their older records too.
+
+Check that the report's `Read` line names `org/polako-stats`. polako doesn't
+warn about a repo it can't find, so if the name isn't there, look for a typo
+or an org invite you haven't accepted.
+
+**Everyone who can read the repo sees everyone's costs.** It also gets each
+person's records for every repo they've run polako on, the team's or not.
+[security.md](security.md#the-stats-repo) says what's in a record and how to
+keep a repo out.
+
+If you'd rather pass files around, `polako stats -metrics <folder>` reads
+every `.jsonl` file in a folder. Rename each person's files first: two people
+on the same repo have the same file name, and one would overwrite the other.
+A file copied in twice counts once. Nothing in that folder is uploaded.
+
+More on the flag: [run-data.md](run-data.md#the-stats-repo--stats-repo).

@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// The team recipe copies everyone's files into one folder, and nothing stops
-// the same history landing there twice — once whole, once as an older copy
-// that is a prefix of it. Every run in the copy must count once: the report
+// A -metrics folder can hold files gathered from several machines, and nothing
+// stops the same history landing there twice — once whole, once as an older
+// copy that is a prefix of it. Every run in the copy must count once: the report
 // matches the single file's, and the header says what it dropped.
 func TestStatsCountsARecordOnceAcrossFiles(t *testing.T) {
 	t.Parallel()
