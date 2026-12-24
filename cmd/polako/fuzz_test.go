@@ -167,6 +167,8 @@ func FuzzParseItemMarkers(f *testing.F) {
 func FuzzParseHealthLines(f *testing.F) {
 	for _, b := range append([]string{
 		"<!-- polako:finding=docs/repeated/docs/Getting started.md:Install it -->\nProposed by review-health against My Project @ 1a2b3c4 — edit freely\n",
+		"<!-- polako:finding=shape/split/./ b.cc -->\n",
+		"<!-- polako:finding=shape/drop/a.go:x--`> -->\n",
 		"<!-- polako:finding=shape/split/a.go:120 -->\n<!-- polako:finding=shape/drop/./b.cc:Foo::bar -->\n",
 	}, fuzzBodies...) {
 		f.Add(b)

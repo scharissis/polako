@@ -43,6 +43,17 @@ var findingMarkerRe = regexp.MustCompile(`^<!--\s*polako:finding=([a-z]+)/([a-z-
 // edit above it, so one finding would get a new marker each run.
 var findingLineRe = regexp.MustCompile(`^\d+(-\d+)?(:\S|$)`)
 
+// healthFooterNext reports whether the first line with anything on it is the
+// health footer.
+func healthFooterNext(lines []mdLine) bool {
+	for _, l := range lines {
+		if strings.TrimSpace(l.text) != "" {
+			return strings.HasPrefix(l.text, healthFooterPrefix)
+		}
+	}
+	return false
+}
+
 // parseFindingMarker reads an issue body's marker. False, never an error, for
 // one that has none: every issue health filed before the marker, and any a
 // curator edited it out of. A lens or kind this binary doesn't know reads the
@@ -50,11 +61,15 @@ var findingLineRe = regexp.MustCompile(`^\d+(-\d+)?(:\S|$)`)
 //
 // Only a line that is the marker and nothing else counts, as in
 // parseItemMarkers. The last one wins, since the marker sits above the footer
-// and a body that shows another issue's does it earlier.
+// and a body that shows another issue's does it earlier. A fence doesn't hide
+// the one directly above the footer: a prompt finding quotes its new text in a
+// fence, and one opened on a bullet, or around text with fences of its own,
+// leaves scanMarkdown calling everything below it fenced.
 func parseFindingMarker(body string) (findingMarker, bool) {
+	lines := scanMarkdown(body)
 	var m []string
-	for _, l := range scanMarkdown(body) {
-		if l.fenced || indentOf(l.text) > 3 {
+	for i, l := range lines {
+		if indentOf(l.text) > 3 || l.fenced && !healthFooterNext(lines[i+1:]) {
 			continue
 		}
 		if found := findingMarkerRe.FindStringSubmatch(strings.TrimSpace(l.text)); found != nil {

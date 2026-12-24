@@ -381,6 +381,14 @@ func TestParseFindingMarker(t *testing.T) {
 		{"CRLF", "x\r\n<!-- polako:finding=shape/split/a.go -->\r", findingMarker{"shape", "split", "a.go", ""}},
 		{"the last of two wins", "Like #12:\n<!-- polako:finding=shape/split/old.go -->\n\n<!-- polako:finding=shape/split/new.go -->", findingMarker{"shape", "split", "new.go", ""}},
 
+		{"indented by three", "   <!-- polako:finding=shape/split/a.go -->", findingMarker{"shape", "split", "a.go", ""}},
+		{"below a fence opened on a bullet", "- ```text\n  new wording\n  ```\n\n<!-- polako:finding=prompts/pattern/a.md:Rules -->", findingMarker{"prompts", "pattern", "a.md", "Rules"}},
+		{"below a fence that quotes a fence", "```\nRun:\n```\n./x\n```\n```\nEstimate: S\n\n```\n<!-- polako:finding=prompts/pattern/a.md:Rules -->", findingMarker{"prompts", "pattern", "a.md", "Rules"}},
+		{"a blank line before the footer", "- ```text\n  x\n  ```\n<!-- polako:finding=shape/split/a.go -->\n", findingMarker{"shape", "split", "a.go", ""}},
+		{"backticks in the name", "<!-- polako:finding=docs/contradicted/README.md:The `status` verb -->", findingMarker{"docs", "contradicted", "README.md", "The status verb"}},
+
+		{"a space the clean path uncovers", "<!-- polako:finding=shape/split/./ b.cc -->", findingMarker{}},
+		{"only backticks for a name", "<!-- polako:finding=shape/share/a.go:`` -->", findingMarker{}},
 		{"no marker", "## Summary\nAn issue filed before the marker.\n", findingMarker{}},
 		{"an unknown lens", "<!-- polako:finding=security/bug/a.go:f -->", findingMarker{}},
 		{"an unknown kind", "<!-- polako:finding=shape/rename/a.go:f -->", findingMarker{}},
