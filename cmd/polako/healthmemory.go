@@ -154,7 +154,7 @@ func (m healthMemory) file() string {
 		head, means string
 		issues      []healthIssue
 	}{
-		{"Declined", "A person closed these without building them.", m.declined},
+		{"Declined", "These were closed with nothing built.", m.declined},
 		{"Open", "These wait on a person or on a run.", m.open},
 		{"Built", "These were fixed.", m.built},
 	} {

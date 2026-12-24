@@ -250,10 +250,11 @@ Curation is ordinary GitHub triage, and there are three moves:
   add the gate label in the same command:
   `gh issue edit 27 28 --remove-label proposed --add-label ready`
 - **Reject**: close the issue. For one `health` filed, that means never
-  again: later runs are told not to propose it. Two closes mean something
-  else. Closed as a duplicate, it says another issue has the finding, and
-  what happens to that one counts. Closed by a merged PR or a commit, it was
-  built. To take back a no, reopen the issue.
+  again: later runs are told not to propose it. A `work` run that closes one
+  because nothing needed changing counts as a no too. Two closes mean
+  something else. Closed as a duplicate, it says only that another issue has
+  the finding. Closed by a merged PR or a commit, it was built. To take back a
+  no, reopen the issue.
 - **Rework**: edit the text. A run reads the issue when it picks it up, so
   your edits *are* the spec; there is no further step.
 

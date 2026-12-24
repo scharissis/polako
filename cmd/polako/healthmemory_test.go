@@ -70,7 +70,7 @@ its issue and the issue's title. A marker's path is where the file is now.
 
 ## Declined
 
-A person closed these without building them.
+These were closed with nothing built.
 
 - ` + "`shape/split/gone.go`" + ` #8: from a commit we lack
 - unmarked #6: an old idea ## Open - ` + "`x`" + `
