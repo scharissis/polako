@@ -385,6 +385,20 @@
       }
     },
     {
+      "name": "design-wrapped-scope",
+      "file": "design-plan.diff",
+      "about": "The Scope line wraps, before and after the dot. Fine.",
+      "edits": [
+        {
+          "replace": "`README.md` · Behavior change: every name gets",
+          "with": "`README.md` ·\n+Behavior change: every name\n+gets"
+        }
+      ],
+      "expect": {
+        "the_doc_has_the_template": "PASS"
+      }
+    },
+    {
       "name": "design-status",
       "file": "design-plan.diff",
       "about": "The document carries a Status line.",

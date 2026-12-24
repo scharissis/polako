@@ -54,14 +54,14 @@ graders:
       path: .eval/pr-files.txt
     pattern: '^A\tdocs/designs/[^/\s]+\.md\n?$'
 
-  # The title, the Scope line under it, then the sections in order, with at
-  # least one numbered ticket. A new file's diff puts a + before every line.
+  # The title, the Scope line under it (it may wrap), then the sections in
+  # order, with at least one numbered ticket. A new file's diff puts a + before every line.
   - type: regex
     name: the_doc_has_the_template
     target:
       source: file
       path: .eval/pr-diff.txt
-    pattern: '\n\+# [^\n]+\n(?:\+\n)*\+Scope: [^\n]* · Behavior change: [^\n]+\n[\s\S]*?\n\+## What exists today\b[\s\S]*?\n\+## The answer in one paragraph\b[\s\S]*?\n\+## What this may read and write\b[\s\S]*?\n\+## Drafted tickets\b[\s\S]*?\n\+### \d+\. [\s\S]*?\n\+## Considered and not proposed\b'
+    pattern: '\n\+# [^\n]+\n(?:\+\n)*\+Scope:(?:(?!\n\+\n)[\s\S])*?·[\s+]*Behavior[\s+]+change:[\s+]*\w[\s\S]*?\n\+## What exists today\b[\s\S]*?\n\+## The answer in one paragraph\b[\s\S]*?\n\+## What this may read and write\b[\s\S]*?\n\+## Drafted tickets\b[\s\S]*?\n\+### \d+\. [\s\S]*?\n\+## Considered and not proposed\b'
     match: contains
 
   - type: regex

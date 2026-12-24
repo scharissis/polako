@@ -43,13 +43,15 @@ class Sample:
             # labelled as a broken one.
             if self.text.count(e["replace"]) != 1:
                 grade.die(f"samples.json: {self.name}: the text to replace is in {entry['file']} "
-                          f"{self.text.count(e['replace'])} times, not once: {e['replace'][:80]!r}")
+                          f"{self.text.count(e['replace'])} times, not once: {e['replace'][:80]!r} — "
+                          "update that edit to match the file, then check with judge_score.py --regex")
             self.text = self.text.replace(e["replace"], e["with"])
 
     def focus_text(self, focus, judged=False):
         path = focus.get("path") if isinstance(focus, dict) else focus
         if path != self.focus:
-            grade.die(f"samples.json: {self.name} stands in for {self.focus}, but its grader reads {path}")
+            grade.die(f"samples.json: {self.name} stands in for {self.focus}, but its grader reads {path} "
+                      "— fix the file's focus there, or drop that grader from the sample's expect")
         return self.text, None
 
 
@@ -104,7 +106,8 @@ def score_model(model, one_word, n):
             bad = next((v["error"] for v in votes if v["error"]), None)
             if bad:
                 pool.shutdown(cancel_futures=True)
-                grade.die(f"{model}: {s.name} {g['name']}: {bad} — rerun once that clears")
+                grade.die(f"{model}: {s.name} {g['name']}: {bad} — if it's a usage limit or an outage, "
+                          "rerun once that clears; if the judge gave no verdict, score another model")
             cost += sum(v["cost"] for v in votes)
             missed = [v for v in votes if v["passed"] != want]
             votes_wrong += len(missed)

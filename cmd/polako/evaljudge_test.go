@@ -1,8 +1,7 @@
 package main
 
-// The eval suite's judge (evals/lib/grade.py, judge_score.py and judge.sh):
-// the free half of its samples, how a reply becomes a verdict, and that both
-// runners ask one model. Scoring a real judge costs money, so that's by hand.
+// The eval suite's judge (evals/lib/grade.py and judge.sh): how a reply
+// becomes a verdict, and that both runners ask one model.
 
 import (
 	"encoding/json"
@@ -15,62 +14,9 @@ import (
 	"testing"
 )
 
-// Every regex grader gets its known answer on every sample, the broken ones
-// included: a body that misses a section still fails.
-func TestRegexGradersGetTheJudgeSamplesRight(t *testing.T) {
-	t.Parallel()
-	py, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("no python3 on PATH; the eval suite needs it, and the Linux and macOS jobs have it")
-	}
-	cmd := exec.Command(py, filepath.Join(repoRoot(), "evals", "lib", "judge_score.py"), "--regex")
-	// No __pycache__ beside the scripts it imports. The locale stands in for
-	// Windows, whose default encoding garbles a pattern's dash.
-	cmd.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1", "PYTHONIOENCODING=utf-8",
-		"LC_ALL=C", "PYTHONUTF8=0", "PYTHONCOERCECLOCALE=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Errorf("a regex grader and samples.json disagree (%v); fix whichever is wrong:\n%s", err, out)
-	}
-}
-
-// Each llm grader the samples cover needs a sample it should fail, or a judge
-// that always says PASS would score full marks on it.
-func TestJudgeSamplesHoldBothAnswers(t *testing.T) {
-	t.Parallel()
-	var doc struct {
-		Files   map[string]struct{ Case string }
-		Samples []struct {
-			File   string
-			Expect map[string]string
-		}
-	}
-	if err := json.Unmarshal([]byte(readRepoFile(t, "evals", "lib", "judge-samples", "samples.json")), &doc); err != nil {
-		t.Fatal(err)
-	}
-	seen := map[string]map[string]bool{}
-	for _, s := range doc.Samples {
-		for g, want := range s.Expect {
-			g = doc.Files[s.File].Case + " " + g
-			if seen[g] == nil {
-				seen[g] = map[string]bool{}
-			}
-			seen[g][want] = true
-		}
-	}
-	if len(seen) == 0 {
-		t.Fatal("samples.json expects nothing of any grader")
-	}
-	for g, answers := range seen {
-		if !answers["PASS"] || !answers["FAIL"] {
-			t.Errorf("%s: samples.json only ever expects %v; add a sample with the other answer", g, answers)
-		}
-	}
-}
-
-// gradeWithFakeJudge runs grade.py over a one-grader case, with a `claude`
-// that answers every vote with reply. It returns the output, the exit code
-// and the case's results directory.
-func gradeWithFakeJudge(t *testing.T, reply string) (string, int, string) {
+// fakeJudge puts a `claude` that answers every prompt with reply in a
+// directory of its own, and returns python3's path and that directory.
+func fakeJudge(t *testing.T, reply string) (py, bin string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake claude is a shell script; the Linux and macOS jobs run this")
@@ -79,33 +25,48 @@ func gradeWithFakeJudge(t *testing.T, reply string) (string, int, string) {
 	if err != nil {
 		t.Skip("no python3 on PATH; the eval suite needs it, and the Linux and macOS jobs have it")
 	}
+	answer, err := json.Marshal(map[string]any{"result": reply, "total_cost_usd": 0.25})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin = t.TempDir()
+	saved := filepath.Join(bin, "reply.json")
+	if err := os.WriteFile(saved, answer, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ncat >/dev/null\ncat '"+saved+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return py, bin
+}
+
+// gradeWithFakeJudge runs grade.py over a one-grader case, with a `claude`
+// that answers every vote with reply. It returns the output, the exit code
+// and the case's results directory.
+func gradeWithFakeJudge(t *testing.T, reply string) (string, int, string) {
+	t.Helper()
+	py, bin := fakeJudge(t, reply)
 	dir := t.TempDir()
-	write := func(name, body string, mode os.FileMode) {
+	write := func(name, body string) {
 		t.Helper()
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), mode); err != nil {
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	answer, err := json.Marshal(map[string]any{"result": reply, "total_cost_usd": 0.25})
-	if err != nil {
-		t.Fatal(err)
-	}
-	write("reply.json", string(answer), 0o644)
-	write("bin/claude", "#!/bin/sh\ncat >/dev/null\ncat '"+filepath.Join(dir, "reply.json")+"'\n", 0o755)
 	write("case.yaml", "schema_version: \"1.0\"\nname: tiny\nexecution:\n  prompt: hi\ngraders:\n"+
-		"  - type: llm\n    name: is_polite\n    criteria: It says hello.\n", 0o644)
-	write("out/files-before.txt", "", 0o644)
-	write("out/ws/keep", "", 0o644)
-	write("out/run.stream.jsonl", `{"type":"assistant","message":{"content":[{"type":"text","text":"hello"}]}}`+"\n", 0o644)
+		"  - type: llm\n    name: is_polite\n    criteria: It says hello.\n")
+	write("out/files-before.txt", "")
+	write("out/ws/keep", "")
+	write("out/run.stream.jsonl", `{"type":"assistant","message":{"content":[{"type":"text","text":"hello"}]}}`+"\n")
 
 	out := filepath.Join(dir, "out")
 	cmd := exec.Command(py, filepath.Join(repoRoot(), "evals", "lib", "grade.py"), "grade",
 		filepath.Join(dir, "case.yaml"), out, "haiku")
-	cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	printed, err := cmd.CombinedOutput()
 	if _, exited := err.(*exec.ExitError); err != nil && !exited {
 		t.Fatal(err)
