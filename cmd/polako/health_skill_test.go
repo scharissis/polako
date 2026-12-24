@@ -255,10 +255,10 @@ func TestHealthSkillProposesACeilingOnDocsAndAgentFiles(t *testing.T) {
 	for _, want := range []struct{ text, why string }{
 		{"Look separately for one that caps the docs, and one that caps the agent files", "Phase 2 can only propose what Phase 1 looked for"},
 		{"When the repo has no ceiling on its docs or its agent files, one finding proposes it", "this is the finding"},
-		{"a check in the repo's own test framework that fails when a file grows past its ceiling", "a repo won't keep a check it can't run"},
+		{"one finding proposes it: a check in the repo's own test framework", "a repo won't keep a check it can't run"},
 		{"One line limit holds every file, new ones included", "a list of today's files alone lets a new page be any length"},
-		{"Today's longer files are listed with their line count taken that day, from Grep's `count` mode", "a ceiling needs a number, and `wc` is refused"},
-		{"a listed count only comes down", "a ceiling that follows a file up caps nothing"},
+		{"Give each file's line count taken that day, from Grep's `count` mode", "a ceiling needs a number, and `wc` is refused"},
+		{"A file already over the limit is listed at its count, which only comes down", "a ceiling that follows a file up caps nothing"},
 		{"What those passes leave out, such as vendored files, stays out here", "a cap on a vendored skill breaks at its next sync"},
 		{"name no file the repo lacks", "a repo with docs and no agent file, or the other way round, gets a finding on the one it has"},
 		{"leave out each file it already caps", "a repo that caps its docs doesn't need telling, and one that caps only its README still has uncapped pages"},

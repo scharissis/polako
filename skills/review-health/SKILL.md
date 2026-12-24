@@ -365,15 +365,16 @@ polako-specific leak this skill is built to avoid.
 
 **Propose a ceiling on docs and agent files too.** The docs are the pages Phase
 1c inventories, and the agent files are the ones Phase 1b does, code aside. What
-those passes leave out, such as vendored files, stays out here. When the repo has no ceiling on its docs or its agent files, one finding
-proposes it: a check in the repo's own test framework that fails when a file
-grows past its ceiling. One line limit holds every file, new ones included.
-Today's longer files are listed with their line count taken that day, from
-Grep's `count` mode, and a listed count only comes down. Cover only what is there and uncapped: name no file the
-repo lacks, and leave out each file it already caps. If nothing is left, there is
-no such finding. File it as its own issue, titled for the docs or agent files
-it covers, and keep those files out of the code gate's issue. The two are
-different checks. The `## Pointers` rule above holds here too.
+those passes leave out, such as vendored files, stays out here. When the repo
+has no ceiling on its docs or its agent files, one finding proposes it: a check
+in the repo's own test framework. One line limit holds every file, new ones
+included. Give each file's line count taken that day, from Grep's `count` mode.
+A file already over the limit is listed at its count, which only comes down.
+Cover only what is there and uncapped: name no file the repo lacks, and leave
+out each file it already caps. If nothing is left, there is no such finding.
+File it as its own issue, titled for the docs or agent files it covers, and
+keep those files out of the code gate's issue. The `## Pointers` rule above
+holds here too.
 
 Every issue gets a size line, exactly this shape:
 
