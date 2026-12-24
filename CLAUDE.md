@@ -380,8 +380,8 @@ in the PR body rather than doing it quietly.
   polako:finding=<lens>/<kind>/<path>[:<name>] -->`, on its own line above the
   health footer, says which lens filed an issue and what it's about: two
   issues with equal markers are one finding. `review-health` writes it, and
-  `parseFindingMarker` and `parseHealthFooter` (`footer.go`) read the two
-  lines. A new lens or kind goes in `findingKinds` and the skill's table
+  `parseFindingMarker` (`findingmarker.go`) and `parseHealthFooter`
+  (`footer.go`) read the two lines. A new lens or kind goes in `findingKinds` and the skill's table
   together; `health_skill_test.go` holds them equal. A body with no readable
   marker is unmarked, never an error.
 - **The measured line is a contract too.** A design doc's first line

@@ -1,0 +1,83 @@
+package main
+
+import (
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// findingKinds is every lens review-health looks through and the kinds of
+// finding each one files. SKILL.md carries the same table, and a test holds
+// the two equal. An epic can come out of any lens, so findingEpic is a kind of
+// all of them.
+var findingKinds = map[string][]string{
+	"shape":    {"split", "share", "drop", "gate", "bug"},
+	"prompts":  {"pattern"},
+	"docs":     {"contradicted", "sample", "repeated", "misplaced"},
+	"history":  {"untested"},
+	"deadcode": {"unreached", "test-only"},
+}
+
+const findingEpic = "epic"
+
+// findingWholeFile is the kinds that may leave the name out: their lens files
+// one issue per file, so the path alone tells two apart. Any other kind can
+// turn up twice in a file, and without a name both would read as one finding.
+var findingWholeFile = []string{"split", findingEpic, "untested", "unreached", "test-only"}
+
+// findingMarker is the hidden line above a health proposal's footer: which
+// lens filed it, what kind of finding it is, and what it's about. Two issues
+// with equal markers are the same finding.
+type findingMarker struct {
+	lens string
+	kind string
+	path string
+	name string
+}
+
+// findingMarkerRe is a whole marker line, the same rule itemMarkerRe has.
+var findingMarkerRe = regexp.MustCompile(`^<!--\s*polako:finding=([a-z]+)/([a-z-]+)/(.+?)\s*-->$`)
+
+// findingLineRe is a line number where the name goes. It moves with every
+// edit above it, so one finding would get a new marker each run.
+var findingLineRe = regexp.MustCompile(`^\d+(-\d+)?(:\S|$)`)
+
+// parseFindingMarker reads an issue body's marker. False, never an error, for
+// one that has none: every issue health filed before the marker, and any a
+// curator edited it out of. A lens or kind this binary doesn't know reads the
+// same way, since a newer skill's word can't be counted under any lens here.
+//
+// Only a line that is the marker and nothing else counts, as in
+// parseItemMarkers. The last one wins, since the marker sits above the footer
+// and a body that shows another issue's does it earlier.
+func parseFindingMarker(body string) (findingMarker, bool) {
+	var m []string
+	for _, l := range scanMarkdown(body) {
+		if l.fenced || indentOf(l.text) > 3 {
+			continue
+		}
+		if found := findingMarkerRe.FindStringSubmatch(strings.TrimSpace(l.text)); found != nil {
+			m = found
+		}
+	}
+	if m == nil || strings.Contains(m[3], "-->") {
+		return findingMarker{}, false
+	}
+	lens, kind := m[1], m[2]
+	kinds, known := findingKinds[lens]
+	if !known || kind != findingEpic && !slices.Contains(kinds, kind) {
+		return findingMarker{}, false
+	}
+	file, name, _ := strings.Cut(m[3], ":")
+	name = strings.TrimSpace(name)
+	// A run on Windows may write the path its own way.
+	file = strings.ReplaceAll(strings.TrimSpace(file), `\`, "/")
+	if file == "" || findingLineRe.MatchString(name) {
+		return findingMarker{}, false
+	}
+	if name == "" && !slices.Contains(findingWholeFile, kind) {
+		return findingMarker{}, false
+	}
+	return findingMarker{lens: lens, kind: kind, path: path.Clean(file), name: name}, true
+}
