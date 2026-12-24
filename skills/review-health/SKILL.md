@@ -188,8 +188,8 @@ Build a picture of the repo's shape before judging any part of it:
   unrelated responsibility, code nothing reaches any more.
 - **The structural check itself.** Does the repo have anything that fails when
   the code gets structurally worse — a size-budget test, a complexity gate, a
-  lint rule with teeth? Note its presence or absence; Phase 2 turns an absence
-  into a finding.
+  lint rule with teeth? Look separately for one that caps the docs, and one
+  that caps the agent files. Phase 2 turns an absence into a finding.
 - **The prompt surface.** Text written for a model to read. Phase 1b audits it.
 - **The docs.** The README and top-level docs pages. Phase 1c reads them
   against the code.
@@ -354,8 +354,7 @@ structural check of its own, one finding is *that*: an issue proposing a size
 budget — or complexity gate — in whatever that repo's own test framework is,
 carrying the ratchet-allowlist pattern (today's outliers listed with the
 measurement taken that day; entries only ever come off as debt is paid, nothing
-new goes on, a fresh violation is split rather than listed). This is the
-self-propagating part and the deepest answer to the problem: a repo that gains
+new goes on, a fresh violation is split rather than listed). A repo that gains
 its own gate stops needing this skill to notice. Point the issue's `## Pointers`
 at prior art that actually exists in the repo you are auditing — a ratchet test
 already living in some other language's suite, a CI step that half-does it —
@@ -363,6 +362,19 @@ and only at polako's own `cmd/polako/sizebudget_test.go` and the "Measuring the
 codebase's shape" section of `CONTRIBUTING.md` when polako *is* the repo in
 front of you. Citing a path from a repo you are not auditing is the same
 polako-specific leak this skill is built to avoid.
+
+**Propose a ceiling on docs and agent files too.** The docs are the pages Phase
+1c inventories, and the agent files are the ones Phase 1b does, code aside. What
+those passes leave out, such as vendored files, stays out here. When the repo
+has no ceiling on its docs or its agent files, one finding proposes it: a check
+in the repo's own test framework. One line limit holds every file, new ones
+included. Give each file's line count taken that day, from Grep's `count` mode.
+A file already over the limit is listed at its count, which only comes down.
+Cover only what is there and uncapped: name no file the repo lacks, and leave
+out each file it already caps. If nothing is left, there is no such finding.
+File it as its own issue, titled for the docs or agent files it covers, and
+keep those files out of the code gate's issue. The `## Pointers` rule above
+holds here too.
 
 Every issue gets a size line, exactly this shape:
 
@@ -408,7 +420,9 @@ set against the repo and against the backlog you read in Phase 0:
   a decision and costs a run real money. Cut it. Fewer, sharper issues beat
   coverage.
 - **Fit to the cap.** If a cap was given and the batch is still over it, cut
-  the batch to the cap, weakest findings first. Every issue takes one slot:
+  the batch to the cap, weakest findings first. Pure moves, which shift text
+  or code and remove none, are the first to go, unless an issue you keep
+  depends on one. Findings that delete are filed first, as far as dependency order allows. Every issue takes one slot:
   an epic is one, and each of its children is one more. A create call `gh`
   rejects takes a slot too, and Phase 5's fallback for an older `gh` starts
   with one, so a batch with children leaves one slot spare. Never leave an
@@ -501,8 +515,8 @@ failed, which is exactly the diligence probe this skill's `gh` surface forbids.
 - The size roll-up: `6 issues: 3 S, 2 M, 1 L`.
 - The measurements the findings rest on — the medians you derived, and each
   outlier's figure against them — so a curator can check the judgement.
-- Whether the repo has a structural check of its own, and if not, that a
-  finding proposing one is in the batch.
+- Whether the repo has a structural check of its own, and a ceiling on its docs
+  and agent files. For each one missing, the finding that proposes it.
 - The prompt-surface pass: whether it ran, or why it was skipped; the target
   model the recipe assumed; findings per pattern group; and the flags and
   low-confidence items left unfiled, each with its `file:line`.

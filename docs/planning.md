@@ -123,6 +123,11 @@ CLI ships `/claude-api prompt-audit`, it audits those too. Findings become
 **proposals** under `plan`'s curation gate and sizing contract; the audit's
 diff is never applied, and polako's own `CLAUDE.md` block is left out.
 
+If nothing in the repo stops its code growing, one proposal adds a size check
+to its own tests. If nothing caps its docs or agent files, another proposes
+that. When `-max-issues` cuts a batch, findings that only move text or code are
+dropped first, and findings that delete some are filed first.
+
 It reads git history too, since fixes cluster where the tree can't show it.
 Before the run, health counts the repo's merged PRs and prints one line: the
 share that were fixes, of features fixed within 30 days, and of fixes that
