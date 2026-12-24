@@ -509,6 +509,26 @@ func fakeClaude(mode string) int {
 			}
 		}
 		return fakeClaude("planempty")
+	case "healthmemory", "healthmemorycrash":
+		// The same for the memory file, the prompt's sixth argument, before a
+		// run that ends clean or crashes.
+		prompt := strings.Fields(os.Args[slices.Index(os.Args, "-p")+1])
+		if len(prompt) < 7 {
+			fmt.Fprintln(os.Stderr, "handed: no memory")
+		} else {
+			body, err := os.ReadFile(prompt[6])
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "fake claude: %v\n", err)
+				return 1
+			}
+			for _, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
+				fmt.Fprintf(os.Stderr, "handed: %s\n", line)
+			}
+		}
+		if mode == "healthmemorycrash" {
+			return fakeClaude("crash")
+		}
+		return fakeClaude("planempty")
 	case "gitorigin":
 		// Reports where this run's own git would push origin, the way the
 		// skill's `git push` will resolve it from the worktree it stands in.

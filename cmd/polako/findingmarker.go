@@ -37,6 +37,15 @@ type findingMarker struct {
 	name string
 }
 
+// String is the marker as the skill writes it, without the comment around it.
+func (m findingMarker) String() string {
+	s := m.lens + "/" + m.kind + "/" + m.path
+	if m.name != "" {
+		s += ":" + m.name
+	}
+	return s
+}
+
 // findingMarkerRe is a whole marker line, the same rule itemMarkerRe has.
 var findingMarkerRe = regexp.MustCompile(`^<!--\s*polako:finding=([a-z]+)/([a-z-]+)/(.+?)\s*-->$`)
 

@@ -118,11 +118,15 @@ func healthRun(ctx context.Context, cfg config, opt healthOptions, _ io.Writer) 
 	cfg.logf("%s", dc.line())
 	dead, cleanupDead := writeHealthDeadcode(cfg, dc)
 	defer cleanupDead()
+	mem := readHealthMemory(ctx, cfg)
+	cfg.logf("%s", mem.line())
+	memory, cleanupMemory := writeHealthMemory(cfg, mem)
+	defer cleanupMemory()
 	return intakeRun(ctx, cfg, opt, intakeRunSpec{
 		verb:           "health",
 		milestone:      "",
 		announceTarget: "against " + cfg.dir,
-		prompt:         healthPrompt(cfg, opt, history, dead),
+		prompt:         healthPrompt(cfg, opt, history, dead, memory),
 		record: func(cfg config, rep runReport, pf proposalFacts, _ string) {
 			cfg.rec.recordHealth(cfg, rep, healthFacts{proposalFacts: pf})
 		},
@@ -158,9 +162,9 @@ func healthDryRun(ctx context.Context, cfg config, opt healthOptions, hierarchic
 	} else {
 		cfg.logf("Issue shape: flat — this gh has no `gh issue create --parent`, so a tracking issue holds the design")
 	}
-	// The history and dead code are read, since they change the invocation,
-	// but their files aren't written: a dry run leaves the checkout as it
-	// found it. The tool deadcode needs is installed outside it.
+	// The history, dead code and memory are read, since they change the
+	// invocation, but their files aren't written: a dry run leaves the checkout
+	// as it found it. The tool deadcode needs is installed outside it.
 	hist := readHealthHistory(cfg.dir)
 	cfg.logf("%s", hist.line())
 	history := ""
@@ -173,42 +177,46 @@ func healthDryRun(ctx context.Context, cfg config, opt healthOptions, hierarchic
 	if dc.hand() {
 		dead = healthDeadcodePath
 	}
-	cfg.logf("Dry run — no proposed label, no run data, no history or dead-code file; the invocation follows on stdout")
+	mem := readHealthMemory(ctx, cfg)
+	cfg.logf("%s", mem.line())
+	memory := ""
+	if mem.hand() {
+		memory = healthMemoryPath
+	}
+	cfg.logf("Dry run — no proposed label, no run data, no history, dead-code or memory file; the invocation follows on stdout")
 
-	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt, history, dead)))
+	_, err := fmt.Fprintln(out, commandLine(cfg.claudeBin, healthArgs(cfg, opt, history, dead, memory)))
 	return err
 }
 
 // healthArgs is the headless health invocation, built through buildArgs so a
 // dry run prints the exact argv healthRun's real dispatch makes.
-func healthArgs(cfg config, opt healthOptions, history, dead string) []string {
-	return buildArgs(cfg, healthPrompt(cfg, opt, history, dead), "")
+func healthArgs(cfg config, opt healthOptions, files ...string) []string {
+	return buildArgs(cfg, healthPrompt(cfg, opt, files...), "")
 }
 
 // healthPrompt is the -p string the skill is invoked with: the slash command
-// and review-health's declared arguments, repo, focus, cap, then, when there
-// is one, the history file (healthhistory.go) fourth and the dead-code file
-// (healthdeadcode.go) fifth. The repo
+// and review-health's declared arguments: repo, focus, cap, then files, the
+// paths it's handed. Those are the history (healthhistory.go) fourth, the dead
+// code (healthdeadcode.go) fifth and the memory (healthmemory.go) sixth. The repo
 // argument is always left empty — execClaude already runs the process with
 // cwd set to cfg.dir (see dispatchClaude), and review-health's own SKILL.md
 // says an empty $repo means "the repository the session is already in", so
 // passing it explicitly would only repeat what -dir already established. An
 // explicit "" placeholder holds that argument's position open, so $focus and
-// $cap still bind to the second and third, and an empty history holds the
-// fourth when there's dead code to hand fifth. The cap is there for the same
-// reason planPrompt passes it.
-func healthPrompt(cfg config, opt healthOptions, history, dead string) string {
+// $cap still bind to the second and third, and a file there's none of holds
+// its own position the same way when a later one follows. The cap is there for
+// the same reason planPrompt passes it.
+func healthPrompt(cfg config, opt healthOptions, files ...string) string {
 	p := "/" + cfg.skill + ` ""` + intakeTailArgs(opt)
-	if history == "" && dead == "" {
-		return p
-	}
-	if history == "" {
-		p += ` ""`
-	} else {
-		p += " " + planSlashArg(history)
-	}
-	if dead != "" {
-		p += " " + planSlashArg(dead)
+	held := ""
+	for _, f := range files {
+		if f == "" {
+			held += ` ""`
+			continue
+		}
+		p += held + " " + planSlashArg(f)
+		held = ""
 	}
 	return p
 }

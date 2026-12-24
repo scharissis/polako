@@ -80,7 +80,11 @@ func answerHealthSearch(st *ghState, args []string) (out string, changed bool, c
 			last, _ := strconv.Atoi(regexp.MustCompile(`timelineItems\(last: (\d+)`).FindStringSubmatch(vars["query"])[1])
 			events = events[max(0, len(events)-last):]
 		}
-		nodes = append(nodes, map[string]any{"number": n, "state": state, "stateReason": reason, "authorAssociation": assoc,
+		var closedAt any
+		if is.ClosedAt != "" {
+			closedAt = is.ClosedAt
+		}
+		nodes = append(nodes, map[string]any{"number": n, "title": is.Title, "state": state, "closedAt": closedAt, "stateReason": reason, "authorAssociation": assoc,
 			"body": is.Body, "labels": map[string]any{"nodes": labels}, "subIssuesSummary": map[string]any{"total": is.SubIssues},
 			"closedByPullRequestsReferences": map[string]any{"nodes": prs}, "timelineItems": map[string]any{"nodes": events}})
 	}
@@ -125,6 +129,8 @@ func TestHealthLedgerStates(t *testing.T) {
 		{"closed with proposed still on", fakeIssue{Labels: []string{proposedLabel}}, healthDeclined},
 		{"a duplicate", fakeIssue{StateReason: "DUPLICATE"}, ""},
 		{"a closed epic", fakeIssue{SubIssues: 3}, ""},
+		{"an epic closed as not planned", fakeIssue{SubIssues: 3, StateReason: "NOT_PLANNED"}, healthDeclined},
+		{"an epic closed with proposed still on", fakeIssue{SubIssues: 3, Labels: []string{proposedLabel}}, healthDeclined},
 		{"an outsider's", fakeIssue{Association: "CONTRIBUTOR"}, ""},
 		{"a member's", fakeIssue{Association: "MEMBER"}, healthDeclined},
 		{"plan's issue quoting health's footer", fakeIssue{Open: true, Body: planned}, ""},
@@ -199,6 +205,28 @@ func TestHealthLedgerCountsFindingsByMarker(t *testing.T) {
 		`{"lens":"unmarked","waiting":0,"approved":0,"built":2,"declined":1}],"truncated":false}`
 	if string(b) != wantJSON {
 		t.Errorf("-json = %s\nwant    %s", b, wantJSON)
+	}
+}
+
+// With no issue open, the last close says where a finding stands, whichever
+// issue is newer.
+func TestHealthLedgerTakesTheLastClose(t *testing.T) {
+	t.Parallel()
+	const first, second = "2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z"
+	led := ledgerFor(t, map[string]*fakeIssue{
+		// #2 was a copy closed by hand while #1 was being built.
+		"1": {Closer: "PullRequest", ClosedAt: second, Body: healthBody("shape/split/a.go")},
+		"2": {ClosedAt: first, Body: healthBody("shape/split/a.go")},
+		// Built, then it came back and was turned down.
+		"3": {Closer: "PullRequest", ClosedAt: first, Body: healthBody("shape/split/b.go")},
+		"4": {ClosedAt: second, Body: healthBody("shape/split/b.go")},
+	})
+	got := map[int]healthState{}
+	for _, is := range led.findings() {
+		got[is.number] = is.state
+	}
+	if len(got) != 2 || got[1] != healthBuilt || got[4] != healthDeclined {
+		t.Errorf("findings = %v, want #1 built and #4 declined", got)
 	}
 }
 
