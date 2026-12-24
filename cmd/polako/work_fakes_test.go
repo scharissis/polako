@@ -357,6 +357,8 @@ type fakeIssue struct {
 	Closer     string   `json:"closer"`
 	Reclosed   bool     `json:"reclosed"`
 	ClosingPRs []string `json:"closing_prs"`
+	// ClosedAt is when that was, as GitHub spells a time. Empty answers null.
+	ClosedAt string `json:"closed_at"`
 }
 
 type fakePR struct {

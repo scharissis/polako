@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -58,6 +59,8 @@ type healthIssue struct {
 	state  healthState
 	marker findingMarker
 	sha    string
+	// closedAt is zero for an open one.
+	closedAt time.Time
 }
 
 // healthLedger is what readHealthLedger found, newest issue first. truncated
@@ -78,6 +81,7 @@ type ghHealthIssue struct {
 	Number            int       `json:"number"`
 	Title             string    `json:"title"`
 	State             string    `json:"state"`
+	ClosedAt          time.Time `json:"closedAt"`
 	StateReason       string    `json:"stateReason"`
 	AuthorAssociation string    `json:"authorAssociation"`
 	Body              string    `json:"body"`
@@ -106,7 +110,7 @@ type ghHealthIssue struct {
 
 var healthLedgerQuery = "query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: " +
 	strconv.Itoa(healthLedgerPage) + ", after: $after) { pageInfo { hasNextPage endCursor } nodes { ... on Issue { " +
-	"number title state stateReason authorAssociation body labels(first: 50) { nodes { name } } subIssuesSummary { total } " +
+	"number title state closedAt stateReason authorAssociation body labels(first: 50) { nodes { name } } subIssuesSummary { total } " +
 	"closedByPullRequestsReferences(first: 20) { nodes { merged repository { nameWithOwner } } } " +
 	"timelineItems(last: 10,itemTypes: [CLOSED_EVENT]) { nodes { ... on ClosedEvent { " +
 	"closer { __typename ... on PullRequest { merged } } } } } } } } }"
@@ -177,7 +181,8 @@ func healthLedgerFrom(repo string, nodes []ghHealthIssue, truncated bool) health
 			continue
 		}
 		marker, _ := parseFindingMarker(is.Body)
-		led.issues = append(led.issues, healthIssue{number: is.Number, title: is.Title, state: state, marker: marker, sha: footer.sha})
+		led.issues = append(led.issues, healthIssue{number: is.Number, title: is.Title, state: state,
+			marker: marker, sha: footer.sha, closedAt: is.ClosedAt})
 	}
 	slices.SortFunc(led.issues, func(a, b healthIssue) int { return b.number - a.number })
 	return led
@@ -261,17 +266,18 @@ func (l healthLedger) waiting() []int {
 }
 
 // findings is one issue per finding. Issues with equal markers are one
-// finding, and it stands where its open issue does, or its newest with none
-// open: a refile after a no is waiting again. An unmarked issue is a finding
-// of its own.
+// finding, and it stands where its open issue does, or the last one closed
+// with none open: a refile after a no is waiting again, and a copy closed by
+// hand while its twin was being built isn't a no. An unmarked issue is a
+// finding of its own.
 func (l healthLedger) findings() []healthIssue {
 	open := func(s healthState) bool { return s == healthWaiting || s == healthApproved }
 	at := map[findingMarker]int{}
 	var out []healthIssue
-	for _, is := range l.issues { // newest first, so the first one stands
+	for _, is := range l.issues { // newest first, which breaks a tie
 		if is.marker != (findingMarker{}) {
 			if i, ok := at[is.marker]; ok {
-				if !open(out[i].state) && open(is.state) {
+				if !open(out[i].state) && (open(is.state) || is.closedAt.After(out[i].closedAt)) {
 					out[i] = is
 				}
 				continue
