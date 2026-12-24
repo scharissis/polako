@@ -211,7 +211,8 @@ func isProposalFooter(line string) bool {
 
 // healthStateOf is where one issue stands, and false for one that says
 // nothing about its finding: a duplicate, whose finding another issue holds,
-// and a closed epic, which the drain closes once its children are.
+// and a closed epic, which the drain closes once its children are. The drain
+// never closes one as not planned, or one still proposed, so either is a no.
 func healthStateOf(repo string, is ghHealthIssue) (healthState, bool) {
 	if strings.EqualFold(is.State, "open") {
 		if hasLabel(is.Labels.Nodes, proposedLabel) {
@@ -219,7 +220,7 @@ func healthStateOf(repo string, is ghHealthIssue) (healthState, bool) {
 		}
 		return healthApproved, true
 	}
-	if is.StateReason == "DUPLICATE" || is.SubIssues.Total > 0 {
+	if is.StateReason == "DUPLICATE" {
 		return "", false
 	}
 	// "Not planned" is a person's no, whatever merged before it. Any other
@@ -227,6 +228,9 @@ func healthStateOf(repo string, is ghHealthIssue) (healthState, bool) {
 	// it was reopened, or when its PR merged without closing it.
 	if is.StateReason == "NOT_PLANNED" {
 		return healthDeclined, true
+	}
+	if is.SubIssues.Total > 0 {
+		return healthDeclined, hasLabel(is.Labels.Nodes, proposedLabel)
 	}
 	for _, ev := range is.Closed.Nodes {
 		if ev.Closer != nil && (ev.Closer.Type == "Commit" || ev.Closer.Merged) {

@@ -125,6 +125,8 @@ func TestHealthLedgerStates(t *testing.T) {
 		{"closed with proposed still on", fakeIssue{Labels: []string{proposedLabel}}, healthDeclined},
 		{"a duplicate", fakeIssue{StateReason: "DUPLICATE"}, ""},
 		{"a closed epic", fakeIssue{SubIssues: 3}, ""},
+		{"an epic closed as not planned", fakeIssue{SubIssues: 3, StateReason: "NOT_PLANNED"}, healthDeclined},
+		{"an epic closed with proposed still on", fakeIssue{SubIssues: 3, Labels: []string{proposedLabel}}, healthDeclined},
 		{"an outsider's", fakeIssue{Association: "CONTRIBUTOR"}, ""},
 		{"a member's", fakeIssue{Association: "MEMBER"}, healthDeclined},
 		{"plan's issue quoting health's footer", fakeIssue{Open: true, Body: planned}, ""},
