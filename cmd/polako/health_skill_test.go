@@ -90,7 +90,21 @@ func TestHealthSkillLabelsEverythingItCreates(t *testing.T) {
 // Mirrors TestPlanSkillFitsTheBatchToTheCap.
 func TestHealthSkillFitsTheBatchToTheCap(t *testing.T) {
 	t.Parallel()
-	assertSkillFitsTheCap(t, "skills/"+healthSkillDir+"/SKILL.md", healthSkill(t))
+	skill := healthSkill(t)
+	assertSkillFitsTheCap(t, "skills/"+healthSkillDir+"/SKILL.md", skill)
+
+	// Issue #1116: a cut leaves less to read and a move doesn't, so the cap
+	// takes the moves.
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, want := range []string{
+		"Pure moves, which shift text or code and remove none, are the first to go",
+		"Findings that delete are filed first, as far as dependency order allows",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("SKILL.md's \"Fit to the cap\" no longer says %q, so a capped batch can keep"+
+				" a file split and drop the finding that deletes code", want)
+		}
+	}
 }
 
 // Mirrors TestPlanSkillStatesTheSizingContract: an issue too big for one PR, or
@@ -229,6 +243,28 @@ func TestHealthSkillProposesTheGateWhenAbsent(t *testing.T) {
 	if !strings.Contains(skill, "ratchet") {
 		t.Error("SKILL.md no longer names the ratchet-allowlist pattern for the gate it proposes," +
 			" so a proposed budget has no shape and grows into a census a run learns to ignore")
+	}
+}
+
+// Issue #1116: the code gate says nothing about docs or agent files, which grow
+// the same way. The finding covers only what the repo has and doesn't cap, and
+// stays apart from the code gate so a curator can take one without the other.
+func TestHealthSkillProposesACeilingOnDocsAndAgentFiles(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(healthSkill(t)), " ")
+	for _, want := range []struct{ text, why string }{
+		{"Look separately for one that caps the docs, and one that caps the agent files", "Phase 2 can only propose what Phase 1 looked for"},
+		{"When the repo has no ceiling on its docs or its agent files, one finding proposes it", "this is the finding"},
+		{"a check in the repo's own test framework that fails when a file grows past its ceiling", "a repo won't keep a check it can't run"},
+		{"List each file with its line count taken that day, from Grep's `count` mode", "a ceiling needs a number, and `wc` is refused"},
+		{"name no file the repo lacks", "a repo with docs and no agent file, or the other way round, gets a finding on the one it has"},
+		{"leave out a kind it already caps", "a repo that caps its docs doesn't need telling"},
+		{"If nothing is left, there is no such finding", "a repo that caps everything it has gets no issue"},
+		{"keep those files out of the code gate's issue", "two issues asking for one check is a duplicate"},
+	} {
+		if !strings.Contains(flat, want.text) {
+			t.Errorf("SKILL.md no longer says %q: %s", want.text, want.why)
+		}
 	}
 }
 
