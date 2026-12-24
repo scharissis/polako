@@ -56,7 +56,7 @@ def cost(case_out):
     try:
         lines = open(os.path.join(case_out, "run.stream.jsonl")).read().splitlines()
     except OSError:
-        return total
+        lines = []
     for line in lines:
         try:
             ev = json.loads(line)
@@ -64,6 +64,10 @@ def cost(case_out):
             continue
         if ev.get("type") == "result" and isinstance(ev.get("total_cost_usd"), (int, float)):
             total += ev["total_cost_usd"]
+    try:
+        total += json.load(open(os.path.join(case_out, "summary.json"))).get("judge_cost_usd", 0)
+    except (OSError, ValueError):
+        pass
     return total
 
 

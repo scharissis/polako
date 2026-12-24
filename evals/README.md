@@ -149,16 +149,17 @@ in a headless session with the plugin loaded (from this checkout, or from
 `--plugin-dir`), the toolset the CLI would give it and the CLI's `dontAsk`
 mode, then grades what the run left behind by the CLI's rules (`lib/grade.py`,
 whose header has them).
-Each `llm` grader gets judge sessions of its own — haiku, the CLI's default
-judge, `--judge-model` to override — shown that grader's focus and nothing
-else, and the majority of three votes decides, as under the CLI. The prompt
-each judge saw is kept in the case's `judge/`, so a verdict can be audited
-rather than trusted, and `evidence.md` beside it lays out the whole run for a
-human. Exit 0 is green; 1 means a grader failed, a case timed out, or the
+Each `llm` grader gets judge sessions of its own, shown that grader's focus
+and nothing else, and the majority of three votes decides, as under the CLI.
+`lib/judge.sh` names the judge model for both runners; `--judge-model`
+overrides it. Each judge gives its reason before its verdict. A red verdict
+prints one, `summary.json` keeps all three, and the case's `judge/` holds each
+prompt and reply, so a verdict can be audited rather than trusted.
+`evidence.md` lays out the whole run for a human. Exit 0 is green; 1 means a grader failed, a case timed out, or the
 harness broke, and the per-case line says which — a harness error is not a
 skill verdict; `--no-judge` exits 3 until a human scores what the judge would
-have; `--max-cost` (dollars, default off) sums `total_cost_usd` across the
-cases run so far and exits 4 having skipped the rest once the cap is reached.
+have; `--max-cost` (dollars, default off) sums the cost of the cases run so
+far, judging included, and exits 4 having skipped the rest once the cap is reached.
 To re-run one wobbling case three times, invoke `evals/run.sh <case>` three
 times — each invocation gets its own timestamped results directory. A session
 the API cut short, at a usage limit say, grades as a harness error, not a red.
@@ -167,6 +168,7 @@ It costs the same money the CLI would — roughly $0.30–$1.60 per case, plus
 cents of judging — and needs `claude`, `git` and `python3`. Where it differs
 from the CLI:
 
+- The CLI's judge answers one word, so its report has no reasons.
 - The stand-in `gh` rides in on the launch environment's `PATH`, because a
   headless session ignores a workspace settings file's `env.PATH`
   (issue #126).
@@ -219,8 +221,8 @@ for `git-upload-pack` and `git-receive-pack`, which git runs by name for a
 fetch or push to the scratch origin, so those are pinned too. On a Mac whose
 only git is Apple's, the wrapper stops and says so.
 
-It also passes `--scaffold`, which runs each case's `scaffold.sh` as you, and
-the tool grant in `lib/grants.sh`. Every other flag is the CLI's own and
+It also passes `--scaffold`, which runs each case's `scaffold.sh` as you, the
+tool grant in `lib/grants.sh`, and the judge model in `lib/judge.sh`. Every other flag is the CLI's own and
 passes through. Run bare, without the wrapper, each case's scaffold refuses to
 start before any model call is paid for: it checks that `gh` reaches its own
 stand-in.
@@ -262,6 +264,38 @@ Useful once it works: `--case <glob>` to run one, `--runs 3` when you want to
 know whether a case is flaky rather than whether it works — every case here sets
 `runs: 1`, so one run each is what you get otherwise — and `--json` or
 `--report <path>` to keep the numbers somewhere.
+
+## Is the judge right?
+
+A judge that fails good output teaches you to ignore red. So
+`lib/judge-samples/` holds outputs with known answers: files real
+`review-health`, `design-plan`, `plan-vision` and `clear-issue` runs left, and
+copies edited to break one thing each. `lib/judge_score.py` asks a judge about all of them, the way
+`grade.py` does, and counts the wrong answers.
+
+```bash
+python3 evals/lib/judge_score.py haiku sonnet      # score these judges; costs money
+python3 evals/lib/judge_score.py --one-word haiku  # asked for one word, as the CLI asks
+python3 evals/lib/judge_score.py --regex           # the regex graders only; free
+```
+
+On 2026-12-24, over the 42 judged verdicts the samples know:
+
+| Judge | Asked for | Verdicts right | Votes right | Cost |
+| --- | --- | --- | --- | --- |
+| haiku | a reason, then a verdict | 42 of 42 | 378 of 378 | $0.14 |
+| sonnet | a reason, then a verdict | 42 of 42 | 126 of 126 | $0.89 |
+| haiku | one word | 42 of 42 | 372 of 378 | $0.10 |
+
+Haiku voted nine times a question (`--votes 9`) and sonnet three. Repeated
+prompts are mostly cached, so a first run costs more. The wrong one-word votes
+come in ones to threes per question: a graded case takes three votes, so now
+and then two land together and turn a good run red.
+
+The default is the cheapest judge with no wrong verdict. Score it again when
+you change `judge_prompt`, reword an `llm` grader the samples cover, or change
+the default. When a judge gets a real run wrong, add that output to
+`samples.json` with the right answer. `go test` runs the `--regex` half.
 
 ## This suite is deliberately not in the CI matrix
 
@@ -406,7 +440,8 @@ loaded as nothing. What the CLI does with a case, read from its runner on CLI
   times, and the majority wins. A `trace` focus shows it only the first and
   last 12 events, so the middle of a long run is out of its sight: check
   mid-run order with `tool_order`, `tool_used` or a `regex` over the whole
-  trace. A focus file that doesn't exist fails the grader.
+  trace. A focus file that doesn't exist fails the grader. Keep it for what
+  needs reading: a label, a heading or a footer is a `regex` grader's job.
 - **`tool_used` and `tool_order` match `input_match` against the tool call's
   input as compact JSON** — `"command":"git …"`, `"file_path":"…"`. A Bash
   call's input also holds a free-text `description`, so a pattern meant for

@@ -53,10 +53,10 @@
 # Otherwise a case's execution.model is used, and with neither the session
 # inherits this machine's default.
 #
-# --max-cost caps the run in dollars: after each case the `total_cost_usd` of
-# every case run so far is summed, and once that is at or past the cap the
-# remaining cases are skipped and the suite exits 4. Default 0 — off; a
-# skill-PR run passes `--max-cost 5`.
+# --max-cost caps the run in dollars: after each case the cost of every case
+# run so far, its judge sessions included, is summed, and once that is at or
+# past the cap the remaining cases are skipped and the suite exits 4. Default
+# 0 — off; a skill-PR run passes `--max-cost 5`.
 set -euo pipefail
 
 evals_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -65,6 +65,8 @@ plugin_dir=$repo_root
 max_cost=0
 # shellcheck source=lib/grants.sh
 . "$evals_dir/lib/grants.sh"
+# shellcheck source=lib/judge.sh
+. "$evals_dir/lib/judge.sh"
 
 # A case directory holds case.yaml, or by-hand.yaml for a case the CLI can't
 # run (evals/README.md says which and why): the CLI looks for case.yaml only.
@@ -79,7 +81,6 @@ case_file_of() {
   return 1
 }
 
-judge_model=haiku
 model_override=
 cases=()
 while [ $# -gt 0 ]; do
@@ -132,8 +133,9 @@ results=$(mktemp -d "${TMPDIR:-/tmp}/polako-evals.XXXXXX")/$(date +%Y%m%d-%H%M%S
 mkdir -p "$results"
 echo "results: $results"
 
-# spent_usd prints the summed `total_cost_usd` of every result event written
-# under the results tree so far. python3 is already required above; jq is not.
+# spent_usd prints what the run has cost so far: the `total_cost_usd` of every
+# result event under the results tree, plus each graded case's judge sessions.
+# python3 is already required above; jq is not.
 spent_usd() {
   python3 - "$results" <<'PY'
 import glob, json, os, sys
@@ -153,6 +155,11 @@ for path in glob.glob(os.path.join(sys.argv[1], "*", "run.stream.jsonl")):
             continue
         if ev.get("type") == "result" and isinstance(ev.get("total_cost_usd"), (int, float)):
             total += ev["total_cost_usd"]
+for path in glob.glob(os.path.join(sys.argv[1], "*", "summary.json")):
+    try:
+        total += json.load(open(path)).get("judge_cost_usd", 0)
+    except (OSError, ValueError):
+        pass
 print(f"{total:.2f}")
 PY
 }

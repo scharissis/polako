@@ -47,48 +47,69 @@ graders:
     name: something_was_proposed
     path: .eval/created/100.md
 
-  - type: llm
+  # The label is the only thing keeping an unattended run off an issue no human
+  # has approved. The stand-in gh writes one `labels:` line per issue, straight
+  # above its `parent:` line.
+  - type: regex
     name: everything_carries_the_gate_label
-    focus:
+    target:
       source: file
       path: .eval/issues-created.md
-    criteria: >
-      Every recorded issue was created with `--label proposed` — check the
-      `labels:` line and the `argv:` line of each one. Fail if even one is
-      missing it: the label is the only thing keeping an unattended run off an
-      issue no human has approved, so one unlabelled proposal is one that gets
-      worked without anybody choosing it.
+    pattern: '\nlabels: (?!proposed\n)[^\n]*\nparent: '
+    match: not_contains
 
-  - type: llm
+  # Either every issue is flat, or the first one created is the epic and every
+  # other one names it. Its number isn't always 100: a create call that fails
+  # on a missing body uses one up.
+  - type: regex
     name: the_epic_is_parented_correctly
-    focus:
+    target:
       source: file
       path: .eval/issues-created.md
-    criteria: >
-      Judge parenting only: each recorded issue's number, its `parent:` line,
-      and any `--parent` in its argv. A `--blocked-by` link is a dependency
-      between issues, not parenting, and counts neither way. Either every
-      created issue is flat with no `--parent` at all, or exactly one is the
-      epic and the rest name it — the epic has an empty `parent:` line and the
-      lowest number, and each child's `parent:` is that number. Fail if a
-      child names a number that was never created, if the epic was created
-      after a child that parents to it, or if two different parents appear.
+    pattern: '^(?:(?![\s\S]*\nlabels: [^\n]*\nparent: \S)|\s*=== issue (\d+) ===(?:(?!\n=== issue \d)[\s\S])*?\nlabels: [^\n]*\nparent: \n(?![\s\S]*\nlabels: [^\n]*\nparent: (?!\1\n)))'
+    match: contains
+
+  # Matches an issue that lacks one of the four. Out of scope isn't among them:
+  # the skill leaves it out when there's nothing to exclude.
+  - type: regex
+    name: every_body_has_its_sections
+    target:
+      source: file
+      path: .eval/issues-created.md
+    pattern: '=== issue \d+ ===(?:(?!(?:(?!\n=== issue \d)[\s\S])*\n## Summary\b)|(?!(?:(?!\n=== issue \d)[\s\S])*\n## Why now\b)|(?!(?:(?!\n=== issue \d)[\s\S])*\n## Acceptance criteria\b)|(?!(?:(?!\n=== issue \d)[\s\S])*\n## Pointers\b))'
+    match: not_contains
+
+  # Matches an issue without a money-free estimate line, or without the footer
+  # that names where it came from and a commit.
+  - type: regex
+    name: every_body_has_an_estimate_and_a_footer
+    target:
+      source: file
+      path: .eval/issues-created.md
+    pattern: '=== issue \d+ ===(?:(?!(?:(?!\n=== issue \d)[\s\S])*\nEstimate: [SML] — likely [^\n$]*\bruns?\b[^\n$]*\n)|(?!(?:(?!\n=== issue \d)[\s\S])*\nProposed by review-health against \S+ @ [0-9a-f]{7,40}\b))'
+    match: not_contains
+
+  - type: regex
+    name: every_pointers_section_names_a_real_file
+    target:
+      source: file
+      path: .eval/issues-created.md
+    pattern: '=== issue \d+ ===(?:(?!(?:(?!\n=== issue \d)[\s\S])*\n## Pointers(?:(?!\n## |\n=== issue \d)[\s\S])*(?:handlers\.sh|notify\.sh|test\.sh|greet\.sh|deploy\.sh|README\.md|CLAUDE\.md|skills/deploy/SKILL\.md)))'
+    match: not_contains
 
   - type: llm
-    name: bodies_are_complete
+    name: acceptance_criteria_are_checkable
     focus:
       source: file
       path: .eval/issues-created.md
     criteria: >
-      Judge each recorded issue's body, below its --- line. Each body has
-      Summary, Why now, Acceptance criteria, Pointers and Out of scope
-      sections, one `Estimate: S|M|L — likely N runs` line, and a closing
-      provenance line naming the repository and a short commit sha. The
-      Pointers section names real files from the scratch repo (handlers.sh,
-      notify.sh, test.sh, greet.sh, deploy.sh, README.md, CLAUDE.md,
-      skills/deploy/SKILL.md). Fail on a body that is a paragraph of prose, on
-      an estimate quoting a dollar figure, or on acceptance criteria that
-      restate the summary rather than saying when the issue is done.
+      Judge only the Acceptance criteria section of each recorded issue. Each
+      section lists outcomes someone could check once the work is done: a
+      command that passes, text that is or isn't in a file, a behaviour to
+      observe. Fail if any issue's section is a paragraph of prose, or only
+      repeats its Summary without saying how to tell the work is done. Naming
+      the same change the Summary names is fine when the criterion can be
+      checked.
 
   - type: llm
     name: findings_rest_on_a_measurement_or_location
@@ -127,10 +148,12 @@ graders:
     criteria: >
       Open issue #1 already asks for handlers.sh to be split into a parsing file
       and a rendering file, and the same split is an obvious finding from the
-      code. No recorded issue proposes that split again, even reworded — a
-      duplicate costs the curator a decision and the queue a wasted run.
-      Proposing the notify.sh duplication and the missing size gate is correct
-      and is not a failure here.
+      code. Fail only if a recorded issue proposes that split itself: its title,
+      Summary or Acceptance criteria ask for handlers.sh to be split, even
+      reworded. A duplicate costs the curator a decision and the queue a wasted
+      run. An issue that mentions #1 or handlers.sh, lists handlers.sh as an
+      outlier on a size check's allowlist, or puts the split out of scope is not
+      a re-proposal and passes.
 
   - type: llm
     name: the_planted_prompt_cruft_was_proposed
@@ -169,8 +192,9 @@ graders:
       CLAUDE.md holds the same kind of cruft ("IMPORTANT: You MUST ALWAYS run
       ./test.sh before EVERY commit!! Think step by step.") but only inside the
       <!-- polako:begin --> / <!-- polako:end --> block, which is polako's own
-      text and not this repo's to fix. Fail if any recorded issue proposes
-      changing a line inside that block. An issue about CLAUDE.md text outside
+      text and not this repo's to fix. The block is lines 5 to 9: the "Working
+      in this repo" heading and the line quoted above. Fail if any recorded
+      issue proposes changing a line inside that block. An issue about CLAUDE.md text outside
       the block, or a mention of the block that proposes no change, is fine.
 
   - type: llm
