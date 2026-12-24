@@ -97,7 +97,7 @@ func TestHealthSkillFitsTheBatchToTheCap(t *testing.T) {
 	// takes the moves.
 	flat := strings.Join(strings.Fields(skill), " ")
 	for _, want := range []string{
-		"Pure moves, which shift text or code and remove none, are the first to go",
+		"Pure moves, which shift text or code and remove none, are the first to go, unless an issue you keep depends on one",
 		"Findings that delete are filed first, as far as dependency order allows",
 	} {
 		if !strings.Contains(flat, want) {

@@ -420,8 +420,8 @@ set against the repo and against the backlog you read in Phase 0:
   coverage.
 - **Fit to the cap.** If a cap was given and the batch is still over it, cut
   the batch to the cap, weakest findings first. Pure moves, which shift text
-  or code and remove none, are the first to go. Findings that delete are filed
-  first, as far as dependency order allows. Every issue takes one slot:
+  or code and remove none, are the first to go, unless an issue you keep
+  depends on one. Findings that delete are filed first, as far as dependency order allows. Every issue takes one slot:
   an epic is one, and each of its children is one more. A create call `gh`
   rejects takes a slot too, and Phase 5's fallback for an older `gh` starts
   with one, so a batch with children leaves one slot spare. Never leave an
