@@ -74,6 +74,11 @@ func answerHealthSearch(st *ghState, args []string) (out string, changed bool, c
 				closer = map[string]any{"__typename": "PullRequest", "merged": true}
 			}
 			events = append(events, map[string]any{"closer": closer})
+			if is.Reclosed {
+				events = append(events, map[string]any{"closer": nil})
+			}
+			last, _ := strconv.Atoi(regexp.MustCompile(`timelineItems\(last: (\d+)`).FindStringSubmatch(vars["query"])[1])
+			events = events[max(0, len(events)-last):]
 		}
 		nodes = append(nodes, map[string]any{"number": n, "state": state, "stateReason": reason, "authorAssociation": assoc,
 			"body": is.Body, "labels": map[string]any{"nodes": labels}, "subIssuesSummary": map[string]any{"total": is.SubIssues},
@@ -109,6 +114,8 @@ func TestHealthLedgerStates(t *testing.T) {
 		{"closed by a merged PR", fakeIssue{Closer: "PullRequest"}, healthBuilt},
 		{"closed by a commit, no PR (#385)", fakeIssue{Closer: "Commit"}, healthBuilt},
 		{"closed by hand after its PR merged", fakeIssue{ClosingPRs: []string{"Example/Repo merged"}}, healthBuilt},
+		{"a commit closed it, reopened, closed by hand", fakeIssue{Closer: "Commit", Reclosed: true}, healthBuilt},
+		{"a commit closed it, reopened, not planned", fakeIssue{Closer: "Commit", Reclosed: true, StateReason: "NOT_PLANNED"}, healthDeclined},
 		{"closed by hand with a comment (#106)", fakeIssue{Comments: 1}, healthDeclined},
 		{"a run's own close, nothing changed", fakeIssue{Comments: 1, Mine: true, StateReason: "COMPLETED"}, healthDeclined},
 		{"closed as not planned", fakeIssue{StateReason: "NOT_PLANNED"}, healthDeclined},

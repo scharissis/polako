@@ -351,10 +351,12 @@ type fakeIssue struct {
 	// StateReason is that query's stateReason. Empty answers COMPLETED on a
 	// closed issue.
 	StateReason string `json:"state_reason"`
-	// Closer is what the last closed event names: "Commit", "PullRequest" (a
-	// merged one), or empty for a close by hand. ClosingPRs are the PRs that
-	// reference the issue, each "owner/name merged" or "owner/name open".
+	// Closer is what the closed event names: "Commit", "PullRequest" (a merged
+	// one), or empty for a close by hand. Reclosed adds a later close by hand,
+	// after a reopen. ClosingPRs are the PRs that reference the issue, each
+	// "owner/name merged" or "owner/name open".
 	Closer     string   `json:"closer"`
+	Reclosed   bool     `json:"reclosed"`
 	ClosingPRs []string `json:"closing_prs"`
 }
 

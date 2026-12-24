@@ -103,7 +103,7 @@ var healthLedgerQuery = "query($q: String!, $after: String) { search(query: $q, 
 	strconv.Itoa(healthLedgerPage) + ", after: $after) { pageInfo { hasNextPage endCursor } nodes { ... on Issue { " +
 	"number state stateReason authorAssociation body labels(first: 50) { nodes { name } } subIssuesSummary { total } " +
 	"closedByPullRequestsReferences(first: 20) { nodes { merged repository { nameWithOwner } } } " +
-	"timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) { nodes { ... on ClosedEvent { " +
+	"timelineItems(last: 10,itemTypes: [CLOSED_EVENT]) { nodes { ... on ClosedEvent { " +
 	"closer { __typename ... on PullRequest { merged } } } } } } } } }"
 
 // readHealthLedger reads every issue health filed, newest first, up to
@@ -217,20 +217,22 @@ func healthStateOf(repo string, is ghHealthIssue) (healthState, bool) {
 	if is.StateReason == "DUPLICATE" || is.SubIssues.Total > 0 {
 		return "", false
 	}
+	// "Not planned" is a person's no, whatever merged before it. Any other
+	// close by hand is still built when a commit or PR closed the issue before
+	// it was reopened, or when its PR merged without closing it.
+	if is.StateReason == "NOT_PLANNED" {
+		return healthDeclined, true
+	}
 	for _, ev := range is.Closed.Nodes {
 		if ev.Closer != nil && (ev.Closer.Type == "Commit" || ev.Closer.Merged) {
 			return healthBuilt, true
 		}
 	}
-	// Closed by hand after its PR merged is still built, unless the person
-	// chose "not planned": that's a no, whatever merged before it. A PR in
-	// another repo doesn't count here, since anyone can merge one of their own
-	// that names this issue.
-	if is.StateReason != "NOT_PLANNED" {
-		for _, pr := range is.ClosingPRs.Nodes {
-			if pr.Merged && strings.EqualFold(pr.Repository.NameWithOwner, repo) {
-				return healthBuilt, true
-			}
+	// A PR in another repo doesn't count here, since anyone can merge one of
+	// their own that names this issue.
+	for _, pr := range is.ClosingPRs.Nodes {
+		if pr.Merged && strings.EqualFold(pr.Repository.NameWithOwner, repo) {
+			return healthBuilt, true
 		}
 	}
 	return healthDeclined, true
