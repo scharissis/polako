@@ -13,6 +13,26 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.60.0]
+
+### What's Changed
+* feat: make the Look closely warning a box that quotes the dismissed finding by @scharissis in https://github.com/scharissis/polako/pull/1135 (closes #1098)
+* fix: review-health stops trying commands and edits it is refused by @scharissis in https://github.com/scharissis/polako/pull/1138 (closes #1131)
+* docs: refresh health-loop before planning it by @scharissis in https://github.com/scharissis/polako/pull/1137
+* docs: name health-loop's second measured commit where polako reads it by @scharissis in https://github.com/scharissis/polako/pull/1140
+* fix: Ctrl+C at a question quits plan, setup and unpark by @scharissis in https://github.com/scharissis/polako/pull/1153 (closes #1139)
+* feat: setup offers a switch that lets shifts run health by @scharissis in https://github.com/scharissis/polako/pull/1156 (closes #1148)
+* fix: one stray shallow fetch doesn't turn a checkout's fix history off by @scharissis in https://github.com/scharissis/polako/pull/1157 (closes #1154)
+* docs: say polako can merge Dependabot PRs where it promised it never merges by @scharissis in https://github.com/scharissis/polako/pull/1158 (closes #1155)
+* test: make the eval judge reliable, and score it on known answers by @scharissis in https://github.com/scharissis/polako/pull/1159 (closes #1125)
+* feat: health proposes a ceiling on docs and agent files by @scharissis in https://github.com/scharissis/polako/pull/1160 (closes #1116)
+* feat: mark each health proposal with its lens, kind and subject by @scharissis in https://github.com/scharissis/polako/pull/1161 (closes #1141)
+* feat: status shows what health filed and what became of it by @scharissis in https://github.com/scharissis/polako/pull/1162 (closes #1142)
+* feat: health remembers which findings you closed by @scharissis in https://github.com/scharissis/polako/pull/1163 (closes #1143)
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.59.0...v0.60.0
+
 ## [0.59.0]
 
 ### What's Changed
