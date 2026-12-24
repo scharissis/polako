@@ -2,7 +2,8 @@ package main
 
 // Health's ledger (docs/designs/health-loop.md, ticket 2): every issue
 // `polako health` filed and what became of it, read back from GitHub each
-// time and stored nowhere. status prints one row from it.
+// time and stored nowhere. status prints one row from it, and a health run is
+// handed it as its memory (healthmemory.go).
 //
 // The hard part is a close. Closing a proposal is how a person says no
 // (docs/planning.md), but finished work is closed too, sometimes by a commit
@@ -11,6 +12,7 @@ package main
 // who opened the issue. One search answers all of it.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,11 +51,13 @@ const (
 var healthStates = []healthState{healthWaiting, healthApproved, healthBuilt, healthDeclined}
 
 // healthIssue is one issue health filed. marker is the zero value when the
-// body has none that parses.
+// body has none that parses. sha is the commit its footer says it was filed at.
 type healthIssue struct {
 	number int
+	title  string
 	state  healthState
 	marker findingMarker
+	sha    string
 }
 
 // healthLedger is what readHealthLedger found, newest issue first. truncated
@@ -72,6 +76,7 @@ type healthLensCount struct {
 // ghHealthIssue is one node of the search.
 type ghHealthIssue struct {
 	Number            int       `json:"number"`
+	Title             string    `json:"title"`
 	State             string    `json:"state"`
 	StateReason       string    `json:"stateReason"`
 	AuthorAssociation string    `json:"authorAssociation"`
@@ -101,7 +106,7 @@ type ghHealthIssue struct {
 
 var healthLedgerQuery = "query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: " +
 	strconv.Itoa(healthLedgerPage) + ", after: $after) { pageInfo { hasNextPage endCursor } nodes { ... on Issue { " +
-	"number state stateReason authorAssociation body labels(first: 50) { nodes { name } } subIssuesSummary { total } " +
+	"number title state stateReason authorAssociation body labels(first: 50) { nodes { name } } subIssuesSummary { total } " +
 	"closedByPullRequestsReferences(first: 20) { nodes { merged repository { nameWithOwner } } } " +
 	"timelineItems(last: 10,itemTypes: [CLOSED_EVENT]) { nodes { ... on ClosedEvent { " +
 	"closer { __typename ... on PullRequest { merged } } } } } } } } }"
@@ -163,7 +168,8 @@ func healthLedgerFrom(repo string, nodes []ghHealthIssue, truncated bool) health
 		}
 		seen[is.Number] = true
 		// Anyone can paste a footer, and a stranger's must not count.
-		if !trustedReviewer(is.AuthorAssociation) || !filedByHealth(is.Body) {
+		footer, ours := ownHealthFooter(is.Body)
+		if !ours || !trustedReviewer(is.AuthorAssociation) {
 			continue
 		}
 		state, ok := healthStateOf(repo, is)
@@ -171,18 +177,18 @@ func healthLedgerFrom(repo string, nodes []ghHealthIssue, truncated bool) health
 			continue
 		}
 		marker, _ := parseFindingMarker(is.Body)
-		led.issues = append(led.issues, healthIssue{number: is.Number, state: state, marker: marker})
+		led.issues = append(led.issues, healthIssue{number: is.Number, title: is.Title, state: state, marker: marker, sha: footer.sha})
 	}
 	slices.SortFunc(led.issues, func(a, b healthIssue) int { return b.number - a.number })
 	return led
 }
 
-// filedByHealth is whether body's own footer is health's. The search also
-// finds an issue about health that only shows that footer, quoted, in a fence,
+// ownHealthFooter is body's own footer, false when that isn't health's. The
+// search also finds an issue about health that only shows that footer, quoted, in a fence,
 // or above plan's own. A fence doesn't hide the body's last line, since one a
 // finding opened and never closed swallows the real footer
 // (parseFindingMarker).
-func filedByHealth(body string) bool {
+func ownHealthFooter(body string) (healthFooter, bool) {
 	own, last := "", ""
 	for _, l := range scanMarkdown(body) {
 		if strings.TrimSpace(l.text) == "" {
@@ -196,8 +202,7 @@ func filedByHealth(body string) bool {
 	if isProposalFooter(last) {
 		own = last
 	}
-	_, ok := parseHealthFooter(own)
-	return ok
+	return parseHealthFooter(own)
 }
 
 func isProposalFooter(line string) bool {
@@ -251,31 +256,39 @@ func (l healthLedger) waiting() []int {
 	return out
 }
 
+// findings is one issue per finding. Issues with equal markers are one
+// finding, and it stands where its open issue does, or its newest with none
+// open: a refile after a no is waiting again. An unmarked issue is a finding
+// of its own.
+func (l healthLedger) findings() []healthIssue {
+	open := func(s healthState) bool { return s == healthWaiting || s == healthApproved }
+	at := map[findingMarker]int{}
+	var out []healthIssue
+	for _, is := range l.issues { // newest first, so the first one stands
+		if is.marker != (findingMarker{}) {
+			if i, ok := at[is.marker]; ok {
+				if !open(out[i].state) && open(is.state) {
+					out[i] = is
+				}
+				continue
+			}
+			at[is.marker] = len(out)
+		}
+		out = append(out, is)
+	}
+	return out
+}
+
 // lenses counts findings by lens, in name order with unmarked last, leaving
-// out a lens that filed nothing. Issues with equal markers are one finding,
-// and it stands where its open issue does, or its newest with none open: a
-// refile after a no is waiting again.
+// out a lens that filed nothing.
 func (l healthLedger) lenses() []healthLensCount {
 	counts := map[string]map[healthState]int{}
-	add := func(lens string, s healthState) {
+	for _, is := range l.findings() {
+		lens := cmp.Or(is.marker.lens, healthUnmarked)
 		if counts[lens] == nil {
 			counts[lens] = map[healthState]int{}
 		}
-		counts[lens][s]++
-	}
-	open := func(s healthState) bool { return s == healthWaiting || s == healthApproved }
-	findings := map[findingMarker]healthState{}
-	for _, is := range l.issues { // newest first, so the first one stands
-		if is.marker == (findingMarker{}) {
-			add(healthUnmarked, is.state)
-			continue
-		}
-		if had, ok := findings[is.marker]; !ok || !open(had) && open(is.state) {
-			findings[is.marker] = is.state
-		}
-	}
-	for m, s := range findings {
-		add(m.lens, s)
+		counts[lens][is.state]++
 	}
 	var out []healthLensCount
 	for _, lens := range slices.Sorted(maps.Keys(counts)) {

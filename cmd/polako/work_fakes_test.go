@@ -341,9 +341,8 @@ type fakeIssue struct {
 	// `issue create` (retire.go's own write surface) also sets it, on the
 	// issue it creates.
 	Body string `json:"body"`
-	// Title is set only by `issue create` (retire.go), the one call in this
-	// binary that files an issue with one of its own rather than leaving
-	// GitHub's default.
+	// Title is what `issue create` (retire.go) filed the issue under, and what
+	// the health ledger's search answers.
 	Title string `json:"title"`
 	// Association is the author's authorAssociation, as retireTrust's
 	// GraphQL query reads it. Empty answers OWNER.

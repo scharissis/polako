@@ -80,7 +80,7 @@ func answerHealthSearch(st *ghState, args []string) (out string, changed bool, c
 			last, _ := strconv.Atoi(regexp.MustCompile(`timelineItems\(last: (\d+)`).FindStringSubmatch(vars["query"])[1])
 			events = events[max(0, len(events)-last):]
 		}
-		nodes = append(nodes, map[string]any{"number": n, "state": state, "stateReason": reason, "authorAssociation": assoc,
+		nodes = append(nodes, map[string]any{"number": n, "title": is.Title, "state": state, "stateReason": reason, "authorAssociation": assoc,
 			"body": is.Body, "labels": map[string]any{"nodes": labels}, "subIssuesSummary": map[string]any{"total": is.SubIssues},
 			"closedByPullRequestsReferences": map[string]any{"nodes": prs}, "timelineItems": map[string]any{"nodes": events}})
 	}

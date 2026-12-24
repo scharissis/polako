@@ -158,6 +158,14 @@ that won't install (offline, or Go older than 1.26 with
 run goes on without it. A platform that doesn't build is left out and
 named. A repo with no main package gets the first list only.
 
+It remembers what it filed before. Before the run, health reads its earlier
+issues from GitHub, up to the newest 500, and hands the run a list of them:
+declined, open and built. The run drops a finding that's declined or still
+open, and files a built one again only if the problem is back. It matches
+findings by that hidden line, followed through file renames, or by title when
+an issue has none. One printed line counts them. If GitHub can't be read, the
+line says so and the run goes on without the list.
+
 It differs from `plan` only in what it plans from and what it attaches: no
 `-design` / `-brief` / `-milestone`, no milestone; `-focus` is the only
 free-text steer. The default `-tools` allowlist is narrower: three `gh` call
@@ -241,7 +249,11 @@ Curation is ordinary GitHub triage, and there are three moves:
 - **Approve**: remove the `proposed` label. On a `-label`-gated repository,
   add the gate label in the same command:
   `gh issue edit 27 28 --remove-label proposed --add-label ready`
-- **Reject**: close the issue.
+- **Reject**: close the issue. For one `health` filed, that means never
+  again: later runs are told not to propose it. Two closes mean something
+  else. Closed as a duplicate, it says another issue has the finding, and
+  what happens to that one counts. Closed by a merged PR or a commit, it was
+  built. To take back a no, reopen the issue.
 - **Rework**: edit the text. A run reads the issue when it picks it up, so
   your edits *are* the spec; there is no further step.
 

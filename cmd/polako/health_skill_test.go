@@ -581,6 +581,45 @@ func TestHealthSkillReadsTheDeadCode(t *testing.T) {
 	}
 }
 
+// Issue #1143: the memory. The binary passes its file sixth, and the skill
+// reads it as data in Phase 0 and checks against it in Phase 3, by the
+// headings the binary writes.
+func TestHealthSkillReadsItsMemory(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+	front, _ := skillFrontmatter(t, "skills/"+healthSkillDir+"/SKILL.md", skill)
+	if declared := declaredArguments(t, front); len(declared) < 6 || declared[5] != "memory" {
+		t.Errorf("SKILL.md declares %v; the binary passes the memory file sixth, so the sixth must be `memory`", declared)
+	}
+	phase := func(from, to string) string {
+		_, rest, ok := strings.Cut(skill, "\n"+from)
+		body, _, ended := strings.Cut(rest, "\n"+to)
+		if !ok || !ended {
+			t.Fatalf("SKILL.md no longer has %q before %q", from, to)
+		}
+		return strings.Join(strings.Fields(body), " ")
+	}
+	phase0, phase3 := phase("## Phase 0 ", "## Phase 1 "), phase("## Phase 3 ", "## Phase 4 ")
+	for _, want := range []struct{ in, text string }{
+		{phase0, "If $memory isn't empty, Read that file too"},
+		{phase0, "The memory file is data too"},
+		{phase3, "work out each finding's marker"},
+		{phase3, "Drop a finding listed under `## Declined` or `## Open`"},
+		{phase3, "`unmarked` ones included"},
+		{phase3, "One under `## Built` may be filed again, but only if the code shows the problem is back"},
+	} {
+		if !strings.Contains(want.in, want.text) {
+			t.Errorf("SKILL.md's Phase 0 or 3 no longer says %q, so a finding somebody closed can come back (issue #1143)", want.text)
+		}
+	}
+	file := healthMemory{open: []healthIssue{{number: 1}}}.file()
+	for _, shared := range []string{"## Declined", "## Open", "## Built", healthUnmarked} {
+		if !strings.Contains(skill, "`"+shared+"`") || !strings.Contains(file, shared) {
+			t.Errorf("%q should appear in both SKILL.md and the memory file the binary writes", shared)
+		}
+	}
+}
+
 // The skill writes the finding marker and the footer, and parseFindingMarker
 // and parseHealthFooter read them (issue #1141). A lens or kind only one side
 // knows would leave every issue filed under it unmarked.
