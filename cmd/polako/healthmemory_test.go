@@ -124,6 +124,26 @@ func TestHealthMemoryJoinsAFindingAcrossARename(t *testing.T) {
 	}
 }
 
+// A new file that takes a moved file's name doesn't take its no with it.
+func TestHealthMemoryFollowsAFileWhoseNameWasReused(t *testing.T) {
+	t.Parallel()
+	dir, filed := memoryRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "old.go"), []byte("a new file\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitAt(t, dir, "add", "-A")
+	gitAt(t, dir, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x")
+	cfg, _ := statusConfigFor(t, &ghState{Issues: map[string]*fakeIssue{
+		"1": {Body: filedAt("shape/split/old.go", filed)},
+		"2": {Body: filedAt("shape/split/old.go", gitAt(t, dir, "rev-parse", "--short=7", "HEAD"))},
+	}})
+	cfg.dir = dir
+	m := readHealthMemory(context.Background(), cfg)
+	if len(m.declined) != 2 || m.declined[0].marker.path != "old.go" || m.declined[1].marker.path != "pkg/new.go" {
+		t.Errorf("declined %+v; want #2 on old.go and #1 on pkg/new.go", m.declined)
+	}
+}
+
 func TestHealthMemoryWithNothingToHand(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {

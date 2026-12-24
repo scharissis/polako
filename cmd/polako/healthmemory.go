@@ -59,8 +59,11 @@ func readHealthMemory(ctx context.Context, cfg config) healthMemory {
 }
 
 // followFindingPaths moves each marker's path to where its file is now. A path
-// that's still in the tree, that git can't follow, or whose commit this clone
-// lacks stays as it was filed.
+// git can't follow, or whose commit this clone lacks, stays as it was filed.
+//
+// A path still in the tree may be a new file that took the old one's name, and
+// readRenames, which compares two trees, can't tell. So those are followed
+// commit by commit.
 func followFindingPaths(ctx context.Context, cfg config, issues []healthIssue) {
 	// Markers count from the repo's root, and -dir may be a folder below it.
 	if top, err := git(ctx, cfg, "rev-parse", "--show-toplevel"); err == nil {
@@ -70,22 +73,57 @@ func followFindingPaths(ctx context.Context, cfg config, issues []healthIssue) {
 	if err != nil {
 		return
 	}
-	bySHA := map[string]map[string]string{}
-	for i := range issues {
-		is := &issues[i]
-		if is.marker == (findingMarker{}) || head.has[is.marker.path] {
+	paths := map[string]map[string]bool{}
+	for _, is := range issues {
+		if is.marker == (findingMarker{}) {
 			continue
 		}
-		renamed, ok := bySHA[is.sha]
-		if !ok {
-			// A failed read leaves nil, which moves nothing.
-			renamed, _, _ = readRenames(ctx, cfg, is.sha, head)
-			bySHA[is.sha] = renamed
+		if paths[is.sha] == nil {
+			paths[is.sha] = map[string]bool{}
 		}
-		if to := renamed[is.marker.path]; to != "" && historyPathIsPlain(to) {
+		paths[is.sha][is.marker.path] = true
+	}
+	moved := map[string]map[string]string{}
+	for sha, filed := range paths {
+		moved[sha] = findingMoves(ctx, cfg, sha, filed, head)
+	}
+	for i := range issues {
+		is := &issues[i]
+		if to := moved[is.sha][is.marker.path]; to != "" && historyPathIsPlain(to) {
 			is.marker.path = to
 		}
 	}
+}
+
+// findingMoves is where each of the paths filed at sha went, for those that
+// did. A failed read moves nothing.
+func findingMoves(ctx context.Context, cfg config, sha string, filed map[string]bool, head gitTree) map[string]string {
+	kept, gone := map[string]bool{}, false
+	for p := range filed {
+		if head.has[p] {
+			kept[p] = true
+		} else {
+			gone = true
+		}
+	}
+	moves := map[string]string{}
+	if gone {
+		renamed, _, _ := readRenames(ctx, cfg, sha, head)
+		for p := range filed {
+			if !kept[p] {
+				moves[p] = renamed[p]
+			}
+		}
+	}
+	if len(kept) > 0 {
+		steps, _ := readRenameSteps(ctx, cfg, sha)
+		for p, to := range followRenames(kept, steps) {
+			if head.has[to] {
+				moves[p] = to
+			}
+		}
+	}
+	return moves
 }
 
 // line is the one line health prints before its run.
