@@ -914,12 +914,14 @@ func TestStatusMakesOnlyReadCalls(t *testing.T) {
 			isLabels := strings.HasSuffix(fields[1], "/labels?per_page=100") && slices.Contains(fields, "--paginate")
 			// The two switch lookups, by name: statusClaims's and the health row's.
 			isSwitch := strings.HasSuffix(fields[1], "/labels/"+claimsLabel) || strings.HasSuffix(fields[1], "/labels/"+healthLabel)
+			// readHealthLedger's search. A GraphQL write opens with "mutation".
+			isLedger := strings.HasPrefix(line, "api graphql -f query=query(") && strings.Contains(line, "CLOSED_EVENT")
 			// requiredChecks' two, made because #3's PR is green.
 			isRequired := strings.HasSuffix(fields[1], "/rules/branches/main?per_page=100") || strings.HasSuffix(fields[1], "/branches/main")
 			writes := slices.Contains(fields, "-X") || slices.Contains(fields, "--method") || slices.Contains(fields, "-f")
-			if !isComments && !isMarketplace && !isViewer && !isLabels && !isSwitch && !isRequired || isRequired && writes {
+			if !isComments && !isMarketplace && !isViewer && !isLabels && !isSwitch && !isLedger && !isRequired || isRequired && writes {
 				t.Errorf("status called `gh %s`, which is not the comments, marketplace, viewer-login, labels, "+
-					"switch-label or required-checks read", line)
+					"switch-label, health-ledger or required-checks read", line)
 			}
 			continue
 		}

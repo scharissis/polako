@@ -436,6 +436,10 @@ type statusSnapshot struct {
 	// healthSwitch is healthSwitchLine's answer, or "" when the label
 	// wouldn't read, and the row is left out.
 	healthSwitch string
+	// health is what `polako health` filed and what became of it
+	// (healthledger.go). Best-effort like plans: nil when the read failed, and
+	// the row is left out.
+	health *healthLedger
 	// fillHint names the commands that fill the backlog (fillBacklogHint),
 	// set only when no issue is open at all — a backlog with every issue
 	// held already names its hold instead.
@@ -555,6 +559,11 @@ func readStatus(ctx context.Context, cfg config, now time.Time) (statusSnapshot,
 	}
 	if err == nil {
 		snap.dependabot = deps
+	} else if ctx.Err() != nil {
+		return snap, ctx.Err()
+	}
+	if led, err := readHealthLedger(ctx, cfg); err == nil {
+		snap.health = &led
 	} else if ctx.Err() != nil {
 		return snap, ctx.Err()
 	}

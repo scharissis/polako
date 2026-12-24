@@ -271,9 +271,14 @@ func referenceStatusFixture() (*ghState, string) {
 			"14": {Open: true, Labels: []string{"model:opus", "effort:high"}, Title: "Retry webhook sends on 5xx"},
 			"19": {Open: true, Title: "Paginate search"},
 			"23": {Open: true, Title: "Rate-limit login"},
-			"27": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour), Title: "Split config.go"},
+			"27": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour), Title: "Split config.go",
+				Body: healthBody("shape/split/config.go")},
 			"28": {Open: true, Labels: []string{proposedLabel}, UpdatedAt: quiet(3 * 24 * time.Hour), Title: "Drop Go 1.22"},
 			"31": {Open: true, Labels: []string{designLabel}, Title: "Plugin API"},
+			// What health filed before: two built, one a person said no to.
+			"2":  {Closer: "PullRequest", Body: healthBody("shape/split/server.go")},
+			"3":  {Closer: "PullRequest", Body: healthBody("docs/sample/README.md:Install")},
+			"4":  {Body: healthBody("docs/repeated/README.md:Usage")},
 			"33": {Open: true, Labels: []string{"effort:max"}, BlockedBy: []int{23}, Title: "Lock out after 5 tries"},
 		},
 		PRs: map[string]*fakePR{

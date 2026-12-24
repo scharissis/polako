@@ -351,6 +351,11 @@ type fakeIssue struct {
 	// StateReason is that query's stateReason. Empty answers COMPLETED on a
 	// closed issue.
 	StateReason string `json:"state_reason"`
+	// Closer is what the last closed event names: "Commit", "PullRequest" (a
+	// merged one), or empty for a close by hand. ClosingPRs are the PRs that
+	// reference the issue, each "owner/name merged" or "owner/name open".
+	Closer     string   `json:"closer"`
+	ClosingPRs []string `json:"closing_prs"`
 }
 
 type fakePR struct {
@@ -684,6 +689,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 			}
 			if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "{ isEmpty }") }) {
 				call = "api stats-empty"
+			}
+			if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "CLOSED_EVENT") }) {
+				call = "api health-ledger"
 			}
 		} else if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/tarball") }) {
 			call = "api stats-tarball"
@@ -1054,6 +1062,9 @@ func answerGh(st *ghState, args []string) (out string, changed bool, code int) {
 
 	case "api stats-empty":
 		return fmt.Sprintf("%v\n", st.StatsTarball == nil), false, 0
+
+	case "api health-ledger":
+		return answerHealthSearch(st, args)
 
 	case "api graphql":
 		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "query=") && strings.Contains(a, "search(") }) {
