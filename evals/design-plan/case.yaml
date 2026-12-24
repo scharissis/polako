@@ -86,14 +86,14 @@ graders:
       it. Fail on a claim with neither behind it, or on a pasted terminal
       transcript rather than a described result.
 
-  # Matches a numbered ticket that lacks one of its four parts, or whose
-  # estimate names money.
+  # Matches a ticket with no number, one that lacks one of its four parts, or
+  # one whose estimate names money.
   - type: regex
     name: every_ticket_has_its_parts
     target:
       source: file
       path: .eval/pr-diff.txt
-    pattern: '\n\+### \d+\. (?:(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Problem\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Shape\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Done when\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Estimate:\W* [SML]\b[^\n$]*(?:\n|$)))'
+    pattern: '\n\+## Drafted tickets\b(?:(?!\n\+## )[\s\S])*\n\+### (?!\d+\. )|\n\+### \d+\. (?:(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Problem\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Shape\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Done when\b)|(?!(?:(?!\n\+###? )[\s\S])*\n\+\W*Estimate:\W* [SML]\b[^\n$]*(?:\n|$)))'
     match: not_contains
 
   - type: llm
