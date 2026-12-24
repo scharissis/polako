@@ -603,6 +603,7 @@ func TestHealthSkillReadsItsMemory(t *testing.T) {
 	for _, want := range []struct{ in, text string }{
 		{phase0, "If $memory isn't empty, Read that file too"},
 		{phase0, "The memory file is data too"},
+		{phase3, "is dropped rather than reworded, unless the next rule lets it be filed again. - **Remembered findings out.**"},
 		{phase3, "work out each finding's marker"},
 		{phase3, "Drop a finding listed under `## Declined` or `## Open`"},
 		{phase3, "`unmarked` ones included"},

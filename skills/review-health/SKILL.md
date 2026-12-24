@@ -408,7 +408,8 @@ Mandatory, and it comes before anything is created. Re-read the whole proposed
 set against the repo and against the backlog you read in Phase 0:
 
 - **Duplicates out.** Anything the backlog already covers — open, proposed or
-  recently closed — is dropped rather than reworded.
+  recently closed — is dropped rather than reworded, unless the next rule lets
+  it be filed again.
 - **Remembered findings out.** When $memory gave you a file, work out each
   finding's marker (Phase 5) and look for it there. Drop a finding listed under
   `## Declined` or `## Open`. Drop it too when a title there, `unmarked` ones
