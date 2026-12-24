@@ -179,6 +179,11 @@ func TestHealthLedgerCountsFindingsByMarker(t *testing.T) {
 	if got := strings.Join(healthLedgerLines(led, 200), "\n"); got != want {
 		t.Errorf("row = %q\nwant  %q", got, want)
 	}
+	// A row exactly as wide as the room stays on one line, one column less wraps.
+	width := utf8.RuneCountInString(want)
+	if a, b := len(healthLedgerLines(led, width)), len(healthLedgerLines(led, width-1)); a != 1 || b != 2 {
+		t.Errorf("lines at %d and %d columns = %d and %d, want 1 and 2", width, width-1, a, b)
+	}
 	for _, line := range healthLedgerLines(led, 60) {
 		if utf8.RuneCountInString(line) > 60 {
 			t.Errorf("line runs past 60 columns: %q", line)
