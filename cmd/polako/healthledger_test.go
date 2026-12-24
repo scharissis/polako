@@ -121,6 +121,12 @@ func TestHealthLedgerStates(t *testing.T) {
 		{"an outsider's", fakeIssue{Association: "CONTRIBUTOR"}, ""},
 		{"a member's", fakeIssue{Association: "MEMBER"}, healthDeclined},
 		{"plan's issue quoting health's footer", fakeIssue{Open: true, Body: planned}, ""},
+		{"a hand-written issue quoting the footer", fakeIssue{Open: true, Body: "Health broke:\n\n> " + healthFooterText + "\nPlease fix.\n"}, ""},
+		{"a hand-written issue ending in the quote", fakeIssue{Open: true, Body: "Health broke:\n\n> " + healthFooterText}, ""},
+		{"a hand-written issue with it in a fence", fakeIssue{Open: true, Body: "Sample:\n\n```\n" + healthFooterText + "```\n"}, ""},
+		{"the footer after a fence nobody closed", fakeIssue{Open: true, Body: "New text:\n\n```\nx\n\n" + healthFooterText}, healthApproved},
+		{"a note added under the footer", fakeIssue{Open: true, Body: healthBody("") + "\nPS: later.\n"}, healthApproved},
+		{"health's own, showing plan's footer", fakeIssue{Open: true, Body: planFooterLine("docs/designs/x.md") + "\n\n" + healthFooterText}, healthApproved},
 		{"prose that starts like the footer", fakeIssue{Open: true, Body: healthFooterPrefix + "my advice\n"}, ""},
 	}
 	issues := map[string]*fakeIssue{}

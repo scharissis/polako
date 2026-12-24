@@ -178,16 +178,30 @@ func healthLedgerFrom(repo string, nodes []ghHealthIssue, truncated bool) health
 }
 
 // filedByHealth is whether body's own footer is health's. The search also
-// finds an issue plan filed about health, which quotes that footer above its
-// own.
+// finds an issue about health that only shows that footer, quoted, in a fence,
+// or above plan's own. A fence doesn't hide the body's last line, since one a
+// finding opened and never closed swallows the real footer
+// (parseFindingMarker).
 func filedByHealth(body string) bool {
-	if _, ok := parseHealthFooter(body); !ok {
-		return false
+	own, last := "", ""
+	for _, l := range scanMarkdown(body) {
+		if strings.TrimSpace(l.text) == "" {
+			continue
+		}
+		last = l.text
+		if !l.fenced && isProposalFooter(l.text) {
+			own = l.text
+		}
 	}
-	if _, ok := parsePlanFooter(body); !ok {
-		return true
+	if isProposalFooter(last) {
+		own = last
 	}
-	return strings.LastIndex(body, healthFooterPrefix) > strings.LastIndex(body, planFooterPrefix)
+	_, ok := parseHealthFooter(own)
+	return ok
+}
+
+func isProposalFooter(line string) bool {
+	return strings.HasPrefix(line, healthFooterPrefix) || strings.HasPrefix(line, planFooterPrefix)
 }
 
 // healthStateOf is where one issue stands, and false for one that says
