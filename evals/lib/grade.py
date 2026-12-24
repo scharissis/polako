@@ -79,7 +79,9 @@ class CaseReader:
 
     def __init__(self, path):
         self.path = path
-        self.lines = open(path).read().split("\n")
+        # Every file here is UTF-8, whatever this machine defaults to: a grader's
+        # pattern can hold a dash that cp1252 would garble.
+        self.lines = open(path, encoding="utf-8").read().split("\n")
         self.i = 0
 
     def fail(self, msg):
@@ -327,7 +329,7 @@ def load_events(stream_path):
     good run red for harness reasons."""
     events, bad = [], 0
     try:
-        for l in open(stream_path):
+        for l in open(stream_path, encoding="utf-8", errors="replace"):
             if not l.strip():
                 continue
             try:
@@ -411,7 +413,7 @@ class Run:
             if not p.startswith(os.path.realpath(self.ws) + os.sep):
                 return None, f"focus file {focus['path']} leaves the run directory"
             try:
-                return open(p, errors="replace").read(), None
+                return open(p, encoding="utf-8", errors="replace").read(), None
             except FileNotFoundError:
                 return None, f"focus file {focus['path']} does not exist"
             except OSError as e:
@@ -548,7 +550,7 @@ def judge(prompt, model, cwd):
         out = subprocess.run(
             ["claude", "-p", "--model", model, "--output-format", "json",
              "--system-prompt", JUDGE_SYSTEM, "--tools", ""],
-            input=prompt, capture_output=True, text=True, timeout=600,
+            input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=600,
             cwd=cwd, env=env)
     except subprocess.TimeoutExpired:
         return None, "judge session took over 600s", 0.0
@@ -591,7 +593,7 @@ def majority(votes):
 
 def quote_file(ws, rel):
     try:
-        body = open(os.path.join(ws, rel), errors="replace").read()
+        body = open(os.path.join(ws, rel), encoding="utf-8", errors="replace").read()
     except OSError:
         return f"### {rel}\n(missing)\n"
     if len(body) > EVIDENCE_FILE_CAP:
@@ -669,7 +671,7 @@ def write_evidence(out_dir, run):
     parts.append("## Tool timeline (call order, with result heads)\n"
                  + run.stream_note + "\n" + timeline(run))
     parts.append("## Last message\n" + (run.last_text[:EVIDENCE_FILE_CAP] or "(none)"))
-    open(os.path.join(out_dir, "evidence.md"), "w").write("\n\n".join(parts))
+    open(os.path.join(out_dir, "evidence.md"), "w", encoding="utf-8").write("\n\n".join(parts))
 
 
 # --- entry points ---------------------------------------------------------------
@@ -711,14 +713,14 @@ def cmd_meta(case_file, grants):
 
 
 def cmd_snapshot(ws, out):
-    open(out, "w").write("".join(p + "\n" for p in sorted(list_files(ws))))
+    open(out, "w", encoding="utf-8").write("".join(p + "\n" for p in sorted(list_files(ws))))
 
 
 def cmd_grade(case_file, case_out, judge_model):
     case = parse_case(case_file)
     ws = os.path.join(case_out, "ws")
     try:
-        before = set(open(os.path.join(case_out, "files-before.txt")).read().split("\n")) - {""}
+        before = set(open(os.path.join(case_out, "files-before.txt"), encoding="utf-8").read().split("\n")) - {""}
     except OSError:
         die(f"no files-before.txt in {case_out} — run.sh writes it right after "
             "the scaffold; without it every file_exists grader is meaningless")
@@ -747,7 +749,7 @@ def cmd_grade(case_file, case_out, judge_model):
         if prompt is None:
             rows[g["name"]] = ("FAIL", why)
             continue
-        open(os.path.join(judge_dir, g["name"] + ".prompt.txt"), "w").write(prompt)
+        open(os.path.join(judge_dir, g["name"] + ".prompt.txt"), "w", encoding="utf-8").write(prompt)
         if judge_model == "none":
             rows[g["name"]] = ("NEEDS-HUMAN", f"no judge ran; read judge/{g['name']}.prompt.txt")
         else:
@@ -763,7 +765,7 @@ def cmd_grade(case_file, case_out, judge_model):
                 if v["error"]:
                     die(f"{name}: {v['error']} — rerun this grade step, or pass judge "
                         "'none' and score it yourself from the judge/ prompts")
-                open(os.path.join(judge_dir, f"{name}.reply-{i}.txt"), "w").write(v["reply"])
+                open(os.path.join(judge_dir, f"{name}.reply-{i}.txt"), "w", encoding="utf-8").write(v["reply"])
                 judge_cost += v["cost"]
                 votes.append(v)
             ok = majority(votes)
@@ -776,7 +778,7 @@ def cmd_grade(case_file, case_out, judge_model):
     summary = {"case": case.get("name"), "judge_cost_usd": round(judge_cost, 6), "verdicts": [
         {"name": n, "verdict": v, "detail": d, **({"votes": reasons[n]} if n in reasons else {})}
         for n, v, d in ordered]}
-    open(os.path.join(case_out, "summary.json"), "w").write(json.dumps(summary, indent=2))
+    open(os.path.join(case_out, "summary.json"), "w", encoding="utf-8").write(json.dumps(summary, indent=2))
     for n, v, d in ordered:
         print(f"  {v:<12} {n}  — {d}")
         if v == "FAIL" and n in reasons:

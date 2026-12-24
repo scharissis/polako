@@ -24,8 +24,10 @@ func TestRegexGradersGetTheJudgeSamplesRight(t *testing.T) {
 		t.Skip("no python3 on PATH; the eval suite needs it, and the Linux and macOS jobs have it")
 	}
 	cmd := exec.Command(py, filepath.Join(repoRoot(), "evals", "lib", "judge_score.py"), "--regex")
-	// No __pycache__ beside the scripts it imports.
-	cmd.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")
+	// No __pycache__ beside the scripts it imports. The locale stands in for
+	// Windows, whose default encoding garbles a pattern's dash.
+	cmd.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1", "PYTHONIOENCODING=utf-8",
+		"LC_ALL=C", "PYTHONUTF8=0", "PYTHONCOERCECLOCALE=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Errorf("a regex grader and samples.json disagree (%v); fix whichever is wrong:\n%s", err, out)
 	}
