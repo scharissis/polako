@@ -35,9 +35,10 @@ func renderStatus(w io.Writer, rpt report, cfg config, snap statusSnapshot) {
 }
 
 // printFootRows is what isn't backlog: the last shift this machine ran here,
-// the plan's usage and the repo's health switch. Set apart and aligned, so
-// none reads as a note under the design docs table. Not through rpt.cell: "0
-// parked" is a count, not a park to look at.
+// the plan's usage, what became of health's findings and the repo's health
+// switch. Set apart and aligned, so none reads as a note under the design
+// docs table. Not through rpt.cell: "0 parked" is a count, not a park to look
+// at.
 func printFootRows(w io.Writer, rpt report, snap statusSnapshot) {
 	var rows [][2]string
 	if ls := snap.runData.lastShift; ls != nil {
@@ -46,6 +47,12 @@ func printFootRows(w io.Writer, rpt report, snap statusSnapshot) {
 	if snap.usage != nil {
 		if s := usageSummary(*snap.usage); s != "" {
 			rows = append(rows, [2]string{"Usage", sentence(s)})
+		}
+	}
+	if snap.health != nil {
+		// Room beside the widest label a row here can have.
+		if lines := healthLedgerLines(*snap.health, statusWidth-len("Last shift here  ")); len(lines) > 0 {
+			rows = append(rows, [2]string{"Health", strings.Join(lines, "\n")})
 		}
 	}
 	if snap.healthSwitch != "" {
@@ -57,7 +64,8 @@ func printFootRows(w io.Writer, rpt report, snap statusSnapshot) {
 	fmt.Fprintln(w)
 	width := pairWidth(rows)
 	for _, r := range rows {
-		fmt.Fprintf(w, "%-*s  %s\n", width, r[0], r[1])
+		value := strings.ReplaceAll(r[1], "\n", "\n"+strings.Repeat(" ", width+2))
+		fmt.Fprintf(w, "%-*s  %s\n", width, r[0], value)
 	}
 }
 

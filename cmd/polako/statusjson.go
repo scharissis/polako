@@ -55,6 +55,8 @@ type statusDoc struct {
 	// HealthSwitch is the text report's Health switch row, absent when the
 	// label wouldn't read.
 	HealthSwitch string `json:"health_switch,omitempty"`
+	// Health is the text report's Health row, absent when the read failed.
+	Health *statusDocHealth `json:"health,omitempty"`
 	// LastShift is the "last shift here" line's facts, from this machine's
 	// run data — null, never absent, when there is none or -metrics is off.
 	LastShift *statusDocLastShift `json:"last_shift"`
@@ -272,19 +274,6 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		})
 	}
 
-	prs := make([]statusDocPR, 0, len(snap.prs))
-	for _, p := range snap.prs {
-		prs = append(prs, statusDocPR{
-			Number:    p.number,
-			Branch:    p.branch,
-			Issue:     p.issue,
-			URL:       p.url,
-			Mergeable: mergeableCell(p),
-			Checks:    checksCell(p),
-			Review:    reviewCell(p),
-		})
-	}
-
 	unattended := make([]statusDocUnattended, 0, len(snap.unattended))
 	for _, u := range snap.unattended {
 		unattended = append(unattended, statusDocUnattended{
@@ -346,7 +335,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 			Details:         statusDocDetails(snap),
 		},
 		Next:          statusDocNext{Issue: snap.next, Reason: nextLine(snap)},
-		PRs:           prs,
+		PRs:           statusDocPRs(snap.prs),
 		UndetailedPRs: nonNilSlice(snap.undetailed),
 		Unattended:    unattended,
 		Dependabot:    deps,
@@ -357,6 +346,7 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 			LinksIncomplete: snap.plans.linksIncomplete,
 		},
 		HealthSwitch: snap.healthSwitch,
+		Health:       toStatusDocHealth(snap.health),
 		LastShift:    toStatusDocLastShift(snap.runData.lastShift),
 	}
 	if line := statusPlanLine(snap); line != "" {
@@ -366,6 +356,22 @@ func statusDocFrom(cfg config, snap statusSnapshot) statusDoc {
 		doc.Published = &snap.published
 	}
 	return doc
+}
+
+func statusDocPRs(list []statusPR) []statusDocPR {
+	prs := make([]statusDocPR, 0, len(list))
+	for _, p := range list {
+		prs = append(prs, statusDocPR{
+			Number:    p.number,
+			Branch:    p.branch,
+			Issue:     p.issue,
+			URL:       p.url,
+			Mergeable: mergeableCell(p),
+			Checks:    checksCell(p),
+			Review:    reviewCell(p),
+		})
+	}
+	return prs
 }
 
 // nonNilSlice keeps every array field a `[]`, never a JSON `null`, so a

@@ -31,11 +31,7 @@ const staticcheckPkg = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 // allowlist is dead code kept on purpose: "path: Func" (deadcode's name,
 // "Type.Method" for a method) to the reason it stays. An entry that matches
 // nothing fails the check, so the list can't outlive what it excuses.
-var allowlist = map[string]string{
-	"cmd/polako/findingmarker.go: parseFindingMarker": "holds review-health to its marker until health's ledger reads it (issue #1142)",
-	"cmd/polako/findingmarker.go: healthFooterNext":   "parseFindingMarker's helper (issue #1142)",
-	"cmd/polako/footer.go: parseHealthFooter":         "holds review-health to its footer until health's ledger reads it (issue #1142)",
-}
+var allowlist = map[string]string{}
 
 func main() {
 	if len(os.Args) > 1 {
