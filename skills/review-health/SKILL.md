@@ -429,9 +429,6 @@ set against the repo and against the backlog you read in Phase 0:
   rewrite its body to name only the children that stay. The supervisor kills
   the run at the cap, and a kill mid-epic files half of one.
 
-Creation is the outward act; this is the last point at which being wrong is
-cheap.
-
 ## Phase 4 — This run gets one turn (checkpoint)
 
 Everything decided but not yet created is lost the moment the turn ends. Carry
@@ -452,8 +449,7 @@ earlier in this same run:
     gh issue create --title "..." --label proposed --body-file ISSUE_BODY.md \
       --parent <epic-number> --blocked-by <n>[,<n>...]
 
-Creation order already guarantees a blocker exists by the time it is named, so
-nothing forward-references. That spelling is the only issue-creating form to
+That spelling is the only issue-creating form to
 use, and `--label proposed` is in every single invocation: an unlabelled
 proposal is one an unattended run will pick up without anybody having chosen it.
 The `gh` write surface widens by exactly the two flags named above and nothing
@@ -506,7 +502,9 @@ kind from this table only; an epic is `epic` under its children's main lens.
   `pattern` takes the heading its text sits under. When an issue covers several
   names or kinds, use the first one in the file. A `gate` is named for what it
   caps: `code`, `docs` or `agent-files`, and `docs` when it caps those two. Every kind needs one except `split`, `epic`,
-  `untested`, `unreached` and `test-only`.
+  `untested`, `unreached` and `test-only`. Those go without only when the path
+  says it all: splitting one function names it, dead code across files names
+  the feature, and an epic names its outcome in two or three words.
 
 A child with blockers carries both flags in one call. `gh`'s unknown-flag error
 names the flag it is rejecting; read it off the first failing call and decide

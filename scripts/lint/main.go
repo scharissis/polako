@@ -34,7 +34,7 @@ const staticcheckPkg = "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 var allowlist = map[string]string{
 	"cmd/polako/findingmarker.go: parseFindingMarker": "holds review-health to its marker until health's ledger reads it (issue #1142)",
 	"cmd/polako/findingmarker.go: healthFooterNext":   "parseFindingMarker's helper (issue #1142)",
-	"cmd/polako/footer.go: parseHealthFooter":        "holds review-health to its footer until health's ledger reads it (issue #1142)",
+	"cmd/polako/footer.go: parseHealthFooter":         "holds review-health to its footer until health's ledger reads it (issue #1142)",
 }
 
 func main() {

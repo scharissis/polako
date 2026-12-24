@@ -21,9 +21,10 @@ var findingKinds = map[string][]string{
 
 const findingEpic = "epic"
 
-// findingWholeFile is the kinds that may leave the name out: their lens files
-// one issue per file, so the path alone tells two apart. Any other kind can
-// turn up twice in a file, and without a name both would read as one finding.
+// findingWholeFile is the kinds that may leave the name out, since each can be
+// about a whole file and the path alone then tells two apart. The skill still
+// names one that is about less, or more, than its file. Any other kind can turn
+// up twice in a file, and without a name both would read as one finding.
 var findingWholeFile = []string{"split", findingEpic, "untested", "unreached", "test-only"}
 
 // findingMarker is the hidden line above a health proposal's footer: which

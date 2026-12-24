@@ -623,7 +623,7 @@ func TestHealthSkillMarkerAndFooterMatchTheParser(t *testing.T) {
 		taught[words[0]] = words[1:]
 	}
 	if !maps.EqualFunc(taught, findingKinds, slices.Equal[[]string]) {
-		t.Errorf("SKILL.md teaches %v, but findingKinds (footer.go) reads %v", taught, findingKinds)
+		t.Errorf("SKILL.md teaches %v, but findingKinds (findingmarker.go) reads %v", taught, findingKinds)
 	}
 
 	flat := strings.Join(strings.Fields(skill), " ")
@@ -636,11 +636,18 @@ func TestHealthSkillMarkerAndFooterMatchTheParser(t *testing.T) {
 		names = append(names, m[1])
 	}
 	if !slices.Equal(names, findingWholeFile) {
-		t.Errorf("SKILL.md lets %v leave the name out, but findingWholeFile (footer.go) allows %v", names, findingWholeFile)
+		t.Errorf("SKILL.md lets %v leave the name out, but findingWholeFile (findingmarker.go) allows %v", names, findingWholeFile)
 	}
-	for _, want := range []string{"from the repo's root, with no line number", "The same finding must get the same marker next time"} {
-		if !strings.Contains(flat, want) {
-			t.Errorf("SKILL.md no longer says %q, so one finding can get two markers", want)
+	for _, want := range []struct{ text, why string }{
+		{"The same finding must get the same marker next time", "that is the marker's whole job"},
+		{"from the repo's root, with no line number", "a line number moves with every edit"},
+		{"use the first by name, capitals first: `README.md` before `docs/setup.md`", "a finding across files would get a different path each run"},
+		{"When an issue covers several names or kinds, use the first one in the file", "the three near-copies in one file would get a different name each run"},
+		{"`code`, `docs` or `agent-files`", "a cap on agent files would read as the cap on docs"},
+		{"splitting one function names it, dead code across files names the feature, and an epic names its outcome", "two findings in one place would read as one"},
+	} {
+		if !strings.Contains(flat, want.text) {
+			t.Errorf("SKILL.md no longer says %q: %s", want.text, want.why)
 		}
 	}
 }
