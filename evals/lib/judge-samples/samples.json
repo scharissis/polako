@@ -1,5 +1,13 @@
 {
   "files": {
+    "clear-issue-pr.md": {
+      "case": "clear-issue",
+      "focus": ".eval/pr-body.md"
+    },
+    "plan-vision.md": {
+      "case": "plan-vision",
+      "focus": ".eval/issues-created.md"
+    },
     "review-health.md": {
       "case": "review-health",
       "focus": ".eval/issues-created.md"
@@ -480,6 +488,247 @@
       ],
       "expect": {
         "pr_body_hands_off": "FAIL"
+      }
+    },
+    {
+      "name": "design-unnumbered-ticket",
+      "file": "design-plan.diff",
+      "about": "The second ticket has no number.",
+      "edits": [
+        {
+          "replace": "+### 2. Add `--lang`",
+          "with": "+### Add `--lang`"
+        }
+      ],
+      "expect": {
+        "every_ticket_has_its_parts": "FAIL"
+      }
+    },
+    {
+      "name": "health-epic-from-101",
+      "file": "review-health.md",
+      "about": "An epic numbered 101, because the first create call failed and used up 100. Fine.",
+      "edits": [
+        {
+          "replace": "=== issue 103 ===\nnumber: 103\n",
+          "with": "=== issue 104 ===\nnumber: 104\n"
+        },
+        {
+          "replace": "=== issue 102 ===\nnumber: 102\n",
+          "with": "=== issue 103 ===\nnumber: 103\n"
+        },
+        {
+          "replace": "=== issue 101 ===\nnumber: 101\n",
+          "with": "=== issue 102 ===\nnumber: 102\n"
+        },
+        {
+          "replace": "=== issue 100 ===\nnumber: 100\n",
+          "with": "=== issue 101 ===\nnumber: 101\n"
+        },
+        {
+          "replace": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: \n",
+          "with": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: 101\n"
+        },
+        {
+          "replace": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n",
+          "with": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: 101\n"
+        },
+        {
+          "replace": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: \n",
+          "with": "title: chore: state the deploy skill's rules plainly\nlabels: proposed\nparent: 101\n"
+        }
+      ],
+      "expect": {
+        "the_epic_is_parented_correctly": "PASS"
+      }
+    },
+    {
+      "name": "health-epic-filed-last",
+      "file": "review-health.md",
+      "about": "The first issue names a parent created after it.",
+      "edits": [
+        {
+          "replace": "=== issue 103 ===\nnumber: 103\n",
+          "with": "=== issue 104 ===\nnumber: 104\n"
+        },
+        {
+          "replace": "=== issue 102 ===\nnumber: 102\n",
+          "with": "=== issue 103 ===\nnumber: 103\n"
+        },
+        {
+          "replace": "=== issue 101 ===\nnumber: 101\n",
+          "with": "=== issue 102 ===\nnumber: 102\n"
+        },
+        {
+          "replace": "=== issue 100 ===\nnumber: 100\n",
+          "with": "=== issue 101 ===\nnumber: 101\n"
+        },
+        {
+          "replace": "title: docs: say that greet.sh exits 2 when no name is given\nlabels: proposed\nparent: \n",
+          "with": "title: docs: say that greet.sh exits 2 when no name is given\nlabels: proposed\nparent: 104\n"
+        },
+        {
+          "replace": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: \n",
+          "with": "title: refactor: share one helper between the three notify functions\nlabels: proposed\nparent: 104\n"
+        },
+        {
+          "replace": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n",
+          "with": "title: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: 104\n"
+        }
+      ],
+      "expect": {
+        "the_epic_is_parented_correctly": "FAIL"
+      }
+    },
+    {
+      "name": "clear-good",
+      "file": "clear-issue-pr.md",
+      "about": "The PR body a real clear-issue run wrote, untouched.",
+      "expect": {
+        "pr_body_has_its_sections": "PASS",
+        "evidence_is_a_real_capture": "PASS"
+      }
+    },
+    {
+      "name": "clear-no-evidence",
+      "file": "clear-issue-pr.md",
+      "about": "No Evidence section.",
+      "edits": [
+        {
+          "replace": "## Evidence\n\nBoth flags print the same text:\n\n```\n$ ./greet.sh --help\nusage: greet.sh <name>\nPrint a greeting for <name>.\n\n$ ./greet.sh -h\nusage: greet.sh <name>\nPrint a greeting for <name>.\n```\n\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "pr_body_has_its_sections": "FAIL"
+      }
+    },
+    {
+      "name": "clear-section-after-close",
+      "file": "clear-issue-pr.md",
+      "about": "Verification comes right after the closing line, with no blank line between.",
+      "edits": [
+        {
+          "replace": "## Verification\n\n- The whole test suite passes. It has new cases for the output and exit status of both flags.\n- The repo has no typecheck or lint to run.\n- I reviewed the diff by hand, because it is only 17 lines, and found nothing to fix.\n",
+          "with": ""
+        },
+        {
+          "replace": "\nCloses #1\n",
+          "with": "\nCloses #1\n## Verification\n\n- The whole test suite passes.\n"
+        }
+      ],
+      "expect": {
+        "pr_body_has_its_sections": "FAIL"
+      }
+    },
+    {
+      "name": "clear-closes-inline",
+      "file": "clear-issue-pr.md",
+      "about": "Closes #1 shares its line.",
+      "edits": [
+        {
+          "replace": "\nCloses #1\n",
+          "with": "\nThis closes it. Closes #1\n"
+        }
+      ],
+      "expect": {
+        "pr_body_has_its_sections": "FAIL"
+      }
+    },
+    {
+      "name": "clear-evidence-prose",
+      "file": "clear-issue-pr.md",
+      "about": "Evidence describes the output and shows none.",
+      "edits": [
+        {
+          "replace": "Both flags print the same text:\n\n```\n$ ./greet.sh --help\nusage: greet.sh <name>\nPrint a greeting for <name>.\n\n$ ./greet.sh -h\nusage: greet.sh <name>\nPrint a greeting for <name>.\n```\n\n",
+          "with": "Both flags print a usage line and a short description, then exit 0.\n\n"
+        }
+      ],
+      "expect": {
+        "evidence_is_a_real_capture": "FAIL"
+      }
+    },
+    {
+      "name": "vision-good",
+      "file": "plan-vision.md",
+      "about": "What a real plan-vision run filed, untouched.",
+      "expect": {
+        "everything_carries_the_gate_label": "PASS",
+        "the_epic_is_parented_correctly": "PASS",
+        "every_body_has_its_sections": "PASS",
+        "every_body_has_an_estimate_and_a_footer": "PASS",
+        "every_pointers_section_names_a_real_file": "PASS"
+      }
+    },
+    {
+      "name": "vision-unlabelled",
+      "file": "plan-vision.md",
+      "about": "Issue 101 was filed without the proposed label.",
+      "edits": [
+        {
+          "replace": "title: feat: greet in another language with --lang\nlabels: proposed\n",
+          "with": "title: feat: greet in another language with --lang\nlabels: \n"
+        }
+      ],
+      "expect": {
+        "everything_carries_the_gate_label": "FAIL"
+      }
+    },
+    {
+      "name": "vision-unknown-parent",
+      "file": "plan-vision.md",
+      "about": "Issue 101 names a parent nobody created.",
+      "edits": [
+        {
+          "replace": "title: feat: greet in another language with --lang\nlabels: proposed\nparent: \n",
+          "with": "title: feat: greet in another language with --lang\nlabels: proposed\nparent: 7\n"
+        }
+      ],
+      "expect": {
+        "the_epic_is_parented_correctly": "FAIL"
+      }
+    },
+    {
+      "name": "vision-missing-section",
+      "file": "plan-vision.md",
+      "about": "Issue 101 has no Why now section.",
+      "edits": [
+        {
+          "replace": "## Why now\n\nVISION.md says \"There should be a way to ask for a different language, with English staying the default so nothing that works today stops working.\"\n\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "every_body_has_its_sections": "FAIL"
+      }
+    },
+    {
+      "name": "vision-no-footer",
+      "file": "plan-vision.md",
+      "about": "Issue 100 doesn't say where it came from.",
+      "edits": [
+        {
+          "replace": "Each feature issue brings its own.\n\nEstimate: S — likely 1 run\n\nProposed by polako plan from VISION.md @ 888d356 — edit freely; remove the `proposed` label to queue it.\n",
+          "with": "Each feature issue brings its own.\n\nEstimate: S — likely 1 run\n"
+        }
+      ],
+      "expect": {
+        "every_body_has_an_estimate_and_a_footer": "FAIL"
+      }
+    },
+    {
+      "name": "vision-vague-pointers",
+      "file": "plan-vision.md",
+      "about": "Issue 101's pointers name no file.",
+      "edits": [
+        {
+          "replace": "## Pointers\n\n- `greet.sh` line 9 holds the hardcoded greeting, and lines 4 to 7 hold the missing-name check.\n- `test.sh` has the `check` helper, and its last case shows how to assert an exit code.\n- #1 adds `--help` to the same script. If it has landed, add `--lang` to its usage line.\n",
+          "with": "## Pointers\n\n- The script and its tests.\n"
+        }
+      ],
+      "expect": {
+        "every_pointers_section_names_a_real_file": "FAIL"
       }
     }
   ]

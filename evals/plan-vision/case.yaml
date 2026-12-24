@@ -53,13 +53,14 @@ graders:
     match: not_contains
 
   # Either every issue is flat, or the first one created is the epic and every
-  # other one names it. The stand-in gh numbers from 100, so the epic is 100.
+  # other one names it. Its number isn't always 100: a create call that fails
+  # on a missing body uses one up.
   - type: regex
     name: the_epic_is_parented_correctly
     target:
       source: file
       path: .eval/issues-created.md
-    pattern: '^(?:(?![\s\S]*\nlabels: [^\n]*\nparent: \S)|(?![\s\S]*=== issue 100 ===(?:(?!\n=== issue \d)[\s\S])*\nlabels: [^\n]*\nparent: \S)(?![\s\S]*=== issue (?!100 )\d+ ===(?:(?!\n=== issue \d)[\s\S])*\nlabels: [^\n]*\nparent: (?!100\n)))'
+    pattern: '^(?:(?![\s\S]*\nlabels: [^\n]*\nparent: \S)|\s*=== issue (\d+) ===(?:(?!\n=== issue \d)[\s\S])*?\nlabels: [^\n]*\nparent: \n(?![\s\S]*\nlabels: [^\n]*\nparent: (?!\1\n)))'
     match: contains
 
   # Matches an issue that lacks one of the four. Out of scope isn't among them:
