@@ -91,13 +91,17 @@ func parseFindingMarker(body string) (findingMarker, bool) {
 	}
 	file, name, _ := strings.Cut(subject, ":")
 	name = strings.TrimSpace(name)
+	if file = strings.TrimSpace(file); file == "" || findingLineRe.MatchString(name) {
+		return findingMarker{}, false
+	}
 	// A run on Windows may write the path its own way.
-	file = strings.ReplaceAll(strings.TrimSpace(file), `\`, "/")
-	if file == "" || findingLineRe.MatchString(name) {
+	file = path.Clean(strings.ReplaceAll(file, `\`, "/"))
+	// "./ a.go" cleans to " a.go", which would read back as another path.
+	if strings.TrimSpace(file) != file {
 		return findingMarker{}, false
 	}
 	if name == "" && !slices.Contains(findingWholeFile, kind) {
 		return findingMarker{}, false
 	}
-	return findingMarker{lens: lens, kind: kind, path: path.Clean(file), name: name}, true
+	return findingMarker{lens: lens, kind: kind, path: file, name: name}, true
 }
