@@ -334,6 +334,82 @@ func TestParseMilestoneLine(t *testing.T) {
 	}
 }
 
+func TestParseHealthFooter(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, body string
+		want       healthFooter
+	}{
+		{"as shipped", "x\n\nProposed by review-health against polako @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.\n",
+			healthFooter{"polako", "1a2b3c4"}},
+		{"a folder name with spaces", "Proposed by review-health against My Project - v2 @ 1a2b3c4 — edit freely\n", healthFooter{"My Project - v2", "1a2b3c4"}},
+		{"edited tail and CRLF", "Proposed by review-health against polako @ 1a2b3c4\r\nPS a note\r\n", healthFooter{"polako", "1a2b3c4"}},
+		{"the last of two wins", "> Proposed by review-health against old @ 0000000\n\nProposed by review-health against new @ 1111111\n", healthFooter{"new", "1111111"}},
+		{"no sha", "Proposed by review-health against polako — edit freely\n", healthFooter{}},
+		{"prose", "Proposed by review-health against my advice @ the last review\n", healthFooter{}},
+		{"no repo", "Proposed by review-health against  @ 1a2b3c4\n", healthFooter{}},
+		{"plan's footer", "Proposed by polako plan from docs/VISION.md @ 1a2b3c4\n", healthFooter{}},
+		{"empty body", "", healthFooter{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := parseHealthFooter(tc.body)
+			if got != tc.want || ok != (tc.want != healthFooter{}) {
+				t.Errorf("parseHealthFooter(%q) = (%+v, %v), want %+v", tc.body, got, ok, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseFindingMarker(t *testing.T) {
+	t.Parallel()
+	const footer = "\nProposed by review-health against polako @ 1a2b3c4 — edit freely\n"
+	for _, tc := range []struct {
+		name, body string
+		want       findingMarker
+	}{
+		{"no name", "<!-- polako:finding=shape/split/cmd/polako/main.go -->", findingMarker{"shape", "split", "cmd/polako/main.go", ""}},
+		{"with a name", "<!-- polako:finding=shape/share/evals/notify.sh:notify_slack -->", findingMarker{"shape", "share", "evals/notify.sh", "notify_slack"}},
+		{"a path with a space", "<!-- polako:finding=docs/repeated/docs/Getting started.md:Install it -->", findingMarker{"docs", "repeated", "docs/Getting started.md", "Install it"}},
+		{"a path with a space and no name", "<!-- polako:finding=history/untested/my app/main.go -->", findingMarker{"history", "untested", "my app/main.go", ""}},
+		{"a name with colons", "<!-- polako:finding=shape/drop/src/a.cc:Foo::bar -->", findingMarker{"shape", "drop", "src/a.cc", "Foo::bar"}},
+		{"a heading that starts with a number", "<!-- polako:finding=docs/misplaced/README.md:404: not found -->", findingMarker{"docs", "misplaced", "README.md", "404: not found"}},
+		{"a kind with a dash", "<!-- polako:finding=deadcode/test-only/a.go -->", findingMarker{"deadcode", "test-only", "a.go", ""}},
+		{"an epic under any lens", "<!-- polako:finding=docs/epic/docs/ -->", findingMarker{"docs", "epic", "docs", ""}},
+		{"the whole repo", "<!-- polako:finding=shape/gate/.:code -->", findingMarker{"shape", "gate", ".", "code"}},
+		{"one file spelled another way", `<!--polako:finding=shape/split/./cmd\a.go-->`, findingMarker{"shape", "split", "cmd/a.go", ""}},
+		{"CRLF", "x\r\n<!-- polako:finding=shape/split/a.go -->\r", findingMarker{"shape", "split", "a.go", ""}},
+		{"the last of two wins", "Like #12:\n<!-- polako:finding=shape/split/old.go -->\n\n<!-- polako:finding=shape/split/new.go -->", findingMarker{"shape", "split", "new.go", ""}},
+
+		{"no marker", "## Summary\nAn issue filed before the marker.\n", findingMarker{}},
+		{"an unknown lens", "<!-- polako:finding=security/bug/a.go:f -->", findingMarker{}},
+		{"an unknown kind", "<!-- polako:finding=shape/rename/a.go:f -->", findingMarker{}},
+		{"another lens's kind", "<!-- polako:finding=shape/untested/a.go -->", findingMarker{}},
+		{"a missing name", "<!-- polako:finding=shape/share/a.go -->", findingMarker{}},
+		{"a blank name", "<!-- polako:finding=shape/share/a.go: -->", findingMarker{}},
+		{"a line number for a name", "<!-- polako:finding=shape/split/a.go:120 -->", findingMarker{}},
+		{"a line range for a name", "<!-- polako:finding=docs/sample/README.md:12-20 -->", findingMarker{}},
+		{"a line number before the name", "<!-- polako:finding=shape/drop/a.go:120:f -->", findingMarker{}},
+		{"no path", "<!-- polako:finding=shape/gate/:code -->", findingMarker{}},
+		{"the template unfilled", "<!-- polako:finding=<lens>/<kind>/<path>[:<name>] -->", findingMarker{}},
+		{"in prose", "It writes <!-- polako:finding=shape/split/a.go --> there.", findingMarker{}},
+		{"quoted", "> <!-- polako:finding=shape/split/a.go -->", findingMarker{}},
+		{"in a code span", "`<!-- polako:finding=shape/split/a.go -->`", findingMarker{}},
+		{"in a fence", "```\n<!-- polako:finding=shape/split/a.go -->\n```", findingMarker{}},
+		{"in an indented block", "    <!-- polako:finding=shape/split/a.go -->", findingMarker{}},
+		{"two comments on a line", "<!-- polako:finding=shape/split/a.go --> x <!-- y -->", findingMarker{}},
+		{"an item marker", "<!-- polako:item=VISION/M1 -->", findingMarker{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := parseFindingMarker("## Summary\nx\n\n" + tc.body + footer)
+			if got != tc.want || ok != (tc.want != findingMarker{}) {
+				t.Errorf("parseFindingMarker(%q) = (%+v, %v), want %+v", tc.body, got, ok, tc.want)
+			}
+		})
+	}
+}
+
 func TestItemMarkerRoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, m := range []itemMarker{

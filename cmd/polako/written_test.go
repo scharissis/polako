@@ -331,7 +331,8 @@ func TestCountProposalLeavesTheFooterOut(t *testing.T) {
 			continue
 		}
 		var out labelPassOutcome
-		out.countProposal(7, false, wordy(issueMaxWords)+"\n<!-- polako:item=VISION/M1 -->\n"+footer+"\n")
+		out.countProposal(7, false, wordy(issueMaxWords)+"\n<!-- polako:item=VISION/M1 -->\n"+
+			"<!-- polako:finding=docs/repeated/docs/Getting started.md:Install it -->\n"+footer+"\n")
 		if !slices.Equal(out.wrote.IssueWords, []int{issueMaxWords}) || out.wrote.IssueHits != 0 || len(out.overLimit) != 0 {
 			t.Errorf("%s: counted %+v, over %v; want %d words and no hits", skill, out.wrote, out.overLimit, issueMaxWords)
 		}

@@ -360,8 +360,7 @@ at prior art that actually exists in the repo you are auditing — a ratchet tes
 already living in some other language's suite, a CI step that half-does it —
 and only at polako's own `cmd/polako/sizebudget_test.go` and the "Measuring the
 codebase's shape" section of `CONTRIBUTING.md` when polako *is* the repo in
-front of you. Citing a path from a repo you are not auditing is the same
-polako-specific leak this skill is built to avoid.
+front of you.
 
 **Propose a ceiling on docs and agent files too.** The docs are the pages Phase
 1c inventories, and the agent files are the ones Phase 1b does, code aside. What
@@ -435,9 +434,8 @@ cheap.
 
 ## Phase 4 — This run gets one turn (checkpoint)
 
-If planning has taken a long time, that is fine — do not stop to resume it
-later. Everything decided but not yet created is lost the moment the turn ends.
-Carry straight on to Phase 5.
+Everything decided but not yet created is lost the moment the turn ends. Carry
+straight on to Phase 5.
 
 ## Phase 5 — Create
 
@@ -479,12 +477,34 @@ the `Decide:` block alone, so the sections after it add detail, not a repeat:
     Depends on: #124, #126 — the split of stats.go, and the new records.go.
     Estimate: M — likely 1–2 runs
 
+    <!-- polako:finding=<lens>/<kind>/<path>[:<name>] -->
     Proposed by review-health against <repo> @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.
 
 The `Depends on:` line is there only for a child that has blockers, and it names
 the same numbers the `--blocked-by` argument does. The footer names the repo
-and the short SHA it was at, which is what lets the *next* run tell its own
-earlier proposals from a human's issues, from GitHub alone.
+and the short SHA it was at, which lets the *next* run tell its own
+earlier proposals from a human's issues.
+
+The finding marker, the hidden line directly above the footer, tells polako
+which finding this is. The same finding must get the same marker next time, and
+no two issues in a batch share one. Example:
+`<!-- polako:finding=shape/drop/cmd/notify.go:sendAll -->`. Take the lens and
+kind from this table only; an epic is `epic` under its children's main lens.
+
+| Lens | Kinds |
+| --- | --- |
+| `shape` | `split`, `share` (duplication), `drop` (dead or thin code), `gate` (a missing check or ceiling), `bug` |
+| `prompts` | `pattern` |
+| `docs` | `contradicted`, `sample`, `repeated`, `misplaced` |
+| `history` | `untested` |
+| `deadcode` | `unreached`, `test-only` |
+
+- `<path>` is the file the finding is about, from the repo's root, with no line
+  number. For several files, use the first alphabetically. For an epic, use the
+  folder its children share. For a check the repo lacks, use `.`.
+- `<name>` is the function, rule or heading; a `gate` is named for what it
+  caps, `code` or `docs`. Every kind needs one except `split`, `epic`,
+  `untested`, `unreached` and `test-only`.
 
 A child with blockers carries both flags in one call. `gh`'s unknown-flag error
 names the flag it is rejecting; read it off the first failing call and decide

@@ -164,6 +164,31 @@ func FuzzParseItemMarkers(f *testing.F) {
 	})
 }
 
+func FuzzParseHealthLines(f *testing.F) {
+	for _, b := range append([]string{
+		"<!-- polako:finding=docs/repeated/docs/Getting started.md:Install it -->\nProposed by review-health against My Project @ 1a2b3c4 — edit freely\n",
+		"<!-- polako:finding=shape/split/a.go:120 -->\n<!-- polako:finding=shape/drop/./b.cc:Foo::bar -->\n",
+	}, fuzzBodies...) {
+		f.Add(b)
+	}
+	f.Fuzz(func(t *testing.T, body string) {
+		if got, ok := parseHealthFooter(body); ok && (got.repo == "" || !isHexSHA(got.sha)) {
+			t.Fatalf("parseHealthFooter(%q) = %+v: ok means a repo and a sha", body, got)
+		}
+		m, ok := parseFindingMarker(body)
+		if !ok {
+			return
+		}
+		line := "<!-- polako:finding=" + m.lens + "/" + m.kind + "/" + m.path
+		if m.name != "" {
+			line += ":" + m.name
+		}
+		if again, ok := parseFindingMarker(line + " -->"); !ok || again != m {
+			t.Fatalf("marker %+v from %q parses back as (%+v, %v)", m, body, again, ok)
+		}
+	})
+}
+
 var measuredShaShape = regexp.MustCompile(`^([0-9a-f]{7,40})?$`)
 
 func FuzzMeasuredBaseline(f *testing.F) {
