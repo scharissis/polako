@@ -258,7 +258,7 @@ func TestHealthSkillProposesACeilingOnDocsAndAgentFiles(t *testing.T) {
 		{"a check in the repo's own test framework that fails when a file grows past its ceiling", "a repo won't keep a check it can't run"},
 		{"List each file with its line count taken that day, from Grep's `count` mode", "a ceiling needs a number, and `wc` is refused"},
 		{"name no file the repo lacks", "a repo with docs and no agent file, or the other way round, gets a finding on the one it has"},
-		{"leave out a kind it already caps", "a repo that caps its docs doesn't need telling"},
+		{"leave out each file it already caps", "a repo that caps its docs doesn't need telling, and one that caps only its README still has uncapped pages"},
 		{"If nothing is left, there is no such finding", "a repo that caps everything it has gets no issue"},
 		{"keep those files out of the code gate's issue", "two issues asking for one check is a duplicate"},
 	} {

@@ -369,7 +369,7 @@ files. When the repo has no ceiling on its docs or its agent files, one finding
 proposes it: a check in the repo's own test framework that fails when a file
 grows past its ceiling. List each file with its line count taken that day, from
 Grep's `count` mode. Cover only what is there and uncapped: name no file the
-repo lacks, and leave out a kind it already caps. If nothing is left, there is
+repo lacks, and leave out each file it already caps. If nothing is left, there is
 no such finding. File it as its own issue, titled for the docs or agent files
 it covers, and keep those files out of the code gate's issue. The two are
 different checks. The `## Pointers` rule above holds here too.
