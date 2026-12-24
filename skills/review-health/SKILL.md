@@ -500,8 +500,8 @@ kind from this table only; an epic is `epic` under its children's main lens.
 | `deadcode` | `unreached`, `test-only` |
 
 - `<path>` is the file the finding is about, from the repo's root, with no line
-  number. For several files, use the first alphabetically. For an epic, use the
-  folder its children share. For a check the repo lacks, use `.`.
+  number. For several files, use the first by name, capitals first: `README.md`
+  before `docs/setup.md`. For an epic, use the folder its children share. For a check the repo lacks, use `.`.
 - `<name>` is the function, rule or heading; a `gate` is named for what it
   caps, `code` or `docs`. Every kind needs one except `split`, `epic`,
   `untested`, `unreached` and `test-only`.
