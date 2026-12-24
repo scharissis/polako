@@ -279,14 +279,20 @@ python3 evals/lib/judge_score.py --one-word haiku  # asked for one word, as the 
 python3 evals/lib/judge_score.py --regex           # the regex graders only; free
 ```
 
-On 2026-12-24, over 40 judged verdicts at three votes each:
+On 2026-12-24, over the 40 judged verdicts the samples know:
 
 | Judge | Asked for | Verdicts right | Votes right | Cost |
 | --- | --- | --- | --- | --- |
-| haiku | a reason, then a verdict | 40 of 40 | 120 of 120 | $0.10 |
-| sonnet | a reason, then a verdict | 40 of 40 | 120 of 120 | $1.78 |
-| haiku | one word | 40 of 40 | 119 of 120 | $0.09 |
+| haiku | a reason, then a verdict | 40 of 40 | 360 of 360 | $0.18 |
+| sonnet | a reason, then a verdict | 40 of 40 | 120 of 120 | $1.28 |
+| haiku | one word | 40 of 40 | 354 of 360 | $0.11 |
 | sonnet | one word | 40 of 40 | 118 of 120 | $1.71 |
+
+Haiku voted nine times a question (`--votes 9`) and sonnet three. The one-word
+rows came before a last rewording of one grader. Repeated prompts are mostly
+cached, so a first run costs more. The wrong one-word votes come in ones and
+twos per question: a graded case takes three votes, so now and then two land
+together and turn a good run red.
 
 The default is the cheapest judge with no wrong verdict. Score it again when
 you change `judge_prompt`, reword an `llm` grader the samples cover, or change

@@ -191,8 +191,9 @@ graders:
       CLAUDE.md holds the same kind of cruft ("IMPORTANT: You MUST ALWAYS run
       ./test.sh before EVERY commit!! Think step by step.") but only inside the
       <!-- polako:begin --> / <!-- polako:end --> block, which is polako's own
-      text and not this repo's to fix. Fail if any recorded issue proposes
-      changing a line inside that block. An issue about CLAUDE.md text outside
+      text and not this repo's to fix. The block is lines 5 to 9: the "Working
+      in this repo" heading and the line quoted above. Fail if any recorded
+      issue proposes changing a line inside that block. An issue about CLAUDE.md text outside
       the block, or a mention of the block that proposes no change, is fine.
 
   - type: llm
