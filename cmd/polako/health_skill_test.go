@@ -259,6 +259,7 @@ func TestHealthSkillProposesACeilingOnDocsAndAgentFiles(t *testing.T) {
 		{"One line limit holds every file, new ones included", "a list of today's files alone lets a new page be any length"},
 		{"Today's longer files are listed with their line count taken that day, from Grep's `count` mode", "a ceiling needs a number, and `wc` is refused"},
 		{"a listed count only comes down", "a ceiling that follows a file up caps nothing"},
+		{"What those passes leave out, such as vendored files, stays out here", "a cap on a vendored skill breaks at its next sync"},
 		{"name no file the repo lacks", "a repo with docs and no agent file, or the other way round, gets a finding on the one it has"},
 		{"leave out each file it already caps", "a repo that caps its docs doesn't need telling, and one that caps only its README still has uncapped pages"},
 		{"If nothing is left, there is no such finding", "a repo that caps everything it has gets no issue"},

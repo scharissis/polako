@@ -364,8 +364,8 @@ front of you. Citing a path from a repo you are not auditing is the same
 polako-specific leak this skill is built to avoid.
 
 **Propose a ceiling on docs and agent files too.** The docs are the pages Phase
-1c lists. The agent files are `CLAUDE.md`, `AGENTS.md`, rule files and skill
-files. When the repo has no ceiling on its docs or its agent files, one finding
+1c inventories, and the agent files are the ones Phase 1b does, code aside. What
+those passes leave out, such as vendored files, stays out here. When the repo has no ceiling on its docs or its agent files, one finding
 proposes it: a check in the repo's own test framework that fails when a file
 grows past its ceiling. One line limit holds every file, new ones included.
 Today's longer files are listed with their line count taken that day, from
