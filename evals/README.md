@@ -269,8 +269,8 @@ know whether a case is flaky rather than whether it works — every case here se
 
 A judge that fails good output teaches you to ignore red. So
 `lib/judge-samples/` holds outputs with known answers: files real
-`review-health` and `design-plan` runs left, and copies edited to break one
-thing each. `lib/judge_score.py` asks a judge about all of them, the way
+`review-health`, `design-plan`, `plan-vision` and `clear-issue` runs left, and
+copies edited to break one thing each. `lib/judge_score.py` asks a judge about all of them, the way
 `grade.py` does, and counts the wrong answers.
 
 ```bash
@@ -279,20 +279,18 @@ python3 evals/lib/judge_score.py --one-word haiku  # asked for one word, as the 
 python3 evals/lib/judge_score.py --regex           # the regex graders only; free
 ```
 
-On 2026-12-24, over the 40 judged verdicts the samples know:
+On 2026-12-24, over the 42 judged verdicts the samples know:
 
 | Judge | Asked for | Verdicts right | Votes right | Cost |
 | --- | --- | --- | --- | --- |
-| haiku | a reason, then a verdict | 40 of 40 | 360 of 360 | $0.18 |
-| sonnet | a reason, then a verdict | 40 of 40 | 120 of 120 | $1.28 |
-| haiku | one word | 40 of 40 | 354 of 360 | $0.11 |
-| sonnet | one word | 40 of 40 | 118 of 120 | $1.71 |
+| haiku | a reason, then a verdict | 42 of 42 | 378 of 378 | $0.14 |
+| sonnet | a reason, then a verdict | 42 of 42 | 126 of 126 | $0.89 |
+| haiku | one word | 42 of 42 | 372 of 378 | $0.10 |
 
-Haiku voted nine times a question (`--votes 9`) and sonnet three. The one-word
-rows came before a last rewording of one grader. Repeated prompts are mostly
-cached, so a first run costs more. The wrong one-word votes come in ones and
-twos per question: a graded case takes three votes, so now and then two land
-together and turn a good run red.
+Haiku voted nine times a question (`--votes 9`) and sonnet three. Repeated
+prompts are mostly cached, so a first run costs more. The wrong one-word votes
+come in ones to threes per question: a graded case takes three votes, so now
+and then two land together and turn a good run red.
 
 The default is the cheapest judge with no wrong verdict. Score it again when
 you change `judge_prompt`, reword an `llm` grader the samples cover, or change
