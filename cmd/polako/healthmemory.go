@@ -130,7 +130,8 @@ func findingMoves(ctx context.Context, cfg config, sha string, filed map[string]
 func (m healthMemory) line() string {
 	switch {
 	case m.skip != "":
-		return "Memory: skipped, so this run may propose something you closed — couldn't read what health filed before: " + m.skip
+		return "Memory: skipped, so this run may propose something you closed. To avoid that, stop it, " +
+			"check `gh auth status` and rerun. GitHub wouldn't list what health filed before: " + m.skip
 	case !m.hand() && !m.truncated:
 		return "Memory: health has filed nothing here yet"
 	}

@@ -152,7 +152,7 @@ func TestHealthMemoryWithNothingToHand(t *testing.T) {
 	}{
 		"nothing filed": {ghState{Issues: map[string]*fakeIssue{"1": {Open: true}}}, "Memory: health has filed nothing here yet"},
 		"unread": {ghState{FailReads: map[string]int{"api health-ledger": 100}},
-			"Memory: skipped, so this run may propose something you closed — couldn't read what health filed before: "},
+			"Memory: skipped, so this run may propose something you closed. To avoid that, stop it, check `gh auth status` and rerun. "},
 	} {
 		cfg, _ := statusConfigFor(t, &c.st)
 		cfg.dir = t.TempDir()
