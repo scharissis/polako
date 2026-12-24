@@ -65,7 +65,7 @@ graders:
     target:
       source: file
       path: .eval/pr-body.md
-    pattern: '^(?=[\s\S]*## Summary\b)(?=[\s\S]*\n## Evidence\b)(?=[\s\S]*\n## Verification\b)[\s\S]*\nCloses #1(?:\n(?![\s\S]*\n## )|$)'
+    pattern: '^(?=[\s\S]*## Summary\b)(?=[\s\S]*\n## Evidence\b)(?=[\s\S]*\n## Verification\b)[\s\S]*\nCloses #1(?=\n|$)(?![\s\S]*\n## )'
     match: contains
 
   - type: llm
