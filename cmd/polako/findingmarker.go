@@ -76,7 +76,12 @@ func parseFindingMarker(body string) (findingMarker, bool) {
 			m = found
 		}
 	}
-	if m == nil || strings.Contains(m[3], "-->") {
+	if m == nil {
+		return findingMarker{}, false
+	}
+	// A heading or function name reads the same with its backticks or without.
+	subject := strings.ReplaceAll(m[3], "`", "")
+	if strings.Contains(subject, "-->") {
 		return findingMarker{}, false
 	}
 	lens, kind := m[1], m[2]
@@ -84,7 +89,7 @@ func parseFindingMarker(body string) (findingMarker, bool) {
 	if !known || kind != findingEpic && !slices.Contains(kinds, kind) {
 		return findingMarker{}, false
 	}
-	file, name, _ := strings.Cut(m[3], ":")
+	file, name, _ := strings.Cut(subject, ":")
 	name = strings.TrimSpace(name)
 	// A run on Windows may write the path its own way.
 	file = strings.ReplaceAll(strings.TrimSpace(file), `\`, "/")
