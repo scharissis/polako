@@ -376,6 +376,14 @@ in the PR body rather than doing it quietly.
   and `parseItemMarkers` (`footer.go`) reads both back. The slug is the
   doc's file name, so two docs' `M1` never meet. A test holds
   `plan-backlog/SKILL.md` to the parser's wording.
+- **The finding marker is a contract too.** `<!--
+  polako:finding=<lens>/<kind>/<path>[:<name>] -->`, on its own line above the
+  health footer, says which lens filed an issue and what it's about: two
+  issues with equal markers are one finding. `review-health` writes it, and
+  `parseFindingMarker` (`findingmarker.go`) and `parseHealthFooter`
+  (`footer.go`) read the two lines. A new lens or kind goes in `findingKinds` and the skill's table
+  together; `health_skill_test.go` holds them equal. A body with no readable
+  marker is unmarked, never an error.
 - **The measured line is a contract too.** A design doc's first line
   starting `Measured` with a backticked sha names the commit it was measured
   on; a refresh adds the new sha after the old one. `measuredBaseline`

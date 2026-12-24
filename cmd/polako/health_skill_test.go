@@ -13,7 +13,9 @@ package main
 // the comment says why.
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -576,6 +578,77 @@ func TestHealthSkillReadsTheDeadCode(t *testing.T) {
 	}
 	if !strings.Contains(healthTools, "Grep") {
 		t.Error("the dead-code pass checks each finding with Grep, which healthTools no longer grants")
+	}
+}
+
+// The skill writes the finding marker and the footer, and parseFindingMarker
+// and parseHealthFooter read them (issue #1141). A lens or kind only one side
+// knows would leave every issue filed under it unmarked.
+func TestHealthSkillMarkerAndFooterMatchTheParser(t *testing.T) {
+	t.Parallel()
+	skill := healthSkill(t)
+
+	template := regexp.MustCompile(`(?m)^    <!-- polako:finding=<lens>/<kind>/<path>\[:<name>\] -->\n    (Proposed by .*)$`).FindStringSubmatch(skill)
+	if template == nil {
+		t.Fatal("SKILL.md's body template no longer has the finding marker directly above the footer")
+	}
+	footer := strings.Replace(template[1], "<repo>", "polako", 1)
+	if got, ok := parseHealthFooter(footer); !ok || got != (healthFooter{repo: "polako", sha: "1a2b3c4"}) {
+		t.Errorf("parseHealthFooter(%q) = (%+v, %v)", footer, got, ok)
+	}
+
+	const example = "<!-- polako:finding=shape/drop/cmd/notify.go:sendAll -->"
+	if !strings.Contains(skill, "`"+example+"`") {
+		t.Errorf("SKILL.md no longer shows a filled-in marker, %q", example)
+	}
+	if got, ok := parseFindingMarker(example); !ok || got != (findingMarker{"shape", "drop", "cmd/notify.go", "sendAll"}) {
+		t.Errorf("the skill's own example parses as (%+v, %v)", got, ok)
+	}
+
+	start := strings.Index(skill, "| Lens | Kinds |")
+	if start < 0 {
+		t.Fatal("SKILL.md no longer has the table of lenses and kinds")
+	}
+	table, _, _ := strings.Cut(skill[start:], "\n\n")
+	word := regexp.MustCompile("`([a-z-]+)`")
+	taught := map[string][]string{}
+	for _, row := range strings.Split(table, "\n")[2:] {
+		var words []string
+		for _, m := range word.FindAllStringSubmatch(row, -1) {
+			words = append(words, m[1])
+		}
+		if len(words) < 2 {
+			t.Fatalf("table row %q names no lens and kind", row)
+		}
+		taught[words[0]] = words[1:]
+	}
+	if !maps.EqualFunc(taught, findingKinds, slices.Equal[[]string]) {
+		t.Errorf("SKILL.md teaches %v, but findingKinds (findingmarker.go) reads %v", taught, findingKinds)
+	}
+
+	flat := strings.Join(strings.Fields(skill), " ")
+	exempt := regexp.MustCompile(`Every kind needs one except ([^.]*)\.`).FindStringSubmatch(flat)
+	if exempt == nil {
+		t.Fatal("SKILL.md no longer says which kinds may leave the name out")
+	}
+	var names []string
+	for _, m := range word.FindAllStringSubmatch(exempt[1], -1) {
+		names = append(names, m[1])
+	}
+	if !slices.Equal(names, findingWholeFile) {
+		t.Errorf("SKILL.md lets %v leave the name out, but findingWholeFile (findingmarker.go) allows %v", names, findingWholeFile)
+	}
+	for _, want := range []struct{ text, why string }{
+		{"The same finding must get the same marker next time", "that is the marker's whole job"},
+		{"from the repo's root, with no line number", "a line number moves with every edit"},
+		{"use the first by name, capitals first: `README.md` before `docs/setup.md`", "a finding across files would get a different path each run"},
+		{"When an issue covers several names or kinds, use the first one in the file", "the three near-copies in one file would get a different name each run"},
+		{"`code`, `docs` or `agent-files`", "a cap on agent files would read as the cap on docs"},
+		{"splitting one function names it, dead code across files names the feature, and an epic names its outcome", "two findings in one place would read as one"},
+	} {
+		if !strings.Contains(flat, want.text) {
+			t.Errorf("SKILL.md no longer says %q: %s", want.text, want.why)
+		}
 	}
 }
 

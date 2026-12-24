@@ -128,6 +128,10 @@ to its own tests. If nothing caps its docs or agent files, another proposes
 that. When `-max-issues` cuts a batch, findings that only move text or code are
 dropped first, and findings that delete some are filed first.
 
+Each proposal ends with a hidden `polako:finding` line above its footer. It
+names the kind of check that found the problem and the file it's about, so
+leave it in when you edit the issue.
+
 It reads git history too, since fixes cluster where the tree can't show it.
 Before the run, health counts the repo's merged PRs and prints one line: the
 share that were fixes, of features fixed within 30 days, and of fixes that

@@ -12,8 +12,9 @@ import (
 // still agree on the wording.
 const planFooterPrefix = "Proposed by polako plan from "
 
-// healthFooterPrefix is the same for the issues `polako health` files. Nothing
-// parses that footer; countProposal leaves both out of an issue's words.
+// healthFooterPrefix is the same for the issues `polako health` files:
+// parseHealthFooter reads it back, and health_skill_test.go holds the skill to
+// it. countProposal leaves both footers out of an issue's words.
 const healthFooterPrefix = "Proposed by review-health against "
 
 // planFooter is what a proposed issue's footer points at: the plan document the
@@ -256,4 +257,25 @@ func parseItemMarkers(body string) []itemMarker {
 		}
 	}
 	return out
+}
+
+// healthFooter is what a health proposal's footer points at: the repository's
+// directory name, and the short commit SHA it was read at.
+type healthFooter struct {
+	repo string
+	sha  string
+}
+
+// parseHealthFooter reads that footer out of an issue body, false for a body
+// with none. Unlike a plan footer's path, a directory name can hold spaces and
+// has no suffix to know it by, so the SHA has to be there: without one,
+// nothing tells the footer from a sentence that starts with the same words.
+func parseHealthFooter(body string) (healthFooter, bool) {
+	rest := strings.TrimPrefix(lastFooterLine(body, healthFooterPrefix), healthFooterPrefix)
+	repo, tail, _ := strings.Cut(rest, " @ ")
+	repo, sha := strings.TrimSpace(repo), firstField(tail)
+	if repo == "" || !isHexSHA(sha) {
+		return healthFooter{}, false
+	}
+	return healthFooter{repo: repo, sha: sha}, true
 }

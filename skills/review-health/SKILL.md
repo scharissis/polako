@@ -360,8 +360,7 @@ at prior art that actually exists in the repo you are auditing — a ratchet tes
 already living in some other language's suite, a CI step that half-does it —
 and only at polako's own `cmd/polako/sizebudget_test.go` and the "Measuring the
 codebase's shape" section of `CONTRIBUTING.md` when polako *is* the repo in
-front of you. Citing a path from a repo you are not auditing is the same
-polako-specific leak this skill is built to avoid.
+front of you.
 
 **Propose a ceiling on docs and agent files too.** The docs are the pages Phase
 1c inventories, and the agent files are the ones Phase 1b does, code aside. What
@@ -430,14 +429,10 @@ set against the repo and against the backlog you read in Phase 0:
   rewrite its body to name only the children that stay. The supervisor kills
   the run at the cap, and a kill mid-epic files half of one.
 
-Creation is the outward act; this is the last point at which being wrong is
-cheap.
-
 ## Phase 4 — This run gets one turn (checkpoint)
 
-If planning has taken a long time, that is fine — do not stop to resume it
-later. Everything decided but not yet created is lost the moment the turn ends.
-Carry straight on to Phase 5.
+Everything decided but not yet created is lost the moment the turn ends. Carry
+straight on to Phase 5.
 
 ## Phase 5 — Create
 
@@ -454,10 +449,9 @@ earlier in this same run:
     gh issue create --title "..." --label proposed --body-file ISSUE_BODY.md \
       --parent <epic-number> --blocked-by <n>[,<n>...]
 
-Creation order already guarantees a blocker exists by the time it is named, so
-nothing forward-references. That spelling is the only issue-creating form to
-use, and `--label proposed` is in every single invocation: an unlabelled
-proposal is one an unattended run will pick up without anybody having chosen it.
+That spelling is the only issue-creating form to use, and `--label proposed` is
+in every single invocation: an unlabelled proposal is one an unattended run will
+pick up without anybody having chosen it.
 The `gh` write surface widens by exactly the two flags named above and nothing
 that revisits an issue already created — none that could clear a dependency as
 easily as set one, which is the same reason this run never touches a thread it
@@ -479,12 +473,40 @@ the `Decide:` block alone, so the sections after it add detail, not a repeat:
     Depends on: #124, #126 — the split of stats.go, and the new records.go.
     Estimate: M — likely 1–2 runs
 
+    <!-- polako:finding=<lens>/<kind>/<path>[:<name>] -->
     Proposed by review-health against <repo> @ 1a2b3c4 — edit freely; remove the `proposed` label to queue it.
 
 The `Depends on:` line is there only for a child that has blockers, and it names
 the same numbers the `--blocked-by` argument does. The footer names the repo
-and the short SHA it was at, which is what lets the *next* run tell its own
-earlier proposals from a human's issues, from GitHub alone.
+and the short SHA it was at, which lets the *next* run tell its own
+earlier proposals from a human's issues.
+
+The finding marker, the hidden line directly above the footer, tells polako
+which finding this is. The same finding must get the same marker next time, and
+no two issues in a batch share one. Example:
+`<!-- polako:finding=shape/drop/cmd/notify.go:sendAll -->`. Take the lens and
+kind from this table only; an epic is `epic` under its children's main lens.
+
+| Lens | Kinds |
+| --- | --- |
+| `shape` | `split`, `share` (duplication), `drop` (dead or thin code), `gate` (a missing check or ceiling), `bug` |
+| `prompts` | `pattern` |
+| `docs` | `contradicted`, `sample`, `repeated`, `misplaced` |
+| `history` | `untested` |
+| `deadcode` | `unreached`, `test-only` |
+
+- `<path>` is the file the finding is about, from the repo's root, with no line
+  number. For several files, use the first by name, capitals first: `README.md`
+  before `docs/setup.md`. For an epic, use the folder its children share. For a
+  check the repo lacks, use `.`.
+- `<name>` is the function or heading, spelled as in the file. A `pattern` takes
+  the heading its text sits under. When an issue covers several names or kinds,
+  use the first one in the file. A `gate` is named for what it caps: `code`,
+  `docs` or `agent-files`, and `docs` when it caps those two. Every kind needs
+  one except `split`, `epic`, `untested`, `unreached` and `test-only`. Those go
+  without only when the path says it all: splitting one function names it, dead
+  code across files names the feature, and an epic names its outcome in two or
+  three words.
 
 A child with blockers carries both flags in one call. `gh`'s unknown-flag error
 names the flag it is rejecting; read it off the first failing call and decide
