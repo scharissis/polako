@@ -449,9 +449,9 @@ earlier in this same run:
     gh issue create --title "..." --label proposed --body-file ISSUE_BODY.md \
       --parent <epic-number> --blocked-by <n>[,<n>...]
 
-That spelling is the only issue-creating form to
-use, and `--label proposed` is in every single invocation: an unlabelled
-proposal is one an unattended run will pick up without anybody having chosen it.
+That spelling is the only issue-creating form to use, and `--label proposed` is
+in every single invocation: an unlabelled proposal is one an unattended run will
+pick up without anybody having chosen it.
 The `gh` write surface widens by exactly the two flags named above and nothing
 that revisits an issue already created — none that could clear a dependency as
 easily as set one, which is the same reason this run never touches a thread it
@@ -497,14 +497,16 @@ kind from this table only; an epic is `epic` under its children's main lens.
 
 - `<path>` is the file the finding is about, from the repo's root, with no line
   number. For several files, use the first by name, capitals first: `README.md`
-  before `docs/setup.md`. For an epic, use the folder its children share. For a check the repo lacks, use `.`.
-- `<name>` is the function or heading, spelled as in the file. A
-  `pattern` takes the heading its text sits under. When an issue covers several
-  names or kinds, use the first one in the file. A `gate` is named for what it
-  caps: `code`, `docs` or `agent-files`, and `docs` when it caps those two. Every kind needs one except `split`, `epic`,
-  `untested`, `unreached` and `test-only`. Those go without only when the path
-  says it all: splitting one function names it, dead code across files names
-  the feature, and an epic names its outcome in two or three words.
+  before `docs/setup.md`. For an epic, use the folder its children share. For a
+  check the repo lacks, use `.`.
+- `<name>` is the function or heading, spelled as in the file. A `pattern` takes
+  the heading its text sits under. When an issue covers several names or kinds,
+  use the first one in the file. A `gate` is named for what it caps: `code`,
+  `docs` or `agent-files`, and `docs` when it caps those two. Every kind needs
+  one except `split`, `epic`, `untested`, `unreached` and `test-only`. Those go
+  without only when the path says it all: splitting one function names it, dead
+  code across files names the feature, and an epic names its outcome in two or
+  three words.
 
 A child with blockers carries both flags in one call. `gh`'s unknown-flag error
 names the flag it is rejecting; read it off the first failing call and decide
