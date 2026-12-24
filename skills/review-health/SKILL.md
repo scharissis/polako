@@ -502,8 +502,8 @@ kind from this table only; an epic is `epic` under its children's main lens.
 - `<path>` is the file the finding is about, from the repo's root, with no line
   number. For several files, use the first by name, capitals first: `README.md`
   before `docs/setup.md`. For an epic, use the folder its children share. For a check the repo lacks, use `.`.
-- `<name>` is the function, rule or heading; a `gate` is named for what it
-  caps, `code` or `docs`. Every kind needs one except `split`, `epic`,
+- `<name>` is the function, rule or heading. A `gate` is named for what it
+  caps: `code`, `docs` or `agent-files`, and `docs` when it caps those two. Every kind needs one except `split`, `epic`,
   `untested`, `unreached` and `test-only`.
 
 A child with blockers carries both flags in one call. `gh`'s unknown-flag error
