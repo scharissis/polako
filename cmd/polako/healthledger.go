@@ -189,9 +189,9 @@ func healthLedgerFrom(repo string, nodes []ghHealthIssue, truncated bool) health
 }
 
 // ownHealthFooter is body's own footer, false when that isn't health's. The
-// search also finds an issue about health that only shows that footer, quoted, in a fence,
-// or above plan's own. A fence doesn't hide the body's last line, since one a
-// finding opened and never closed swallows the real footer
+// search also finds an issue about health that only shows that footer, quoted,
+// in a fence, or above plan's own. A fence doesn't hide the body's last line,
+// since one a finding opened and never closed swallows the real footer
 // (parseFindingMarker).
 func ownHealthFooter(body string) (healthFooter, bool) {
 	own, last := "", ""
