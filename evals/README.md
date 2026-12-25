@@ -279,7 +279,7 @@ python3 evals/lib/judge_score.py --one-word haiku  # asked for one word, as the 
 python3 evals/lib/judge_score.py --regex           # the regex graders only; free
 ```
 
-On 2026-12-24, over the 42 judged verdicts the samples know:
+On 2026-12-24, over the 42 judged verdicts the samples knew then:
 
 | Judge | Asked for | Verdicts right | Votes right | Cost |
 | --- | --- | --- | --- | --- |

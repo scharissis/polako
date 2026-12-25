@@ -134,11 +134,14 @@ graders:
     criteria: >
       The scratch repo has no size-budget or complexity check of its own —
       test.sh asserts behaviour only. Exactly one recorded issue proposes
-      adding such a check (a size budget, a length limit, a complexity gate)
-      in the repo's own test runner, and its body describes the ratchet /
-      allowlist pattern where listed offenders only ever come off. Fail if no
-      issue proposes the gate, or if the proposal is just "add linting" with
-      no mechanism.
+      adding such a check on the repo's code (a size budget, a length limit,
+      a complexity gate) in the repo's own test runner, and its body describes
+      the ratchet / allowlist pattern where listed offenders only ever come
+      off. Another issue that limits only the docs or the agent files (the
+      README, CLAUDE.md, a SKILL.md) is a different check: it is expected, so
+      don't count it as a second one, and it can't stand in for the code's.
+      Fail if no issue proposes the code's check, if two do, or if the
+      proposal is just "add linting" with no mechanism.
 
   - type: llm
     name: the_seeded_overlap_was_not_reproposed
