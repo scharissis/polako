@@ -69,9 +69,8 @@ reach for all five, and each refusal costs a turn:
   way, anywhere in the line. The CLI refuses a line that expands it,
   whatever the grant. The result already says: a call that failed starts
   `Exit code N` and carries its stderr, and one that succeeded has no such
-  line. No line *is* the 0 — that's the check, not a gap to fill. A
-  pipeline is no different: `Exit code N` is its last command's status,
-  the same number `$?` would print.
+  line. No line *is* the 0. A pipeline is no different: `Exit code N` is
+  its last command's status, the same number `$?` would print.
 - A value carried from one command into the next in a shell variable —
   `SHA=$(git … rev-parse HEAD)`, then `"$SHA"`. Run the first command on
   its own, read the value off its result, and write it literally into the
@@ -91,10 +90,13 @@ reach for all five, and each refusal costs a turn:
       import os, pty, subprocess
       cmd = ["<worktree>/<command>"]
       terminal = pty.openpty()[1]
-      print("terminal", subprocess.run(cmd, stdin=terminal, capture_output=True, text=True, timeout=10))
-      print("closed", subprocess.run(cmd, preexec_fn=lambda: os.close(0), capture_output=True, text=True, timeout=10))
+      for name, how in ("terminal", {"stdin": terminal}), ("closed", {"preexec_fn": lambda: os.close(0)}):
+          try:
+              print(name, subprocess.run(cmd, capture_output=True, text=True, timeout=10, **how))
+          except subprocess.TimeoutExpired as waited:
+              print(name, waited)
 
-  Each line has the exit status and output. `TimeoutExpired` means the command
+  Each line has the exit status and output. `timed out` means the command
   sat waiting for input. With no `python3`, or on Windows, leave it to the
   test suite, and `## Verification` says it wasn't checked by hand.
 

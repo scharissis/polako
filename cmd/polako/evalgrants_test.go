@@ -299,29 +299,45 @@ func TestSkillStdinScriptWorksAsPrinted(t *testing.T) {
 	if err != nil {
 		t.Skip("no python3 on PATH; the Linux and macOS jobs have it")
 	}
-	dir := t.TempDir()
-	command := "#!/bin/sh\nif [ -t 0 ]; then echo is-terminal; exit 3; fi\nif read -r x; then echo got-line; else echo no-input; fi\n"
-	if err := os.WriteFile(filepath.Join(dir, "cmd.sh"), []byte(command), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	var lines []string
 	for _, l := range strings.Split(block, "\n") {
 		lines = append(lines, strings.TrimPrefix(l, "      "))
 	}
-	script := filepath.Join(dir, "stdin.py")
-	body := strings.ReplaceAll(strings.Join(lines, "\n"), "<worktree>/<command>", filepath.Join(dir, "cmd.sh"))
-	if err := os.WriteFile(script, []byte(body+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := exec.Command(py, script).CombinedOutput()
-	if err != nil {
-		t.Fatalf("the skill's stdin.py failed: %v\n%s", err, raw)
-	}
-	terminal, closed, _ := strings.Cut(string(raw), "\n")
-	if !strings.HasPrefix(terminal, "terminal ") || !strings.Contains(terminal, "returncode=3") || !strings.Contains(terminal, "is-terminal") {
-		t.Errorf("the terminal line should show exit status 3 and is-terminal: %q", terminal)
-	}
-	if !strings.HasPrefix(closed, "closed ") || !strings.Contains(closed, "returncode=0") || !strings.Contains(closed, "no-input") {
-		t.Errorf("the closed line should show exit status 0 and no-input: %q", closed)
+	for name, tc := range map[string]struct {
+		command          string
+		terminal, closed []string
+	}{
+		"tells them apart": {"if [ -t 0 ]; then echo is-terminal; exit 3; fi\nif read -r x; then echo got-line; else echo no-input; fi\n",
+			[]string{"returncode=3", "is-terminal"}, []string{"returncode=0", "no-input"}},
+		// A command that waits at a terminal is a result, not a crash, and the
+		// closed stdin still gets its turn.
+		"waits at a terminal": {"read -r x || echo no-input\n",
+			[]string{"timed out"}, []string{"returncode=0", "no-input"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			cmd := filepath.Join(dir, "cmd.sh")
+			if err := os.WriteFile(cmd, []byte("#!/bin/sh\n"+tc.command), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			script := filepath.Join(dir, "stdin.py")
+			body := strings.NewReplacer("<worktree>/<command>", cmd, "timeout=10", "timeout=2").Replace(strings.Join(lines, "\n"))
+			if err := os.WriteFile(script, []byte(body+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := exec.Command(py, script).CombinedOutput()
+			if err != nil {
+				t.Fatalf("the skill's stdin.py failed: %v\n%s", err, raw)
+			}
+			terminal, closed, _ := strings.Cut(string(raw), "\n")
+			for line, want := range map[string][]string{terminal: append(tc.terminal, "terminal "), closed: append(tc.closed, "closed ")} {
+				for _, w := range want {
+					if !strings.Contains(line, w) {
+						t.Errorf("no %q in %q", w, line)
+					}
+				}
+			}
+		})
 	}
 }
