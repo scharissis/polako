@@ -241,8 +241,11 @@ A case the cap stopped shows as *not run*. Rough costs are in
 
 It's report-only. The llm graders are haiku majority votes, and a split vote
 can flip one on an unchanged skill, so a red case means read the run (the
-check's log has every grader line, with the judge's reason under a red one),
-not "the release is broken". Leave
+check's log has every grader line, with the judge's reason or the refused
+command under a red one), not "the release is broken". The transcript of every
+case that isn't green is on the run's page for 30 days, as an artifact named
+`evals-vX.Y.Z-N`, where N is the attempt. On a public repo anyone signed in to
+GitHub can download it, so tokens are blanked first. Leave
 `evals` off the required checks unless you're happy to bypass it on a
 wobble. A push to the publish branch doesn't spend again: the verdicts are
 pinned to the tag's commit. To run it again, re-run the job, or dispatch

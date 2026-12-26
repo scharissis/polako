@@ -232,6 +232,10 @@ jobs:
             python3 "$RUNNER_TEMP/publish.py" report "$RESULTS" "$TAG" "$RUN" $CASES
             echo "<!-- polako:evals-done $SHA -->"
           } | put_section "$PR"
+          # Best-effort: a red case's transcript helps, and its verdict is
+          # already in the body.
+          python3 "$RUNNER_TEMP/publish.py" keep "$RESULTS" "$RUNNER_TEMP/transcripts" ||
+            echo "::warning::couldn't keep the red cases' transcripts, so only this log explains them"
           case "$RC" in
           0) ;;
           4) echo "::warning::the spend cap stopped the suite before every case ran; raise the EVALS_MAX_COST variable to run them all" ;;
@@ -240,3 +244,14 @@ jobs:
             exit 1
             ;;
           esac
+
+      # Without these a red case can't be explained: the runner's disk goes
+      # with the job. publish.py keep picks the files and blanks any token.
+      - name: upload the red cases' transcripts
+        if: always() && steps.plan.outputs.go == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evals-${{ steps.plan.outputs.tag }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transcripts/
+          retention-days: 30
+          if-no-files-found: ignore

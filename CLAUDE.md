@@ -597,7 +597,8 @@ of `check.sh` and the CI matrix. One workflow does run it, chosen on
 skill, running that skill's cases from the tag under a `--max-cost` cap and
 writing the verdicts and spend into the PR body. Its job log, and so its
 grader lines, is public on a public repo; the cases' fixtures are this
-repo's own. It needs a `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`
+repo's own. So are the transcripts it keeps for 30 days of cases that
+aren't green, with tokens blanked (`publish.py keep`). It needs a `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`
 secret, and without one it says so and passes. Its first full run (by hand, 2026-08-28, six cases
 then) scored 32/34, two genuine skill findings short of green: issues #128
 and #131. Issue #77 ported it to `claude plugin eval`, and by 2026-09-24

@@ -323,6 +323,17 @@ def list_files(ws):
     return out
 
 
+# Tokens are blanked as they're read, before anything is cut short: a token cut
+# in half matches no pattern, and GitHub's own log mask misses it too.
+# publish.py holds the same line, because evals.yml runs it with no grade.py
+# beside it.
+TOKENS = re.compile(r"sk-ant-[\w-]+|gh[a-z]_[\w.-]+|github_pat_\w+|(?<=basic )[A-Za-z0-9+/=]{16,}", re.I)
+
+
+def blank_tokens(text):
+    return TOKENS.sub("[redacted]", text)
+
+
 def load_events(stream_path):
     """Parse the stream once, tolerantly: a run killed mid-write leaves a
     truncated final line, and losing every earlier event to it would grade a
@@ -333,7 +344,7 @@ def load_events(stream_path):
             if not l.strip():
                 continue
             try:
-                events.append(json.loads(l))
+                events.append(json.loads(blank_tokens(l)))
             except json.JSONDecodeError:
                 bad += 1
     except OSError as e:
@@ -413,7 +424,7 @@ class Run:
             if not p.startswith(os.path.realpath(self.ws) + os.sep):
                 return None, f"focus file {focus['path']} leaves the run directory"
             try:
-                return open(p, encoding="utf-8", errors="replace").read(), None
+                return blank_tokens(open(p, encoding="utf-8", errors="replace").read()), None
             except FileNotFoundError:
                 return None, f"focus file {focus['path']} does not exist"
             except OSError as e:
@@ -593,7 +604,7 @@ def majority(votes):
 
 def quote_file(ws, rel):
     try:
-        body = open(os.path.join(ws, rel), encoding="utf-8", errors="replace").read()
+        body = blank_tokens(open(os.path.join(ws, rel), encoding="utf-8", errors="replace").read())
     except OSError:
         return f"### {rel}\n(missing)\n"
     if len(body) > EVIDENCE_FILE_CAP:
@@ -616,15 +627,18 @@ def call_target(inp):
                or " ".join(filter(None, [inp.get("skill"), inp.get("args")])))
 
 
+REFUSED_WHY = "\n  -> "  # between a refused call and the CLI's reason
+
+
 def refused_calls(run):
-    """One line per call the CLI refused, with its reason: what a red
+    """Each call the CLI refused, with its reason: what a red
     no_call_was_refused grader is about."""
     prefix = run.ws.rstrip(os.sep) + os.sep
     lines = []
     for tool, inp, why in run.refusals.values():
         what = call_target(inp).replace(prefix, "")[:300]
-        lines.append(f"- {tool}: {what}" + (f"\n  -> {why[:RESULT_HEAD]}" if why else ""))
-    return "\n".join(lines)
+        lines.append(f"{tool}: {what}" + (f"{REFUSED_WHY}{why[:RESULT_HEAD]}" if why else ""))
+    return lines
 
 
 def timeline(run):
@@ -655,7 +669,7 @@ def write_evidence(out_dir, run):
     parts = ["Evidence for a human. No judge reads this file: each llm grader's "
              "judge saw only its own focus, saved beside this under judge/.",
              "## Files the run created\n" + ("\n".join(run.created) or "(none)"),
-             "## Calls the CLI refused\n" + (refused_calls(run) or "(none)"),
+             "## Calls the CLI refused\n" + ("\n".join("- " + c for c in refused_calls(run)) or "(none)"),
              "## Recorded artifacts (.eval/)"]
     record = os.path.join(run.ws, ".eval")
     for root, dirs, files in os.walk(record):
@@ -779,8 +793,15 @@ def cmd_grade(case_file, case_out, judge_model):
         {"name": n, "verdict": v, "detail": d, **({"votes": reasons[n]} if n in reasons else {})}
         for n, v, d in ordered]}
     open(os.path.join(case_out, "summary.json"), "w", encoding="utf-8").write(json.dumps(summary, indent=2))
+    asks_refusals = {g["name"] for g in case["graders"] if "permission_denied" in str(g.get("pattern"))}
     for n, v, d in ordered:
         print(f"  {v:<12} {n}  — {d}")
+        if v == "FAIL" and n in asks_refusals:
+            # One line per call: a command can hold newlines, and a line of
+            # its own could pass for one of the CI log's `::error::` commands.
+            # The reason stays in evidence.md: under dontAsk it never varies.
+            for call in refused_calls(run):
+                print(f"  {'':<12} refused: {' '.join(call.rsplit(REFUSED_WHY, 1)[0].split())}")
         if v == "FAIL" and n in reasons:
             why = next(r["reason"] for r in reasons[n] if r["vote"] == "FAIL")
             print(f"  {'':<12} why: {' '.join(why.split())[:REASON_HEAD]}")
