@@ -1,8 +1,8 @@
 """The eval suite's half of a publish PR (.github/workflows/evals.yml).
 
 A release that changes a skill runs that skill's cases on the tag before the
-publish PR merges, and this writes what they found into the PR's body. Two
-commands, both read-only over the checkout and the results tree:
+publish PR merges, and this writes what they found into the PR's body. Three
+commands, all read-only over the checkout and the results tree:
 
   publish.py cases <evals dir> <skill>...
       One case name per line: every case.yaml whose prompt invokes one of the
@@ -16,8 +16,15 @@ commands, both read-only over the checkout and the results tree:
       with no directory under results was never run, which is the --max-cost
       cap stopping the suite.
 
+  publish.py keep <results dir> <dest dir>
+      Copies what explains each case that isn't green into dest, for the
+      workflow to upload: the transcript, evidence.md, the judge's prompts and
+      replies. On a public repo anyone signed in to GitHub can download an
+      artifact, and GitHub masks secrets in logs only, so tokens are blanked
+      here and the account's rate-limit events are left out.
+
 Python because run.sh and grade.py already need it and jq isn't required.
-cmd/polako/evalspublish_test.go runs both commands against a fake tree.
+cmd/polako/evalspublish_test.go runs all three against a fake tree.
 """
 
 import json
@@ -35,6 +42,14 @@ SAYS = {
     "HARNESS-ERROR": "harness error, not a skill verdict",
     "NEEDS-HUMAN": "needs a human to grade",
 }
+
+# What a red case is read from. The workspace stays behind: evidence.md quotes
+# the files that matter in it.
+KEEP = ("verdict", "summary.json", "evidence.md", "run.stream.jsonl", "run.err")
+
+# The two Claude credentials, GitHub's tokens, and the basic auth header
+# actions/checkout writes into git config.
+TOKENS = re.compile(r"sk-ant-[\w-]+|gh[a-z]_[\w.-]+|github_pat_\w+|(?<=basic )[A-Za-z0-9+/=]{16,}", re.I)
 
 
 def cases(evals_dir, skills):
@@ -69,6 +84,46 @@ def cost(case_out):
     except (OSError, ValueError):
         pass
     return total
+
+
+def scrub(path):
+    out = []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            ev = None
+        if isinstance(ev, dict) and ev.get("type") == "rate_limit_event":
+            continue
+        out.append(TOKENS.sub("[redacted]", line))
+    return "".join(out)
+
+
+def keep(results, dest):
+    kept, size = [], 0
+    for name in sorted(os.listdir(results)):
+        case_out = os.path.join(results, name)
+        if not os.path.isdir(case_out):
+            continue
+        try:
+            if open(os.path.join(case_out, "verdict")).read().strip() == "GREEN":
+                continue
+        except OSError:
+            pass
+        judge = os.path.join(case_out, "judge")
+        files = list(KEEP) + [os.path.join("judge", f) for f in
+                              (sorted(os.listdir(judge)) if os.path.isdir(judge) else [])]
+        for f in files:
+            src = os.path.join(case_out, f)
+            if not os.path.isfile(src):
+                continue
+            body = scrub(src)
+            to = os.path.join(dest, name, f)
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            open(to, "w", encoding="utf-8").write(body)
+            size += len(body.encode("utf-8"))
+        kept.append(name)
+    return f"kept {size / 1e6:.1f} MB of transcripts, before compression, for: {', '.join(kept) or 'no case'}"
 
 
 def row(*cells):
@@ -115,7 +170,7 @@ def report(results, tag, run_url, names):
         *rows,
     ]
     if failing:
-        out += ["", "Failed graders. A judge split can flip one, so read the run before you trust it:", ""]
+        out += ["", "Failed graders. A judge split can flip one, so read its transcript before you trust it. The run's page has it as an artifact for 30 days:", ""]
         out += [f"- {f}" for f in failing]
     return "\n".join(out)
 
@@ -127,9 +182,12 @@ def main():
             print(name)
     elif len(a) >= 4 and a[0] == "report":
         print(report(a[1], a[2], a[3], a[4:]))
+    elif len(a) == 3 and a[0] == "keep":
+        print(keep(a[1], a[2]))
     else:
         sys.exit("usage: publish.py cases <evals dir> <skill>... | "
-                 "report <results dir> <tag> <run url> <case>...")
+                 "report <results dir> <tag> <run url> <case>... | "
+                 "keep <results dir> <dest dir>")
 
 
 if __name__ == "__main__":

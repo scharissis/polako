@@ -87,11 +87,62 @@ func TestPublishPyReport(t *testing.T) {
 		"| `design-plan` | harness error, not a skill verdict |  | $0.00 |\n" +
 		"| `review-gate` | not run, the spend cap stopped the suite |  |  |\n" +
 		"\n" +
-		"Failed graders. A judge split can flip one, so read the run before you trust it:\n" +
+		"Failed graders. A judge split can flip one, so read its transcript before you trust it. The run's page has it as an artifact for 30 days:\n" +
 		"\n" +
 		"- `review-health`: `x`\n"
 	if got != want {
 		t.Errorf("report\ngot:\n%q\nwant:\n%q", got, want)
+	}
+}
+
+// An artifact on a public repo is public, and GitHub masks secrets in logs
+// only. So what's kept is the red cases' files, with no token in them.
+func TestPublishPyKeepsRedCasesWithoutTokens(t *testing.T) {
+	t.Parallel()
+	results, dest := t.TempDir(), filepath.Join(t.TempDir(), "kept")
+	write := func(name, body string) {
+		t.Helper()
+		p := filepath.Join(results, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("clear-issue/verdict", "GREEN\n")
+	write("clear-issue/run.stream.jsonl", `{"type":"system"}`+"\n")
+	write("one-turn/verdict", "RED\n")
+	write("one-turn/ws/repo/greet.sh", "echo hi\n")
+	write("one-turn/judge/a.reply-1.txt", "VERDICT: FAIL")
+	write("one-turn/run.stream.jsonl", `{"type":"rate_limit_event","rate_limit_info":{"utilization":0.9}}`+"\n"+
+		`{"type":"user","text":"A=sk-ant-oat01-aB_c-9\nB=ghs_12.ab-C C=github_pat_1a_B AUTHORIZATION: basic eC1hY2Nlc3MtdG9rZW46Z2hz"}`+"\n")
+	// A scaffold that died leaves no verdict, and that needs explaining too.
+	write("design-plan/run.err", "boom\n")
+
+	if got := runPublishPy(t, "keep", results, dest); !strings.HasSuffix(got, "for: design-plan, one-turn\n") {
+		t.Errorf("keep printed %q, want it to name the two cases it kept", got)
+	}
+	var files []string
+	if err := filepath.WalkDir(dest, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			rel, _ := filepath.Rel(dest, p)
+			files = append(files, filepath.ToSlash(rel))
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(files, " "), "design-plan/run.err one-turn/judge/a.reply-1.txt one-turn/run.stream.jsonl one-turn/verdict"; got != want {
+		t.Errorf("kept %q, want %q", got, want)
+	}
+	raw, err := os.ReadFile(filepath.Join(dest, "one-turn", "run.stream.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type":"user","text":"A=[redacted]\nB=[redacted] C=[redacted] AUTHORIZATION: basic [redacted]"}` + "\n"
+	if got := strings.ReplaceAll(string(raw), "\r\n", "\n"); got != want {
+		t.Errorf("transcript = %q, want %q", got, want)
 	}
 }
 

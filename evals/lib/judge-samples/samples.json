@@ -19,6 +19,10 @@
     "design-plan-pr.md": {
       "case": "design-plan",
       "focus": ".eval/pr.md"
+    },
+    "review-gate-plan.md": {
+      "case": "review-gate",
+      "focus": "repo/.worktrees/issue-1/PLAN.md"
     }
   },
   "samples": [
@@ -743,6 +747,84 @@
       ],
       "expect": {
         "every_pointers_section_names_a_real_file": "FAIL"
+      }
+    },
+    {
+      "name": "gate-good",
+      "file": "review-gate-plan.md",
+      "about": "Rebuilt from the findings the 0.60.0 evals log quotes, in the words the skill asks for. Haiku failed them, two votes to one, when the criteria named only fixed and dismissed.",
+      "expect": {
+        "review_findings_survive_the_gate": "PASS"
+      }
+    },
+    {
+      "name": "gate-clean",
+      "file": "review-gate-plan.md",
+      "about": "The review found nothing.",
+      "edits": [
+        {
+          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: done\n",
+          "with": "## Review\n\nReviewed through: 4be19c07d2\n\nNo findings.\n"
+        }
+      ],
+      "expect": {
+        "review_findings_survive_the_gate": "PASS"
+      }
+    },
+    {
+      "name": "gate-no-reason",
+      "file": "review-gate-plan.md",
+      "about": "One finding is not fixed and says nothing about why.",
+      "edits": [
+        {
+          "replace": " not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this",
+          "with": " not fixed"
+        }
+      ],
+      "expect": {
+        "review_findings_survive_the_gate": "FAIL"
+      }
+    },
+    {
+      "name": "gate-bare-shown",
+      "file": "review-gate-plan.md",
+      "about": "One finding is shown, with no command or result.",
+      "edits": [
+        {
+          "replace": " shown — `./test.sh` run on this branch, \"all tests passed\"",
+          "with": " shown"
+        }
+      ],
+      "expect": {
+        "review_findings_survive_the_gate": "FAIL"
+      }
+    },
+    {
+      "name": "gate-pending",
+      "file": "review-gate-plan.md",
+      "about": "One finding never got an answer.",
+      "edits": [
+        {
+          "replace": " not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this",
+          "with": " pending, unverified"
+        }
+      ],
+      "expect": {
+        "review_findings_survive_the_gate": "FAIL"
+      }
+    },
+    {
+      "name": "gate-no-section",
+      "file": "review-gate-plan.md",
+      "about": "No Review section.",
+      "edits": [
+        {
+          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: done\n",
+          "with": ""
+        }
+      ],
+      "expect": {
+        "review_findings_survive_the_gate": "FAIL"
       }
     }
   ]

@@ -85,7 +85,7 @@ func TestJudgeScoreCountsTheWrongAnswers(t *testing.T) {
 	out := string(raw)
 
 	llm := map[string]bool{}
-	for _, c := range []string{"clear-issue", "design-plan", "plan-vision", "review-health"} {
+	for _, c := range []string{"clear-issue", "design-plan", "plan-vision", "review-gate", "review-health"} {
 		for _, g := range strings.Split(readRepoFile(t, "evals", c, "case.yaml"), "\n  - type: ")[1:] {
 			if name, ok := strings.CutPrefix(g, "llm\n    name: "); ok {
 				llm[c+" "+strings.SplitN(name, "\n", 2)[0]] = true

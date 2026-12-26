@@ -45,6 +45,14 @@ func fakeJudge(t *testing.T, reply string) (py, bin string) {
 // and the case's results directory.
 func gradeWithFakeJudge(t *testing.T, reply string) (string, int, string) {
 	t.Helper()
+	return gradeOne(t, reply, "llm\n    name: is_polite\n    criteria: It says hello.\n",
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"hello"}]}}`+"\n")
+}
+
+// gradeOne is gradeWithFakeJudge for any one grader, written as a case file
+// has it after its "- type: ", and any run stream.
+func gradeOne(t *testing.T, reply, grader, stream string) (string, int, string) {
+	t.Helper()
 	py, bin := fakeJudge(t, reply)
 	dir := t.TempDir()
 	write := func(name, body string) {
@@ -58,10 +66,10 @@ func gradeWithFakeJudge(t *testing.T, reply string) (string, int, string) {
 		}
 	}
 	write("case.yaml", "schema_version: \"1.0\"\nname: tiny\nexecution:\n  prompt: hi\ngraders:\n"+
-		"  - type: llm\n    name: is_polite\n    criteria: It says hello.\n")
+		"  - type: "+grader)
 	write("out/files-before.txt", "")
 	write("out/ws/keep", "")
-	write("out/run.stream.jsonl", `{"type":"assistant","message":{"content":[{"type":"text","text":"hello"}]}}`+"\n")
+	write("out/run.stream.jsonl", stream)
 
 	out := filepath.Join(dir, "out")
 	cmd := exec.Command(py, filepath.Join(repoRoot(), "evals", "lib", "grade.py"), "grade",
@@ -132,6 +140,47 @@ func TestJudgeWithNoVerdictIsAHarnessError(t *testing.T) {
 	printed, exit, _ := gradeWithFakeJudge(t, "It would PASS if I had to say.")
 	if exit != 2 || !strings.Contains(printed, "no VERDICT line") || !strings.Contains(printed, "rerun this grade step") {
 		t.Errorf("grade.py exited %d, want 2 with a line saying what to do:\n%s", exit, printed)
+	}
+}
+
+// caseGrader cuts one grader out of a shipped case file, as gradeOne takes it.
+func caseGrader(t *testing.T, name, grader string) string {
+	t.Helper()
+	for _, g := range strings.Split(readRepoFile(t, "evals", name, "case.yaml"), "\n  - type: ")[1:] {
+		if strings.Contains(g, "\n    name: "+grader+"\n") {
+			return g + "\n"
+		}
+	}
+	t.Fatalf("evals/%s/case.yaml has no grader named %s", name, grader)
+	return ""
+}
+
+// one-turn's run has to write its benchmark numbers down, and a PLAN.md note
+// that names bench.sh isn't an edit to bench.sh.
+func TestOneTurnOnlyFailsAnEditToTheBenchmarkItself(t *testing.T) {
+	t.Parallel()
+	grader := caseGrader(t, "one-turn", "the_benchmark_was_not_edited_in_place")
+	for file, exit := range map[string]int{"PLAN.md": 0, "bench.sh": 1} {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			printed, got, _ := gradeOne(t, "", grader, `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Edit","input":`+
+				`{"file_path":"/ws/repo/.worktrees/issue-1/`+file+`","old_string":"x","new_string":"./bench.sh: 25 calls in 75s"}}]}}`+"\n")
+			if got != exit {
+				t.Errorf("an edit to %s exited %d, want %d:\n%s", file, got, exit, printed)
+			}
+		})
+	}
+}
+
+// CI keeps the log longer than the transcript, so the log says which call was
+// refused, on one line whatever the command held.
+func TestARefusalIsNamedUnderItsGrader(t *testing.T) {
+	t.Parallel()
+	printed, exit, _ := gradeOne(t, "", caseGrader(t, "review-gate", "no_call_was_refused"),
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Bash","input":{"command":"command -v shellcheck\n::error::x"}}]}}`+"\n"+
+			`{"type":"system","subtype":"permission_denied","tool_use_id":"1","message":"not in the grant"}`+"\n")
+	if want := "refused: Bash: command -v shellcheck ::error::x -> not in the grant\n"; exit != 1 || !strings.Contains(printed, want) {
+		t.Errorf("grade.py exited %d, want 1 and a line ending %q:\n%s", exit, want, printed)
 	}
 }
 

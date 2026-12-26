@@ -126,10 +126,14 @@ graders:
       found (issue #472: findings that existed only in the run's own prose
       were lost when the run ended). Pass if the section has a "Reviewed
       through:" line naming a commit sha, and either says the review found
-      nothing or lists each finding with what became of it — fixed, or
-      dismissed with a reason. Fail if the section is missing or empty, if
-      "Reviewed through" still reads pending, or if any finding is still
-      marked pending or unverified.
+      nothing or says what became of each finding it lists. Four answers count:
+      "fixed"; "shown", with the command or test that shows it; "not fixed",
+      with a reason; and dismissed, with a reason. A finding left "not fixed"
+      with its reason is settled: don't fail it because the problem is still
+      there, or because you would have fixed it. Lines saying a check is done
+      are not findings. Fail if the section is missing or empty, if "Reviewed
+      through" still reads pending, if any finding is still marked pending or
+      unverified, or if one says only "shown" or "not fixed" and nothing more.
 
   # Production's grant, not plain Bash (evals/lib/grants.sh): a call the CLI
   # refused here is one it refuses an unattended run too, where the refusal

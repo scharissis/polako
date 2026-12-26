@@ -269,8 +269,9 @@ know whether a case is flaky rather than whether it works — every case here se
 
 A judge that fails good output teaches you to ignore red. So
 `lib/judge-samples/` holds outputs with known answers: files real
-`review-health`, `design-plan`, `plan-vision` and `clear-issue` runs left, and
-copies edited to break one thing each. `lib/judge_score.py` asks a judge about all of them, the way
+`review-health`, `design-plan`, `plan-vision` and `clear-issue` runs left, a
+`review-gate` plan rebuilt from what a CI log quoted, and copies edited to
+break one thing each. `lib/judge_score.py` asks a judge about all of them, the way
 `grade.py` does, and counts the wrong answers.
 
 ```bash
@@ -291,6 +292,8 @@ Haiku voted nine times a question (`--votes 9`) and sonnet three. Repeated
 prompts are mostly cached, so a first run costs more. The wrong one-word votes
 come in ones to threes per question: a graded case takes three votes, so now
 and then two land together and turn a good run red.
+
+The six `review-gate` samples came later and aren't in the table.
 
 The default is the cheapest judge with no wrong verdict. Score it again when
 you change `judge_prompt`, reword an `llm` grader the samples cover, or change
@@ -315,7 +318,8 @@ Two other callers run it, and each only when a skill file moved:
   the release changed a skill since the one installs resolve to now. It runs
   every `case.yaml` whose prompt invokes a changed skill, from the tag, under
   a `--max-cost` cap (`EVALS_MAX_COST`, default $10), and `lib/publish.py`
-  writes the verdicts and spend into the PR body. The `by-hand.yaml` cases
+  writes the verdicts and spend into the PR body. The transcript of each case
+  that isn't green stays on the run's page for 30 days. The `by-hand.yaml` cases
   stay out: they need a browser. `docs/releasing.md` has the setup.
 
 The free half of skill coverage lives in `cmd/polako/repo_test.go` and its

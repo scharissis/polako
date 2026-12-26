@@ -617,14 +617,14 @@ def call_target(inp):
 
 
 def refused_calls(run):
-    """One line per call the CLI refused, with its reason: what a red
+    """Each call the CLI refused, with its reason: what a red
     no_call_was_refused grader is about."""
     prefix = run.ws.rstrip(os.sep) + os.sep
     lines = []
     for tool, inp, why in run.refusals.values():
         what = call_target(inp).replace(prefix, "")[:300]
-        lines.append(f"- {tool}: {what}" + (f"\n  -> {why[:RESULT_HEAD]}" if why else ""))
-    return "\n".join(lines)
+        lines.append(f"{tool}: {what}" + (f"\n  -> {why[:RESULT_HEAD]}" if why else ""))
+    return lines
 
 
 def timeline(run):
@@ -655,7 +655,7 @@ def write_evidence(out_dir, run):
     parts = ["Evidence for a human. No judge reads this file: each llm grader's "
              "judge saw only its own focus, saved beside this under judge/.",
              "## Files the run created\n" + ("\n".join(run.created) or "(none)"),
-             "## Calls the CLI refused\n" + (refused_calls(run) or "(none)"),
+             "## Calls the CLI refused\n" + ("\n".join("- " + c for c in refused_calls(run)) or "(none)"),
              "## Recorded artifacts (.eval/)"]
     record = os.path.join(run.ws, ".eval")
     for root, dirs, files in os.walk(record):
@@ -779,8 +779,14 @@ def cmd_grade(case_file, case_out, judge_model):
         {"name": n, "verdict": v, "detail": d, **({"votes": reasons[n]} if n in reasons else {})}
         for n, v, d in ordered]}
     open(os.path.join(case_out, "summary.json"), "w", encoding="utf-8").write(json.dumps(summary, indent=2))
+    asks_refusals = {g["name"] for g in case["graders"] if "permission_denied" in str(g.get("pattern"))}
     for n, v, d in ordered:
         print(f"  {v:<12} {n}  — {d}")
+        if v == "FAIL" and n in asks_refusals:
+            # One line per call: a command can hold newlines, and a line of
+            # its own could pass for one of the CI log's `::error::` commands.
+            for call in refused_calls(run):
+                print(f"  {'':<12} refused: {' '.join(call.split())}")
         if v == "FAIL" and n in reasons:
             why = next(r["reason"] for r in reasons[n] if r["vote"] == "FAIL")
             print(f"  {'':<12} why: {' '.join(why.split())[:REASON_HEAD]}")
