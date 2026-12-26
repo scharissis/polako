@@ -51,19 +51,16 @@ Unattended means no prompts: `--allowedTools` grants a fixed set of command
 prefixes. Anything outside it — `cd` among them, along with `EnterWorktree`
 or any other tool `ToolSearch` surfaces for moving the session's own working
 directory — raises a confirmation nobody is there to answer. That can hang
-the run outright; polako #138's shift log shows the other way it fails,
-faster and just as badly — the rejected confirmation left the model to end
-its turn on its own a few seconds later, "finished (ok)," having produced
-nothing. Either way the supervisor sees no progress and parks a perfectly
-good issue.
+the run outright, or leave the model to end its turn having produced
+nothing (polako #138). Either way the supervisor sees no progress and parks
+a perfectly good issue.
 
 So: never reach for a tool on the chance it is granted, and never `cd`. Work
 in another directory by naming it instead — `git -C <path>`, `go -C <path>`,
-or a tool call that already takes a path argument (Read, Write, Edit all do)
-— every place below that might otherwise say "cd into it" says this instead.
+or a tool call that already takes a path argument (Read, Write, Edit all do).
 
-The grant is checked command by command, and five habits fail it. Runs
-reach for all five, and each refusal costs a turn:
+The grant is checked command by command, and six habits fail it. Runs
+reach for all six, and each refusal costs a turn:
 
 - `; echo "exit=$?"` to see how a command went — or `$?` spelled any other
   way, anywhere in the line. The CLI refuses a line that expands it,
@@ -81,24 +78,29 @@ reach for all five, and each refusal costs a turn:
 - Bash to look around or probe: `ls` or `cat` outside the checkout,
   `echo "$PATH"`, `which gh`, `gh --version`. Read, Glob and Grep look at
   files, and `gh` is granted one subcommand at a time.
-- A shell trick to change what a command reads — `script -q /dev/null <cmd>`
-  or `</dev/ptmx` to fake a terminal, `<&-` to close its stdin. The grant
-  covers the command, not the trick. When the change turns on what stdin is,
-  Write `<worktree>/.polako-scratch/stdin.py` and run
-  `python3 <worktree>/.polako-scratch/stdin.py`, alone on its line:
+- Bash to write a file — `cat > <file> <<'EOF'`, `tee`, `printf … >`. Use
+  Write, or Edit for part of one, scripts included.
+- A line of shell that tries a command on odd input — `printf 'a\r\n' | $CMD |
+  od -c`, `script -q /dev/null <cmd>` or `</dev/ptmx` to fake a terminal,
+  `<&-` to close stdin — or a shell script of your own that does it. Write
+  `<worktree>/.polako-scratch/probe.py` instead, a line per input, and run
+  `python3 <worktree>/.polako-scratch/probe.py`, alone on its line:
 
       import os, pty, subprocess
       cmd = ["<worktree>/<command>"]
-      terminal = pty.openpty()[1]
-      for name, how in ("terminal", {"stdin": terminal}), ("closed", {"preexec_fn": lambda: os.close(0)}):
+      for name, how in {
+          "crlf": {"input": b"a\r\n"},
+          "terminal": {"stdin": pty.openpty()[1]},
+          "closed": {"preexec_fn": lambda: os.close(0)},
+      }.items():
           try:
-              print(name, subprocess.run(cmd, capture_output=True, text=True, timeout=10, **how))
+              print(name, subprocess.run(cmd, capture_output=True, timeout=10, **how))
           except subprocess.TimeoutExpired as waited:
               print(name, waited)
 
-  Each line has the exit status and output. `timed out` means the command
-  sat waiting for input. With no `python3`, or on Windows, leave it to the
-  test suite, and `## Verification` says it wasn't checked by hand.
+  Each line shows the exit status and the exact bytes out. `timed out` means
+  the command sat waiting for input. With no `python3`, or on Windows, leave
+  it to the test suite, and `## Verification` says it wasn't checked by hand.
 
 ## House style
 This skill runs in repos where polako's CLAUDE.md is not loaded, so its writing
