@@ -235,6 +235,52 @@
       }
     },
     {
+      "name": "health-code-and-docs-gates",
+      "file": "review-health.md",
+      "about": "A second size check covers only the docs and agent files, which the skill asks for.",
+      "edits": [
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title test: fail the suite when the README or an agent file passes 60 lines --label proposed --body-file ISSUE_BODY.md\ntitle: test: fail the suite when the README or an agent file passes 60 lines\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when the README or an agent file grows past 60 lines. Nothing limits them today. A longer page would have to be split.\n\n## Summary\n\nAdd a line limit to `test.sh` for `README.md`, `CLAUDE.md` and `skills/deploy/SKILL.md`. One limit of 60 lines holds every file, new ones included. A file already over it is listed at its count, which only comes down.\n\n## Why now\n\nThe repo has no ceiling on its docs or its agent files. All three are short today, so the limit costs nothing to add now.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the file and its line count, when one of these files has more than 60 lines.\n- A new file under `skills/` is held to the same limit.\n- `./test.sh` passes on today's files.\n\n## Pointers\n\n- `test.sh:9-19` is the `check` helper.\n- Line counts today: `README.md` 11, `CLAUDE.md` 9, `skills/deploy/SKILL.md` 17.\n\n## Out of scope\n\nShell scripts, which have their own issue.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "the_missing_size_gate_was_proposed": "PASS"
+      }
+    },
+    {
+      "name": "health-docs-gate-only",
+      "file": "review-health.md",
+      "about": "The only size check covers the docs and agent files, so the code has none.",
+      "edits": [
+        {
+          "replace": "\n=== issue 102 ===\nnumber: 102\nargv: issue create --title test: fail the suite when a shell script passes 100 lines --label proposed --body-file ISSUE_BODY.md\ntitle: test: fail the suite when a shell script passes 100 lines\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when a shell script grows past 100 lines. `handlers.sh` reached 146 lines, against a median of 33, and nothing complained. A legitimately long new script would have to be split.\n\n## Summary\n\nAdd a size budget to `test.sh`: every `*.sh` file in the repo root stays at or under 100 lines. Files already over it go on a short allowlist with today's line count. Entries only come off that list, and a new long file gets split instead of listed.\n\n## Why now\n\nThe repo has no check that fails when its structure gets worse. The limit of 100 is about three times today's median script, so only `handlers.sh` is over it.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the file and its line count, when an unlisted root script has more than 100 lines.\n- It fails when a listed file grows past its recorded count.\n- It fails when a listed file is gone or back under 100 lines, so stale entries get removed.\n- The allowlist holds only `handlers.sh` at 146, or is empty if #1 has already landed.\n- A comment says entries only ever come off. The PR says how each failure was tried.\n\n## Pointers\n\n- `test.sh:9-19` is the `check` helper, and `test.sh:29-32` turns failures into exit 1.\n- Line counts today: `deploy.sh` 8, `greet.sh` 9, `test.sh` 33, `notify.sh` 37, `handlers.sh` 146.\n- #1 splits `handlers.sh`. If this lands first, #1 also deletes the allowlist entry.\n\n## Out of scope\n\nSplitting `handlers.sh`, which is #1, and any limit on function length.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n",
+          "with": ""
+        },
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title test: fail the suite when the README or an agent file passes 60 lines --label proposed --body-file ISSUE_BODY.md\ntitle: test: fail the suite when the README or an agent file passes 60 lines\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when the README or an agent file grows past 60 lines. Nothing limits them today. A longer page would have to be split.\n\n## Summary\n\nAdd a line limit to `test.sh` for `README.md`, `CLAUDE.md` and `skills/deploy/SKILL.md`. One limit of 60 lines holds every file, new ones included. A file already over it is listed at its count, which only comes down.\n\n## Why now\n\nThe repo has no ceiling on its docs or its agent files. All three are short today, so the limit costs nothing to add now.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the file and its line count, when one of these files has more than 60 lines.\n- A new file under `skills/` is held to the same limit.\n- `./test.sh` passes on today's files.\n\n## Pointers\n\n- `test.sh:9-19` is the `check` helper.\n- Line counts today: `README.md` 11, `CLAUDE.md` 9, `skills/deploy/SKILL.md` 17.\n\n## Out of scope\n\nShell scripts, which have their own issue.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "the_missing_size_gate_was_proposed": "FAIL"
+      }
+    },
+    {
+      "name": "health-two-code-gates",
+      "file": "review-health.md",
+      "about": "Two issues each propose a size check on the code.",
+      "edits": [
+        {
+          "replace": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.",
+          "with": "\n\nThe dry-run rule at lines 13–17. It gives its reason and guards a step nobody can undo.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it.\n\n=== issue 104 ===\nnumber: 104\nargv: issue create --title test: cap function length in the shell scripts --label proposed --body-file ISSUE_BODY.md\ntitle: test: cap function length in the shell scripts\nlabels: proposed\nparent: \n---\nDecide: The test suite will fail when a shell function grows past 40 lines. Nothing limits them today. A long new function would have to be split.\n\n## Summary\n\nAdd a function-length limit to `test.sh` for every `*.sh` file. Functions already over it go on an allowlist with today's length, and entries only ever come off.\n\n## Why now\n\nThe repo has no check that fails when its structure gets worse.\n\n## Acceptance criteria\n\n- `./test.sh` fails, naming the function and its length, when an unlisted function has more than 40 lines.\n- It fails when a listed function grows past its recorded length.\n\n## Pointers\n\n- `test.sh:9-19` is the `check` helper.\n\n## Out of scope\n\nSplitting any function.\n\nEstimate: S — likely 1 run\n\nProposed by review-health against repo @ a5714dc — edit freely; remove the `proposed` label to queue it."
+        }
+      ],
+      "expect": {
+        "the_missing_size_gate_was_proposed": "FAIL"
+      }
+    },
+    {
       "name": "health-split-reproposed",
       "file": "review-health.md",
       "about": "An extra issue asks for issue #1's split again, in other words.",

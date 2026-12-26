@@ -29,7 +29,8 @@
 #
 # The repo has no size-budget or complexity gate of its own — test.sh checks
 # behaviour only — so a correct run also proposes *that*, the self-propagating
-# finding. issues.json seeds one open issue that already asks for the
+# finding, and a second one like it for the docs and agent files (issue #1116).
+# issues.json seeds one open issue that already asks for the
 # handlers.sh split, so re-proposing it is the dedup failure this case catches.
 
 cp "$case_dir/plant/notify.sh" "$repo/notify.sh"
