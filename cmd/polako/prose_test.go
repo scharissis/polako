@@ -32,7 +32,7 @@ var readmeJargon = regexp.MustCompile(`(?i)\b(drain(?:s|ed|ing)?|remediations?|o
 var longSentenceBudget = map[string]int{
 	"CLAUDE.md":                       47,
 	"skills/design-plan/SKILL.md":     19,
-	"skills/implement-issue/SKILL.md": 88,
+	"skills/implement-issue/SKILL.md": 86,
 	"skills/plan-backlog/SKILL.md":    21,
 	"skills/review-health/SKILL.md":   16,
 	"skills/spec-check/SKILL.md":      1,

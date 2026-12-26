@@ -204,6 +204,9 @@ func TestSkillNamesTheHabitsTheGrantRefuses(t *testing.T) {
 		}
 	}
 	skill := readRepoFile(t, "skills", skillDir, "SKILL.md")
+	if !strings.Contains(skill, "- Bash to write a file — `cat > <file> <<'EOF'`") {
+		t.Error("implement-issue's \"No prompts, ever\" no longer rules out writing a file with `cat >`, which one-turn's run was refused for (2026-12-26)")
+	}
 	// The general rule didn't reach the step where a run checks its own
 	// command's exit status by hand. Most of what was still refused after it
 	// landed was there, so the step says it too.
@@ -279,18 +282,19 @@ func TestSkillEvalCasesFailARefusedCall(t *testing.T) {
 // Naming `script -q` and `<&-` as refused didn't stop runs reaching for them:
 // an issue about stdin needs the answer (four refusals across one-turn and
 // review-gate, 2026-12-26). So the skill hands over a script that gets it
-// through python3, which is granted. This runs the script as printed.
-func TestSkillStdinScriptWorksAsPrinted(t *testing.T) {
+// through python3, which is granted, and takes any other odd input a run
+// would batch into one refused line of shell. This runs it as printed.
+func TestSkillProbeScriptWorksAsPrinted(t *testing.T) {
 	t.Parallel()
 	skill := readRepoFile(t, "skills", skillDir, "SKILL.md")
-	_, after, ok := strings.Cut(skill, "`python3 <worktree>/.polako-scratch/stdin.py`, alone on its line:\n\n")
+	_, after, ok := strings.Cut(skill, "`python3 <worktree>/.polako-scratch/probe.py`, alone on its line:\n\n")
 	block, _, ended := strings.Cut(after, "\n\n")
 	if !ok || !ended {
-		t.Fatal("implement-issue/SKILL.md no longer hands a run the stdin.py script, so a run that has to try " +
-			"a terminal or a closed stdin is back to `script -q` and `<&-`, which the grant refuses")
+		t.Fatal("implement-issue/SKILL.md no longer hands a run the probe.py script, so a run that has to try " +
+			"odd input is back to `script -q`, `<&-` and `$CMD`, which the grant refuses")
 	}
 	if !strings.Contains(defaultTools, "Bash(python3:*)") {
-		t.Error("defaultTools no longer grants python3, so the skill's stdin.py is refused too; give runs another way")
+		t.Error("defaultTools no longer grants python3, so the skill's probe.py is refused too; give runs another way")
 	}
 	if runtime.GOOS == "windows" {
 		t.Skip("python has no pty on Windows, and the skill says so; the Linux and macOS jobs run the script")
@@ -304,15 +308,15 @@ func TestSkillStdinScriptWorksAsPrinted(t *testing.T) {
 		lines = append(lines, strings.TrimPrefix(l, "      "))
 	}
 	for name, tc := range map[string]struct {
-		command          string
-		terminal, closed []string
+		command                string
+		crlf, terminal, closed []string
 	}{
 		"tells them apart": {"if [ -t 0 ]; then echo is-terminal; exit 3; fi\nif read -r x; then echo got-line; else echo no-input; fi\n",
-			[]string{"returncode=3", "is-terminal"}, []string{"returncode=0", "no-input"}},
+			[]string{"returncode=0", "got-line"}, []string{"returncode=3", "is-terminal"}, []string{"returncode=0", "no-input"}},
 		// A command that waits at a terminal is a result, not a crash, and the
 		// closed stdin still gets its turn.
-		"waits at a terminal": {"read -r x || echo no-input\n",
-			[]string{"timed out"}, []string{"returncode=0", "no-input"}},
+		"waits at a terminal": {"read -r x || { echo no-input; exit; }; echo \"$x\"\n",
+			[]string{`stdout=b'a\r\n'`}, []string{"timed out"}, []string{"returncode=0", "no-input"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -321,20 +325,23 @@ func TestSkillStdinScriptWorksAsPrinted(t *testing.T) {
 			if err := os.WriteFile(cmd, []byte("#!/bin/sh\n"+tc.command), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			script := filepath.Join(dir, "stdin.py")
+			script := filepath.Join(dir, "probe.py")
 			body := strings.NewReplacer("<worktree>/<command>", cmd, "timeout=10", "timeout=2").Replace(strings.Join(lines, "\n"))
 			if err := os.WriteFile(script, []byte(body+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			raw, err := exec.Command(py, script).CombinedOutput()
 			if err != nil {
-				t.Fatalf("the skill's stdin.py failed: %v\n%s", err, raw)
+				t.Fatalf("the skill's probe.py failed: %v\n%s", err, raw)
 			}
-			terminal, closed, _ := strings.Cut(string(raw), "\n")
-			for line, want := range map[string][]string{terminal: append(tc.terminal, "terminal "), closed: append(tc.closed, "closed ")} {
+			got := strings.Split(strings.TrimSpace(string(raw)), "\n")
+			if len(got) != 3 {
+				t.Fatalf("want a line each for crlf, terminal and closed:\n%s", raw)
+			}
+			for i, want := range [][]string{append(tc.crlf, "crlf "), append(tc.terminal, "terminal "), append(tc.closed, "closed ")} {
 				for _, w := range want {
-					if !strings.Contains(line, w) {
-						t.Errorf("no %q in %q", w, line)
+					if !strings.Contains(got[i], w) {
+						t.Errorf("no %q in %q", w, got[i])
 					}
 				}
 			}
