@@ -8,8 +8,10 @@ package main
 import (
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -271,5 +273,55 @@ func TestSkillEvalCasesFailARefusedCall(t *testing.T) {
 		if checked[skill] == 0 {
 			t.Errorf("found no %s case under evals/ — the glob or the prompt pattern is wrong", skill)
 		}
+	}
+}
+
+// Naming `script -q` and `<&-` as refused didn't stop runs reaching for them:
+// an issue about stdin needs the answer (four refusals across one-turn and
+// review-gate, 2026-12-26). So the skill hands over a script that gets it
+// through python3, which is granted. This runs the script as printed.
+func TestSkillStdinScriptWorksAsPrinted(t *testing.T) {
+	t.Parallel()
+	skill := readRepoFile(t, "skills", skillDir, "SKILL.md")
+	_, after, ok := strings.Cut(skill, "`python3 <worktree>/.polako-scratch/stdin.py`, alone on its line:\n\n")
+	block, _, ended := strings.Cut(after, "\n\n")
+	if !ok || !ended {
+		t.Fatal("implement-issue/SKILL.md no longer hands a run the stdin.py script, so a run that has to try " +
+			"a terminal or a closed stdin is back to `script -q` and `<&-`, which the grant refuses")
+	}
+	if !strings.Contains(defaultTools, "Bash(python3:*)") {
+		t.Error("defaultTools no longer grants python3, so the skill's stdin.py is refused too; give runs another way")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("python has no pty on Windows, and the skill says so; the Linux and macOS jobs run the script")
+	}
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3 on PATH; the Linux and macOS jobs have it")
+	}
+	dir := t.TempDir()
+	command := "#!/bin/sh\nif [ -t 0 ]; then echo is-terminal; exit 3; fi\nif read -r x; then echo got-line; else echo no-input; fi\n"
+	if err := os.WriteFile(filepath.Join(dir, "cmd.sh"), []byte(command), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, l := range strings.Split(block, "\n") {
+		lines = append(lines, strings.TrimPrefix(l, "      "))
+	}
+	script := filepath.Join(dir, "stdin.py")
+	body := strings.ReplaceAll(strings.Join(lines, "\n"), "<worktree>/<command>", filepath.Join(dir, "cmd.sh"))
+	if err := os.WriteFile(script, []byte(body+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := exec.Command(py, script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the skill's stdin.py failed: %v\n%s", err, raw)
+	}
+	terminal, closed, _ := strings.Cut(string(raw), "\n")
+	if !strings.HasPrefix(terminal, "terminal ") || !strings.Contains(terminal, "returncode=3") || !strings.Contains(terminal, "is-terminal") {
+		t.Errorf("the terminal line should show exit status 3 and is-terminal: %q", terminal)
+	}
+	if !strings.HasPrefix(closed, "closed ") || !strings.Contains(closed, "returncode=0") || !strings.Contains(closed, "no-input") {
+		t.Errorf("the closed line should show exit status 0 and no-input: %q", closed)
 	}
 }

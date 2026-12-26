@@ -82,11 +82,21 @@ reach for all five, and each refusal costs a turn:
 - Bash to look around or probe: `ls` or `cat` outside the checkout,
   `echo "$PATH"`, `which gh`, `gh --version`. Read, Glob and Grep look at
   files, and `gh` is granted one subcommand at a time.
-- Wrapping a command to change how it runs — `script -q /dev/null <cmd>`
-  to fake a terminal, `<cmd> <&-` to close its stdin. The grant covers
-  the command, not the wrapper. Run it plain; a state you can only reach
-  with a wrapper is the test suite's job, and `## Verification` says it
-  wasn't checked by hand.
+- A shell trick to change what a command reads — `script -q /dev/null <cmd>`
+  or `</dev/ptmx` to fake a terminal, `<&-` to close its stdin. The grant
+  covers the command, not the trick. When the change turns on what stdin is,
+  Write `<worktree>/.polako-scratch/stdin.py` and run
+  `python3 <worktree>/.polako-scratch/stdin.py`, alone on its line:
+
+      import os, pty, subprocess
+      cmd = ["<worktree>/<command>"]
+      terminal = pty.openpty()[1]
+      print("terminal", subprocess.run(cmd, stdin=terminal, capture_output=True, text=True, timeout=10))
+      print("closed", subprocess.run(cmd, preexec_fn=lambda: os.close(0), capture_output=True, text=True, timeout=10))
+
+  Each line has the exit status and output. `TimeoutExpired` means the command
+  sat waiting for input. With no `python3`, or on Windows, leave it to the
+  test suite, and `## Verification` says it wasn't checked by hand.
 
 ## House style
 This skill runs in repos where polako's CLAUDE.md is not loaded, so its writing
@@ -628,9 +638,7 @@ don't post again, and stop.
    replaces the file, so a second capture is written together with every
    earlier one, each under the command that made it. Its
    exit status is in that result too: `Exit code N` when it isn't 0, no
-   such line when it is. So a check that a command exits 0 or 2 needs no
-   `; echo $?`, which the grant refuses — nor does a pipeline, whose result
-   carries its last command's status. When nothing safe can show the
+   such line when it is, so never `; echo $?`. When nothing safe can show the
    behaviour here, capture nothing: step 3 then omits `## Evidence` and
    names the command a reviewer runs to see it in `## Verification`. Skip
    all this only when the change touches nothing a human sees from a
