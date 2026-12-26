@@ -48,7 +48,9 @@ SAYS = {
 KEEP = ("verdict", "summary.json", "evidence.md", "run.stream.jsonl", "run.err")
 
 # The two Claude credentials, GitHub's tokens, and the basic auth header
-# actions/checkout writes into git config.
+# actions/checkout writes into git config. grade.py holds the same line, and
+# blanks them before it cuts anything short; this covers the files it only
+# copies from.
 TOKENS = re.compile(r"sk-ant-[\w-]+|gh[a-z]_[\w.-]+|github_pat_\w+|(?<=basic )[A-Za-z0-9+/=]{16,}", re.I)
 
 

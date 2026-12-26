@@ -323,6 +323,17 @@ def list_files(ws):
     return out
 
 
+# Tokens are blanked as they're read, before anything is cut short: a token cut
+# in half matches no pattern, and GitHub's own log mask misses it too.
+# publish.py holds the same line, because evals.yml runs it with no grade.py
+# beside it.
+TOKENS = re.compile(r"sk-ant-[\w-]+|gh[a-z]_[\w.-]+|github_pat_\w+|(?<=basic )[A-Za-z0-9+/=]{16,}", re.I)
+
+
+def blank_tokens(text):
+    return TOKENS.sub("[redacted]", text)
+
+
 def load_events(stream_path):
     """Parse the stream once, tolerantly: a run killed mid-write leaves a
     truncated final line, and losing every earlier event to it would grade a
@@ -333,7 +344,7 @@ def load_events(stream_path):
             if not l.strip():
                 continue
             try:
-                events.append(json.loads(l))
+                events.append(json.loads(blank_tokens(l)))
             except json.JSONDecodeError:
                 bad += 1
     except OSError as e:
@@ -413,7 +424,7 @@ class Run:
             if not p.startswith(os.path.realpath(self.ws) + os.sep):
                 return None, f"focus file {focus['path']} leaves the run directory"
             try:
-                return open(p, encoding="utf-8", errors="replace").read(), None
+                return blank_tokens(open(p, encoding="utf-8", errors="replace").read()), None
             except FileNotFoundError:
                 return None, f"focus file {focus['path']} does not exist"
             except OSError as e:
@@ -593,7 +604,7 @@ def majority(votes):
 
 def quote_file(ws, rel):
     try:
-        body = open(os.path.join(ws, rel), encoding="utf-8", errors="replace").read()
+        body = blank_tokens(open(os.path.join(ws, rel), encoding="utf-8", errors="replace").read())
     except OSError:
         return f"### {rel}\n(missing)\n"
     if len(body) > EVIDENCE_FILE_CAP:

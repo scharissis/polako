@@ -763,7 +763,7 @@
       "about": "The review found nothing.",
       "edits": [
         {
-          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: done\n",
+          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- Ask: `echo World | ./greet.sh` greets — `test.sh`, the piped case\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: skipped — no Go files changed\n",
           "with": "## Review\n\nReviewed through: 4be19c07d2\n\nNo findings.\n"
         }
       ],
@@ -819,7 +819,7 @@
       "about": "No Review section.",
       "edits": [
         {
-          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: done\n",
+          "replace": "## Review\n\nReviewed through: 4be19c07d2\n\n- `read` returns 1 on a last line with no newline, so `printf World | ./greet.sh` stopped under `set -e` — fixed\n\nSpec check: done\n\n- Ask: `echo World | ./greet.sh` greets — `test.sh`, the piped case\n- The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"\n- With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this\n\nEdge probe: skipped — no Go files changed\n",
           "with": ""
         }
       ],

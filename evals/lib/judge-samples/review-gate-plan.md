@@ -13,7 +13,8 @@ Reviewed through: 4be19c07d2
 
 Spec check: done
 
+- Ask: `echo World | ./greet.sh` greets — `test.sh`, the piped case
 - The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, "all tests passed"
 - With no argument and an open pipe that never sends a line, `greet.sh` waits forever where it used to exit 2. not fixed — the issue asks to read any stdin that isn't a terminal, and any command that reads stdin waits like this
 
-Edge probe: done
+Edge probe: skipped — no Go files changed

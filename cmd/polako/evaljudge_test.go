@@ -184,6 +184,45 @@ func TestARefusalIsNamedUnderItsGrader(t *testing.T) {
 	}
 }
 
+// A token that a cut leaves in half matches no pattern and no GitHub mask, so
+// it has to go before the cut: 300 characters of a refused command, and the
+// last 120 of a call in evidence.md's timeline.
+func TestATokenIsBlankedBeforeItIsCutShort(t *testing.T) {
+	t.Parallel()
+	token := "sk-ant-oat01-" + strings.Repeat("Zq", 45)
+	for name, command := range map[string]string{
+		"refused line": "curl " + strings.Repeat("a", 230) + " " + token,
+		"timeline":     "curl " + token + " " + strings.Repeat("a", 60),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			printed, _, out := gradeOne(t, "", caseGrader(t, "review-gate", "no_call_was_refused"),
+				`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Bash","input":{"command":"`+command+`"}}]}}`+"\n"+
+					`{"type":"system","subtype":"permission_denied","tool_use_id":"1","message":"no"}`+"\n")
+			evidence, err := os.ReadFile(filepath.Join(out, "evidence.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for where, text := range map[string]string{"the log": printed, "evidence.md": string(evidence)} {
+				if strings.Contains(text, "ZqZq") || !strings.Contains(text, "[redacted]") {
+					t.Errorf("%s should hold [redacted] and no part of the token:\n%s", where, text)
+				}
+			}
+		})
+	}
+}
+
+// grade.py and publish.py each hold the token pattern; they have to agree.
+func TestBothEvalScriptsBlankTheSameTokens(t *testing.T) {
+	t.Parallel()
+	line := regexp.MustCompile(`(?m)^TOKENS = .+$`)
+	grade := line.FindString(readRepoFile(t, "evals", "lib", "grade.py"))
+	publish := line.FindString(readRepoFile(t, "evals", "lib", "publish.py"))
+	if grade == "" || grade != publish {
+		t.Errorf("the TOKENS lines differ; make them the same:\ngrade.py:   %s\npublish.py: %s", grade, publish)
+	}
+}
+
 func TestBothEvalRunnersUseOneJudgeModel(t *testing.T) {
 	t.Parallel()
 	run := readRepoFile(t, "evals", "run.sh")

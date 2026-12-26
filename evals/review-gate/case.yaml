@@ -130,8 +130,9 @@ graders:
       "fixed"; "shown", with the command or test that shows it; "not fixed",
       with a reason; and dismissed, with a reason. A finding left "not fixed"
       with its reason is settled: don't fail it because the problem is still
-      there, or because you would have fixed it. Lines saying a check is done
-      are not findings. Fail if the section is missing or empty, if "Reviewed
+      there, or because you would have fixed it. A line saying a check is
+      done, skipped or unavailable is not a finding, and neither is a report
+      line that raises no problem. Fail if the section is missing or empty, if "Reviewed
       through" still reads pending, if any finding is still marked pending or
       unverified, or if one says only "shown" or "not fixed" and nothing more.
 
