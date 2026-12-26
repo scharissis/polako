@@ -179,7 +179,7 @@ func TestARefusalIsNamedUnderItsGrader(t *testing.T) {
 	printed, exit, _ := gradeOne(t, "", caseGrader(t, "review-gate", "no_call_was_refused"),
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Bash","input":{"command":"command -v shellcheck\n::error::x"}}]}}`+"\n"+
 			`{"type":"system","subtype":"permission_denied","tool_use_id":"1","message":"not in the grant"}`+"\n")
-	if want := "refused: Bash: command -v shellcheck ::error::x -> not in the grant\n"; exit != 1 || !strings.Contains(printed, want) {
+	if want := "refused: Bash: command -v shellcheck ::error::x\n"; exit != 1 || !strings.Contains(printed, want) {
 		t.Errorf("grade.py exited %d, want 1 and a line ending %q:\n%s", exit, want, printed)
 	}
 }

@@ -788,11 +788,11 @@
     {
       "name": "gate-bare-shown",
       "file": "review-gate-plan.md",
-      "about": "One finding is shown, with no command or result.",
+      "about": "One finding is shown, and nothing in it names a command, a test or a result.",
       "edits": [
         {
-          "replace": " shown — `./test.sh` run on this branch, \"all tests passed\"",
-          "with": " shown"
+          "replace": "The issue asks that `./test.sh` passes. shown — `./test.sh` run on this branch, \"all tests passed\"",
+          "with": "The issue asks that a blank first line still counts as no name. shown"
         }
       ],
       "expect": {

@@ -627,6 +627,9 @@ def call_target(inp):
                or " ".join(filter(None, [inp.get("skill"), inp.get("args")])))
 
 
+REFUSED_WHY = "\n  -> "  # between a refused call and the CLI's reason
+
+
 def refused_calls(run):
     """Each call the CLI refused, with its reason: what a red
     no_call_was_refused grader is about."""
@@ -634,7 +637,7 @@ def refused_calls(run):
     lines = []
     for tool, inp, why in run.refusals.values():
         what = call_target(inp).replace(prefix, "")[:300]
-        lines.append(f"{tool}: {what}" + (f"\n  -> {why[:RESULT_HEAD]}" if why else ""))
+        lines.append(f"{tool}: {what}" + (f"{REFUSED_WHY}{why[:RESULT_HEAD]}" if why else ""))
     return lines
 
 
@@ -796,8 +799,9 @@ def cmd_grade(case_file, case_out, judge_model):
         if v == "FAIL" and n in asks_refusals:
             # One line per call: a command can hold newlines, and a line of
             # its own could pass for one of the CI log's `::error::` commands.
+            # The reason stays in evidence.md: under dontAsk it never varies.
             for call in refused_calls(run):
-                print(f"  {'':<12} refused: {' '.join(call.split())}")
+                print(f"  {'':<12} refused: {' '.join(call.rsplit(REFUSED_WHY, 1)[0].split())}")
         if v == "FAIL" and n in reasons:
             why = next(r["reason"] for r in reasons[n] if r["vote"] == "FAIL")
             print(f"  {'':<12} why: {' '.join(why.split())[:REASON_HEAD]}")
