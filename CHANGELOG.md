@@ -13,6 +13,16 @@ still written by a person, in the release PR, because no PR list can say what
 a change means for a machine working a backlog overnight — those lines are the
 ones worth reading before upgrading one.
 
+## [0.60.1]
+
+### What's Changed
+* test: stop two evals failing good runs, and keep red runs' transcripts by @scharissis in https://github.com/scharissis/polako/pull/1167
+* fix: give runs an allowed way to try a terminal or closed stdin by @scharissis in https://github.com/scharissis/polako/pull/1168
+* fix: give runs one allowed script for odd input, and rule out writing files from Bash by @scharissis in https://github.com/scharissis/polako/pull/1169
+
+
+**Full Changelog**: https://github.com/scharissis/polako/compare/v0.60.0...v0.60.1
+
 ## [0.60.0]
 
 ### What's Changed
